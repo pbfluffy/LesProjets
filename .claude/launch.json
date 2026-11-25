@@ -4,7 +4,7 @@
     {
       "name": "bill-splitter",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
+      "runtimeArgs": ["run", "dev", "--", "--port", "5174", "--strictPort"],
       "cwd": "bill-splitter",
       "port": 5174
     },
