@@ -1158,13 +1158,28 @@ function armorPickRows(id) {
   return rows.join('') + '<p class="fine">Armor comes from fights and farming. A copy is worn by one hero at a time; you can take it from another hero, who goes back to the plain garb.</p>';
 }
 
+/* Tapping the Specialty chip explains it with this hero's own numbers. */
+function showSpecInfo(id) {
+  closeSpecInfo();
+  const k = HERO[id].spec, base = Math.round(TRAIN[k].per * 1000) / 10, boosted = Math.round(trPer(id, k) * 1000) / 10;
+  const limit = k === 'spd' ? ' Haste can never go past +200% attack speed.' : k === 'crit' ? ' Critical chance can never go past 80% in total.' : '';
+  const d = document.createElement('div');
+  d.className = 'result dialog'; d.id = 'spec-info'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Specialty');
+  d.innerHTML = `<div class="box"><h2>Specialty: ${TRAIN[k].name}</h2>
+    <p class="note"><b>${firstName(id)}</b> is naturally best at <b>${TRAIN[k].name}</b>. Every level of it gives <b>${TRAIN[k].what(boosted)}</b> instead of the usual ${TRAIN[k].what(base)}: one and a half times as much.</p>
+    <p class="note">You can train any of the four stats. A specialty just pays off more, so it is the best place for a hero's first levels.${limit}</p>
+    <div class="stack"><button class="btn primary" data-act="specclose">Got it</button></div></div>`;
+  d.addEventListener('click', ev => { if (ev.target === d) closeSpecInfo(); });
+  document.body.appendChild(d);
+}
+function closeSpecInfo() { const d = document.getElementById('spec-info'); if (d) d.remove(); }
 /* The Training card of a hero's sheet: four stats, one is the hero's specialty. */
 function trainHtml(id) {
   const c = upCost(trTotal(id)), can = canAfford(c), spent = trSpent(id), anyTrained = trTotal(id) > 0, ask = uiHero.rt === id;
   const rows = TRAIN_KEYS.map(k => {
     const lv = trLv(id, k), per = trPer(id, k), gate = lv >= save.heroes[id].lvl, spec = HERO[id].spec === k;       // a stat can not pass the hero's level
     const per1 = Math.round(per * 1000) / 10, now = trBonus(id, k), atCap = (k === 'spd' && now >= 2) || (k === 'crit' && heroStats(id).crit >= 0.8);
-    return `<div class="trow ${spec ? 'spec' : ''}"><div class="trname"><b>${TRAIN[k].name} <em class="trl">Lv ${lv}</em>${spec ? ' <i class="spectag">Specialty</i>' : ''}</b>
+    return `<div class="trow ${spec ? 'spec' : ''}"><div class="trname"><b>${TRAIN[k].name} <em class="trl">Lv ${lv}</em>${spec ? ` <button type="button" class="spectag" data-act="specinfo" data-arg="${id}" aria-label="What is a specialty?">Specialty <i>?</i></button>` : ''}</b>
       <small>${TRAIN[k].what(per1)} per level${lv >= TRAIN_FULL ? ' (a bit less each level now)' : ''}</small>${lv ? `<small class="now">Now ${TRAIN[k].what(Math.round(now * 1000) / 10)}${atCap ? ' (maximum)' : ''}</small>` : ''}</div>
       <button class="btn ${spec ? 'primary' : 'alt'} small" data-act="train" data-arg="${id}:${k}" ${can && !gate && !atCap ? '' : 'disabled'}>${atCap ? 'Maximum' : gate ? `Needs hero Lv ${lv + 1}` : `+1 <span class="cost">${costHtml(c)}</span>`}</button></div>`;
   }).join('');
@@ -1604,6 +1619,8 @@ const actions = {
     if (k === 'atk') save.heroes[id].up++; else { save.heroes[id].tr = save.heroes[id].tr || {}; save.heroes[id].tr[k] = lv + 1; }
     uiHero.rt = null; snd('upgrade'); persist(); render();
   },
+  specinfo(id) { if (HERO[id]) showSpecInfo(id); },
+  specclose() { closeSpecInfo(); },
   trainreset(id) {
     if (!isHired(id) || trTotal(id) === 0) return;
     if (uiHero.rt !== id) { uiHero.rt = id; render(); return; }                      // first tap asks, the second one does it
