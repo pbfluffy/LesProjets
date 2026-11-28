@@ -416,7 +416,7 @@
   window.monIdleUrl = id => url(monPaths(id)[0]);                 // the picture of a monster for the home cards
   /* Every picture of the game (used by pwa.js so the installed app can run offline). */
   window.artUrls = () => Object.values(REGION_ART).flatMap(a => [...a.mon.flatMap(monPaths), ...a.bg.map(b => `bg/${b}.jpg`)])
-    .concat(MAP_PATHS, ['meta.json', 'sfx/index.json', 'sfx/pack.bin', ...SKILL_ART, 'music/village1.mp3', 'music/village2.mp3', 'music/fight.mp3', 'music/boss.mp3'], (typeof WEAPONS !== 'undefined' ? Object.keys(WEAPONS) : ['sword', 'twin', 'great', 'bow', 'staff']).map(w => `items/${w}.png`),
+    .concat(MAP_PATHS, ['meta.json', 'sfx/index.json', 'sfx/pack.bin', ...SKILL_ART, 'music/village1.mp3', 'music/village2.mp3', 'music/fight.mp3', 'music/boss.mp3'], (typeof WEAPONS !== 'undefined' ? Object.keys(WEAPONS).filter(w => !WEAPONS[w].noicon) : ['sword', 'twin', 'great', 'bow', 'staff']).map(w => `items/${w}.png`),
       Object.entries(HERO_FILES).flatMap(([id, ws]) => ws.flatMap(w => ['idle', 'attack'].map(p => heroPath(id, w, p)))),
       Object.keys(HERO_FILES).flatMap(id => ARMOR_TIERS.flatMap(a => ['idle', 'attack'].map(p => armorPath(id, a, p)))),
       Object.entries(ARMOR_FIT).flatMap(([id, ws]) => ws.flatMap(w => ARMOR_TIERS.map(a => armorPath(id, a, 'attack', w)))), handPaths(),
@@ -458,7 +458,7 @@
     const paths = [];
     for (const [id, weapons] of Object.entries(HERO_FILES))
       for (const w of weapons) for (const pose of ['idle', 'attack']) paths.push(heroPath(id, w, pose));
-    for (const w of (typeof WEAPONS !== 'undefined' ? Object.keys(WEAPONS) : ['sword', 'twin', 'great', 'bow', 'staff'])) paths.push(`items/${w}.png`);
+    for (const w of (typeof WEAPONS !== 'undefined' ? Object.keys(WEAPONS).filter(w => !WEAPONS[w].noicon) : ['sword', 'twin', 'great', 'bow', 'staff'])) paths.push(`items/${w}.png`);
     for (const a of ['garb', ...ARMOR_TIERS]) paths.push(`items/${a}.png`);
     for (const p of SKILL_ART) paths.push(p);                                                                  // skill icons and hero portraits (battle buttons, hero sheet)                                   // armor pictures (forge, hero cards, drops)
     for (const id of Object.keys(HERO_FILES)) for (const a of ARMOR_TIERS) for (const pose of ['idle', 'attack']) paths.push(armorPath(id, a, pose));

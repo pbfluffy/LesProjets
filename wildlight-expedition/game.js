@@ -40,7 +40,7 @@ const HERO = {
           blurb: 'Takes a beating and hits back with both fists.' },
 };
 const HERO_ORDER = ['milo', 'bren', 'tavi', 'iona', 'rook', 'elric', 'maren', 'tobin'];
-const TRAIN_MAX = 10;                                            // levels per training stat (hydrate needs it while the save loads, so it lives up here)
+const TRAIN_FULL = 10, TRAIN_CLAMP = 9999;                       // training has no top level: the first 10 levels of a stat give full value, later ones a little less each (hydrate needs these while the save loads, so they live up here)
 const MAX_PARTY = 4;                                             // heroes in a fight; the others rest in camp
 const SLOTS = [[138, 186], [102, 214], [72, 152], [58, 196]];    // where the party stands, front hero first
 const FAMILY = { tool: 'Tool', sword: 'Sword', dagger: 'Dagger', spear: 'Spear', fist: 'Fist', bow: 'Bow', staff: 'Staff', tome: 'Tome' };
@@ -207,6 +207,7 @@ const WEAPON_CRIT = { sword: 0.06, twin: 0.08, great: 0.10, falchion: 0.08, sabe
   pitchfork: 0.05, woodaxe: 0.08, club: 0.06, dagger: 0.15, twindaggers: 0.18, tome: 0.08, grimoire: 0.10, spear: 0.07, halberd: 0.09, wraps: 0.08, gauntlets: 0.10,
   recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1 };
 for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
+for (const w of Object.values(WEAPONS)) if (w.like) w.noicon = true;          // second-wave weapons have no icon file yet: remove this line (or set noicon to false) for a weapon once assets/items/<id>.png exists
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
   beetle: 0.04, barkbear: 0.05, mossturtle: 0.04, icegolem: 0.05, snowyeti: 0.06, magmacrab: 0.05, sentinel: 0.05,
   spitter: 0.07, reedwisp: 0.07, mistheg: 0.08, rimesprite: 0.08, emberimp: 0.08,
@@ -428,7 +429,7 @@ function hydrate(rawIn) {
     for (const id of HERO_ORDER) {
       base.heroes[id] = Object.assign(newSave().heroes[id], (raw.heroes || {})[id]);
       if (base.heroes[id].row !== 'front' && base.heroes[id].row !== 'back') delete base.heroes[id].row;      // the chosen line, else the hero's own
-      const hh = base.heroes[id], t0 = hh.tr && typeof hh.tr === 'object' ? hh.tr : {}, ci = v => Math.max(0, Math.min(TRAIN_MAX, Math.floor(Number(v)) || 0));
+      const hh = base.heroes[id], t0 = hh.tr && typeof hh.tr === 'object' ? hh.tr : {}, ci = v => Math.max(0, Math.min(TRAIN_CLAMP, Math.floor(Number(v)) || 0));
       hh.tr = { hp: ci(t0.hp), crit: ci(t0.crit), spd: ci(t0.spd) };                                       // trained levels are whole numbers 0..10
       hh.up = Math.max(0, Math.floor(Number(hh.up)) || 0);
     }
@@ -531,7 +532,7 @@ const encounterFor = s => {
   return s.enemies.slice(0, size === 1 ? Math.ceil(n / 2) : n - 1);
 };
 const lvlCost = l => 40 * l;
-const upCost = u => ({ gold: 80 * (u + 1), lumber: 6 * (u + 1) });          // u = levels already trained in all four stats of that hero
+const upCost = u => { const m = u >= 40 ? Math.pow(1.08, u - 40) : 1; return { gold: Math.round(80 * (u + 1) * m), lumber: Math.round(6 * (u + 1) * m) }; };          // u = levels already trained in all four stats of that hero; from 40 on every level costs 8% more than the one before
 /* Training: four stats per hero. Power is the old weapon upgrade (save.heroes[id].up), the others live in save.heroes[id].tr. Each hero has one specialty
    that grows 1.5x per level (HERO[id].spec), so two heroes with the same gear still end up different. Every level costs more, whichever stat it goes into. */
 const TRAIN_KEYS = ['atk', 'hp', 'crit', 'spd'];
@@ -544,6 +545,9 @@ const TRAIN = {
 const trLv = (id, k) => (k === 'atk' ? save.heroes[id].up : ((save.heroes[id].tr || {})[k] || 0));
 const trTotal = id => TRAIN_KEYS.reduce((a, k) => a + trLv(id, k), 0);
 const trPer = (id, k) => TRAIN[k].per * (HERO[id].spec === k ? 1.5 : 1);
+/* No top level, but each level after the 10th is worth 4% less than the one before (so a stat's effect has a ceiling of about 34 full levels). Haste stops at +200% attack speed, crit at 80%. */
+const trEff = lv => (lv <= TRAIN_FULL ? lv : TRAIN_FULL + 0.96 * (1 - Math.pow(0.96, lv - TRAIN_FULL)) / 0.04);
+const trBonus = (id, k) => { const b = trPer(id, k) * trEff(trLv(id, k)); return k === 'spd' ? Math.min(2, b) : b; };
 const trSpent = id => { let g = 0, l = 0; for (let t = 0; t < trTotal(id); t++) { g += upCost(t).gold; l += upCost(t).lumber; } return { gold: g, lumber: l }; };
 const canAfford = c => save.gold >= (c.gold || 0) && save.lumber >= (c.lumber || 0);
 const pay = c => { save.gold -= c.gold || 0; save.lumber -= c.lumber || 0; };
@@ -562,9 +566,9 @@ const freeArmor = (a, g) => ((save.armors[a] || [])[g] || 0) - wearers(a, g).len
 const armorTotal = a => (save.armors[a] || []).reduce((x, y) => x + y, 0);
 function heroStats(id) {
   const s = save.heroes[id], d = HERO[id];
-  const lm = 1 + 0.12 * (s.lvl - 1), um = (1 + trPer(id, 'atk') * s.up) * GRADES[heroGrade(id)].mult;
-  return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trPer(id, 'hp') * trLv(id, 'hp'))), atk: d.atk * lm * um, heal: 14 * lm * um,
-    crit: Math.min(0.6, WEAPONS[s.weapon].crit + CRIT.perGrade * heroGrade(id) + trPer(id, 'crit') * trLv(id, 'crit')), spd: 1 + trPer(id, 'spd') * trLv(id, 'spd') };
+  const lm = 1 + 0.12 * (s.lvl - 1), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult;
+  return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um, heal: 14 * lm * um,
+    crit: Math.min(0.8, WEAPONS[s.weapon].crit + CRIT.perGrade * heroGrade(id) + trBonus(id, 'crit')), spd: 1 + trBonus(id, 'spd') };
 }
 
 /* ---------------------------- farming ------------------------------- */
@@ -766,8 +770,9 @@ const pctText = x => (x < 0.01 ? '<1%' : Math.round(x * 100) + '%');
 /* A weapon without its own icon yet shows the icon of the older weapon it is modelled on (data-fb), tinted so the two are told apart. */
 const itemIcon = (w, cls = '') => {
   if (!artIsReady()) return '';
-  const fb = WEAPONS[w] && WEAPONS[w].pose && WEAPONS[w].pose !== w ? WEAPONS[w].pose : '', hue = [...w].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 300, 0) + 30;
-  return `<img class="itemicon ${cls}" src="${assetSrc(`items/${w}.png`)}" alt="" ${fb ? `data-fb="${assetSrc(`items/${fb}.png`)}" data-hue="${hue}"` : ''} onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.style.filter='hue-rotate('+this.dataset.hue+'deg) saturate(1.2)';delete this.dataset.fb}else this.remove()">`;
+  const fb = WEAPONS[w] && WEAPONS[w].noicon && WEAPONS[w].pose && WEAPONS[w].pose !== w ? WEAPONS[w].pose : '', hue = [...w].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 300, 0) + 30;
+  if (fb) return `<img class="itemicon ${cls}" src="${assetSrc(`items/${fb}.png`)}" alt="" style="filter:hue-rotate(${hue}deg) saturate(1.2)" onerror="this.remove()">`;       // no icon of its own yet: the older weapon's icon, tinted
+  return `<img class="itemicon ${cls}" src="${assetSrc(`items/${w}.png`)}" alt="" onerror="this.remove()">`;
 };
 
 function dropsHtml(s) {                         // folded by default
@@ -1157,13 +1162,13 @@ function armorPickRows(id) {
 function trainHtml(id) {
   const c = upCost(trTotal(id)), can = canAfford(c), spent = trSpent(id), anyTrained = trTotal(id) > 0, ask = uiHero.rt === id;
   const rows = TRAIN_KEYS.map(k => {
-    const lv = trLv(id, k), per = trPer(id, k), full = lv >= TRAIN_MAX, spec = HERO[id].spec === k;
-    const per1 = Math.round(per * 1000) / 10;
-    return `<div class="trow ${spec ? 'spec' : ''}"><div class="trname"><b>${TRAIN[k].name} <em class="trl">${lv}/${TRAIN_MAX}</em>${spec ? ' <i class="spectag">Specialty</i>' : ''}</b>
-      <small>${TRAIN[k].what(per1)} per level</small>${lv ? `<small class="now">Now ${TRAIN[k].what(Math.round(per * lv * 1000) / 10)}</small>` : ''}</div>
-      <button class="btn ${spec ? 'primary' : 'alt'} small" data-act="train" data-arg="${id}:${k}" ${can && !full ? '' : 'disabled'}>${full ? 'Max' : `+1 <span class="cost">${costHtml(c)}</span>`}</button></div>`;
+    const lv = trLv(id, k), per = trPer(id, k), gate = lv >= save.heroes[id].lvl, spec = HERO[id].spec === k;       // a stat can not pass the hero's level
+    const per1 = Math.round(per * 1000) / 10, now = trBonus(id, k), atCap = (k === 'spd' && now >= 2) || (k === 'crit' && heroStats(id).crit >= 0.8);
+    return `<div class="trow ${spec ? 'spec' : ''}"><div class="trname"><b>${TRAIN[k].name} <em class="trl">Lv ${lv}</em>${spec ? ' <i class="spectag">Specialty</i>' : ''}</b>
+      <small>${TRAIN[k].what(per1)} per level${lv >= TRAIN_FULL ? ' (a bit less each level now)' : ''}</small>${lv ? `<small class="now">Now ${TRAIN[k].what(Math.round(now * 1000) / 10)}${atCap ? ' (maximum)' : ''}</small>` : ''}</div>
+      <button class="btn ${spec ? 'primary' : 'alt'} small" data-act="train" data-arg="${id}:${k}" ${can && !gate && !atCap ? '' : 'disabled'}>${atCap ? 'Maximum' : gate ? `Needs hero Lv ${lv + 1}` : `+1 <span class="cost">${costHtml(c)}</span>`}</button></div>`;
   }).join('');
-  return `<div class="train"><h4>Training <small>every level costs more, in any stat</small></h4>${rows}
+  return `<div class="train"><h4>Training <small>no top level, but every level costs more and a stat can't pass the hero's level</small></h4>${rows}
     ${anyTrained ? `<button type="button" class="btn alt small trreset" data-act="trainreset" data-arg="${id}">${ask ? `Tap again: refund ${fmt(Math.floor(spent.gold * 0.7))} gold and ${fmt(Math.floor(spent.lumber * 0.7))} lumber` : 'Reset training (70% refund)'}</button>` : ''}</div>`;
 }
 function heroSheet(id) {
@@ -1591,7 +1596,10 @@ const actions = {
     const [id, k] = String(arg).split(':');
     if (!isHired(id) || !TRAIN[k]) return;
     const lv = trLv(id, k), c = upCost(trTotal(id));
-    if (lv >= TRAIN_MAX || !canAfford(c)) { snd('nope'); return; }
+    const st0 = heroStats(id);
+    if (lv >= save.heroes[id].lvl) { toast('Raise the hero level first: a stat can not be higher than the hero level.'); snd('nope'); return; }
+    if ((k === 'spd' && trBonus(id, 'spd') >= 2) || (k === 'crit' && st0.crit >= 0.8)) { toast('That stat is at its maximum.'); snd('nope'); return; }
+    if (!canAfford(c)) { snd('nope'); return; }
     pay(c);
     if (k === 'atk') save.heroes[id].up++; else { save.heroes[id].tr = save.heroes[id].tr || {}; save.heroes[id].tr[k] = lv + 1; }
     uiHero.rt = null; snd('upgrade'); persist(); render();

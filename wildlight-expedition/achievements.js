@@ -8,7 +8,7 @@
   const bestGradeOf = list => Math.max(-1, ...list.map(x => bestGradeAny(x)));
   const bestGradeAny = id => { const a = (save.items[id] || save.armors[id] || []); for (let g = GRADES.length - 1; g >= 0; g--) if (a[g] > 0) return g; return -1; };
   const trainedTotal = () => HERO_ORDER.reduce((a, id) => a + trTotal(id), 0);
-  const maxedStat = () => HERO_ORDER.some(id => TRAIN_KEYS.some(k => trLv(id, k) >= TRAIN_MAX)) ? 1 : 0;
+  const maxedStat = () => Math.max(0, ...HERO_ORDER.flatMap(id => TRAIN_KEYS.map(k => trLv(id, k))));
   const clearedN = () => Object.keys(STAGE).filter(k => save.cleared[k]).length;
   // [id, group, name, what to do, current value, goal, reward]
   const LIST = [
@@ -39,7 +39,8 @@
     ['legend', 'Gear', 'Legendary', 'Own a Legendary weapon or armor', () => bestGradeOf([...Object.keys(WEAPONS), ...ARMOR_IDS]) >= 4 ? 1 : 0, 1, { gold: 20000, lumber: 300 }],
     ['train10', 'Training', 'Student', 'Train 10 stat levels in total', trainedTotal, 10, { gold: 1000, lumber: 20 }],
     ['train50', 'Training', 'Disciplined', 'Train 50 stat levels in total', trainedTotal, 50, { gold: 12000, lumber: 200 }],
-    ['trainMax', 'Training', 'Specialist', 'Max out one stat of a hero', maxedStat, 1, { gold: 6000, lumber: 100 }],
+    ['trainMax', 'Training', 'Specialist', 'Train one stat of a hero to level 25', maxedStat, 25, { gold: 8000, lumber: 120 }],
+    ['train200', 'Training', 'Never done learning', 'Train 200 stat levels in total', trainedTotal, 200, { gold: 60000, lumber: 600 }],
   ];
   const BY = Object.fromEntries(LIST.map(a => [a[0], a]));
   const val = a => Math.min(a[5], Math.max(0, Math.floor(Number(a[4]()) || 0)));
