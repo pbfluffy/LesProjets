@@ -900,7 +900,12 @@ body.sheet-open{overflow:hidden}
 .trl{font-style:normal;font-weight:700;font-size:12.5px;color:#d9c58a;margin-left:4px}
 .trname small.now{color:#9fd3a4}
 .trow .btn.small{padding:6px 10px;min-width:74px}
-.spectag{display:inline-block;background:#6b5522;color:#ffe9a8;font-style:normal;font-weight:700;font-size:10px;line-height:1.4;padding:1px 7px;border-radius:8px;vertical-align:middle;margin-left:4px}
+.spectag{display:inline-flex;align-items:center;gap:4px;background:#6b5522;color:#ffe9a8;border:1px solid #a98a3c;font:700 10px/1.4 system-ui,sans-serif;padding:2px 7px;border-radius:9px;vertical-align:middle;margin-left:4px;cursor:pointer}
+.spectag i{font-style:normal;display:inline-grid;place-items:center;width:13px;height:13px;border-radius:50%;background:#ffe9a8;color:#5a4412;font-size:9px}
+.spectag{position:relative}
+.spectag::after{content:'';position:absolute;inset:-9px -6px}                       /* a bigger touch area than the chip looks */
+.spectag:active{transform:scale(.96)}
+.spectag:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .trreset{width:100%;margin-top:8px}
 
 /* ---- achievements ---- */
