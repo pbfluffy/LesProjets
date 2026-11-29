@@ -1744,7 +1744,7 @@ const CAM_W = 366, CAM_BOTTOM = 272, CAM_SCALE = 3.6;       // 366 (was 340): th
 function makeCam() {
   const iw = window.innerWidth, ih = window.innerHeight;
   if (!iw || !ih || iw >= 720 || ih < iw * 1.2) return null;
-  const sw = Math.min(480, iw - 20), rows = Math.ceil(Math.max(1, partySize()) / 2), avail = ih - (150 + 142 * rows + 8 * (rows - 1)), ratio = Math.max(0.86, Math.min(1.35, avail / sw)), h = Math.round(CAM_W * ratio);          // the skill cards (two heroes per row) take the space under the scene
+  const sw = Math.min(480, iw - 20), rows = Math.ceil(Math.max(1, partySize()) / 2), avail = ih - (150 + 104 * rows + 8 * (rows - 1)), ratio = Math.max(0.86, Math.min(1.35, avail / sw)), h = Math.round(CAM_W * ratio);          // the skill cards (two heroes per row) take the space under the scene
   return { x: 0, y: CAM_BOTTOM - h, w: CAM_W, h };
 }
 const camPt = (x, y, foe) => [foe ? 236 + (x - 250) * 0.8 : 44 + (x - 58), 208 + (y - 195) * 1.8];      // heroes keep their spacing, monsters are packed a little closer
