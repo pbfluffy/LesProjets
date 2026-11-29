@@ -32,11 +32,11 @@ const HERO = {
           blurb: 'Casts bolts from the back and heals the weakest ally. A ring of petals shows who was healed.' },
   rook: { hire: 3000, name: 'Rook', role: 'Rogue · Quick crits', family: 'dagger', start: 'dagger', row: 'front', spec: 'crit', hp: 80, atk: 8.5,
           blurb: 'Fast hands and a sharp eye for weak spots: he crits a lot, but a few hits will put him down.' },
-  elric: { hire: 8000, name: 'Elric Vane', role: 'Mage · Spell damage', family: 'tome', start: 'tome', row: 'back', spec: 'atk', hp: 60, atk: 9,
+  elric: { hire: 8000, name: 'Elric Vane', role: 'Mage · Spell damage', family: 'tome', start: 'tome', row: 'back', spec: 'atk', hp: 68, atk: 12,
           blurb: 'A scholar who burns monsters from the back line. Fragile, but his spells hit hard.' },
-  maren: { hire: 20000, name: 'Maren Ashe', role: 'Lancer · Long reach', family: 'spear', start: 'spear', row: 'front', spec: 'spd', tank: true, hp: 115, atk: 9,
+  maren: { hire: 20000, name: 'Maren Ashe', role: 'Lancer · Long reach', family: 'spear', start: 'spear', row: 'front', spec: 'spd', tank: true, hp: 138, atk: 10.5,
           blurb: 'Her spear reaches past the first monster. Steady and hard to move.' },
-  tobin: { hire: 50000, name: 'Brother Tobin', role: 'Monk · Sturdy brawler', family: 'fist', start: 'wraps', row: 'front', spec: 'crit', hp: 150, atk: 8,
+  tobin: { hire: 50000, name: 'Brother Tobin', role: 'Monk · Sturdy brawler', family: 'fist', start: 'wraps', row: 'front', spec: 'crit', hp: 180, atk: 9,
           blurb: 'Takes a beating and hits back with both fists.' },
 };
 const HERO_ORDER = ['milo', 'bren', 'tavi', 'iona', 'rook', 'elric', 'maren', 'tobin'];
@@ -1310,8 +1310,11 @@ function heroSheet(id) {
     </div></div>`;
 }
 
+/* A hero hired later joins at 70% of your best hero's level (at least 1), so a 20,000 gold hero is useful at once instead of needing thousands of gold of levels. */
+const JOIN_SHARE = 0.7;
+function joinLevel() { return Math.max(1, Math.floor(JOIN_SHARE * Math.max(1, ...HERO_ORDER.filter(isHired).map(x => save.heroes[x].lvl)))); }
 function recruitCard(id) {
-  const d = HERO[id], short = d.hire - save.gold, can = short <= 0;
+  const d = HERO[id], short = d.hire - save.gold, can = short <= 0, jl = joinLevel();
   return `<article class="herocard recruit" style="--hc:${HERO_ACCENT[id]}">
     <div class="hhead">
       <canvas class="hport" data-hero="${id}" width="240" height="260"></canvas>
@@ -1324,6 +1327,7 @@ function recruitCard(id) {
     <div class="hactions">
       <button class="btn primary sm" data-act="hire" data-arg="${id}" ${can ? '' : 'disabled'}>Hire <span class="cost">${costHtml({ gold: d.hire })}</span></button>
       ${can ? '' : `<span class="hint">Need ${fmt(short)} more gold</span>`}
+      ${jl > 1 ? `<span class="hint">Joins at Lv ${jl}</span>` : ''}
     </div>
   </article>`;
 }
@@ -1661,12 +1665,14 @@ const actions = {
   hire(id) {
     const d = HERO[id];
     if (!d || isHired(id) || save.gold < d.hire) return;
+    const lvJoin = joinLevel();
     save.gold -= d.hire;
     save.hired = HERO_ORDER.filter(x => x === id || isHired(x));
+    if (save.heroes[id].lvl < lvJoin) save.heroes[id].lvl = lvJoin;                             // late heroes do not start at level 1 (see joinLevel)
     if (save.party.length < MAX_PARTY) save.party = [...save.party, id];
     if (!(save.items[d.start] || []).some(n => n > 0)) save.items[d.start][0] = 1;                      // their basic weapon comes with them
     ensureArtFor([id]);
-    snd('hire'); persist(); toast(inParty(id) ? `${d.name} joins your party!` : `${d.name} waits in camp: your party is full.`); render();
+    snd('hire'); persist(); toast((inParty(id) ? `${d.name} joins your party` : `${d.name} waits in camp: your party is full`) + (save.heroes[id].lvl > 1 ? ` at Lv ${save.heroes[id].lvl}!` : '!')); render();
   },
   autoequip() {
     if (B) return;
