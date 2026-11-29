@@ -240,10 +240,15 @@
     h += '</div>';
     if (ui.status === 'error') h += `<div class="card arerr">${esc(ui.error)}<button class="btn alt small" data-act="arenarefresh">Try again</button></div>`;
     if (a.on) {
+      const locked = !!(a.locked && a.locked.length), sig = t => t.map(s => [s.id, s.lvl, s.weapon, s.armor, s.row].join()).join('|'), changed = locked && sig(a.locked) !== sig(snapshot());
       h += `<div class="card"><div class="row between"><h3>Your defense team</h3><span class="muted">${powerTxt(mine)}</span></div>
-        <div class="drow">${faces(team)}<span class="muted">${a.locked && a.locked.length ? 'Locked team' : 'Your current party'}</span></div>
-        <div class="row">${a.locked && a.locked.length ? '<button class="btn alt small" data-act="arenaunlock">Use my current party</button>' : ''}<button class="btn alt small" data-act="arenalock">Lock this team now</button></div>
-        <p class="fine">Friends fight this team. Change your party and positions in the Party tab; lock a team if you want friends to always meet that one.</p></div>`;
+        <div class="drow">${faces(team)}<span class="muted">${locked ? '<b>Locked</b>: friends always meet these heroes' : 'Your current party: it follows your changes'}</span></div>
+        <div class="row">${locked
+          ? `<button class="btn ${changed ? 'primary' : 'alt'} small" data-act="arenalock">Update to my current party</button><button class="btn alt small" data-act="arenaunlock">Unlock</button>`
+          : '<button class="btn alt small" data-act="arenalock">Lock this team</button>'}</div>
+        <p class="fine">${locked
+          ? (changed ? 'Your party is different now. Friends still fight the locked team until you update it.' : 'Same as your current party.') + ' Unlock to let friends meet whatever party you have.'
+          : 'Friends fight your party as it is now, and it changes when you change your party or positions in the Party tab. Lock it to keep this team.'}</p></div>`;
       if (ui.requests.length) h += `<div class="card"><h3>Friend requests</h3>${ui.requests.map(r => `<div class="frow"><div class="afinfo"><b>${esc(r.name)}</b><small>wants to be your friend</small></div><div class="rbtn"><button class="btn primary small" data-act="arenaaccept" data-arg="${esc(r.uid)}">Accept</button><button class="btn alt small" data-act="arenadecline" data-arg="${esc(r.uid)}">Decline</button></div></div>`).join('')}</div>`;
       h += `<div class="card"><h3>Friends${ui.friends.length ? ` <small class="muted">${ui.friends.length}</small>` : ''}</h3>`;
       if (ui.status === 'loading') h += '<p class="fine">Loading…</p>';
@@ -339,8 +344,8 @@
       const url = location.origin + location.pathname + '?friend=' + encodeURIComponent(A().code), text = `Duel me in Wildlight Expedition! My friend code is ${A().code}`;
       if (navigator.share) navigator.share({ title: 'Wildlight Expedition', text, url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Invite link copied.'), () => toast(url)); else toast(url);
     },
-    arenalock() { A().locked = snapshot(); persist(true); publishCard().then(draw); toast('Defense team locked.'); },
-    arenaunlock() { A().locked = null; persist(true); publishCard().then(draw); },
+    arenalock() { const again = !!(A().locked && A().locked.length); A().locked = snapshot(); persist(true); publishCard().then(draw); toast(again ? 'Locked team updated.' : 'Defense team locked.'); },
+    arenaunlock() { A().locked = null; persist(true); publishCard().then(draw); toast('Friends will meet your current party.'); },
     arenaadd() {
       const q = (document.getElementById('arena-q') || {}).value || ui.query; ui.query = q.trim(); ui.results = []; ui.note = '';
       if (!ui.query) return;
