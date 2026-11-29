@@ -442,12 +442,12 @@
   const refresh = () => { if (typeof render === 'function') render(); };
 
   const REGION_ART = {
-    vale:  { mon: ['brushfang', 'beetle', 'spitter', 'boar', 'hornet', 'barkbear'], bg: ['path', 'meadow', 'hollow', 'ford', 'barkridge', 'thicket', 'crossing'] },
-    mire:  { mon: ['bogtoad', 'reedwisp', 'mossturtle', 'bogking', 'mireadder', 'mistheg'], bg: ['mirewood', 'shallows', 'causeway', 'chapel', 'orchard', 'weir', 'toadking'] },
-    frost: { mon: ['frostwolf', 'icegolem', 'frostgiant', 'rimesprite', 'snowyeti'], bg: ['frostfall', 'whiteout', 'glimmer', 'icicle', 'cairn', 'aurora', 'rimecrown'] },
-    ember: { mon: ['emberimp', 'magmacrab', 'stormdrake', 'cinderbat', 'sentinel'], bg: ['cinder', 'ashen', 'quarry', 'furnace', 'magmagate', 'obsidian', 'skyreach'] },
-    warrens: { mon: ['gscrapper', 'garcher', 'gshaman', 'gking'], bg: ['scrapheap', 'rustpit', 'gobmines', 'bazaar', 'tunnels', 'den', 'kinghall'] },
-    highlands: { mon: ['ogrunt', 'oberserker', 'obrute', 'owarlord'], bg: ['ridge', 'palisade', 'warcamp', 'spikes', 'banner', 'pens', 'throne'] },
+    vale:  { mon: ['brushfang', 'beetle', 'spitter', 'boar', 'hornet', 'barkbear'], bg: ['path', 'hollow', 'ford', 'barkridge', 'crossing'] },
+    mire:  { mon: ['bogtoad', 'reedwisp', 'mossturtle', 'bogking', 'mireadder', 'mistheg'], bg: ['mirewood', 'shallows', 'causeway', 'orchard', 'toadking'] },
+    frost: { mon: ['frostwolf', 'icegolem', 'frostgiant', 'rimesprite', 'snowyeti'], bg: ['frostfall', 'whiteout', 'glimmer', 'cairn', 'rimecrown'] },
+    ember: { mon: ['emberimp', 'magmacrab', 'stormdrake', 'cinderbat', 'sentinel'], bg: ['cinder', 'quarry', 'magmagate', 'obsidian', 'skyreach'] },
+    warrens: { mon: ['gscrapper', 'garcher', 'gshaman', 'gking'], bg: ['scrapheap', 'rustpit', 'gobmines', 'tunnels', 'kinghall'] },
+    highlands: { mon: ['ogrunt', 'oberserker', 'obrute', 'owarlord'], bg: ['ridge', 'palisade', 'warcamp', 'banner', 'throne'] },
   };
   /* the skill buttons' painted icons and the hero portraits next to them (skills.js) */
   const SKILL_ART = [...['whirlwind', 'ironguard', 'arrowrain', 'snipe', 'bloom', 'storm', 'hardswing', 'rally', 'backstab', 'smoke', 'fireball', 'meteor', 'lance', 'bulwark', 'ironpalm', 'innerpeace'].map(id => `skills/${id}.webp`),

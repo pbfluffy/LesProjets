@@ -330,39 +330,29 @@ const ARMOR_DROPS = {
    level between the original regular stages (log-linear), and its monsters' strength multipliers (power) are worked out from those totals for its own pack.
    Old saves keep their progress: a stage that was cleared stays cleared, and a boss that moved to the end stays cleared (the new stages in front of it are open to play,
    and the next region still opens with the old boss). Every stage has its own background now (assets/bg/<id>.jpg); a stage object may still carry `art` (the id of a neighbour's picture) to borrow one while a background is missing. */
-const SEVEN = {
-  vale: { order: ['path', 'meadow', 'hollow', 'ford', 'barkridge', 'thicket', 'crossing'], recs: [1, 1, 2, 2, 3, 3, 4] },
-  mire: { order: ['mirewood', 'shallows', 'causeway', 'chapel', 'orchard', 'weir', 'toadking'], recs: [6, 7, 8, 8, 9, 9, 10] },
-  frost: { order: ['frostfall', 'whiteout', 'glimmer', 'icicle', 'cairn', 'aurora', 'rimecrown'], recs: [12, 13, 14, 14, 15, 15, 16] },
-  ember: { order: ['cinder', 'ashen', 'quarry', 'furnace', 'magmagate', 'obsidian', 'skyreach'], recs: [18, 19, 20, 21, 22, 23, 25] },
-  warrens: { order: ['scrapheap', 'rustpit', 'gobmines', 'bazaar', 'tunnels', 'den', 'kinghall'], recs: [27, 28, 29, 29, 30, 30, 31] },
-  highlands: { order: ['ridge', 'palisade', 'warcamp', 'spikes', 'banner', 'pens', 'throne'], recs: [33, 34, 35, 35, 36, 36, 37] },
+const SEVEN = {                                  // (the name is old: it was 7 stages per region, now 5 with the boss fifth; the stages dropped are in STAGE_ALIAS)
+  vale: { order: ['path', 'hollow', 'ford', 'barkridge', 'crossing'], recs: [1, 2, 2, 3, 4] },
+  mire: { order: ['mirewood', 'shallows', 'causeway', 'orchard', 'toadking'], recs: [6, 7, 8, 9, 10] },
+  frost: { order: ['frostfall', 'whiteout', 'glimmer', 'cairn', 'rimecrown'], recs: [12, 13, 14, 15, 16] },
+  ember: { order: ['cinder', 'quarry', 'magmagate', 'obsidian', 'skyreach'], recs: [18, 20, 22, 23, 25] },
+  warrens: { order: ['scrapheap', 'rustpit', 'gobmines', 'tunnels', 'kinghall'], recs: [27, 28, 29, 30, 31] },
+  highlands: { order: ['ridge', 'palisade', 'warcamp', 'banner', 'throne'], recs: [33, 34, 35, 36, 37] },
 };
+/* Stages that existed for a while (7 per region) and were dropped: a save that was farming one is moved to the nearest stage that is left (hydrate). */
+const STAGE_ALIAS = { meadow: 'path', thicket: 'barkridge', chapel: 'causeway', weir: 'orchard', icicle: 'glimmer', aurora: 'cairn', ashen: 'cinder', furnace: 'magmagate', bazaar: 'gobmines', den: 'tunnels', spikes: 'warcamp', pens: 'banner' };
 // id: [name, blurb, enemies, x (the level used to interpolate the numbers), picture of the stage beside it, stage whose drops it copies]
 const NEW_STAGES = {
-  meadow: ['Foxglove Meadow', 'Brushfangs hunt in the tall flowers while hornets buzz overhead.', ['brushfang', 'brushfang', 'brushfang', 'hornet'], 1.5, 'path', 'path'],
   ford: ['Lantern Ford', 'Hornets circle the old lantern posts and a Spitter guards the crossing.', ['hornet', 'hornet', 'beetle', 'spitter'], 2.4, 'hollow', 'hollow'],
   barkridge: ['Barkbear Ridge', 'Two Barkbears block the ridge path with a Spitter behind them.', ['barkbear', 'barkbear', 'spitter'], 2.8, 'hollow', 'hollow'],
-  thicket: ['Spitter\'s Thicket', 'Spitters crowd the thorny thicket and a Beetle shields them.', ['beetle', 'spitter', 'spitter', 'hornet'], 3.3, 'crossing', 'hollow'],
   shallows: ['Lily Pad Shallows', 'Bog Toads sit on the lily pads while a Reed Wisp flickers over the water.', ['bogtoad', 'bogtoad', 'reedwisp'], 7, 'mirewood', 'mirewood'],
-  chapel: ['Sunken Chapel', 'Adders slither through a drowned chapel and a Mist Hag hums in the dark.', ['mireadder', 'mireadder', 'mistheg', 'bogtoad'], 8.4, 'causeway', 'causeway'],
   orchard: ['Drowned Orchard', 'A Moss-shell Turtle plods between the flooded trees, Wisps above.', ['mossturtle', 'bogtoad', 'reedwisp', 'reedwisp'], 8.8, 'causeway', 'causeway'],
-  weir: ['Hag\'s Weir', 'Two Mist Hags guard the weir with a Turtle and an Adder.', ['mistheg', 'mistheg', 'mossturtle', 'mireadder'], 9.4, 'toadking', 'causeway'],
   whiteout: ['Whiteout Pass', 'Frost Wolves race through the blizzard with a Snow Yeti at their back.', ['frostwolf', 'frostwolf', 'frostwolf', 'snowyeti'], 13, 'frostfall', 'frostfall'],
-  icicle: ['Icicle Hollow', 'Rime Sprites perch on the icicles above an Ice Golem.', ['rimesprite', 'rimesprite', 'icegolem'], 14.4, 'glimmer', 'glimmer'],
   cairn: ['Yeti Cairn', 'A Snow Yeti guards its stone cairn with wolves and a Sprite.', ['snowyeti', 'frostwolf', 'frostwolf', 'rimesprite'], 14.8, 'glimmer', 'glimmer'],
-  aurora: ['Aurora Steps', 'A Golem, a Sprite and two wolves hold the glowing stairs.', ['icegolem', 'rimesprite', 'frostwolf', 'frostwolf'], 15.4, 'rimecrown', 'glimmer'],
-  ashen: ['Ashen Trail', 'Cinder Bats swarm over the burnt road with an Ember Imp.', ['cinderbat', 'cinderbat', 'cinderbat', 'emberimp'], 19, 'cinder', 'cinder'],
-  furnace: ['Slag Furnace', 'Magma Crabs wade through molten slag while Imps throw fire.', ['magmacrab', 'magmacrab', 'emberimp', 'emberimp'], 21, 'quarry', 'quarry'],
   obsidian: ['Obsidian Stair', 'Two Sentinels stand on the black glass steps.', ['sentinel', 'sentinel', 'cinderbat', 'emberimp'], 23.5, 'magmagate', 'magmagate'],
   rustpit: ['Rust Pit', 'Four Scrappers pour out of a pit of rusty scrap.', ['gscrapper', 'gscrapper', 'gscrapper', 'gscrapper'], 28, 'scrapheap', 'scrapheap'],
-  bazaar: ['Bonepile Bazaar', 'Goblin traders defend their stalls with Scrappers and Archers.', ['gscrapper', 'gscrapper', 'garcher', 'garcher'], 29.4, 'gobmines', 'gobmines'],
   tunnels: ['Torchlit Tunnels', 'Archers shoot down the tunnel, a Shaman keeps them alive.', ['gscrapper', 'garcher', 'garcher', 'gshaman'], 29.8, 'gobmines', 'gobmines'],
-  den: ['Shaman\'s Den', 'The Shaman\'s den is full of Scrappers and bubbling brews.', ['gscrapper', 'gscrapper', 'gscrapper', 'gshaman'], 30.4, 'kinghall', 'gobmines'],
   palisade: ['Burnt Palisade', 'Three Orc Grunts hold the charred wooden wall.', ['ogrunt', 'ogrunt', 'ogrunt'], 34, 'ridge', 'ridge'],
-  spikes: ['Spiked Causeway', 'Berserkers rush down the spiked road behind two Grunts.', ['oberserker', 'oberserker', 'ogrunt', 'ogrunt'], 35.4, 'warcamp', 'warcamp'],
   banner: ['Blood Banner Hill', 'A Grunt and two Berserkers defend the war banner.', ['ogrunt', 'oberserker', 'oberserker'], 35.8, 'warcamp', 'warcamp'],
-  pens: ['Berserker Kennels', 'Chained Berserkers are let loose the moment the party arrives.', ['oberserker', 'oberserker', 'oberserker', 'ogrunt'], 36.4, 'throne', 'warcamp'],
 };
 (() => {
   const byId = Object.fromEntries(STAGES.map(st => [st.id, st]));
@@ -400,8 +390,8 @@ const NEW_STAGES = {
     const P = reg.pins, T = reg.towerPos, n = P.length;
     const k0 = Math.min(0.6, (P[0][0] - 0.115) / (P[1][0] - P[0][0])), ext = [[P[0][0] - k0 * (P[1][0] - P[0][0]), P[0][1] - k0 * (P[1][1] - P[0][1])], ...P, [P[n - 1][0] + 0.45 * (T[0] - P[n - 1][0]), P[n - 1][1] + 0.45 * (T[1] - P[n - 1][1])]];
     const seg = ext.slice(1).map((p, k) => Math.hypot(p[0] - ext[k][0], p[1] - ext[k][1])), total = seg.reduce((a, b) => a + b, 0);
-    reg.pins = Array.from({ length: 7 }, (_, k) => {                          // seven signposts spread evenly along the road through the old ones
-      let d = total * k / 6, j = 0; while (j < seg.length - 1 && d > seg[j]) { d -= seg[j]; j++; }
+    reg.pins = Array.from({ length: 5 }, (_, k) => {                          // five signposts spread evenly along the road through the old ones
+      let d = total * k / 4, j = 0; while (j < seg.length - 1 && d > seg[j]) { d -= seg[j]; j++; }
       const t = seg[j] ? d / seg[j] : 0; return [round(ext[j][0] + t * (ext[j + 1][0] - ext[j][0]), 1000), round(ext[j][1] + t * (ext[j + 1][1] - ext[j][1]), 1000)];
     });
   }
@@ -543,6 +533,10 @@ function hydrate(rawIn) {
   base.arena = { on: !!ar0.on, code: typeof ar0.code === 'string' && /^WILD-[A-Z0-9]{4}$/.test(ar0.code) ? ar0.code : '', name: typeof ar0.name === 'string' ? ar0.name.slice(0, 40) : '',
     marks: Math.max(0, Math.floor(Number(ar0.marks)) || 0), day: typeof ar0.day === 'string' ? ar0.day : '', first: !!ar0.first,
     vs: ar0.vs && typeof ar0.vs === 'object' && !Array.isArray(ar0.vs) ? ar0.vs : {}, locked: Array.isArray(ar0.locked) ? ar0.locked.slice(0, 4) : null };
+  if (base.farm && typeof base.farm === 'object' && !STAGE[base.farm.stage]) {         // farming a stage that was dropped: carry on at the nearest one that is left
+    const al = STAGE_ALIAS[base.farm.stage];
+    base.farm = al && STAGE[al] ? Object.assign({}, base.farm, { stage: al }) : null;
+  }
   if (oldSave) {                          // seven stages per region: new stages in front of a boss that was already beaten count as cleared, and their first-clear rewards are paid once
     let gold = 0, lumber = 0, n = 0;
     for (const r of REGIONS) if (base.cleared[r.tower]) for (const id of r.stages) if (id !== r.tower && !base.cleared[id]) { base.cleared[id] = true; gold += STAGE[id].first.gold || 0; lumber += STAGE[id].first.lumber || 0; n++; }
