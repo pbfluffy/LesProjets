@@ -329,7 +329,7 @@ const ARMOR_DROPS = {
    A new stage is built from the original ones: its rewards (farming, first clear, repeat) and its monster totals (health, damage rate) are interpolated by recommended
    level between the original regular stages (log-linear), and its monsters' strength multipliers (power) are worked out from those totals for its own pack.
    Old saves keep their progress: a stage that was cleared stays cleared, and a boss that moved to the end stays cleared (the new stages in front of it are open to play,
-   and the next region still opens with the old boss). The new stages borrow the pictures of the stage beside them (art) until their own backgrounds exist. */
+   and the next region still opens with the old boss). Every stage has its own background now (assets/bg/<id>.jpg); a stage object may still carry `art` (the id of a neighbour's picture) to borrow one while a background is missing. */
 const SEVEN = {
   vale: { order: ['path', 'meadow', 'hollow', 'ford', 'barkridge', 'thicket', 'crossing'], recs: [1, 1, 2, 2, 3, 3, 4] },
   mire: { order: ['mirewood', 'shallows', 'causeway', 'chapel', 'orchard', 'weir', 'toadking'], recs: [6, 7, 8, 8, 9, 9, 10] },
@@ -385,7 +385,7 @@ const NEW_STAGES = {
         const [name, blurb, enemies, x, art, dropsFrom] = NEW_STAGES[id], src = byId[dropsFrom];
         const arm = armPts.length && reg.id !== 'vale' ? linInterp(x, armPts) : 0;
         const hpPow = logInterp(x, 'hp') / hpSum(enemies), dmPow = logInterp(x, 'dm') / rate(enemies);
-        st = byId[id] = { id, name, region: reg.id, req: null, enemies, blurb, art, best: 'Gold + lumber',
+        st = byId[id] = { id, name, region: reg.id, req: null, enemies, blurb, best: 'Gold + lumber',
           farm: { gold: round(logInterp(x, 'f'), 10), lumber: round(logInterp(x, 'fl'), 10) },
           first: { gold: Math.round(logInterp(x, 'g')), lumber: Math.round(logInterp(x, 'gl')) },
           drops: src.drops.map(d => d.slice()), dropGrade: src.dropGrade,
