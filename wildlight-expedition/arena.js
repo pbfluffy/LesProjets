@@ -39,30 +39,27 @@
   const lmOf = p => 1 + 0.12 * (p - 1);
 
   /* A ghost: one hero of a friend's team as a monster-like unit of the battle engine (see game.js: MON[type].ghost, drawn mirrored). */
-  function registerGhosts(team, mul) {
+  function registerGhosts(team) {
     return team.slice(0, 4).map((s, i) => {
       const st = statsOf(s), w = st.w, sh = w.shield || 0, hits = w.hits.reduce((a, b) => a + b, 0), type = 'ghost' + i;
-      const hp = Math.round(st.maxHp * mul / ((1 - sh) * (1 - st.dr)));                 // armor and shield become extra health
-      const dmg = st.atk * mul * hits * (1 + (w.splash || 0) * 0.5 + (w.behind || 0) * 0.3 + (w.pierce || 0) * 0.25);
+      const hp = Math.round(st.maxHp / ((1 - sh) * (1 - st.dr)));                 // armor and shield become extra health
+      const dmg = st.atk * hits * (1 + (w.splash || 0) * 0.5 + (w.behind || 0) * 0.3 + (w.pierce || 0) * 0.25);
       MON[type] = { name: HERO[s.id].name, role: HERO[s.id].role, hp, armor: 0, cd: Math.max(0.5, w.int / st.spd), wind: w.ranged ? 0.55 : 0.45, dmg, crit: st.crit, tgt: w.ranged ? 'back' : 'front', scale: 1,
-        heal: w.heal ? { every: 4, mult: Math.min(0.5, st.heal * mul * (w.healMult || 1) / hp) } : undefined, ghost: { id: s.id, weapon: s.weapon, armor: s.armor } };
+        heal: w.heal ? { every: 4, mult: Math.min(0.5, st.heal * (w.healMult || 1) / hp) } : undefined, ghost: { id: s.id, weapon: s.weapon, armor: s.armor } };
       MON_CAT[type] = 'orc';
       return type;
     });
   }
 
-  /* Win chance estimate shown in the preview (a rough logistic on the power ratio; equal-power duels are close to even). */
-  const winChance = (pMe, pFoe, mode) => { if (mode === 'equal') return 50; const r = Math.log(lmOf(pMe) / lmOf(pFoe)); return Math.round(100 / (1 + Math.exp(-5 * r))); };
-  const defaultMode = (pMe, pFoe) => { const r = lmOf(pMe) / lmOf(pFoe); return r > 1.8 || r < 1 / 1.8 ? 'equal' : 'real'; };
+  /* Win chance estimate shown in the preview (a rough logistic on the power ratio). Duels use real stats: nothing is scaled. */
+  const winChance = (pMe, pFoe) => Math.round(100 / (1 + Math.exp(-5 * Math.log(lmOf(pMe) / lmOf(pFoe)))));
 
-  function startDuel(foe, mode) {                                                  // foe = { uid, name, team }
+  function startDuel(foe) {                                                        // foe = { uid, name, team }
     if (B) return;
-    const mine = party().map(id => ({ id })).length ? snapshot() : [], pMe = teamPower(mine), pFoe = teamPower(foe.team);
-    let myMul = 1, foeMul = 1;
-    if (mode === 'equal') { const T = (pMe + pFoe) / 2; myMul = lmOf(T) / lmOf(pMe); foeMul = lmOf(T) / lmOf(pFoe); }
-    const enemies = registerGhosts(foe.team, foeMul);
+    const mine = snapshot(), pMe = teamPower(mine), pFoe = teamPower(foe.team);
+    const enemies = registerGhosts(foe.team);
     withRegionArt('vale', () => startBattle({ title: 'vs ' + foe.name, sky: ['#2d5a45', '#14301f'], enemies, hpMult: 1, power: { hp: 1, dmg: 1 }, bg: 'path', rec: 1, repeatable: false,
-      duel: { myMul, foeMul, mode, uid: foe.uid, foeName: foe.name, foeTeam: foe.team, myTeam: mine, pMe, pFoe } }));
+      duel: { uid: foe.uid, foeName: foe.name, foeTeam: foe.team, myTeam: mine, pMe, pFoe } }));
   }
 
   /* ---------------------------------- backends ---------------------------------- */
@@ -99,7 +96,7 @@
       async recordDuel(other, names, outcome, extra) {
         const id = uid + '_' + other, ref = dref(COL.duels, id), s = await fs.getDoc(ref), old = s.exists() ? s.data() : { w: 0, l: 0, d: 0 };
         const nd = { a: uid, b: other, aName: names[0], bName: names[1], w: old.w + (outcome === 'a' ? 1 : 0), l: old.l + (outcome === 'b' ? 1 : 0), d: old.d + (outcome === 'draw' ? 1 : 0),
-          last: { winner: outcome, mode: extra.mode, hpA: extra.hpA, hpB: extra.hpB, at: Date.now() } };
+          last: { winner: outcome, hpA: extra.hpA, hpB: extra.hpB, at: Date.now() } };
         await fs.setDoc(ref, nd);
       },
     };
@@ -138,7 +135,7 @@
       async duelDocs() { const all = Object.values(db.duels); return { mine: all.filter(d => d.a === me), theirs: all.filter(d => d.b === me) }; },
       async recordDuel(other, names, outcome, extra) {
         const id = me + '_' + other, old = db.duels[id] || { w: 0, l: 0, d: 0 };
-        db.duels[id] = { a: me, b: other, aName: names[0], bName: names[1], w: old.w + (outcome === 'a' ? 1 : 0), l: old.l + (outcome === 'b' ? 1 : 0), d: old.d + (outcome === 'draw' ? 1 : 0), last: { winner: outcome, mode: extra.mode, hpA: extra.hpA, hpB: extra.hpB, at: Date.now() } };
+        db.duels[id] = { a: me, b: other, aName: names[0], bName: names[1], w: old.w + (outcome === 'a' ? 1 : 0), l: old.l + (outcome === 'b' ? 1 : 0), d: old.d + (outcome === 'draw' ? 1 : 0), last: { winner: outcome, hpA: extra.hpA, hpB: extra.hpB, at: Date.now() } };
         commit();
       },
     };
@@ -263,18 +260,16 @@
 
   /* the PvP preview dialog */
   function previewHtml(p) {
-    const mineTeam = snapshot(), pMe = teamPower(mineTeam), pFoe = teamPower(p.team), eq = p.mode === 'equal';
+    const mineTeam = snapshot(), pMe = teamPower(mineTeam), pFoe = teamPower(p.team);
     return `<div class="box prbox"><div class="sethead"><h2>PvP</h2><button type="button" class="setx" data-act="arenaclose" aria-label="Close">×</button></div>
       <div class="vsrow"><div class="side"><b>You</b>${faces(mineTeam)}<small>${powerTxt(pMe)}</small></div><div class="vs">vs</div><div class="side"><b>${esc(p.name)}</b>${faces(p.team)}<small>${powerTxt(pFoe)}</small></div></div>
-      <div class="modes"><button class="btn ${eq ? 'alt' : 'primary'} small" data-act="arenamode" data-arg="real">Real stats</button><button class="btn ${eq ? 'primary' : 'alt'} small" data-act="arenamode" data-arg="equal">Equal power</button></div>
-      <p class="note">${eq ? 'Both teams are scaled to the same power, so team building and positions decide.' : 'You fight as you are.'} Estimated win chance: <b>${winChance(pMe, pFoe, p.mode)}%</b> ${eq ? '(even match)' : ''}</p>
+      <p class="note">Both teams fight with their real stats. Estimated win chance: <b>${winChance(pMe, pFoe)}%</b></p>
       <p class="fine">No skills in duels. Nothing in your progress changes, win or lose.</p>
       <div class="stack"><button class="btn primary" data-act="arenafight">Fight</button><button class="btn alt" data-act="arenaclose">Cancel</button></div></div>`;
   }
   function openPreview(foe) {
     closePreview();
-    const mineTeam = snapshot();
-    ui.preview = { uid: foe.uid, name: foe.name, team: foe.team, mode: defaultMode(teamPower(mineTeam), teamPower(foe.team)) };
+    ui.preview = { uid: foe.uid, name: foe.name, team: foe.team };
     const d = document.createElement('div'); d.className = 'result dialog'; d.id = 'arena-preview'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'PvP');
     d.innerHTML = previewHtml(ui.preview); d.addEventListener('click', e => { if (e.target === d) closePreview(); });
     document.body.appendChild(d);
@@ -292,8 +287,8 @@
     if (a.day !== day) { a.day = day; a.first = false; a.vs = {}; }
     if (du.uid) { if (!a.first) { a.first = true; marks += 3; bonus.push('first duel today +3'); } if (!a.vs[du.uid]) { a.vs[du.uid] = true; marks += 2; bonus.push('first against ' + esc(du.foeName) + ' today +2'); } }
     if (marks) { a.marks += marks; persist(true); }
-    if (du.uid && backend) backend.recordDuel(du.uid, [a.name || 'You', du.foeName], outcome, { mode: du.mode, hpA: hpMe, hpB: hpFoe }).then(() => refresh()).catch(() => { /* the result stays local */ });
-    r.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${won ? 'Victory!' : 'Defeated'}</h2><p class="rsub2">vs ${esc(du.foeName)} · ${du.mode === 'equal' ? 'Equal power' : 'Real stats'}</p></div>
+    if (du.uid && backend) backend.recordDuel(du.uid, [a.name || 'You', du.foeName], outcome, { hpA: hpMe, hpB: hpFoe }).then(() => refresh()).catch(() => { /* the result stays local */ });
+    r.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${won ? 'Victory!' : 'Defeated'}</h2><p class="rsub2">vs ${esc(du.foeName)}</p></div>
       <div class="rbody"><div class="vsrow"><div class="side"><b>You</b><small>${hpMe}% health left</small></div><div class="vs">vs</div><div class="side"><b>${esc(du.foeName)}</b><small>${hpFoe}% health left</small></div></div>
       ${bonus.length ? `<p class="note">Arena Marks: ${bonus.join(', ')}</p>` : ''}</div>
       <div class="rbtns"><button class="btn primary" data-act="arenarematch">Rematch</button><button class="btn alt" data-act="arenaback">Back to the Arena</button></div></div>`;
@@ -331,10 +326,9 @@
     arenadecline(uid) { backend.remove(uid).then(refresh).catch(e => { fail(e); draw(); }); },
     arenaunfriend(uid) { const f = ui.friends.find(x => x.uid === uid); if (f && confirm('Remove ' + f.name + ' from your friends?')) backend.remove(uid).then(refresh).catch(e => { fail(e); draw(); }); },
     arenapvp(uid) { const foe = foeOf(uid); if (foe) openPreview(foe); else toast('Their team is not available right now.'); },
-    arenamode(m) { if (ui.preview) { ui.preview.mode = m === 'equal' ? 'equal' : 'real'; repaintPreview(); } },
     arenaclose() { closePreview(); },
-    arenafight() { const p = ui.preview; closePreview(); if (p) startDuel(p, p.mode); },
-    arenarematch() { if (B && B.spec.duel) { const du = B.spec.duel; const foe = { uid: du.uid, name: du.foeName, team: du.foeTeam }; closeBattle(); setTimeout(() => startDuel(foe, du.mode), 60); } },
+    arenafight() { const p = ui.preview; closePreview(); if (p) startDuel(p); },
+    arenarematch() { if (B && B.spec.duel) { const du = B.spec.duel; const foe = { uid: du.uid, name: du.foeName, team: du.foeTeam }; closeBattle(); setTimeout(() => startDuel(foe), 60); } },
     arenaback() { closeBattle(); actions.tab('arena'); },
   });
 

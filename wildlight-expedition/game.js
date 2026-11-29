@@ -660,10 +660,6 @@ const wearers = (a, g) => HERO_ORDER.filter(id => save.heroes[id].armor === a &&
 const freeArmor = (a, g) => ((save.armors[a] || [])[g] || 0) - wearers(a, g).length;
 const armorTotal = a => (save.armors[a] || []).reduce((x, y) => x + y, 0);
 function heroStats(id) {
-  const st0 = heroStatsRaw(id), m = typeof B !== 'undefined' && B && B.spec && B.spec.duel ? B.spec.duel.myMul : 1;
-  return m === 1 ? st0 : Object.assign({}, st0, { maxHp: Math.round(st0.maxHp * m), atk: st0.atk * m, heal: st0.heal * m });          // equal power: both teams are scaled (arena.js)
-}
-function heroStatsRaw(id) {
   const s = save.heroes[id], d = HERO[id];
   const lm = 1 + 0.12 * (s.lvl - 1), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult;
   return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um, heal: 14 * lm * um,

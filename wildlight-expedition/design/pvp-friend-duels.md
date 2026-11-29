@@ -10,7 +10,7 @@ Each player has a **Defense Team** (their party, saved as a snapshot). You add f
 ## 2. Why friends-first is a good choice here
 - **No strangers:** no moderation, no harassment, no public names, no empty ladder, no bots needed.
 - **Trust is easy:** the people fighting each other know each other, so cheating matters far less and the battle can be computed in the browser (no server code needed).
-- **Fairness is a choice, not a system:** friends can pick a handicap (section 5) instead of the game forcing matchmaking.
+- **Fairness is a choice:** the preview shows power and win chance, so you pick whom to fight; nothing is scaled.
 - **Cheap:** a few Firestore documents per player, free tier is enough.
 - **It grows the game:** inviting friends becomes the way PvP spreads.
 
@@ -18,7 +18,7 @@ Each player has a **Defense Team** (their party, saved as a snapshot). You add f
 1. **First time:** the Arena is open once you cleared the first region and have 2+ heroes. Opening it asks you to turn on "Friend duels" (a switch in Settings too) and shows **your friend code** (for example `WILD-4K7Q`) with Copy and Share buttons (Share opens the phone's share sheet with an invite link).
 2. **Add a friend:** type their code, or open their invite link (it fills the code in). They get a request ("Mossy Fox 482 wants to be your friend") and accept or decline. Both sides are friends only after accepting.
 3. **Friends list:** each row: their name, hero faces of their Defense Team, power level, the record against you (3-2), and a **PvP** button (and a "last fight" time).
-4. **Press PvP:** a preview card shows both teams and an estimated win chance, with a Handicap choice (section 5) and **Fight**. The battle plays on the normal battle screen: your party on the left, their ghost on the right with their name. Skills are off in version 1 (section 4).
+4. **Press PvP:** a preview card shows both teams and an estimated win chance, and **Fight**. The battle plays on the normal battle screen: your party on the left, their ghost on the right with their name. Skills are off in version 1 (section 4).
 5. **Result:** winner, how much health was left, the head-to-head record updates and **Rematch** (an exact replay is not built: the engine uses its own random numbers and real frame times). The friend sees "Maya beat your team (70% health left)" under Friend duels the next time they open the game, and in the "Welcome back" card.
 6. **Defense Team:** by default your current party; a **Set defense team** screen (reusing the Party list and the Positions menu) lets you pick a different four, with a "Lock team" so a friend always meets what you chose.
 
@@ -29,11 +29,8 @@ Each player has a **Defense Team** (their party, saved as a snapshot). You add f
 - **Seeded randomness:** crits use a seeded generator (the seed is stored with the duel), so a fight can be replayed and compared. Draw rule: after 120 seconds the side with the larger share of health left wins.
 - **No risk:** a duel never changes anything in your PvE save (no gold or hero loss), and your heroes are not damaged.
 
-## 5. Fairness between friends (optional, not forced)
-Friends may have very different power (endless training can make 10x). Before a fight you choose:
-- **Real stats:** fight as you are (fun when the gap is small, or to show off).
-- **Equal power:** both teams are scaled to the same power level, the average of the two (stats scale with `power ratio ^ 0.6`), so skill in team building and positions decides. This is the default when the gap is more than 2x.
-- The preview shows the estimated win chance for the chosen mode, and the result screen says which mode it was. The head-to-head record keeps the two modes apart.
+## 5. Fairness between friends
+Decision (owner): **no scaling of power or stats.** A duel is always fought with real stats; the preview shows both teams, their power and an estimated win chance, so friends choose whom to fight and whether to fight a much stronger friend. The earlier idea of an "Equal power" mode was dropped.
 
 ## 6. Rewards (small, friendly)
 - **Daily:** the first duel of the day and the first against each friend each day give a few **Arena Marks** (a currency); no limit on fighting, only on rewards.
@@ -78,8 +75,5 @@ Suggested start: phase 0 (a one-day test of the ghost battle and the battle scre
 If friend duels catch on, the same ghost battles can feed a public ladder with matchmaking by rating and power band, weekly seasons and rank rewards. That needs results to be verified by a server (a headless copy of the battle code run by a Cloud Function with the stored seed), because strangers have a reason to cheat. The data model above already stores the seed and the snapshots needed for that.
 
 ## 12. Questions for you
-1. Add friends only by **code / link** (my recommendation, no email or search), or also search by name?
-2. Should a friend request need **acceptance** (recommended) or can anyone with the code add you as a one-way "follower" you can fight?
-3. Default mode between friends: **Equal power** (recommended when the gap is big) or always real stats?
 4. Start with the quick **phase 0** link duel to test the fight, or go straight to phase 1?
 5. Rewards: purely cosmetic and convenience Marks (recommended), or also some gold and lumber?
