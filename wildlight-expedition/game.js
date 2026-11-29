@@ -1563,6 +1563,7 @@ function showResetDialog() {
 }
 function resetGame() {
   closeResetDialog(); closeResInfo();
+  if (window.settings && window.settings.close) window.settings.close();                  // the Settings sheet it was opened from
   try { localStorage.removeItem(SAVE_KEY + '-damaged'); } catch (e) { /* ignore */ }      // a deliberate reset: no backup may bring the old game back
   save = hydrate(null);                 // a brand-new save: starter weapons, level 1 heroes, nothing cleared
   persist();                            // stamps the time, so a signed-in account is reset as well (cloud.js uploads it)
@@ -1760,7 +1761,7 @@ const actions = {
   },
   testgold() { if (!devMode()) return; save.gold += 10000; save.lumber += 2000; persist(); toast('Added 10,000 gold and 2,000 lumber.'); render(); },
   resetask() { showResetDialog(); },
-  resetdo() { if (devMode()) resetGame(); },
+  resetdo() { resetGame(); },                  // the dialog is only opened from Settings (players) or the dev Test tools card, and it asks first
   resetcancel() { closeResetDialog(); },
   resinfo(kind) { showResInfo(kind); },
   closeinfo() { closeResInfo(); },
