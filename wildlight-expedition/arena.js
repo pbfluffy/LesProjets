@@ -299,8 +299,8 @@
     if (du.uid && backend) backend.recordDuel(du.uid, [a.name || 'You', du.foeName], outcome, { hpA: hpMe, hpB: hpFoe }).then(() => refresh()).catch(() => { /* the result stays local */ });
     r.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${won ? 'Victory!' : 'Defeated'}</h2><p class="rsub2">vs ${esc(du.foeName)}</p></div>
       <div class="rbody"><div class="vsrow"><div class="side"><b>You</b><small>${hpMe}% health left</small></div><div class="vs">vs</div><div class="side"><b>${esc(du.foeName)}</b><small>${hpFoe}% health left</small></div></div>
-      ${bonus.length ? `<p class="note">Arena Marks: ${bonus.join(', ')}</p>` : ''}</div>
-      <div class="rbtns"><button class="btn primary" data-act="arenarematch">Rematch</button><button class="btn alt" data-act="arenaback">Back to the Arena</button></div></div>`;
+      ${bonus.length ? `<p class="note">Arena Marks: ${bonus.join(', ')}</p>` : ''}
+      <div class="rbtns"><button class="btn primary" data-act="arenarematch">Rematch</button><button class="btn alt" data-act="arenaback">Back to the Arena</button></div></div></div>`;
     if (window.music) window.music.set('village');
   }
 
