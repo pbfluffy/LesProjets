@@ -276,6 +276,7 @@
   window.cloud = {
     saved, signIn, signOut, choose, account,
     isSignedIn: () => st.auth === 'in',
+    firestore: () => (fb && fb.db && st.user ? { fs: fb.fs, db: fb.db, user: st.user } : null),          // friend duels (arena.js) use the same Firestore connection
     // for tests and debugging: swap in a fake backend and drive the sign-in flow without Google
     _test: { st, setBackend: b => { backend = b; }, onUser, hasProgress, pushNow },
   };

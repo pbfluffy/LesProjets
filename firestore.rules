@@ -302,6 +302,84 @@ service cloud.firestore {
                     && request.resource.data.cleared is number;
     }
 
+    // ── Wildlight Expedition — friend duels (arena.js, design-pvp-arena.md) ────────
+    // A player's public card (name, defense team) is readable by the owner and by accepted friends only;
+    // friendship is one document per pair (id = the two uids sorted, joined by _), created as 'pending' by
+    // the requester and set to 'friends' by the other player. Strangers can only look a player up by friend
+    // code or by name (the directory), and see just a name and a code.
+    function wlPair(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+    function wlFriends(a, b) {
+      return exists(/databases/$(database)/documents/wildlightArenaFriends/$(wlPair(a, b)))
+          && get(/databases/$(database)/documents/wildlightArenaFriends/$(wlPair(a, b))).data.status == 'friends';
+    }
+    match /wildlightArena/{uid} {
+      allow get:    if isUser(uid) || (signedIn() && wlFriends(request.auth.uid, uid)) || isAdmin();
+      allow delete: if isUser(uid);
+      allow create, update: if isUser(uid)
+                    && request.resource.data.keys().hasOnly(['code', 'name', 'photo', 'defense', 'power', 'updatedAt', 'enabled'])
+                    && request.resource.data.code is string && request.resource.data.code.matches('^WILD-[A-Z0-9]{4}$')
+                    && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+                    && (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 400))
+                    && request.resource.data.defense is list && request.resource.data.defense.size() <= 4
+                    && request.resource.data.power is number
+                    && request.resource.data.updatedAt is number
+                    && request.resource.data.enabled == true;
+    }
+    match /wildlightArenaCodes/{code} {
+      allow get:    if signedIn();
+      allow create: if signedIn() && code.matches('^WILD-[A-Z0-9]{4}$')
+                    && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+    match /wildlightArenaDir/{uid} {
+      allow get:    if signedIn();
+      allow list:   if signedIn() && request.query.limit <= 20;
+      allow delete: if isUser(uid);
+      allow create, update: if isUser(uid)
+                    && request.resource.data.keys().hasOnly(['name', 'nameLower', 'code', 'photo'])
+                    && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+                    && request.resource.data.nameLower == request.resource.data.name.lower()
+                    && request.resource.data.code is string && request.resource.data.code.matches('^WILD-[A-Z0-9]{4}$')
+                    && request.resource.data.photo is string && request.resource.data.photo.size() <= 400;
+    }
+    match /wildlightArenaFriends/{pair} {
+      allow get, list: if signedIn() && request.auth.uid in resource.data.users;
+      allow create: if signedIn()
+                    && request.resource.data.keys().hasOnly(['users', 'status', 'requester', 'at'])
+                    && request.resource.data.users is list && request.resource.data.users.size() == 2
+                    && request.auth.uid in request.resource.data.users
+                    && request.resource.data.users[0] != request.resource.data.users[1]
+                    && pair == wlPair(request.resource.data.users[0], request.resource.data.users[1])
+                    && request.resource.data.requester == request.auth.uid
+                    && request.resource.data.status == 'pending';
+      allow update: if signedIn() && request.auth.uid in resource.data.users
+                    && resource.data.requester != request.auth.uid
+                    && resource.data.status == 'pending' && request.resource.data.status == 'friends'
+                    && request.resource.data.users == resource.data.users
+                    && request.resource.data.requester == resource.data.requester;
+      allow delete: if signedIn() && request.auth.uid in resource.data.users;
+    }
+    // One document per ordered pair (attacker_defender): the head-to-head counts and the last duel.
+    match /wildlightArenaDuels/{id} {
+      allow read:   if signedIn() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);
+      allow create: if signedIn()
+                    && request.resource.data.keys().hasOnly(['a', 'b', 'aName', 'bName', 'w', 'l', 'd', 'last'])
+                    && request.resource.data.a == request.auth.uid
+                    && id == request.auth.uid + '_' + request.resource.data.b
+                    && wlFriends(request.auth.uid, request.resource.data.b)
+                    && request.resource.data.w is int && request.resource.data.l is int && request.resource.data.d is int
+                    && request.resource.data.w + request.resource.data.l + request.resource.data.d == 1;
+      allow update: if signedIn() && resource.data.a == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['a', 'b', 'aName', 'bName', 'w', 'l', 'd', 'last'])
+                    && request.resource.data.a == resource.data.a && request.resource.data.b == resource.data.b
+                    && wlFriends(request.auth.uid, resource.data.b)
+                    && request.resource.data.w is int && request.resource.data.l is int && request.resource.data.d is int
+                    && request.resource.data.w + request.resource.data.l + request.resource.data.d == resource.data.w + resource.data.l + resource.data.d + 1;
+      allow delete: if signedIn() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);
+    }
+
     // ── Cloudlingo — problem reports from learners (🚩 in the app) ──────────────
     // Anyone may file one (signed in or not); only admins read and manage them
     // (admindepum ☁️ Cloudlingo tab). uid, if set, must be the reporter's own.

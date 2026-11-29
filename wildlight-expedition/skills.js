@@ -197,6 +197,7 @@
     buildBar(); paintAuto();
   };
   window.skillsStep = function (dt) {
+    if (B && B.spec && B.spec.duel) return;                        // friend duels: no skills in version 1 (both sides fight with basic attacks)
     for (const id in B.skillCd) if (B.skillCd[id] > 0) B.skillCd[id] = Math.max(0, B.skillCd[id] - dt);
     for (const h of B.heroes) if (h.guard > 0) h.guard = Math.max(0, h.guard - dt);
     if (B.haste > 0) B.haste = Math.max(0, B.haste - dt);
