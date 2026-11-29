@@ -30,13 +30,13 @@
   // Every weapon has its own picture of the hero (idle + attack). The first five are PNG, the newer ones WebP.
   const HERO_FILES = {
     bren: ['sword', 'twin', 'great', 'falchion', 'saber', 'rapier', 'buckler'],
-    tavi: ['bow', 'shortbow', 'longbow', 'crossbow'],
-    iona: ['staff', 'heartwood', 'stormstaff', 'frostwand'],
-    milo: ['pitchfork', 'woodaxe'],
-    rook: ['dagger', 'twindaggers'],
-    elric: ['tome', 'grimoire'],
-    maren: ['spear', 'halberd'],
-    tobin: ['wraps', 'gauntlets'],
+    tavi: ['bow', 'shortbow', 'longbow', 'crossbow', 'recurve', 'repeater', 'stormbow'],
+    iona: ['staff', 'heartwood', 'stormstaff', 'frostwand', 'moonstaff', 'bloomstaff', 'emberstaff'],
+    milo: ['pitchfork', 'woodaxe', 'shovel', 'hoe', 'scythe', 'mallet'],
+    rook: ['dagger', 'twindaggers', 'maingauche', 'stiletto', 'kukri', 'triple', 'assassin'],
+    elric: ['tome', 'grimoire', 'spark', 'frosttome', 'missile', 'tempest', 'solar'],
+    maren: ['spear', 'halberd', 'banner', 'pike', 'trident', 'glaive', 'lance'],
+    tobin: ['wraps', 'gauntlets', 'knuckles', 'beads', 'claws', 'thunder', 'sunfist'],
   };
   const PHASE = { bren: 0, tavi: 1.3, iona: 2.6, milo: 3.9, rook: 5.2, elric: 6.5, maren: 7.8, tobin: 9.1 };
   const HERO_PNG = [];                 // every hero picture is a WebP now (the first three heroes used PNG before the simple-outfit redraw)
@@ -45,8 +45,19 @@
   const armorPath = (id, a, p, w) => `armor/${id}-${a}${w ? '-' + w : ''}-${p}.webp`;            // with w: the layer made for that weapon's picture
   /* The generic layers (no weapon in the name) fit the hero's FIRST weapon. The other weapons' attack pictures stand differently, so each has its own layers (v15 art);
      until a weapon's own layer exists the armor is left out during that attack instead of floating in the wrong place. */
-  const ARMOR_FIT = { bren: ['twin', 'great', 'falchion', 'saber', 'rapier', 'buckler'], tavi: ['shortbow', 'longbow', 'crossbow'], iona: ['heartwood', 'stormstaff', 'frostwand'],
-    milo: ['woodaxe'], rook: ['twindaggers'], elric: ['grimoire'], maren: ['halberd'], tobin: ['gauntlets'] };
+  const ARMOR_FIT = { bren: ['twin', 'great', 'falchion', 'saber', 'rapier', 'buckler'], tavi: ['shortbow', 'longbow', 'crossbow', 'recurve', 'repeater', 'stormbow'], iona: ['heartwood', 'stormstaff', 'frostwand', 'moonstaff', 'bloomstaff', 'emberstaff'],
+    milo: ['woodaxe', 'shovel', 'hoe', 'scythe', 'mallet'], rook: ['twindaggers', 'maingauche', 'stiletto', 'kukri', 'triple', 'assassin'], elric: ['grimoire', 'spark', 'frosttome', 'missile', 'tempest'],
+    maren: ['halberd', 'banner', 'pike', 'trident', 'glaive'], tobin: ['gauntlets', 'knuckles', 'beads', 'claws', 'thunder'] };
+  /* Standing pictures that need their own layers (the generic idle layers do not fit), and layers still to be made (the armor is left out of that picture until they exist; no file is requested).
+     Missing for now (image quota): attack layers of elric solar, maren lance, tobin sunfist (all three armors), tavi recurve and elric tempest (plate), idle layer of tavi repeater (plate). */
+  const ARMOR_IDLE_FIT = { tavi: ['repeater'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar'], tobin: ['beads', 'claws', 'thunder', 'sunfist'] };
+  const ARMOR_GAPS = new Set(['tavi:platearmor:recurve:attack', 'elric:platearmor:tempest:attack', 'tavi:platearmor:repeater:idle']);
+  const armorFitPaths = () => {
+    const out = [];
+    for (const [id, ws] of Object.entries(ARMOR_FIT)) for (const w of ws) for (const a of ARMOR_TIERS) if (!ARMOR_GAPS.has(id + ':' + a + ':' + w + ':attack')) out.push(armorPath(id, a, 'attack', w));
+    for (const [id, ws] of Object.entries(ARMOR_IDLE_FIT)) for (const w of ws) for (const a of ARMOR_TIERS) if (!ARMOR_GAPS.has(id + ':' + a + ':' + w + ':idle')) out.push(armorPath(id, a, 'idle', w));
+    return out;
+  };
   const heroPath = (id, w, p) => `heroes/${id}-${w}-${p}.${HERO_PNG.includes(w) ? 'png' : 'webp'}`;
 
   function load(path) {
@@ -419,7 +430,7 @@
     .concat(MAP_PATHS, ['meta.json', 'sfx/index.json', 'sfx/pack.bin', ...SKILL_ART, 'music/village1.mp3', 'music/village2.mp3', 'music/fight.mp3', 'music/boss.mp3'], (typeof WEAPONS !== 'undefined' ? Object.keys(WEAPONS).filter(w => !WEAPONS[w].noicon) : ['sword', 'twin', 'great', 'bow', 'staff']).map(w => `items/${w}.png`),
       Object.entries(HERO_FILES).flatMap(([id, ws]) => ws.flatMap(w => ['idle', 'attack'].map(p => heroPath(id, w, p)))),
       Object.keys(HERO_FILES).flatMap(id => ARMOR_TIERS.flatMap(a => ['idle', 'attack'].map(p => armorPath(id, a, p)))),
-      Object.entries(ARMOR_FIT).flatMap(([id, ws]) => ws.flatMap(w => ARMOR_TIERS.map(a => armorPath(id, a, 'attack', w)))), handPaths(),
+      armorFitPaths(), handPaths(),
       ['garb', ...ARMOR_TIERS.map(a => a)].map(a => `items/${a === 'garb' ? 'garb' : a}.png`)).map(url);
   window.ensureRegion = id => {
     if (!REGION_ART[id] || !meta.data) return Promise.resolve(false);
@@ -462,7 +473,7 @@
     for (const a of ['garb', ...ARMOR_TIERS]) paths.push(`items/${a}.png`);
     for (const p of SKILL_ART) paths.push(p);                                                                  // skill icons and hero portraits (battle buttons, hero sheet)                                   // armor pictures (forge, hero cards, drops)
     for (const id of Object.keys(HERO_FILES)) for (const a of ARMOR_TIERS) for (const pose of ['idle', 'attack']) paths.push(armorPath(id, a, pose));
-    for (const [id, ws] of Object.entries(ARMOR_FIT)) for (const w of ws) for (const a of ARMOR_TIERS) paths.push(armorPath(id, a, 'attack', w));
+    paths.push(...armorFitPaths());
     paths.push(...handPaths());       // weapon pictures (drop lists, forge, rewards)
     await Promise.all([...paths.map(load), window.ensureRegion('vale')]);
 
