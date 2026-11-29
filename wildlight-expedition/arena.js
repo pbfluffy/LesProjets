@@ -46,9 +46,12 @@
     return team.slice(0, 4).map((s, i) => {
       const st = statsOf(s), w = st.w, sh = w.shield || 0, hits = w.hits.reduce((a, b) => a + b, 0), type = 'ghost' + i;
       const hp = Math.round(st.maxHp / ((1 - sh) * (1 - st.dr)));                 // armor and shield become extra health
-      const dmg = st.atk * hits * (1 + (w.splash || 0) * 0.5 + (w.behind || 0) * 0.3 + (w.pierce || 0) * 0.25);
-      MON[type] = { name: HERO[s.id].name, role: HERO[s.id].role, hp, armor: 0, cd: Math.max(0.5, w.int / st.spd), wind: w.ranged ? 0.55 : 0.45, dmg, crit: st.crit, tgt: w.ranged ? 'back' : 'front', scale: 1,
-        heal: w.heal ? { every: 4, mult: Math.min(0.5, st.heal * (w.healMult || 1) / hp) } : undefined, ghost: { id: s.id, weapon: s.weapon, armor: s.armor } };
+      const dmg = st.atk * hits * (1 + (w.pierce || 0) * 0.25);                   // splash and spear reach are real hits (game.js strike), not a bonus here
+      /* A hero swings every int / spd seconds. A monster waits cd and then winds up, so the two must add up to the same: the ghost attacks as often as the hero it copies. */
+      const lead = HERO[s.id].draws && w.ranged ? 0.25 : 0;                       // an archer hero draws for 0.25 s before every shot and does not count down meanwhile (game.js step)
+      const period = Math.max(0.15, w.int / st.spd + lead), wind = Math.min(w.ranged ? 0.55 : 0.45, period * 0.45);
+      MON[type] = { name: HERO[s.id].name, role: HERO[s.id].role, hp, armor: 0, cd: period - wind, wind, lead, dmg, crit: st.crit, tgt: w.ranged ? 'back' : 'front', scale: 1, row: s.row || HERO[s.id].row, infl: hp / st.maxHp,
+        heal: w.heal ? { every: 4, mult: Math.min(0.5, st.heal * (w.healMult || 1) / hp) } : undefined, ghost: { id: s.id, weapon: s.weapon, armor: s.armor, splash: w.splash || 0, behind: w.behind || 0 } };
       MON_CAT[type] = 'orc';
       return type;
     });
