@@ -1025,6 +1025,7 @@ body.sheet-open{overflow:hidden}
 .vsrow>*{min-width:0}
 .prbox .note,.rescard .note{overflow-wrap:anywhere}
 .rescard{overflow-x:hidden}
+.result .box.rescard{overflow-x:hidden}                    /* the overflow:auto above would bring back a sideways scrollbar */
 
 /* ---- loading screen (index.html #boot, shown by sprites.js only when starting takes a moment) ---- */
 .boot{position:fixed;inset:0;z-index:300;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#2b4034,#101a15 70%);opacity:0;transition:opacity .35s}
