@@ -101,7 +101,10 @@
         return { mine: m.docs.map(d => d.data()), theirs: t.docs.map(d => d.data()) };
       },
       async recordDuel(other, names, outcome, extra) {
-        const id = uid + '_' + other, ref = dref(COL.duels, id), s = await fs.getDoc(ref), old = s.exists() ? s.data() : { w: 0, l: 0, d: 0 };
+        const id = uid + '_' + other, ref = dref(COL.duels, id);
+        let old = { w: 0, l: 0, d: 0 };
+        try { const s = await fs.getDoc(ref); if (s.exists()) old = s.data(); }
+        catch (e) { /* the rules read a document through its own fields, so reading one that does not exist yet is refused: that means this is the first duel with this friend */ }
         const nd = { a: uid, b: other, aName: names[0], bName: names[1], w: old.w + (outcome === 'a' ? 1 : 0), l: old.l + (outcome === 'b' ? 1 : 0), d: old.d + (outcome === 'draw' ? 1 : 0),
           last: { winner: outcome, hpA: extra.hpA, hpB: extra.hpB, at: Date.now() } };
         await fs.setDoc(ref, nd);
@@ -310,7 +313,7 @@
     a.hist = [{ foe: cleanName(du.foeName) || 'Friend', w: won ? 'w' : 'l', hp: hpMe, fh: hpFoe, at: Date.now(), p: du.uid ? 0 : 1 }].concat(a.hist || []).slice(0, 5);        // my last 5 duels
     if (marks) a.marks += marks;
     persist(true);
-    if (du.uid && backend) backend.recordDuel(du.uid, [a.name || 'You', du.foeName], outcome, { hpA: hpMe, hpB: hpFoe }).then(() => refresh()).catch(() => { /* the result stays local */ });
+    if (du.uid && backend) backend.recordDuel(du.uid, [a.name || 'You', du.foeName], outcome, { hpA: hpMe, hpB: hpFoe }).then(() => refresh()).catch(e => { console.warn('Duel result not saved to the server:', e && (e.code || e.message)); });          // the result stays local
     r.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${won ? 'Victory!' : 'Defeated'}</h2><p class="rsub2">vs ${esc(du.foeName)}</p></div>
       <div class="rbody"><div class="vsrow"><div class="side"><b>You</b><small>${hpMe}% health left</small></div><div class="vs">vs</div><div class="side"><b>${esc(du.foeName)}</b><small>${hpFoe}% health left</small></div></div>
       ${bonus.length ? `<p class="note">Arena Marks: ${bonus.join(', ')}</p>` : ''}

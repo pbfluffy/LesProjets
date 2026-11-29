@@ -355,3 +355,6 @@ A duel turns the friend's heroes into ghost units of the monster engine, so ever
 
 ## Friend duels: last 5 results
 `save.arena.hist` keeps my last 5 duels (`{ foe, w: "w"|"l", hp, fh, at, p }`, written in `duelResult`, cleaned in `hydrate`). `lastDuelsCard()` in arena.js shows them newest first with a row of W / L chips, mixed with friends who fought my team (`ui.recent`, from the server duel documents, side a is the attacker). The Beta chip was removed.
+
+## Gotcha: reading a Firestore document that does not exist
+A rule that reads `resource.data` (like the duel documents: a or b must be me) refuses `getDoc` on a document that is not there yet, because `resource` is null. `recordDuel` used to read the old record first, so the very first duel with a friend was never saved (and the error was swallowed): no head-to-head, nothing for the defender. It now treats a refused read as "no record yet". Check this whenever a new collection is read before it is written.
