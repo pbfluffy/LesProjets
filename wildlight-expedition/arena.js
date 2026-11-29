@@ -174,8 +174,7 @@
         else if (o.l.requester === backend.uid) ui.sent.push({ uid: o.uid, name });
         else ui.requests.push({ uid: o.uid, name });
       });
-      ui.recent = duels.theirs.filter(d => d.last).map(d => ({ who: d.aName, foe: d.bName, winner: d.last.winner, at: d.last.at, hp: d.last.hpA, dir: 'in' }))
-        .concat(duels.mine.filter(d => d.last).map(d => ({ who: d.aName, foe: d.bName, winner: d.last.winner, at: d.last.at, hp: d.last.hpA, dir: 'out' }))).sort((a, b) => b.at - a.at).slice(0, 8);
+      ui.recent = duels.theirs.filter(d => d.last).map(d => ({ who: d.aName, winner: d.last.winner, at: d.last.at, hp: d.last.hpB, dir: 'in' })).sort((a, b) => b.at - a.at).slice(0, 5);          // friends who fought my team (my own duels are in save.arena.hist)
       ui.status = 'ready'; ui.loadedAt = Date.now();
     } catch (e) { fail(e); }
     draw();
@@ -228,10 +227,20 @@
   const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
   const powerTxt = p => 'Power ' + Math.round(p);
 
+  /* The last 5 duels, newest first: the ones I fought (kept in the save) and friends who fought my team (from the server), with a row of W / L chips. */
+  function lastDuelsCard() {
+    const mine = (A().hist || []).map(x => ({ dir: 'out', name: x.foe, win: x.w === 'w', hp: x.hp, at: x.at }));
+    const theirs = ui.recent.filter(x => x.dir === 'in').map(x => ({ dir: 'in', name: x.who, win: x.winner !== 'a', hp: x.hp, at: x.at }));       // the attacker is side a
+    const list = mine.concat(theirs).sort((x, y) => y.at - x.at).slice(0, 5);
+    if (!list.length) return '<div class="card"><h3>Last duels</h3><p class="fine">No duels yet. Press PvP next to a friend, or try the practice duel.</p></div>';
+    const chips = list.map(x => `<span class="rchip ${x.win ? 'w' : 'l'}" title="${x.win ? 'Won' : 'Lost'}">${x.win ? 'W' : 'L'}</span>`).join('');
+    const rows = list.map(x => `<div class="frow slim"><div class="afinfo"><b>${x.dir === 'out' ? (x.win ? 'You won' : 'You lost') + ' vs ' + esc(x.name) : esc(x.name) + ' fought your team'}</b><small>${x.dir === 'in' ? (x.win ? 'Your team won' : 'Your team lost') + ' · ' : ''}${x.hp}% health left · ${ago(x.at)}</small></div><span class="rchip ${x.win ? 'w' : 'l'}">${x.win ? 'W' : 'L'}</span></div>`).join('');
+    return `<div class="card"><div class="row between"><h3>Last duels</h3><span class="rchips" aria-label="Last results, newest first">${chips}</span></div>${rows}</div>`;
+  }
   function view() {
     const a = A(), team = defenseTeam(), mine = teamPower(team);
     let h = '<div class="arenaview">';
-    h += `<div class="card arhead"><div class="row between"><h2>Friend duels</h2><span class="tag">Beta</span></div>
+    h += `<div class="card arhead"><div class="row between"><h2>Friend duels</h2></div>
       <p class="sub">Add a friend, then press <b>PvP</b> to fight a copy of their team. They don't need to be online.</p>`;
     if (!a.on) {
       h += `<button class="btn primary" data-act="arenaon">${backend || useMock() || (window.cloud && window.cloud.isSignedIn && window.cloud.isSignedIn()) ? 'Turn on friend duels' : 'Sign in to duel friends'}</button>
@@ -263,7 +272,7 @@
       h += `<div class="card"><h3>Add a friend</h3><div class="addrow"><input id="arena-q" type="text" inputmode="text" autocomplete="off" placeholder="Friend code or name" value="${esc(ui.query)}" maxlength="30"><button class="btn primary small" data-act="arenaadd">Add</button></div>
         ${ui.results.length ? ui.results.map(r => `<div class="frow"><div class="afinfo"><b>${esc(r.name)}</b><small>${esc(r.code || '')}</small></div><button class="btn primary small" data-act="arenareq" data-arg="${esc(r.uid)}">Add friend</button></div>`).join('') : ''}
         ${ui.note ? `<p class="fine">${esc(ui.note)}</p>` : '<p class="fine">Type a code like WILD-4K7Q, or the start of a name. A friend request has to be accepted.</p>'}</div>`;
-      if (ui.recent.length) h += `<div class="card"><h3>Recent duels</h3>${ui.recent.map(d => `<div class="frow slim"><div class="afinfo"><b>${d.dir === 'in' ? esc(d.who) + ' fought your team' : 'You fought ' + esc(d.foe)}</b><small>${d.winner === 'draw' ? 'Draw' : (d.winner === 'a') === (d.dir === 'out') ? (d.dir === 'out' ? 'You won' : 'Your team won') : (d.dir === 'out' ? 'You lost' : 'Your team lost')} · ${ago(d.at)}</small></div></div>`).join('')}</div>`;
+      h += lastDuelsCard();
     }
     h += `<div class="card"><h3>Arena Marks</h3><p class="sub"><b>${fmt(a.marks)}</b> marks. The first duel of the day and the first against each friend each day give a few.</p></div>`;
     return h + '</div>';
@@ -298,7 +307,9 @@
     const a = A(), day = today(); let marks = 0, bonus = [];
     if (a.day !== day) { a.day = day; a.first = false; a.vs = {}; }
     if (du.uid) { if (!a.first) { a.first = true; marks += 3; bonus.push('first duel today +3'); } if (!a.vs[du.uid]) { a.vs[du.uid] = true; marks += 2; bonus.push('first against ' + esc(du.foeName) + ' today +2'); } }
-    if (marks) { a.marks += marks; persist(true); }
+    a.hist = [{ foe: cleanName(du.foeName) || 'Friend', w: won ? 'w' : 'l', hp: hpMe, fh: hpFoe, at: Date.now(), p: du.uid ? 0 : 1 }].concat(a.hist || []).slice(0, 5);        // my last 5 duels
+    if (marks) a.marks += marks;
+    persist(true);
     if (du.uid && backend) backend.recordDuel(du.uid, [a.name || 'You', du.foeName], outcome, { hpA: hpMe, hpB: hpFoe }).then(() => refresh()).catch(() => { /* the result stays local */ });
     r.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${won ? 'Victory!' : 'Defeated'}</h2><p class="rsub2">vs ${esc(du.foeName)}</p></div>
       <div class="rbody"><div class="vsrow"><div class="side"><b>You</b><small>${hpMe}% health left</small></div><div class="vs">vs</div><div class="side"><b>${esc(du.foeName)}</b><small>${hpFoe}% health left</small></div></div>
