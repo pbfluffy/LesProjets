@@ -162,7 +162,8 @@
   async function refresh() {
     backend = getBackend();
     if (!backend || !A().on) { ui.status = backend ? 'idle' : 'guest'; draw(); return; }
-    ui.status = 'loading'; draw();
+    ui.loadedAt = Date.now();                                                                // also when it fails: a broken connection is not retried every few seconds
+    if (ui.status !== 'ready') { ui.status = 'loading'; draw(); }                            // a refresh of what is already shown does not blink the screen
     try {
       const [links, duels] = await Promise.all([backend.links(), backend.duelDocs()]);
       const others = links.map(l => ({ l, uid: l.users.find(u => u !== backend.uid) }));
@@ -385,7 +386,12 @@
     const m = /[?&]friend=([^&#]+)/.exec(location.search);
     if (m) { ui.pendingCode = decodeURIComponent(m[1]); try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } setTimeout(() => toast('Friend invite found: open the Arena tab to add ' + ui.pendingCode + '.'), 2500); }
   }
-  function enter() { if (!ui.loadedAt || Date.now() - ui.loadedAt > 30000) refresh(); else draw(); }
+  function enter() { if (!ui.loadedAt || Date.now() - ui.loadedAt > 4000) refresh(); else draw(); }
+  /* New friend requests and duels against my team arrive while the Arena tab is open or the game is in the background: look again every 20 s while the tab is showing,
+     and as soon as the game comes back to the front. */
+  const watching = () => save && save.tab === 'arena' && !document.hidden && A() && A().on && !B && !ui.busy;
+  setInterval(() => { if (watching() && Date.now() - ui.loadedAt > 18000) refresh(); }, 5000);
+  document.addEventListener('visibilitychange', () => { if (watching() && Date.now() - ui.loadedAt > 4000) refresh(); });
   window.wlArena = { view, refresh, enter, unlocked, startDuel, duelResult, snapshot, teamPower, statsOf, registerGhosts, ui, init, normCode, requests: () => ui.requests.length, _backends: { mock: mockBackend } };
   document.addEventListener('DOMContentLoaded', init);
   if (document.readyState !== 'loading') init();
