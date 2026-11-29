@@ -10,7 +10,10 @@
   const ADJ = ['Mossy', 'Brave', 'Swift', 'Quiet', 'Golden', 'Misty', 'Ember', 'Frosty', 'Lucky', 'Wild', 'Sunny', 'Stormy', 'Silver', 'Clever', 'Gentle', 'Bold'];
   const ANI = ['Fox', 'Wolf', 'Owl', 'Stag', 'Boar', 'Hawk', 'Bear', 'Toad', 'Hare', 'Otter', 'Raven', 'Badger', 'Lynx', 'Newt', 'Heron', 'Moth'];
   const pick = a => a[Math.floor(Math.random() * a.length)];
-  const newName = () => `${pick(ADJ)} ${pick(ANI)} ${100 + Math.floor(Math.random() * 900)}`;
+  const newName = () => `${pick(ADJ)} ${pick(ANI)} ${100 + Math.floor(Math.random() * 900)}`;       // only the first name: the player can type their own (arenaname)
+  /* A name people type (or a friend's name coming from the server): letters of any language, numbers, spaces and . _ ' - only, 20 characters at most.
+     Used when a name is typed and before a friend's name goes into a battle title, so a name can never carry markup. */
+  const cleanName = s => String(s == null ? '' : s).normalize('NFC').replace(/İ/g, 'I').replace(/[^\p{L}\p{N}\p{M} _.'’-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20);
   const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const newCode = () => 'WILD-' + Array.from({ length: 4 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
   const normCode = s => { const t = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const c = t.startsWith('WILD') ? t.slice(4) : t; return /^[A-Z0-9]{4}$/.test(c) ? 'WILD-' + c : ''; };
@@ -56,6 +59,7 @@
 
   function startDuel(foe) {                                                        // foe = { uid, name, team }
     if (B) return;
+    foe = Object.assign({}, foe, { name: cleanName(foe.name) || 'Friend' });            // the name goes into the battle banner: never markup
     const mine = snapshot(), pMe = teamPower(mine), pFoe = teamPower(foe.team);
     const enemies = registerGhosts(foe.team);
     Promise.all(foe.team.map(s => (window.ensureHeroArt ? window.ensureHeroArt(s.id, s.weapon, s.armor) : null))).catch(() => {}).then(() => { if (!B) withRegionArt('vale', () => startBattle({ title: 'vs ' + foe.name, sky: ['#2d5a45', '#14301f'], enemies, hpMult: 1, power: { hp: 1, dmg: 1 }, bg: 'path', rec: 1, repeatable: false,
@@ -230,7 +234,7 @@
       h += `<button class="btn primary" data-act="arenaon">${backend || useMock() || (window.cloud && window.cloud.isSignedIn && window.cloud.isSignedIn()) ? 'Turn on friend duels' : 'Sign in to duel friends'}</button>
         <button class="btn alt" data-act="arenapractice">Practice duel (training team)</button>`;
     } else {
-      h += `<div class="mycard"><div><small>Your name</small><b>${esc(a.name)}</b></div><button class="btn alt small" data-act="arenareroll">New name</button></div>
+      h += `<div class="mycard"><div><small>Your name</small><b>${esc(a.name)}</b></div><button class="btn alt small" data-act="arenaname">Change name</button></div>
         <div class="mycard"><div><small>Your friend code</small><b class="code">${esc(a.code)}</b></div><div class="rbtn"><button class="btn alt small" data-act="arenacopy">Copy</button><button class="btn alt small" data-act="arenashare">Share link</button></div></div>`;
     }
     h += '</div>';
@@ -296,18 +300,40 @@
   }
 
   /* ---------------------------------- actions ---------------------------------- */
-  const foeOf = uid => { const f = ui.friends.find(x => x.uid === uid); return f && f.card && f.card.defense && f.card.defense.length ? { uid, name: f.name, team: f.card.defense } : null; };
+  const foeOf = uid => { const f = ui.friends.find(x => x.uid === uid); return f && f.card && f.card.defense && f.card.defense.length ? { uid, name: cleanName(f.name) || 'Friend', team: f.card.defense } : null; };
   const practiceFoe = () => {
     const L = Math.max(3, Math.round(Math.max(...Object.values(save.heroes).map(h => h.lvl)) * 0.9));
     const ids = ['bren', 'tavi', 'iona', 'milo'].filter(id => HERO[id]);
     return { uid: '', name: 'Training team', team: ids.map(id => ({ id, lvl: L, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, weapon: HERO[id].start, grade: 0, armor: 'garb', armorG: 0, row: HERO[id].row })) };
   };
+  function closeNameDialog() { const d = document.getElementById('arena-name-dialog'); if (d) d.remove(); }
+  function openNameDialog() {
+    closeNameDialog();
+    const d = document.createElement('div');
+    d.className = 'result dialog'; d.id = 'arena-name-dialog'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Your name');
+    d.innerHTML = `<div class="box"><h2>Your name</h2><p class="note">This is the name your friends see. Letters, numbers and spaces, up to 20 characters.</p>
+      <input id="arena-name" class="namein" type="text" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" value="${esc(A().name)}" aria-label="Your name">
+      <div class="stack"><button class="btn primary" data-act="arenanamesave">Save</button><button class="btn alt" data-act="arenanamecancel">Cancel</button></div></div>`;
+    d.addEventListener('click', e => { if (e.target === d) closeNameDialog(); });
+    d.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); actions.arenanamesave(); } else if (e.key === 'Escape') closeNameDialog(); });
+    document.body.appendChild(d);
+    const inp = d.querySelector('#arena-name'); inp.focus(); inp.select();
+  }
   Object.assign(actions, {
     arenaon() { turnOn(); },
     arenaoff() { turnOff(); },
     arenarefresh() { refresh(); },
     arenapractice() { openPreview(practiceFoe()); },
-    arenareroll() { A().name = newName(); persist(true); publishCard().then(() => { if (backend && backend.kind === 'cloud') {} draw(); }); },
+    arenaname() { openNameDialog(); },
+    arenanamesave() {
+      const inp = document.getElementById('arena-name'), name = cleanName(inp ? inp.value : '');
+      if (name.length < 2) { toast('Use at least 2 letters or numbers.'); if (inp) inp.focus(); return; }
+      closeNameDialog();
+      if (name === A().name) return;
+      A().name = name; persist(true);
+      publishCard().then(() => { draw(); toast('Name saved.'); });
+    },
+    arenanamecancel() { closeNameDialog(); },
     arenacopy() { const t = A().code; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Code copied.'), () => toast('Your code: ' + t)); },
     arenashare() {
       const url = location.origin + location.pathname + '?friend=' + encodeURIComponent(A().code), text = `Duel me in Wildlight Expedition! My friend code is ${A().code}`;
