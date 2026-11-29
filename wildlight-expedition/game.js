@@ -471,7 +471,7 @@ function newSave() {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
     stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0 }, ach: {}, stages7: true,
-    arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
+    arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null, hist: [] },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
   };
 }
 /* Every hero wears a piece they own, and nobody wears a copy somebody else already wears (a missing piece becomes the plain garb). */
@@ -532,7 +532,9 @@ function hydrate(rawIn) {
   const ar0 = base.arena && typeof base.arena === 'object' && !Array.isArray(base.arena) ? base.arena : {};
   base.arena = { on: !!ar0.on, code: typeof ar0.code === 'string' && /^WILD-[A-Z0-9]{4}$/.test(ar0.code) ? ar0.code : '', name: typeof ar0.name === 'string' ? ar0.name.slice(0, 40) : '',
     marks: Math.max(0, Math.floor(Number(ar0.marks)) || 0), day: typeof ar0.day === 'string' ? ar0.day : '', first: !!ar0.first,
-    vs: ar0.vs && typeof ar0.vs === 'object' && !Array.isArray(ar0.vs) ? ar0.vs : {}, locked: Array.isArray(ar0.locked) ? ar0.locked.slice(0, 4) : null };
+    vs: ar0.vs && typeof ar0.vs === 'object' && !Array.isArray(ar0.vs) ? ar0.vs : {}, locked: Array.isArray(ar0.locked) ? ar0.locked.slice(0, 4) : null,
+    hist: (Array.isArray(ar0.hist) ? ar0.hist : []).filter(h => h && typeof h === 'object').slice(0, 5)                                   // my last 5 duels: { foe, w: 'w' | 'l', hp, fh, at, p }
+      .map(h => ({ foe: String(h.foe || 'Friend').slice(0, 20), w: h.w === 'w' ? 'w' : 'l', hp: Math.max(0, Math.min(100, Math.round(Number(h.hp)) || 0)), fh: Math.max(0, Math.min(100, Math.round(Number(h.fh)) || 0)), at: Number(h.at) || 0, p: h.p ? 1 : 0 })) };
   if (base.farm && typeof base.farm === 'object' && !STAGE[base.farm.stage]) {         // farming a stage that was dropped: carry on at the nearest one that is left
     const al = STAGE_ALIAS[base.farm.stage];
     base.farm = al && STAGE[al] ? Object.assign({}, base.farm, { stage: al }) : null;
