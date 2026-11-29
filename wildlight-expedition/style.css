@@ -994,6 +994,8 @@ body.sheet-open{overflow:hidden}
 .arenaview .arhead>.btn{width:100%}
 .mycard{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #33433a}
 .mycard small{display:block;font-size:11px;color:#a9b3a6}
+.namein{width:100%;box-sizing:border-box;margin:4px 0 12px;padding:12px 14px;font:600 17px system-ui,sans-serif;color:#f6ecd0;background:#16211b;border:1px solid #4a5d50;border-radius:12px}
+.namein:focus{outline:2px solid #f3d786;outline-offset:1px}
 .mycard b{font-size:15px;color:#f3e7c4}
 .mycard b.code{letter-spacing:.08em;font-size:17px;color:#f6d98f}
 .rbtn{display:flex;gap:6px;flex:none}

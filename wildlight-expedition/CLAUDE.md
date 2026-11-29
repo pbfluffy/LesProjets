@@ -346,3 +346,6 @@ Design and decisions: `design/pvp-friend-duels.md` (owner's choices: friends fir
 
 ## Late heroes: stronger base stats and catch-up level
 Base strength (sqrt of damage per second times health, level 20, starter weapon, no gear): Milo 61, Bren 102, Tavi 73, Iona 50 (plus healing), Rook 92, Elric 82, Maren 125, Tobin 140 (was 67 / 106 / 120). Elric hp 68 atk 12, Maren hp 138 atk 10.5, Tobin hp 180 atk 9. `heroP0` reads the base stats, so the Danger meter is unchanged. A hero hired later joins at `JOIN_SHARE` (70%) of your best hired hero's level (`joinLevel()`; the Recruit cards say "Joins at Lv N"). Stepped simulation with starter weapons and no gear: Tobin/Maren/Elric parties keep about 45-65% HP at the recommended level in Orchard and Glimmer, the old stats lost a run in four and left 5-40%.
+
+## Friend duels: your own name
+The name is typed (Change name, `openNameDialog`, 2-20 characters). `cleanName` keeps letters of any language, numbers, spaces and . _ apostrophe hyphen; it is used for typed names and for a friend's name before it goes into the battle banner (`startDuel`, `foeOf`), because that title is written with innerHTML. The first name is still a generated one.
