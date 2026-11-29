@@ -957,3 +957,21 @@ body.sheet-open{overflow:hidden}
   .coin .ico{width:13px;height:13px}
   .acct{flex-basis:28px;width:28px;height:28px}
 }
+
+/* skill cards, more compact on phones (about 100 px per row instead of 138) so the battlefield gets the height */
+@media(max-width:719px){
+  .skills{gap:6px;grid-template-columns:repeat(auto-fit,minmax(148px,1fr))}
+  .sgroup{gap:4px;padding:5px;border-radius:14px}
+  .sghead{gap:6px}
+  .sgport{width:30px;height:30px;border-width:2px}
+  .sgport canvas{width:30px;height:33px;left:0;bottom:-3px}
+  .sgname{gap:3px}
+  .sgname b{font-size:13px}
+  .sghp{height:5px}
+  .sgbtns{gap:5px}
+  .sgbtns .skill{padding:3px 2px 3px;border-radius:11px;gap:0}
+  .sk-ico,.sk-ico img{width:28px;height:28px}
+  .skill .sk-name{font-size:10.5px}
+  .skill .sk-name.long{font-size:9.5px}
+  .skill .sk-st{font-size:10px}
+}

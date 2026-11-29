@@ -470,6 +470,7 @@
     window.drawMon = drawMon;
     window.drawBackground = drawBackground;
     window.spriteHeight = id => HEIGHT[id] || 0;       // lets game.js put health bars and numbers above the sprite
+    window.spriteHalfWidth = id => { const m = meta.data && meta.data[id]; return m && HEIGHT[id] ? 0.35 * m.frameW * HEIGHT[id] / (m.figureH * m.frameH) : 0; };       // about how far a picture's body reaches to each side (game.js stops a charging monster short of the party)
     window.spriteState.units = 'ready';
     refresh();                                     // repaint the hero portraits
   }

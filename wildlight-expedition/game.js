@@ -1740,14 +1740,14 @@ const cv = $('#stage'), ctx = cv.getContext('2d');
 
 /* Phone in portrait: the battle gets a tall, zoomed view instead of the wide 400 x 260 one. The game still thinks in the 400 x 260 space;
    B.cam = { x, y, w, h } is the window of that space that is shown, and units are spread out for it (camPt). */
-const CAM_W = 340, CAM_BOTTOM = 272, CAM_SCALE = 3.6;
+const CAM_W = 366, CAM_BOTTOM = 272, CAM_SCALE = 3.6;       // 366 (was 340): the view is a little wider so the party and the monsters have room between them
 function makeCam() {
   const iw = window.innerWidth, ih = window.innerHeight;
   if (!iw || !ih || iw >= 720 || ih < iw * 1.2) return null;
-  const sw = Math.min(480, iw - 20), rows = Math.ceil(Math.max(1, partySize()) / 2), avail = ih - (150 + 142 * rows + 8 * (rows - 1)), ratio = Math.max(0.86, Math.min(1.35, avail / sw)), h = Math.round(CAM_W * ratio);          // the skill cards (two heroes per row) take the space under the scene
+  const sw = Math.min(480, iw - 20), rows = Math.ceil(Math.max(1, partySize()) / 2), avail = ih - (150 + 104 * rows + 8 * (rows - 1)), ratio = Math.max(0.86, Math.min(1.35, avail / sw)), h = Math.round(CAM_W * ratio);          // the skill cards (two heroes per row) take the space under the scene
   return { x: 0, y: CAM_BOTTOM - h, w: CAM_W, h };
 }
-const camPt = (x, y, foe) => [foe ? 205 + (x - 250) * 0.8 : 52 + (x - 58), 208 + (y - 195) * 1.8];      // heroes keep their spacing, monsters are packed a little closer
+const camPt = (x, y, foe) => [foe ? 236 + (x - 250) * 0.8 : 44 + (x - 58), 208 + (y - 195) * 1.8];      // heroes keep their spacing, monsters are packed a little closer
 const viewRect = () => (B && B.cam ? [B.cam.x, B.cam.y, B.cam.w, B.cam.h] : [0, 0, 400, 260]);
 function camSet(c) {
   const m = B && B.cam;
@@ -1967,6 +1967,8 @@ function startWind(e, kind) {
   e.wd = kind === 'charge' ? d.charge.wind : d.wind;
 }
 
+/* how far a monster's centre stops from the hero it attacks: the bigger the monster, the further away (its body reaches towards the hero) */
+const lungeGap = type => { const hw = typeof window.spriteHalfWidth === 'function' ? window.spriteHalfWidth(type) : 0; return Math.max(36, Math.min(120, hw ? 0.9 * hw : 36 + 42 * (MON[type].scale - 1))); };
 function frontHero() { return aliveH()[0]; }
 
 function hurt(h, dmg, crit) {
@@ -1992,7 +1994,8 @@ function strike(e) {
   const kind = e.kind;
   e.state = 'idle'; e.kind = null;
   if (kind === 'charge') {
-    e.lungeDur = 0.55; e.lunge = 0.55; e.lungeDist = e.x - 150;
+    const tc = frontHero();
+    e.lungeDur = 0.55; e.lunge = 0.55; e.lungeDist = tc ? Math.max(10, e.x - tc.x - lungeGap(e.type)) : e.x - 150;      // a big boss stops short of the party, not on top of it
     later(0.2, () => {
       snd('mhit', { c: monCat(e.type), s: d.scale * 1.4 }); for (const h of aliveH()) hurt(h, d.charge.dmg * e.dmgMult * CHARGE_SOFT);
     });
@@ -2004,7 +2007,7 @@ function strike(e) {
   if (d.tgt === 'front') {
     const t = frontHero();
     if (!t) return;
-    e.lungeDur = 0.35; e.lunge = 0.35; e.lungeDist = Math.max(10, e.x - t.x - 36);
+    e.lungeDur = 0.35; e.lunge = 0.35; e.lungeDist = Math.max(10, e.x - t.x - lungeGap(e.type));
     later(0.15, () => monHit(t, e, d));
   } else {
     const back = aliveH().filter(h => rowOf(h.id) === 'back');
