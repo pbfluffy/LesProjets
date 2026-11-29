@@ -533,8 +533,9 @@ function hydrate(rawIn) {
   base.arena = { on: !!ar0.on, code: typeof ar0.code === 'string' && /^WILD-[A-Z0-9]{4}$/.test(ar0.code) ? ar0.code : '', name: typeof ar0.name === 'string' ? ar0.name.slice(0, 40) : '',
     marks: Math.max(0, Math.floor(Number(ar0.marks)) || 0), day: typeof ar0.day === 'string' ? ar0.day : '', first: !!ar0.first,
     vs: ar0.vs && typeof ar0.vs === 'object' && !Array.isArray(ar0.vs) ? ar0.vs : {}, locked: Array.isArray(ar0.locked) ? ar0.locked.slice(0, 4) : null,
-    hist: (Array.isArray(ar0.hist) ? ar0.hist : []).filter(h => h && typeof h === 'object').slice(0, 5)                                   // my last 5 duels: { foe, w: 'w' | 'l', hp, fh, at, p }
-      .map(h => ({ foe: String(h.foe || 'Friend').slice(0, 20), w: h.w === 'w' ? 'w' : 'l', hp: Math.max(0, Math.min(100, Math.round(Number(h.hp)) || 0)), fh: Math.max(0, Math.min(100, Math.round(Number(h.fh)) || 0)), at: Number(h.at) || 0, p: h.p ? 1 : 0 })) };
+    hist: (Array.isArray(ar0.hist) ? ar0.hist : []).filter(h => h && typeof h === 'object').slice(0, 5)                                   // my last 5 duels: { foe, w: 'w' | 'l', hp, fh, at, p, seed, mine, ft, v }
+      .map(h => ({ foe: String(h.foe || 'Friend').slice(0, 20), w: h.w === 'w' ? 'w' : 'l', hp: Math.max(0, Math.min(100, Math.round(Number(h.hp)) || 0)), fh: Math.max(0, Math.min(100, Math.round(Number(h.fh)) || 0)), at: Number(h.at) || 0, p: h.p ? 1 : 0,
+        seed: Number.isInteger(h.seed) && h.seed >= 0 && h.seed < 4294967296 ? h.seed : null, mine: cleanSnapTeam(h.mine), ft: cleanSnapTeam(h.ft), v: String(h.v || '').slice(0, 12) })) };       // seed + both teams + build = the replay
   if (base.farm && typeof base.farm === 'object' && !STAGE[base.farm.stage]) {         // farming a stage that was dropped: carry on at the nearest one that is left
     const al = STAGE_ALIAS[base.farm.stage];
     base.farm = al && STAGE[al] ? Object.assign({}, base.farm, { stage: al }) : null;
@@ -551,6 +552,15 @@ function hydrate(rawIn) {
   sanitizeArmor(base);
   base.farmLog = Array.isArray(base.farmLog) ? base.farmLog.slice(0, 30) : [];
   return base;
+}
+/* A team snapshot kept for a replay (arena.js snapshot()): only known heroes, plain numbers, short strings. */
+function cleanSnapTeam(t) {
+  const n = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
+  return (Array.isArray(t) ? t : []).slice(0, 4).filter(s => s && typeof s === 'object' && HERO[s.id]).map(s => {
+    const tr = s.tr && typeof s.tr === 'object' ? s.tr : {};
+    return { id: s.id, lvl: n(s.lvl, 1, 9999), up: n(s.up, 0, 9999), tr: { hp: n(tr.hp, 0, 9999), crit: n(tr.crit, 0, 9999), spd: n(tr.spd, 0, 9999) },
+      weapon: typeof s.weapon === 'string' ? s.weapon.slice(0, 24) : '', grade: n(s.grade, 0, 9), armor: typeof s.armor === 'string' ? s.armor.slice(0, 24) : 'garb', armorG: n(s.armorG, 0, 9), row: s.row === 'back' ? 'back' : 'front' };
+  });
 }
 let save = (() => {
   try {
@@ -572,6 +582,7 @@ let save = (() => {
 /* persist() stamps the save time (cloud sync compares it) and tells cloud.js there is something new to upload.
    persist(true) saves locally only, for changes that are not progress (like switching tab). */
 function persist(quiet) {
+  if (window.__wlReplay) return;                                           // a duel replay runs on a copy of the save: never write that copy
   if (!quiet) save.updatedAt = Date.now();
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
   if (!quiet && window.cloud && cloud.saved) cloud.saved();
@@ -1864,18 +1875,23 @@ function camSet(c) {
 
 /* make sure the pictures of the heroes (and the armor) in use are loaded; sprites.js loads them on demand */
 const ensureArtFor = ids => { if (typeof window.ensureHeroArt === 'function') for (const id of ids) { const h = save.heroes[id]; if (h && HERO[id]) window.ensureHeroArt(id, h.weapon, h.armor); } };
+/* The rolls that decide a fight (crits, who is shot, first swing) come from sr(). A duel gets a seed, so the same seed with the same teams gives the same fight again
+   (replays), and runs in fixed steps (loop below). Everything that only looks pretty (sparks, floating numbers) keeps using Math.random. */
+const mulberry32 = a => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const sr = () => (B && B.rng ? B.rng() : Math.random());
+const FIXED_STEP = 1 / 60;
 function startBattle(spec) {
   ensureArtFor(party());
   const cam = makeCam(), mp = p => (cam ? camPt(p[0], p[1]) : p), mpf = p => (cam ? camPt(p[0], p[1], true) : p);
   const slots = (LAYOUT[spec.enemies.length] || LAYOUT[4]).map(mpf);
-  B = { spec, cam, t: 0, over: false, result: null, endT: 0, heroes: [], enemies: [], fx: [], later: [], last: 0, raf: 0 };
+  B = { spec, cam, t: 0, over: false, result: null, endT: 0, heroes: [], enemies: [], fx: [], later: [], last: 0, raf: 0, acc: 0, rng: spec.seed != null ? mulberry32(spec.seed >>> 0) : null };
   party().forEach((id, i, all) => {
     const st = heroStats(id), spot = mp(all.length === 1 ? [108, 184] : SLOTS[i]);
-    B.heroes.push({ id, hp: st.maxHp, maxHp: st.maxHp, cd: 0.4 + Math.random() * 0.4, draw: 0, swing: 0, heal: 2.5, dead: false, hit: 0, x: spot[0], y: spot[1] });
+    B.heroes.push({ id, hp: st.maxHp, maxHp: st.maxHp, cd: 0.4 + sr() * 0.4, draw: 0, swing: 0, heal: 2.5, dead: false, hit: 0, x: spot[0], y: spot[1] });
   });
   spec.enemies.forEach((type, i) => {
     const d = MON[type], pw = spec.power || { hp: 1, dmg: 1 }, hp = Math.round(d.hp * (spec.hpMult || 1) * pw.hp * (typeof skillHp === 'function' && !spec.duel ? skillHp(spec.rec) : 1));
-    B.enemies.push({ type, hp, maxHp: hp, x: slots[i][0], y: slots[i][1], cd: d.ghost ? Math.max(0.05, 0.4 + d.lead + 0.4 * Math.random() - d.wind) : d.cd * (0.35 + 0.5 * Math.random() + i * 0.08),   // a ghost's first strike comes as early as a hero's
+    B.enemies.push({ type, hp, maxHp: hp, x: slots[i][0], y: slots[i][1], cd: d.ghost ? Math.max(0.05, 0.4 + d.lead + 0.4 * sr() - d.wind) : d.cd * (0.35 + 0.5 * sr() + i * 0.08),   // a ghost's first strike comes as early as a hero's
       state: 'idle', kind: null, wt: 0, wd: 0, lunge: 0, lungeDur: 0.35, lungeDist: 0, flash: 0, dead: false, fade: 0,
       chargeT: d.charge ? d.charge.first : 0, dmgMult: pw.dmg, armMult: pw.arm || pw.dmg,
       healT: d.heal ? (d.ghost ? 2.5 : d.heal.every * 0.7) : 0, haste: 0, hasteMul: 1, cryN: 0, raged: false });
@@ -1907,7 +1923,8 @@ function loop(ts) {
     if (B.t < B.intro) introStep(dt);
     else {
       if (!B.introDone) { B.introDone = true; for (const en of B.enemies) en.x = en.hx; for (const h of B.heroes) h.x = h.hx; }
-      step(dt);
+      if (B.spec.duel) { B.acc += dt; while (B.acc >= FIXED_STEP && !B.over) { step(FIXED_STEP); B.acc -= FIXED_STEP; } }          // a duel runs in fixed steps: the frame rate cannot change the fight
+      else step(dt);
     }
   } else fxStep(dt);
   if (B.over && B.t > B.endT && $('#result').hidden) showResult();
@@ -2026,7 +2043,7 @@ function dashDist(h) {
 
 function fireHero(h, st, w) {
   const backGhosts = B.spec.duel && w.ranged ? aliveE().filter(x => MON[x.type].row === 'back') : [];          // duels: ranged heroes shoot the back line, like the ghosts do
-  const t = backGhosts.length ? backGhosts[Math.floor(Math.random() * backGhosts.length)] : firstEnemy();
+  const t = backGhosts.length ? backGhosts[Math.floor(sr() * backGhosts.length)] : firstEnemy();
   if (!t) return;
   h.swing = 1;
   const wid = save.heroes[h.id].weapon;
@@ -2056,7 +2073,7 @@ function fireHero(h, st, w) {
 }
 
 function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the weapon that hit (for the sound)
-  const crit = critChance > 0 && Math.random() < critChance;
+  const crit = critChance > 0 && sr() < critChance;
   if (crit) raw *= CRIT.hero;
   const armor = MON[e.type].armor * (e.armMult || 1) * (1 - (pierce || 0));
   const d = Math.max(1, Math.round(Math.max(raw * 0.25, raw - armor)));       // armor can take at most 3/4 of a hit
@@ -2097,7 +2114,7 @@ function hurt(h, dmg, crit) {
 
 /* A normal monster hit: it may crit (the boss charge below never does). */
 function monHit(t, e, d) {
-  const crit = Math.random() < (d.crit || 0);
+  const crit = sr() < (d.crit || 0);
   snd('mhit', { c: monCat(e.type), s: d.scale });                 // the strike itself, in the monster's own way (the hero's reaction follows in hurt())
   hurt(t, d.dmg * e.dmgMult * (crit ? (d.ghost ? CRIT.hero : CRIT.mon) : 1), crit);          // a ghost crits like the hero it copies
 }
@@ -2132,7 +2149,7 @@ function strike(e) {
     });
   } else {
     const back = aliveH().filter(h => rowOf(h.id) === 'back');
-    const t = (back.length ? back : aliveH())[Math.floor(Math.random() * (back.length || aliveH().length))];
+    const t = (back.length ? back : aliveH())[Math.floor(sr() * (back.length || aliveH().length))];
     if (!t) return;
     snd('mshot', { c: monCat(e.type) });
     const gw = d.ghost ? WEAPONS[d.ghost.weapon] : null;                                    // a ghost's shot flies as long as the hero's own
@@ -2459,6 +2476,7 @@ actions.awaylater = closeAway;
 actions.__away = () => awayReport(true);                  // for testing
 
 function closeBattle() {
+  if (B && B.spec.restore) { B.spec.restore(); B.spec.restore = null; }              // a duel replay gives the real save back before anything is drawn or saved
   if (B) { cancelAnimationFrame(B.raf); clearTimeout(B.autoT); clearTimeout(B.fadeT); }
   fxClear(); curtain(false, true);
   if (typeof clearSkillBar === 'function') clearSkillBar();

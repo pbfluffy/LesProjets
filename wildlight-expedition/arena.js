@@ -60,13 +60,37 @@
   /* Win chance estimate shown in the preview (a rough logistic on the power ratio). Duels use real stats: nothing is scaled. */
   const winChance = (pMe, pFoe) => Math.round(100 / (1 + Math.exp(-5 * Math.log(lmOf(pMe) / lmOf(pFoe)))));
 
-  function startDuel(foe) {                                                        // foe = { uid, name, team }
+  /* Replays: a duel has a seed (its random rolls) and runs in fixed steps, so the same seed with the same two teams plays out the same way again. Bump REPLAY_VER whenever
+     something that changes a duel's outcome changes (hero stats, weapons, armor, the battle rules); replays kept from an older version are then not offered any more. */
+  const REPLAY_VER = 1;
+  /* A replay fights with the teams as they were, not as they are now: the save is swapped for a copy where those heroes have the old levels, gear and positions.
+     persist() is switched off meanwhile (window.__wlReplay) and closeBattle() calls the returned function to give the real save back. */
+  function enterReplay(mine) {
+    const real = save, rs = JSON.parse(JSON.stringify(real));
+    rs.party = mine.map(s => s.id);
+    for (const s of mine) {
+      const h = rs.heroes[s.id]; if (!h) continue;
+      h.lvl = s.lvl; h.up = s.up; h.tr = Object.assign({ hp: 0, crit: 0, spd: 0 }, s.tr);
+      h.weapon = WEAPONS[s.weapon] ? s.weapon : HERO[s.id].start; h.armor = ARMORS[s.armor] ? s.armor : 'garb'; h.armorG = s.armorG || 0; h.row = s.row;
+      const copies = Array(GRADES.length).fill(0); copies[Math.max(0, Math.min(GRADES.length - 1, s.grade | 0))] = 1; rs.items[h.weapon] = copies;                 // the grade the hero used
+      if (!rs.hired.includes(s.id)) rs.hired.push(s.id);
+    }
+    window.__wlReplay = true; save = rs;
+    return () => { save = real; window.__wlReplay = false; };
+  }
+  function startDuel(foe, rp) {                                                    // foe = { uid, name, team }; rp = { seed, mine } to replay a duel that was fought
     if (B) return;
     foe = Object.assign({}, foe, { name: cleanName(foe.name) || 'Friend' });            // the name goes into the battle banner: never markup
-    const mine = snapshot(), pMe = teamPower(mine), pFoe = teamPower(foe.team);
+    const mine = rp ? rp.mine : snapshot(), seed = rp ? rp.seed : (Math.random() * 4294967296) >>> 0, pMe = teamPower(mine), pFoe = teamPower(foe.team);
     const enemies = registerGhosts(foe.team);
-    Promise.all(foe.team.map(s => (window.ensureHeroArt ? window.ensureHeroArt(s.id, s.weapon, s.armor) : null))).catch(() => {}).then(() => { if (!B) withRegionArt('vale', () => startBattle({ title: 'vs ' + foe.name, sky: ['#2d5a45', '#14301f'], enemies, hpMult: 1, power: { hp: 1, dmg: 1 }, bg: 'path', rec: 1, repeatable: false,
-      duel: { uid: foe.uid, foeName: foe.name, foeTeam: foe.team, myTeam: mine, pMe, pFoe } })); });
+    Promise.all(foe.team.concat(rp ? mine : []).map(s => (window.ensureHeroArt ? window.ensureHeroArt(s.id, s.weapon, s.armor) : null))).catch(() => {}).then(() => { if (!B) withRegionArt('vale', () => {
+      if (B) return;
+      const restore = rp ? enterReplay(mine) : null;
+      try {
+        startBattle({ title: (rp ? 'Replay: vs ' : 'vs ') + foe.name, sky: ['#2d5a45', '#14301f'], enemies, hpMult: 1, power: { hp: 1, dmg: 1 }, bg: 'path', rec: 1, repeatable: false, seed, restore,
+          duel: { uid: foe.uid, foeName: foe.name, foeTeam: foe.team, myTeam: mine, pMe, pFoe, seed, replay: !!rp } });
+      } catch (e) { if (restore) restore(); throw e; }
+    }); });
   }
 
   /* ---------------------------------- backends ---------------------------------- */
@@ -233,12 +257,12 @@
 
   /* The last 5 duels, newest first: the ones I fought (kept in the save) and friends who fought my team (from the server), with a row of W / L chips. */
   function lastDuelsCard() {
-    const mine = (A().hist || []).map(x => ({ dir: 'out', name: x.foe, win: x.w === 'w', hp: x.hp, at: x.at }));
+    const mine = (A().hist || []).map((x, i) => ({ dir: 'out', name: x.foe, win: x.w === 'w', hp: x.hp, at: x.at, idx: i, watch: x.seed != null && x.mine.length && x.ft.length ? (x.v === String(REPLAY_VER) ? 'yes' : 'old') : '' }));
     const theirs = ui.recent.filter(x => x.dir === 'in').map(x => ({ dir: 'in', name: x.who, win: x.winner !== 'a', hp: x.hp, at: x.at }));       // the attacker is side a
     const list = mine.concat(theirs).sort((x, y) => y.at - x.at).slice(0, 5);
     if (!list.length) return '<div class="card"><h3>Last duels</h3><p class="fine">No duels yet. Press PvP next to a friend, or try the practice duel.</p></div>';
     const chips = list.map(x => `<span class="rchip ${x.win ? 'w' : 'l'}" title="${x.win ? 'Won' : 'Lost'}">${x.win ? 'W' : 'L'}</span>`).join('');
-    const rows = list.map(x => `<div class="frow slim"><div class="afinfo"><b>${x.dir === 'out' ? (x.win ? 'You won' : 'You lost') + ' vs ' + esc(x.name) : esc(x.name) + ' fought your team'}</b><small>${x.dir === 'in' ? (x.win ? 'Your team won' : 'Your team lost') + ' · ' : ''}${x.hp}% health left · ${ago(x.at)}</small></div><span class="rchip ${x.win ? 'w' : 'l'}">${x.win ? 'W' : 'L'}</span></div>`).join('');
+    const rows = list.map(x => `<div class="frow slim"><div class="afinfo"><b>${x.dir === 'out' ? (x.win ? 'You won' : 'You lost') + ' vs ' + esc(x.name) : esc(x.name) + ' fought your team'}</b><small>${x.dir === 'in' ? (x.win ? 'Your team won' : 'Your team lost') + ' · ' : ''}${x.hp}% health left · ${ago(x.at)}${x.watch === 'old' ? ' · old version' : ''}</small></div>${x.watch === 'yes' ? `<button type="button" class="btn alt small watchbtn" data-act="arenawatch" data-arg="${x.idx}" aria-label="Watch this duel again">▶ Watch</button>` : ''}<span class="rchip ${x.win ? 'w' : 'l'}">${x.win ? 'W' : 'L'}</span></div>`).join('');
     return `<div class="card"><div class="row between"><h3>Last duels</h3><span class="rchips" aria-label="Last results, newest first">${chips}</span></div>${rows}</div>`;
   }
   function view() {
@@ -307,18 +331,24 @@
     const du = B.spec.duel, won = B.result === 'win', mine = B.heroes, foes = B.enemies;
     const share = us => { const m = us.reduce((a, u) => a + u.maxHp, 0); return m ? Math.round(100 * us.reduce((a, u) => a + (u.dead ? 0 : u.hp), 0) / m) : 0; };
     const hpMe = share(mine), hpFoe = share(foes), outcome = won ? 'a' : 'b';
+    const vsRow = `<div class="vsrow"><div class="side"><b>You</b><small>${hpMe}% health left</small></div><div class="vs">vs</div><div class="side"><b>${esc(du.foeName)}</b><small>${hpFoe}% health left</small></div></div>`;
+    if (du.replay) {                                                                       // watching a duel again changes nothing: no marks, no history, no server
+      r.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">Replay</h2><p class="rsub2">${won ? 'You won' : 'You lost'} vs ${esc(du.foeName)}</p></div>
+        <div class="rbody">${vsRow}<div class="rbtns"><button class="btn primary" data-act="arenawatchagain">Watch again</button><button class="btn alt" data-act="arenaback">Back to the Arena</button></div></div></div>`;
+      return;
+    }
     if (window.ach) { ach.count('duels'); if (won) ach.count('duelWins'); }
     const a = A(), day = today(); let marks = 0, bonus = [];
     if (a.day !== day) { a.day = day; a.first = false; a.vs = {}; }
     if (du.uid) { if (!a.first) { a.first = true; marks += 3; bonus.push('first duel today +3'); } if (!a.vs[du.uid]) { a.vs[du.uid] = true; marks += 2; bonus.push('first against ' + esc(du.foeName) + ' today +2'); } }
-    a.hist = [{ foe: cleanName(du.foeName) || 'Friend', w: won ? 'w' : 'l', hp: hpMe, fh: hpFoe, at: Date.now(), p: du.uid ? 0 : 1 }].concat(a.hist || []).slice(0, 5);        // my last 5 duels
+    a.hist = [{ foe: cleanName(du.foeName) || 'Friend', w: won ? 'w' : 'l', hp: hpMe, fh: hpFoe, at: Date.now(), p: du.uid ? 0 : 1, seed: du.seed, mine: du.myTeam, ft: du.foeTeam, v: String(REPLAY_VER) }].concat(a.hist || []).slice(0, 5);        // my last 5 duels, with what a replay needs
     if (marks) a.marks += marks;
     persist(true);
     if (du.uid && backend) backend.recordDuel(du.uid, [a.name || 'You', du.foeName], outcome, { hpA: hpMe, hpB: hpFoe }).then(() => refresh()).catch(e => { console.warn('Duel result not saved to the server:', e && (e.code || e.message)); });          // the result stays local
     r.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${won ? 'Victory!' : 'Defeated'}</h2><p class="rsub2">vs ${esc(du.foeName)}</p></div>
-      <div class="rbody"><div class="vsrow"><div class="side"><b>You</b><small>${hpMe}% health left</small></div><div class="vs">vs</div><div class="side"><b>${esc(du.foeName)}</b><small>${hpFoe}% health left</small></div></div>
+      <div class="rbody">${vsRow}
       ${bonus.length ? `<p class="note">Arena Marks: ${bonus.join(', ')}</p>` : ''}
-      <div class="rbtns"><button class="btn primary" data-act="arenarematch">Rematch</button><button class="btn alt" data-act="arenaback">Back to the Arena</button></div></div></div>`;
+      <div class="rbtns"><button class="btn primary" data-act="arenarematch">Rematch</button><button class="btn alt" data-act="arenawatchagain">Watch again</button><button class="btn alt" data-act="arenaback">Back to the Arena</button></div></div></div>`;
     if (window.music) window.music.set('village');
   }
 
@@ -377,6 +407,16 @@
     arenapvp(uid) { const foe = foeOf(uid); if (foe) openPreview(foe); else toast('Their team is not available right now.'); },
     arenaclose() { closePreview(); },
     arenafight() { const p = ui.preview; closePreview(); if (p) startDuel(p); },
+    arenawatchagain() {                                                                   // the same fight again: same seed, same two teams as they were
+      const du = B && B.spec.duel; if (!du) return;
+      const foe = { uid: du.uid, name: du.foeName, team: du.foeTeam }, rp = { seed: du.seed, mine: du.myTeam };
+      closeBattle(); setTimeout(() => startDuel(foe, rp), 60);
+    },
+    arenawatch(i) {                                                                       // from the Last duels list
+      const h = (A().hist || [])[Number(i)];
+      if (!h || h.seed == null || !h.mine.length || !h.ft.length || h.v !== String(REPLAY_VER)) { toast('This duel cannot be watched again.'); return; }
+      startDuel({ uid: '', name: h.foe, team: h.ft }, { seed: h.seed, mine: h.mine });
+    },
     arenarematch() { if (B && B.spec.duel) { const du = B.spec.duel; const foe = { uid: du.uid, name: du.foeName, team: du.foeTeam }; closeBattle(); setTimeout(() => startDuel(foe), 60); } },
     arenaback() { closeBattle(); actions.tab('arena'); },
   });
