@@ -742,10 +742,10 @@ body.sheet-open{overflow:hidden}
 .dbar{position:relative;height:10px;border-radius:6px;background:#17221c;border:1px solid #3d4d3f}
 .dbar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--dc)}
 .dbar u{position:absolute;left:70%;top:-3px;bottom:-3px;width:2px;background:#f3e7c4;opacity:.8}
-.diff.easy{--dc:#6cc37c}.diff.easy b{color:#9be8ab}
-.diff.fair{--dc:#c9d36a}.diff.fair b{color:#e1e98a}
-.diff.risky{--dc:#f2b84b}.diff.risky b{color:#ffd27a}
-.diff.hard{--dc:#e5604f}.diff.hard b{color:#ff9a8c}
+.diff.easy{--dc:#6cc37c}.diff.easy .dtop>b{color:#9be8ab}
+.diff.fair{--dc:#c9d36a}.diff.fair .dtop>b{color:#e1e98a}
+.diff.risky{--dc:#f2b84b}.diff.risky .dtop>b{color:#ffd27a}
+.diff.hard{--dc:#e5604f}.diff.hard .dtop>b{color:#ff9a8c}
 .advrew{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:#17221c;border:1px solid #3d4d3f}
 .advrew>b{font:700 11px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .advrew.first{border-color:#7a6a3a;background:linear-gradient(180deg,#2e2a17,#211f14)}
@@ -937,3 +937,23 @@ body.sheet-open{overflow:hidden}
 
 /* buttons stacked in a dialog keep their own height (the primary button had a row flex-basis of 170px that made it tall in a column) */
 .stack>.btn{flex:0 0 auto}
+
+/* header: five controls on a phone, so everything is a little tighter and the title is clipped instead of running under the coins */
+.brand{overflow:hidden}
+@media(max-width:440px){
+  .top{gap:6px;padding-left:10px;padding-right:10px}
+  .brand span{font-size:clamp(14px,4.4vw,19px)}
+  .brand small{letter-spacing:.22em}
+  .purse{gap:4px}
+  .coin,button.coin{padding:3px 7px;font-size:12px;gap:3px}
+  .coin .ico{width:15px;height:15px}
+  .acct{flex-basis:32px;width:32px;height:32px}
+}
+@media(max-width:340px){
+  .top{gap:4px;padding-left:6px;padding-right:6px}
+  .brand span{font-size:14px}
+  .brand small{letter-spacing:.14em;font-size:8px}
+  .coin,button.coin{padding:3px 5px;font-size:11px}
+  .coin .ico{width:13px;height:13px}
+  .acct{flex-basis:28px;width:28px;height:28px}
+}
