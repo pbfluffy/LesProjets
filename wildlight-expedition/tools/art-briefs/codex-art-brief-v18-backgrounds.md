@@ -1,0 +1,24 @@
+# Art v18: battle backgrounds for the 23 new stages (generate bitmap images)
+
+Wildlight Expedition draws a painted background behind every fight and on the adventure card of every stage: `C:\Temp\Game\assets\bg\<stage>.jpg`, **1200x800 pixels**, JPEG. Each region got seven stages; the 23 new ones borrow a neighbouring stage's background for now and need their own.
+Use your built-in image generation tool for every picture: do NOT draw anything with code and do not fake images (code only to measure, resize, convert and save). Do NOT overwrite any existing file (the new file names do not exist yet). Other sections work at the same time: do not touch their files or scratch folders.
+
+## Sections (the letter you were started with) and their stages
+- A, Pinewood Vale (references `assets/bg/path.jpg`, `hollow.jpg`, `crossing.jpg`): `meadow` Foxglove Meadow: a sunny open meadow full of foxgloves and wild flowers at the edge of the pines · `ford` Lantern Ford: a shallow stream crossing with old lantern posts on both banks, dusk light · `barkridge` Barkbear Ridge: a rocky ridge path among big pines with claw-scarred trunks · `thicket` Spitter's Thicket: a dense thorny thicket with giant mushrooms and a narrow trail.
+- B, Mirewood (references `mirewood.jpg`, `causeway.jpg`, `toadking.jpg`): `shallows` Lily Pad Shallows: shallow swamp water covered in lily pads and reeds, fireflies · `chapel` Sunken Chapel: a half-drowned ruined stone chapel in the bog, mist · `orchard` Drowned Orchard: flooded orchard of twisted fruit trees standing in black water, golden light · `weir` Hag's Weir: an old wooden weir and mill wheel over the swamp, green witch-lights.
+- C, Frostpeak (references `frostfall.jpg`, `glimmer.jpg`, `rimecrown.jpg`): `whiteout` Whiteout Pass: a mountain pass in a blowing blizzard, pale and hazy · `icicle` Icicle Hollow: an ice cave mouth with huge icicles and blue light · `cairn` Yeti Cairn: a stone cairn on a snowy slope with fur-wrapped totems · `aurora` Aurora Steps: carved ice stairs climbing under a green and violet aurora sky.
+- D, Emberwaste (references `cinder.jpg`, `quarry.jpg`, `magmagate.jpg`): `ashen` Ashen Trail: a burnt road through grey ash dunes and dead black trees, red glow on the horizon · `furnace` Slag Furnace: an abandoned stone furnace with glowing slag pools and rusty chains · `obsidian` Obsidian Stair: a stairway of black volcanic glass with orange lava light in the cracks.
+- E, Goblin Warrens (references `scrapheap.jpg`, `gobmines.jpg`, `kinghall.jpg`): `rustpit` Rust Pit: a deep pit of rusty scrap metal, broken carts and junk, smoky sky · `bazaar` Bonepile Bazaar: a goblin market of patched tents, bone stalls and hanging lanterns · `tunnels` Torchlit Tunnels: a wide mine tunnel with wooden supports and torches · `den` Shaman's Den: a cave den with bubbling cauldrons, hanging herbs and glowing green mushrooms.
+- F, Orc Highlands (references `ridge.jpg`, `warcamp.jpg`, `throne.jpg`): `palisade` Burnt Palisade: a charred wooden wall with spikes on a hill, smoke · `spikes` Spiked Causeway: a road lined with iron spikes and skulls across red plains · `banner` Blood Banner Hill: a hilltop with tall red war banners flapping, stormy sky · `pens` Berserker Kennels: stone and wood cages and chains in a dirt yard.
+
+## Rules for every picture
+- Same painted storybook look as the reference pictures of the region: clean anime-style painting, rich colour, soft atmosphere, same level of detail, same lighting mood of the region; the new picture must be a clearly DIFFERENT place from the references and from the other stages of its region (different composition, landmark and light).
+- **Composition**: wide landscape, horizon or main background around 35-45% from the top; the lower 40% is open, fairly flat ground (dirt, snow, mud, stone) where the heroes (left) and monsters (right) will stand, with no big objects there; interesting details stay in the upper two thirds and at the far left and right edges; the centre of the ground stays calm.
+- No characters, no monsters, no animals in the foreground, no text, no UI, no watermark, no frame or border.
+- Size exactly 1200x800 (resize/crop with code only if the generator gives another size), JPEG quality about 90, sRGB.
+
+## Output
+- `C:\Temp\Game\assets\bg\<stage>.jpg` for every stage of your section (exactly the ids above).
+- A contact sheet `C:\Temp\Game\assets-preview-bg-<region>.html` showing the references and the new pictures side by side with their names, plus each new picture with a mock ground strip marked (lower 40%) so the open area can be judged.
+- Scratch files only in `C:\Temp\Game\.art-scratch-v18-<letter>\`.
+- Look at every picture before finishing: different place, same style as its region, open ground, nothing in the lower centre, no text. Redo bad ones. Finish with the file list and sizes.
