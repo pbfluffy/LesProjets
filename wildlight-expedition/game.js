@@ -1873,10 +1873,10 @@ function startBattle(spec) {
   });
   spec.enemies.forEach((type, i) => {
     const d = MON[type], pw = spec.power || { hp: 1, dmg: 1 }, hp = Math.round(d.hp * (spec.hpMult || 1) * pw.hp * (typeof skillHp === 'function' && !spec.duel ? skillHp(spec.rec) : 1));
-    B.enemies.push({ type, hp, maxHp: hp, x: slots[i][0], y: slots[i][1], cd: d.cd * (0.35 + 0.5 * Math.random() + i * 0.08),
+    B.enemies.push({ type, hp, maxHp: hp, x: slots[i][0], y: slots[i][1], cd: d.ghost ? Math.max(0.05, 0.4 + d.lead + 0.4 * Math.random() - d.wind) : d.cd * (0.35 + 0.5 * Math.random() + i * 0.08),   // a ghost's first strike comes as early as a hero's
       state: 'idle', kind: null, wt: 0, wd: 0, lunge: 0, lungeDur: 0.35, lungeDist: 0, flash: 0, dead: false, fade: 0,
       chargeT: d.charge ? d.charge.first : 0, dmgMult: pw.dmg, armMult: pw.arm || pw.dmg,
-      healT: d.heal ? d.heal.every * 0.7 : 0, haste: 0, hasteMul: 1, cryN: 0, raged: false });
+      healT: d.heal ? (d.ghost ? 2.5 : d.heal.every * 0.7) : 0, haste: 0, hasteMul: 1, cryN: 0, raged: false });
   });
   B.intro = INTRO; B.introDone = false;
   B.heroes.forEach(h => { h.hx = h.x; });
@@ -1950,12 +1950,13 @@ function step(dt) {
     while (d.cry && e.cryN < d.cry.at.length && e.hp / e.maxHp <= d.cry.at[e.cryN]) { e.cryN++; warCry(e, d); }
     if (e.haste > 0) e.haste -= dt;
     sp *= (e.raged ? 1.6 : 1) * (e.haste > 0 ? e.hasteMul : 1);                                 // the berserker's rage and a war cry make a monster act faster
+    if (d.ghost && d.heal) { e.healT -= dt * sp; if (e.healT <= 0) e.healT = healAlly(e, d) ? d.heal.every : 0.5; }          // a friend's healer heals on its own clock, also while it attacks (like the hero)
     if (e.state === 'idle') {
-      if (d.heal) { e.healT -= dt * sp; if (e.healT <= 0) e.healT = healAlly(e, d) ? d.heal.every : 1; }
+      if (d.heal && !d.ghost) { e.healT -= dt * sp; if (e.healT <= 0) e.healT = healAlly(e, d) ? d.heal.every : 1; }
       e.cd -= dt * sp;
       if (d.charge) e.chargeT -= dt * sp;
       if (d.charge && e.chargeT <= 0) startWind(e, 'charge');
-      else if (e.cd <= 0) startWind(e, 'attack');
+      else if (e.cd <= 0) { startWind(e, 'attack'); if (d.ghost) e.wt = -e.cd; }                   // a ghost keeps the time it overshot, so its swing is as often as the hero's (a frame lost per phase adds up)
     } else {
       e.wt += dt * sp;
       if (e.wt >= e.wd) strike(e);
@@ -1971,9 +1972,10 @@ function step(dt) {
 
 /* A goblin shaman heals the most wounded monster (itself excluded) for a share of its own max HP. Returns false when nobody needs it. */
 function healAlly(e, d) {
-  const cand = aliveE().filter(a => a !== e && a.hp < a.maxHp * 0.9).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+  const duel = !!B.spec.duel;                                                               // a ghost healer heals like the hero it copies: anyone hurt, itself included
+  const cand = aliveE().filter(a => (duel || a !== e) && a.hp < a.maxHp * (duel ? 1 : 0.9)).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
   if (!cand) return false;
-  const amt = Math.round(e.maxHp * d.heal.mult);
+  const amt = Math.round(e.maxHp * d.heal.mult * (duel ? (MON[cand.type].infl || 1) : 1));       // a ghost's armor is extra health, so a heal is worth that much more
   cand.hp = Math.min(cand.maxHp, cand.hp + amt);
   snd('healfx', 'staff');
   floater(cand.x, cand.y - unitTop(cand.type, 56 * MON[cand.type].scale) - 4, '+' + amt, '#8ff0a4');
@@ -2021,7 +2023,8 @@ function dashDist(h) {
 }
 
 function fireHero(h, st, w) {
-  const t = firstEnemy();
+  const backGhosts = B.spec.duel && w.ranged ? aliveE().filter(x => MON[x.type].row === 'back') : [];          // duels: ranged heroes shoot the back line, like the ghosts do
+  const t = backGhosts.length ? backGhosts[Math.floor(Math.random() * backGhosts.length)] : firstEnemy();
   if (!t) return;
   h.swing = 1;
   const wid = save.heroes[h.id].weapon;
@@ -2094,7 +2097,7 @@ function hurt(h, dmg, crit) {
 function monHit(t, e, d) {
   const crit = Math.random() < (d.crit || 0);
   snd('mhit', { c: monCat(e.type), s: d.scale });                 // the strike itself, in the monster's own way (the hero's reaction follows in hurt())
-  hurt(t, d.dmg * e.dmgMult * (crit ? CRIT.mon : 1), crit);
+  hurt(t, d.dmg * e.dmgMult * (crit ? (d.ghost ? CRIT.hero : CRIT.mon) : 1), crit);          // a ghost crits like the hero it copies
 }
 
 function strike(e) {
@@ -2111,18 +2114,27 @@ function strike(e) {
     e.cd = Math.max(d.cd, 1.6);
     return;
   }
-  e.cd = d.cd;
+  e.cd = d.ghost ? d.cd - Math.max(0, e.wt - e.wd) : d.cd;
   if (d.tgt === 'front') {
     const t = frontHero();
     if (!t) return;
     e.lungeDur = 0.35; e.lunge = 0.35; e.lungeDist = Math.max(10, e.x - t.x - lungeGap(e.type));
-    later(0.15, () => monHit(t, e, d));
+    later(d.ghost ? ((WEAPONS[d.ghost.weapon] || {}).dash ? DASH_HIT : 0) : 0.15, () => {   // a ghost's wind-up already took the time a hero's swing takes (a short weapon still steps in first, like the hero's)
+      monHit(t, e, d);
+      const g = d.ghost;
+      if (g && (g.splash || g.behind)) {                                                    // a friend's spear reaches the hero behind, a halberd or greatsword hits the others too
+        const others = aliveH().filter(x => x !== t);
+        if (g.behind && others[0]) hurt(others[0], d.dmg * e.dmgMult * g.behind);
+        if (g.splash) for (const o of others) hurt(o, d.dmg * e.dmgMult * g.splash);
+      }
+    });
   } else {
     const back = aliveH().filter(h => rowOf(h.id) === 'back');
     const t = (back.length ? back : aliveH())[Math.floor(Math.random() * (back.length || aliveH().length))];
     if (!t) return;
     snd('mshot', { c: monCat(e.type) });
-    B.fx.push({ k: 'proj', x0: e.x - 10, y0: e.y - 28, x1: t.x, y1: t.y - 28, t: 0, dur: 0.45, kind: 'seed', cb: () => monHit(t, e, d) });
+    const gw = d.ghost ? WEAPONS[d.ghost.weapon] : null;                                    // a ghost's shot flies as long as the hero's own
+    B.fx.push({ k: 'proj', x0: e.x - 10, y0: e.y - 28, x1: t.x, y1: t.y - 28, t: 0, dur: gw ? (gw.fam === 'bow' || typeof projDur !== 'function' ? 0.25 : projDur(d.ghost.weapon)) : 0.45, kind: 'seed', cb: () => monHit(t, e, d) });
   }
 }
 
