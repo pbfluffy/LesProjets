@@ -1779,7 +1779,7 @@ const actions = {
   },
 };
 const OWN_SOUND = new Set(['skill', 'autoskill', 'tab', 'region', 'retreat', 'lvl', 'train', 'hire', 'equip', 'merge', 'claim', 'farm', 'fight', 'bonus', 'repeat', 'sound',
-  '__again', '__repeat', '__close', 'pwainstall']);          // these play a sound of their own (or the game does it for them)
+  '__again', '__repeat', '__close', '__next', 'pwainstall']);          // these play a sound of their own (or the game does it for them)
 document.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('summary')) snd('tick');                  // folding a list open or closed
   const b = e.target.closest('[data-act]');
@@ -1816,6 +1816,8 @@ function stageWin(s) {
   } else {
     r.gold = s.repeat.gold; r.lumber = s.repeat.lumber;
   }
+  const nx = STAGES.find(x => x.req === s.id);                                           // the "Next stage" button on the victory card
+  if (nx && isUnlocked(nx)) r.next = nx.id;
   save.gold += r.gold; save.lumber += r.lumber;
   r.drop = rollManualDrop(s); r.dropGrade = s.dropGrade || 0;                           // random weapon drop, on every win (see DROP)
   persist();
@@ -2335,8 +2337,18 @@ function winHtml(r) {
       ${r.tower ? `<div class="unlockbar"><i class="ico m flame"></i><span><b>The ${r.regionName} watchtower is relit!</b> ${r.unlock ? '' : "That's every watchtower: more areas will open in a later version."}</span></div>` : ''}
       ${r.unlock ? `<div class="unlockbar"><i class="ico m unlock"></i><span><b>New area open:</b> ${r.unlock}</span></div>` : ''}
       ${runSumHtml()}
-      <div class="rbtns"><button class="btn primary" data-act="__close">Back to the village</button>${r.again ? '<button class="btn alt" data-act="__again"><i class="ico m swords"></i>Fight again</button>' : ''}${r.again && B.spec.repeatable ? '<button class="btn alt" data-act="__repeat">∞ Repeat</button>' : ''}</div>
+      ${winButtons(r)}
     </div></div>`;
+}
+/* The buttons of the victory card. When the next stage is open it gets the big gold button (with its name and how hard it looks), and the village steps back. */
+function winButtons(r) {
+  const nx = r.next && STAGE[r.next], d = nx && difficulty(nx);
+  const hint = d ? { easy: 'Easy', fair: 'Fair fight', risky: 'Risky', hard: 'Too strong' }[d.cls] : '';
+  const again = r.again ? '<button class="btn alt" data-act="__again"><i class="ico m swords"></i>Fight again</button>' : '';
+  const rep = r.again && B.spec.repeatable ? '<button class="btn alt" data-act="__repeat">∞ Repeat</button>' : '';
+  const row = again && rep ? `<div class="brow">${again}${rep}</div>` : again + rep;
+  if (!nx) return `<div class="rbtns"><button class="btn primary" data-act="__close">Back to the village</button>${row}</div>`;
+  return `<div class="rbtns"><button class="btn primary nextbtn ${d.cls}" data-act="__next" data-arg="${nx.id}"><span class="ntxt"><b>Next stage</b><small>${nx.name} · ${hint}</small></span><i class="nchev" aria-hidden="true">›</i></button>${row}<button class="btn alt" data-act="__close">Back to the village</button></div>`;
 }
 function defeatTips() {
   const tips = [];
@@ -2412,6 +2424,7 @@ actions.__party = () => { closeBattle(); actions.tab('party'); };
 actions.__forge = () => { closeBattle(); actions.tab('forge'); };
 actions.__close = () => { snd('tap'); closeBattle(); };
 actions.__again = () => { snd('tap'); if (!repeatOn) run = null; restartBattle(); };
+actions.__next = id => { if (!STAGE[id] || !isUnlocked(STAGE[id])) return; snd('tap'); closeBattle(); actions.fight(id); };
 actions.__repeat = () => { snd('toggle'); run = newRun(); if (B.lastR) addRun(B.lastR); repeatOn = true; restartBattle(); };
 actions.repeat = () => {
   if (!B || !B.spec.repeatable) return;
