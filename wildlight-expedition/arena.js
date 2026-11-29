@@ -58,8 +58,8 @@
     if (B) return;
     const mine = snapshot(), pMe = teamPower(mine), pFoe = teamPower(foe.team);
     const enemies = registerGhosts(foe.team);
-    withRegionArt('vale', () => startBattle({ title: 'vs ' + foe.name, sky: ['#2d5a45', '#14301f'], enemies, hpMult: 1, power: { hp: 1, dmg: 1 }, bg: 'path', rec: 1, repeatable: false,
-      duel: { uid: foe.uid, foeName: foe.name, foeTeam: foe.team, myTeam: mine, pMe, pFoe } }));
+    Promise.all(foe.team.map(s => (window.ensureHeroArt ? window.ensureHeroArt(s.id, s.weapon, s.armor) : null))).catch(() => {}).then(() => { if (!B) withRegionArt('vale', () => startBattle({ title: 'vs ' + foe.name, sky: ['#2d5a45', '#14301f'], enemies, hpMult: 1, power: { hp: 1, dmg: 1 }, bg: 'path', rec: 1, repeatable: false,
+      duel: { uid: foe.uid, foeName: foe.name, foeTeam: foe.team, myTeam: mine, pMe, pFoe } })); });
   }
 
   /* ---------------------------------- backends ---------------------------------- */

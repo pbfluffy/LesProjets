@@ -207,7 +207,7 @@ const WEAPON_CRIT = { sword: 0.06, twin: 0.08, great: 0.10, falchion: 0.08, sabe
   pitchfork: 0.05, woodaxe: 0.08, club: 0.06, dagger: 0.15, twindaggers: 0.18, tome: 0.08, grimoire: 0.10, spear: 0.07, halberd: 0.09, wraps: 0.08, gauntlets: 0.10,
   recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1 };
 for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
-// every weapon has its own icon now (assets/items/<id>.png); a weapon without one yet can be given `noicon: true` to show its `pose` weapon's icon, tinted (itemIcon), without requesting the missing file
+// every weapon has its own icon now (assets/items/<id>.webp); a weapon without one yet can be given `noicon: true` to show its `pose` weapon's icon, tinted (itemIcon), without requesting the missing file
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
   beetle: 0.04, barkbear: 0.05, mossturtle: 0.04, icegolem: 0.05, snowyeti: 0.06, magmacrab: 0.05, sentinel: 0.05,
   spitter: 0.07, reedwisp: 0.07, mistheg: 0.08, rimesprite: 0.08, emberimp: 0.08,
@@ -584,6 +584,7 @@ function persist(quiet) {
 function adoptSave(raw) {
   save = hydrate(raw);
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
+  ensureArtFor(hired());
   render();
 }
 
@@ -870,8 +871,8 @@ const pctText = x => (x < 0.01 ? '<1%' : Math.round(x * 100) + '%');
 const itemIcon = (w, cls = '') => {
   if (!artIsReady()) return '';
   const fb = WEAPONS[w] && WEAPONS[w].noicon && WEAPONS[w].pose && WEAPONS[w].pose !== w ? WEAPONS[w].pose : '', hue = [...w].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 300, 0) + 30;
-  if (fb) return `<img class="itemicon ${cls}" src="${assetSrc(`items/${fb}.png`)}" alt="" style="filter:hue-rotate(${hue}deg) saturate(1.2)" onerror="this.remove()">`;       // no icon of its own yet: the older weapon's icon, tinted
-  return `<img class="itemicon ${cls}" src="${assetSrc(`items/${w}.png`)}" alt="" onerror="this.remove()">`;
+  if (fb) return `<img class="itemicon ${cls}" src="${assetSrc(`items/${fb}.webp`)}" alt="" style="filter:hue-rotate(${hue}deg) saturate(1.2)" onerror="this.remove()">`;       // no icon of its own yet: the older weapon's icon, tinted
+  return `<img class="itemicon ${cls}" src="${assetSrc(`items/${w}.webp`)}" alt="" onerror="this.remove()">`;
 };
 
 function dropsHtml(s) {                         // folded by default
@@ -1669,11 +1670,13 @@ const actions = {
     save.hired = HERO_ORDER.filter(x => x === id || isHired(x));
     if (save.party.length < MAX_PARTY) save.party = [...save.party, id];
     if (!(save.items[d.start] || []).some(n => n > 0)) save.items[d.start][0] = 1;                      // their basic weapon comes with them
+    ensureArtFor([id]);
     snd('hire'); persist(); toast(inParty(id) ? `${d.name} joins your party!` : `${d.name} waits in camp: your party is full.`); render();
   },
   autoequip() {
     if (B) return;
     const changed = autoEquip();
+    ensureArtFor(hired());
     persist(); toast(changed ? 'Best gear equipped: weapons by damage, armor to the front line first.' : 'Everyone already wears the best gear you own.'); render();
   },
   formation() { if (!B) showFormation(); },
@@ -1729,7 +1732,7 @@ const actions = {
   },
   equip(arg) {
     const [id, w] = arg.split(':');
-    if (isHired(id) && owned(w) && WEAPONS[w].fam === HERO[id].family) { save.heroes[id].weapon = w; uiHero.slot = null; snd('equip'); persist(); render(); }
+    if (isHired(id) && owned(w) && WEAPONS[w].fam === HERO[id].family) { save.heroes[id].weapon = w; uiHero.slot = null; snd('equip'); persist(); ensureArtFor([id]); render(); }
   },
   merge(arg) {
     const [w, gs] = arg.split(':'), gr = Number(gs), items = (isArmor(w) ? save.armors : save.items)[w];
@@ -1854,7 +1857,10 @@ function camSet(c) {
   else c.setTransform(cv.width / 400, 0, 0, cv.height / 260, 0, 0);
 }
 
+/* make sure the pictures of the heroes (and the armor) in use are loaded; sprites.js loads them on demand */
+const ensureArtFor = ids => { if (typeof window.ensureHeroArt === 'function') for (const id of ids) { const h = save.heroes[id]; if (h && HERO[id]) window.ensureHeroArt(id, h.weapon, h.armor); } };
 function startBattle(spec) {
+  ensureArtFor(party());
   const cam = makeCam(), mp = p => (cam ? camPt(p[0], p[1]) : p), mpf = p => (cam ? camPt(p[0], p[1], true) : p);
   const slots = (LAYOUT[spec.enemies.length] || LAYOUT[4]).map(mpf);
   B = { spec, cam, t: 0, over: false, result: null, endT: 0, heroes: [], enemies: [], fx: [], later: [], last: 0, raf: 0 };
