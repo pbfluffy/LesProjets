@@ -107,7 +107,7 @@
   const DASH = { dagger: 56, twindaggers: 64, twin: 60, wraps: 50 };
   /* Twin weapons strike with the right hand first, then the left: pictures <hero>-<weapon>-attackR / attackL (the plain attack picture is the fallback). */
   const HANDS = { twin: 1, twindaggers: 1, wraps: 1 };
-  const HAND_PICS = [];                       // [hero, weapon] pairs that have right-hand / left-hand attack pictures (heroes/<hero>-<weapon>-attackR|attackL and armor layers); empty until that art exists: [['bren','twin'],['rook','twindaggers'],['tobin','wraps']]
+  const HAND_PICS = [['bren', 'twin'], ['rook', 'twindaggers'], ['tobin', 'wraps']];                       // [hero, weapon] pairs that have right-hand / left-hand attack pictures (heroes/<hero>-<weapon>-attackR|attackL.webp) and armor layers (armor/<hero>-<armor>-<weapon>-attackR|attackL.webp)
   const handPaths = () => HAND_PICS.flatMap(([id, w]) => ['attackR', 'attackL'].flatMap(p => [heroPath(id, w, p), ...ARMOR_TIERS.map(a => armorPath(id, a, p, w))]));
   const ease = x => x * x * (3 - 2 * x);
   const seg = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a)));
