@@ -108,13 +108,13 @@
       // Once the game is idle, hand the worker every picture to keep (skipped on data saver).
       const warm = async () => {
         const c = navigator.connection;
-        if ((c && c.saveData) || typeof window.artUrls !== 'function') return;
+        if ((c && (c.saveData || /(^|-)2g$/.test(c.effectiveType || ''))) || typeof window.artUrls !== 'function') return;          // not on data saver or a very slow connection
         try {
           const sw = (await navigator.serviceWorker.ready).active;
           if (sw) sw.postMessage({ type: 'warm', urls: window.artUrls().map(u => new URL(u, location.href).href) });
         } catch (e) { /* ignore */ }
       };
-      (window.requestIdleCallback || (f => setTimeout(f, 4000)))(() => setTimeout(warm, 3000));
+      (window.requestIdleCallback || (f => setTimeout(f, 4000)))(() => setTimeout(warm, 20000));          // 20 s after the first screen, so the game's own pictures are never slowed down
     });
   }
 })();

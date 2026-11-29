@@ -70,7 +70,37 @@
     });
   }
   const load = path => loadTry(path, path.startsWith('heroes/') ? 2 : 0);          // (used as paths.map(load): it takes the path only)
-  window.spriteHas = path => imgs.has(path);                                  // for tests: is this picture loaded?
+  window.spriteHas = path => imgs.has(path);
+  window.spriteCount = () => imgs.size;                                        // for tests: how many pictures are loaded
+  window.spriteBoot = () => ({ done: boot$.done, total: boot$.total, shown: boot$.shown, finished: boot$.finished });                                  // for tests: is this picture loaded?
+  /* Everything needed to draw one hero holding a weapon in an armor: the weapon's idle and attack pictures (and the right / left hand ones), the hero's first weapon as the fallback,
+     and the armor layers for them. Heroes are loaded when they are needed (hired, equipped, in a fight), not all at the start. */
+  const gapped = (id, a, w, pose) => ARMOR_GAPS.has(id + ':' + a + ':' + w + ':' + pose);
+  function heroArtPaths(id, weapon, armor) {
+    const files = HERO_FILES[id] || [], out = [], ws = new Set(files.slice(0, 1));
+    if (weapon && files.includes(weapon)) ws.add(weapon);
+    for (const w of ws) {
+      out.push(heroPath(id, w, 'idle'), heroPath(id, w, 'attack'));
+      const hands = HAND_PICS.some(([h, x]) => h === id && x === w);
+      if (hands) out.push(heroPath(id, w, 'attackR'), heroPath(id, w, 'attackL'));
+      if (ARMOR_TIERS.includes(armor)) {
+        if (w === files[0]) out.push(armorPath(id, armor, 'idle'), armorPath(id, armor, 'attack'));
+        else out.push(armorPath(id, armor, 'idle'));                                       // the generic standing layer
+        if ((ARMOR_FIT[id] || []).includes(w) && !gapped(id, armor, w, 'attack')) out.push(armorPath(id, armor, 'attack', w));
+        if ((ARMOR_IDLE_FIT[id] || []).includes(w) && !gapped(id, armor, w, 'idle')) out.push(armorPath(id, armor, 'idle', w));
+        if (hands) out.push(armorPath(id, armor, 'attackR', w), armorPath(id, armor, 'attackL', w));
+      }
+    }
+    return out;
+  }
+  /* Load (once) what a hero needs for a weapon and armor; the portraits repaint when something new arrived. */
+  window.ensureHeroArt = (id, weapon, armor) => {
+    const need = [...new Set(heroArtPaths(id, weapon, armor))].filter(p => !imgs.has(p));
+    if (!need.length) return Promise.resolve(false);
+    return Promise.all(need.map(load)).then(() => { if (typeof paintPortraits === 'function') paintPortraits(); return true; });
+  };
+  const wanted = new Set();                                                    // a hero picture or layer missing when it is drawn: ask for it once
+  const needHero = (id, weapon, armor) => { const k = id + '|' + weapon + '|' + armor; if (!wanted.has(k)) { wanted.add(k); window.ensureHeroArt(id, weapon, armor); } };
   const healed = new Set();                                                    // a hero picture still missing when it is drawn: load it again once, then repaint the portraits
   const heal = path => { if (healed.has(path) || imgs.has(path)) return; healed.add(path); loadTry(path, 2).then(ok => { if (ok && typeof paintPortraits === 'function') paintPortraits(); }); };
   const get = path => imgs.get(path) || null;
@@ -178,7 +208,8 @@
     const near = (typeof WEAPONS !== 'undefined' && WEAPONS[o.weapon] && WEAPONS[o.weapon].pose) || o.weapon;     // the nearest older picture, if a new one is missing
     const pw = [o.weapon, near, files[0]].find(w => pick(w));                                                 // the weapon whose picture is drawn
     const im = pw ? pick(pw) : null;
-    if (!im) { for (const w of [o.weapon, files[0]]) if (w && files.includes(w)) { heal(heroPath(id, w, kind)); heal(heroPath(id, w, 'idle')); } return false; }
+    if (!im) { needHero(id, o.weapon, o.armor); for (const w of [o.weapon, files[0]]) if (w && files.includes(w)) { heal(heroPath(id, w, kind)); heal(heroPath(id, w, 'idle')); } return false; }
+    if (pw !== o.weapon && files.includes(o.weapon)) needHero(id, o.weapon, o.armor);        // drawn with the fallback picture while the weapon's own one is on its way
     const t = o.t || 0, phase = PHASE[id] || 0;
 
     shadow(c, x, y + 1, 26, 6.5);
@@ -204,6 +235,7 @@
       layer = get(armorPath(id, o.armor, poseKey, pw));                                            // made for this weapon's picture
       if (!layer && poseKey === kind && (kind === 'idle' || pw === files[0])) layer = get(armorPath(id, o.armor, kind)) || get(armorPath(id, o.armor, 'idle'));       // the generic layer (first weapon; standing pictures)
     }
+    if (!layer && ARMOR_TIERS.includes(o.armor)) needHero(id, o.weapon, o.armor);              // the armor layer may not have arrived yet
     const putLayer = flash => {                                       // the armor, placed exactly like the hero picture
       if (!layer) return;
       const sc = (HEIGHT[id] / m.figureH) / im.naturalHeight, dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
@@ -420,8 +452,9 @@
   /* the skill buttons' painted icons and the hero portraits next to them (skills.js) */
   const SKILL_ART = [...['whirlwind', 'ironguard', 'arrowrain', 'snipe', 'bloom', 'storm', 'hardswing', 'rally', 'backstab', 'smoke', 'fireball', 'meteor', 'lance', 'bulwark', 'ironpalm', 'innerpeace'].map(id => `skills/${id}.webp`),
     ...['milo', 'bren', 'tavi', 'iona', 'rook', 'elric', 'maren', 'tobin'].map(id => `ui/hero-${id}.webp`)];
-  const MAP_PATHS = ['map/map.jpg', 'map/mire.jpg', 'map/frost.jpg', 'map/ember.jpg', 'map/warrens.jpg', 'map/highlands.jpg', 'map/tower-unlit.png', 'map/tower-lit.png',
-    'map/marker-locked.png', 'map/marker-open.png', 'map/marker-cleared.png', 'map/camp.png'];
+  const REGION_MAP = { vale: 'map/map.jpg', mire: 'map/mire.jpg', frost: 'map/frost.jpg', ember: 'map/ember.jpg', warrens: 'map/warrens.jpg', highlands: 'map/highlands.jpg' };
+  const MAP_PIECES = ['map/tower-unlit.png', 'map/tower-lit.png', 'map/marker-locked.png', 'map/marker-open.png', 'map/marker-cleared.png', 'map/camp.png'];
+  const MAP_PATHS = [...Object.values(REGION_MAP), ...MAP_PIECES];                  // everything (the offline cache); the first screen loads only map/map.jpg and the pieces
   window.regionArt = { vale: 'loading', mire: 'idle', frost: 'idle', ember: 'idle', warrens: 'idle', highlands: 'idle' };       // idle | loading | ready
   const regionLoads = {};
 
@@ -432,18 +465,18 @@
   window.monIdleUrl = id => url(monPaths(id)[0]);                 // the picture of a monster for the home cards
   /* Every picture of the game (used by pwa.js so the installed app can run offline). */
   window.artUrls = () => Object.values(REGION_ART).flatMap(a => [...a.mon.flatMap(monPaths), ...a.bg.map(b => `bg/${b}.jpg`)])
-    .concat(MAP_PATHS, ['meta.json', 'sfx/index.json', 'sfx/pack.bin', ...SKILL_ART, 'music/village1.mp3', 'music/village2.mp3', 'music/fight.mp3', 'music/boss.mp3'], (typeof WEAPONS !== 'undefined' ? Object.keys(WEAPONS).filter(w => !WEAPONS[w].noicon) : ['sword', 'twin', 'great', 'bow', 'staff']).map(w => `items/${w}.png`),
+    .concat(MAP_PATHS, ['meta.json', 'sfx/index.json', 'sfx/pack.bin', ...SKILL_ART, 'music/village1.mp3', 'music/village2.mp3', 'music/fight.mp3', 'music/boss.mp3'], (typeof WEAPONS !== 'undefined' ? Object.keys(WEAPONS).filter(w => !WEAPONS[w].noicon) : ['sword', 'twin', 'great', 'bow', 'staff']).map(w => `items/${w}.webp`),
       Object.entries(HERO_FILES).flatMap(([id, ws]) => ws.flatMap(w => ['idle', 'attack'].map(p => heroPath(id, w, p)))),
       Object.keys(HERO_FILES).flatMap(id => ARMOR_TIERS.flatMap(a => ['idle', 'attack'].map(p => armorPath(id, a, p)))),
       armorFitPaths(), handPaths(),
-      ['garb', ...ARMOR_TIERS.map(a => a)].map(a => `items/${a === 'garb' ? 'garb' : a}.png`)).map(url);
-  window.ensureRegion = id => {
+      ['garb', ...ARMOR_TIERS.map(a => a)].map(a => `items/${a === 'garb' ? 'garb' : a}.webp`)).map(url);
+  window.ensureRegion = (id, counted) => {
     if (!REGION_ART[id] || !meta.data) return Promise.resolve(false);
     if (window.regionArt[id] === 'ready') return Promise.resolve(true);
     if (regionLoads[id]) return regionLoads[id];
     window.regionArt[id] = 'loading';
     const a = REGION_ART[id];
-    regionLoads[id] = Promise.all([...a.mon.flatMap(monPaths), ...a.bg.map(b => `bg/${b}.jpg`)].map(load)).then(() => {
+    regionLoads[id] = Promise.all([...a.mon.flatMap(monPaths), ...a.bg.map(b => `bg/${b}.jpg`), REGION_MAP[id]].map(p => (counted ? track([load(p)])[0] : load(p)))).then(() => {
       window.regionArt[id] = 'ready';
       refresh();                                   // the home cards can show this region's pictures now
       return true;
@@ -451,9 +484,35 @@
     return regionLoads[id];
   };
 
+  /* The loading screen (index.html #boot): shown only when starting takes longer than a moment, so a cached start never flashes it. */
+  const boot$ = { done: 0, total: 0, shown: false, timer: 0, finished: false };
+  const bootEl = id => document.getElementById(id);
+  const track = ps => { boot$.total += ps.length; return ps.map(p => p.then(r => { boot$.done++; const b = bootEl('boot-bar'); if (b) b.style.width = Math.min(100, Math.round(100 * boot$.done / Math.max(1, boot$.total))) + '%'; return r; })); };
+  const bootShow = () => { const el = bootEl('boot'); if (!el || boot$.finished) return; el.hidden = false; boot$.shown = true; requestAnimationFrame(() => el.classList.add('on')); setTimeout(() => { const s = bootEl('boot-skip'); if (s && !boot$.finished) s.hidden = false; const m = bootEl('boot-msg'); if (m && !boot$.finished) m.textContent = 'Slow connection: still loading…'; }, 15000); };
+  const bootHide = () => { boot$.finished = true; clearTimeout(boot$.timer); const el = bootEl('boot'); if (!el || !boot$.shown) { if (el) el.hidden = true; return; } el.classList.remove('on'); setTimeout(() => { el.hidden = true; }, 400); };
+  boot$.timer = setTimeout(bootShow, 350);
+  document.addEventListener('DOMContentLoaded', () => { const s = bootEl('boot-skip'); if (s) s.addEventListener('click', () => { window.spriteState.units = window.spriteState.units === 'loading' ? 'ready' : window.spriteState.units; bootHide(); refresh(); }); });
+  /* what the first screen needs: every recruit card's hero (first picture), the heroes you have with their weapon and armor, and the region you are in */
+  function firstScreenPaths() {
+    const out = new Set(), S = typeof save !== 'undefined' ? save : null;
+    for (const id of Object.keys(HERO_FILES)) out.add(heroPath(id, HERO_FILES[id][0], 'idle'));
+    const hired = S && Array.isArray(S.hired) && S.hired.length ? S.hired : ['milo'];
+    for (const id of hired) { const h = (S && S.heroes && S.heroes[id]) || {}; if (HERO_FILES[id]) for (const p of heroArtPaths(id, h.weapon, h.armor)) out.add(p); }
+    return [...out];
+  }
+  function currentRegion() { try { return (typeof featuredStage === 'function' && featuredStage().region) || 'vale'; } catch (e) { return 'vale'; } }
+  /* afterwards, quietly: the other weapons the heroes own */
+  function backgroundHeroArt() {
+    const S = typeof save !== 'undefined' ? save : null; if (!S || !S.items) return;
+    for (const id of S.hired || []) {
+      const h = S.heroes[id], files = HERO_FILES[id] || [];
+      for (const w of files) if (w !== h.weapon && (S.items[w] || []).some(n => n > 0)) window.ensureHeroArt(id, w, h.armor);
+    }
+  }
+
   async function boot() {
     // The first screen is the map, so fetch its pictures straight away, alongside meta.json.
-    const mapLoads = Promise.all(MAP_PATHS.map(load));
+    const mapLoads = Promise.all(track(['map/map.jpg', ...MAP_PIECES].map(load)));
     let data;
     try {
       const r = await fetch(url('meta.json'));
@@ -461,6 +520,7 @@
       data = await r.json();
     } catch (e) {                                  // no assets: fall back to the drawn art
       window.spriteState.map = window.spriteState.units = 'failed';
+      bootHide();
       refresh();
       return;
     }
@@ -471,16 +531,10 @@
     else window.spriteState.map = 'failed';
     refresh();                                     // the map can show now; the rest keeps loading
 
-    const paths = [];
-    for (const [id, weapons] of Object.entries(HERO_FILES))
-      for (const w of weapons) for (const pose of ['idle', 'attack']) paths.push(heroPath(id, w, pose));
-    for (const w of (typeof WEAPONS !== 'undefined' ? Object.keys(WEAPONS).filter(w => !WEAPONS[w].noicon) : ['sword', 'twin', 'great', 'bow', 'staff'])) paths.push(`items/${w}.png`);
-    for (const a of ['garb', ...ARMOR_TIERS]) paths.push(`items/${a}.png`);
-    for (const p of SKILL_ART) paths.push(p);                                                                  // skill icons and hero portraits (battle buttons, hero sheet)                                   // armor pictures (forge, hero cards, drops)
-    for (const id of Object.keys(HERO_FILES)) for (const a of ARMOR_TIERS) for (const pose of ['idle', 'attack']) paths.push(armorPath(id, a, pose));
-    paths.push(...armorFitPaths());
-    paths.push(...handPaths());       // weapon pictures (drop lists, forge, rewards)
-    await Promise.all([...paths.map(load), window.ensureRegion('vale')]);
+    const paths = firstScreenPaths();
+    const regions = [...new Set(['vale', currentRegion()])];
+    // (item icons, skill icons and portraits are plain <img> elements: the browser fetches them as the screens use them)                                                                  // skill icons and hero portraits (battle buttons, hero sheet)                                   // armor pictures (forge, hero cards, drops)
+    await Promise.all([...track(paths.map(load)), ...regions.map(r => window.ensureRegion(r, true))]);
 
     window.drawHero = drawHero;
     window.drawMon = drawMon;
@@ -488,7 +542,9 @@
     window.spriteHeight = id => HEIGHT[id] || 0;       // lets game.js put health bars and numbers above the sprite
     window.spriteHalfWidth = id => { const m = meta.data && meta.data[id]; return m && HEIGHT[id] ? 0.35 * m.frameW * HEIGHT[id] / (m.figureH * m.frameH) : 0; };       // about how far a picture's body reaches to each side (game.js stops a charging monster short of the party)
     window.spriteState.units = 'ready';
+    bootHide();
     refresh();                                     // repaint the hero portraits
+    setTimeout(backgroundHeroArt, 1500);
   }
   boot();
 })();
