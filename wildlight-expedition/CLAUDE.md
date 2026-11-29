@@ -358,3 +358,6 @@ A duel turns the friend's heroes into ghost units of the monster engine, so ever
 
 ## Gotcha: reading a Firestore document that does not exist
 A rule that reads `resource.data` (like the duel documents: a or b must be me) refuses `getDoc` on a document that is not there yet, because `resource` is null. `recordDuel` used to read the old record first, so the very first duel with a friend was never saved (and the error was swallowed): no head-to-head, nothing for the defender. It now treats a refused read as "no record yet". Check this whenever a new collection is read before it is written.
+
+## Friend duels refresh by themselves
+The Arena tab looks at the server again whenever it is opened (if the data is over 4 s old), when the game comes back to the front, and every 20 s while the tab is showing (`watching()` in arena.js; not during a fight). A refresh of data already on screen does not blink (`ui.status` stays ready). Cost: about 2 reads per friend per refresh, so a few dozen reads a minute while someone sits on the tab.
