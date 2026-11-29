@@ -480,7 +480,8 @@ function newSave() {
   return {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
-    stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0 }, ach: {}, stages7: true,                // play counters and achievements (achievements.js)
+    stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0 }, ach: {}, stages7: true,
+    arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
   };
 }
 /* Every hero wears a piece they own, and nobody wears a copy somebody else already wears (a missing piece becomes the plain garb). */
@@ -536,8 +537,12 @@ function hydrate(rawIn) {
   }
   base.lumber = base.lumber || 0;
   const st0 = base.stats && typeof base.stats === 'object' ? base.stats : {}, a0 = base.ach && typeof base.ach === 'object' ? base.ach : {};
-  base.stats = {}; for (const k of ['wins', 'kills', 'bosses', 'drops', 'merges', 'skills']) base.stats[k] = Math.max(0, Math.floor(Number(st0[k])) || 0);
+  base.stats = {}; for (const k of ['wins', 'kills', 'bosses', 'drops', 'merges', 'skills', 'duels', 'duelWins']) base.stats[k] = Math.max(0, Math.floor(Number(st0[k])) || 0);
   base.ach = {}; for (const [k, v] of Object.entries(a0)) if (v === 1 || v === 2) base.ach[k] = v;       // 1 = done, 2 = reward taken
+  const ar0 = base.arena && typeof base.arena === 'object' && !Array.isArray(base.arena) ? base.arena : {};
+  base.arena = { on: !!ar0.on, code: typeof ar0.code === 'string' && /^WILD-[A-Z0-9]{4}$/.test(ar0.code) ? ar0.code : '', name: typeof ar0.name === 'string' ? ar0.name.slice(0, 40) : '',
+    marks: Math.max(0, Math.floor(Number(ar0.marks)) || 0), day: typeof ar0.day === 'string' ? ar0.day : '', first: !!ar0.first,
+    vs: ar0.vs && typeof ar0.vs === 'object' && !Array.isArray(ar0.vs) ? ar0.vs : {}, locked: Array.isArray(ar0.locked) ? ar0.locked.slice(0, 4) : null };
   if (oldSave) {                          // seven stages per region: new stages in front of a boss that was already beaten count as cleared, and their first-clear rewards are paid once
     let gold = 0, lumber = 0, n = 0;
     for (const r of REGIONS) if (base.cleared[r.tower]) for (const id of r.stages) if (id !== r.tower && !base.cleared[id]) { base.cleared[id] = true; gold += STAGE[id].first.gold || 0; lumber += STAGE[id].first.lumber || 0; n++; }
@@ -655,6 +660,10 @@ const wearers = (a, g) => HERO_ORDER.filter(id => save.heroes[id].armor === a &&
 const freeArmor = (a, g) => ((save.armors[a] || [])[g] || 0) - wearers(a, g).length;
 const armorTotal = a => (save.armors[a] || []).reduce((x, y) => x + y, 0);
 function heroStats(id) {
+  const st0 = heroStatsRaw(id), m = typeof B !== 'undefined' && B && B.spec && B.spec.duel ? B.spec.duel.myMul : 1;
+  return m === 1 ? st0 : Object.assign({}, st0, { maxHp: Math.round(st0.maxHp * m), atk: st0.atk * m, heal: st0.heal * m });          // equal power: both teams are scaled (arena.js)
+}
+function heroStatsRaw(id) {
   const s = save.heroes[id], d = HERO[id];
   const lm = 1 + 0.12 * (s.lvl - 1), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult;
   return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um, heal: 14 * lm * um,
@@ -766,7 +775,10 @@ function render() {
   if (save.stageGift) { const g = save.stageGift; delete save.stageGift; toast(`New adventures were added to the regions you finished (${g.n}). Their first-clear rewards: ${fmt(g.gold)} gold and ${fmt(g.lumber)} lumber.`); persist(true); }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.arg === save.tab));
   const sheet = $('.fsheet'), sheetTop = sheet ? sheet.scrollTop : 0;                          // an open sheet keeps its scroll position when it is redrawn
-  $('#view').innerHTML = ({ map: renderMap, party: renderParty, forge: renderForge })[save.tab]();
+  const arenaOk = !!(window.wlArena && window.wlArena.unlocked()), tabArena = $('#tab-arena');
+  if (tabArena) tabArena.hidden = !arenaOk;
+  if (save.tab === 'arena' && !arenaOk) save.tab = 'map';
+  $('#view').innerHTML = ({ map: renderMap, party: renderParty, forge: renderForge, arena: () => window.wlArena.view() })[save.tab]();
   document.body.classList.toggle('sheet-open', (save.tab === 'forge' && !!uiForge.open) || (save.tab === 'party' && !!uiHero.open));        // a detail sheet is open: do not scroll the page behind it
   const sheet2 = $('.fsheet'); if (sheet2 && sheetTop) sheet2.scrollTop = sheetTop;
   paintPortraits();
@@ -970,7 +982,7 @@ const needsLevels = () => { const s = nextStage() || featuredStage(), c = diffic
 const canLevelAny = () => party().some(id => save.gold >= lvlCost(save.heroes[id].lvl));
 const canHireNow = () => { const un = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0]; return !!un && save.gold >= HERO[un].hire; };
 function tabBadges() {
-  const want = { party: (needsLevels() && canLevelAny()) || canHireNow(), forge: mergeReadyAny() };         // Party: you need levels and can pay for one, or you can hire; Forge: a merge is possible
+  const want = { party: (needsLevels() && canLevelAny()) || canHireNow(), forge: mergeReadyAny(), arena: !!(window.wlArena && window.wlArena.requests()) };         // Party: you need levels and can pay for one, or you can hire; Forge: a merge is possible
   document.querySelectorAll('#tabs button').forEach(b => {
     const on = !!want[b.dataset.arg] && save.tab !== b.dataset.arg;
     let d = b.querySelector('.tdot');
@@ -1618,7 +1630,7 @@ function showResInfo(kind) {
 
 /* ----------------------------- actions ------------------------------ */
 const actions = {
-  tab(t) { save.tab = t; uiForge.open = null; uiHero.open = null; uiHero.slot = null; persist(true); render(); },
+  tab(t) { save.tab = t; uiForge.open = null; uiHero.open = null; uiHero.slot = null; persist(true); render(); if (t === 'arena' && window.wlArena) window.wlArena.enter(); },
   pickstage(id) { if (STAGE[id]) { uiStage = id; render(); const c = document.querySelector('.stagecard.adv'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
   heroopen(id) { if (isHired(id)) { uiHero = { open: id, slot: null }; render(); } },
   heroclose() { uiHero.open = null; uiHero.slot = null; render(); },
@@ -1792,8 +1804,8 @@ document.addEventListener('keydown', e => {
     if (dlg || document.getElementById('res-info') || document.getElementById('farm-report')) { closeResInfo(); closeResetDialog(); closeFarmReport(); }
     else if (B && res && res.hidden) actions.retreat();           // Esc leaves a fight (keyboard players)
   }
-  else if (!B && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') && ['1', '2', '3'].includes(e.key) && !document.getElementById('reset-dialog')) {
-    actions.tab(['map', 'party', 'forge'][Number(e.key) - 1]);       // 1 / 2 / 3 switch tabs
+  else if (!B && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') && ['1', '2', '3', '4'].includes(e.key) && !document.getElementById('reset-dialog')) {
+    actions.tab(['map', 'party', 'forge', 'arena'][Number(e.key) - 1] || save.tab);       // 1 / 2 / 3 / 4 switch tabs
   }
 });
 
@@ -1855,7 +1867,7 @@ function startBattle(spec) {
     B.heroes.push({ id, hp: st.maxHp, maxHp: st.maxHp, cd: 0.4 + Math.random() * 0.4, draw: 0, swing: 0, heal: 2.5, dead: false, hit: 0, x: spot[0], y: spot[1] });
   });
   spec.enemies.forEach((type, i) => {
-    const d = MON[type], pw = spec.power || { hp: 1, dmg: 1 }, hp = Math.round(d.hp * (spec.hpMult || 1) * pw.hp * (typeof skillHp === 'function' ? skillHp(spec.rec) : 1));
+    const d = MON[type], pw = spec.power || { hp: 1, dmg: 1 }, hp = Math.round(d.hp * (spec.hpMult || 1) * pw.hp * (typeof skillHp === 'function' && !spec.duel ? skillHp(spec.rec) : 1));
     B.enemies.push({ type, hp, maxHp: hp, x: slots[i][0], y: slots[i][1], cd: d.cd * (0.35 + 0.5 * Math.random() + i * 0.08),
       state: 'idle', kind: null, wt: 0, wd: 0, lunge: 0, lungeDur: 0.35, lungeDist: 0, flash: 0, dead: false, fade: 0,
       chargeT: d.charge ? d.charge.first : 0, dmgMult: pw.dmg, armMult: pw.arm || pw.dmg,
@@ -2111,6 +2123,7 @@ function strike(e) {
 
 function endBattle(result) {
   if (!B || B.over) return;
+  if (B.spec.duel && result === 'retreat') result = 'lose';                       // leaving a duel counts as giving up
   B.over = true; B.result = result;
   if (result === 'win' && window.ach) ach.count('wins');
   B.endT = B.t + (result === 'retreat' ? 0 : 0.9);
@@ -2144,7 +2157,7 @@ function introUi() {
   snd('horn');
   setTimeout(() => curtain(false), 40);
   const n = repeatOn && run ? run.wins + 1 : 0;
-  fxAdd(`<div class="ibanner"><b>${n ? 'Fight ' + n : 'Fight!'}</b><small>${B.spec.title}</small></div>`, 1500);
+  fxAdd(`<div class="ibanner"><b>${B.spec.duel ? 'Duel!' : n ? 'Fight ' + n : 'Fight!'}</b><small>${B.spec.title}</small></div>`, 1500);
 }
 function introStep(dt) {
   const k = Math.min(1, B.t / B.intro), e = 1 - Math.pow(1 - k, 3);
@@ -2370,6 +2383,7 @@ function showResult() {
   const r = $('#result');
   if (!r.hidden || !B || B.resolved) return;
   B.resolved = true; B.resolvedAt = Date.now();
+  if (B.spec.duel) { if (window.wlArena) window.wlArena.duelResult(r); r.hidden = false; return; }          // arena.js draws the duel result
   if (B.result === 'win') {
     const w = B.spec.onWin();
     B.lastR = w;
@@ -2482,7 +2496,12 @@ function draw() {
       c.strokeStyle = `rgba(255,90,60,${0.25 + 0.25 * Math.sin(B.t * 18)})`; c.lineWidth = 3;
       c.beginPath(); c.moveTo(e.x - 60, e.y + 4); c.lineTo(150, e.y + 4); c.stroke();
     }
-    drawMon(c, e.type, e.x, e.y, { t: B.t, wind: e.kind === 'charge' ? 0 : wf, scrape, lunge: off, flash: e.flash, dead: e.dead, fade: e.fade });
+    if (MON[e.type].ghost) {                                                // a friend's hero (duel): the hero picture, mirrored to face left
+      const g = MON[e.type].ghost;
+      c.save(); c.translate(e.x - off, 0); c.scale(-1, 1); c.translate(-(e.x - off), 0);
+      drawHero(c, g.id, e.x - off, e.y, { weapon: g.weapon, armor: g.armor, t: B.t, swing: e.lunge > 0 ? 1 - lf * 0.9 : 0, lean: 0, dead: e.dead, hit: e.flash > 0.06 ? 0.2 : 0, dash: 0 });
+      c.restore();
+    } else drawMon(c, e.type, e.x, e.y, { t: B.t, wind: e.kind === 'charge' ? 0 : wf, scrape, lunge: off, flash: e.flash, dead: e.dead, fade: e.fade });
     if (e.chill > 0 && !e.dead) {                                           // frozen: a pale blue glow and a few ice crystals
       const sc = MON[e.type].scale, hh = unitTop(e.type, 56 * sc);
       c.save(); c.globalAlpha = Math.min(0.5, e.chill * 0.4); c.fillStyle = '#9fd8ff'; ell(c, e.x, e.y - hh * 0.5, 22 * sc, hh * 0.55); c.fill(); c.restore();

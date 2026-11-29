@@ -1,0 +1,350 @@
+/* Friend duels ("Arena"): add a friend (code, link or name, they must accept), then press PvP to fight a copy ("ghost") of their Defense Team in an automatic battle.
+   Design: design-pvp-arena.md. Pieces: team snapshots and power (no save access needed for a friend), ghost units for the battle engine (game.js treats a ghost as a monster
+   that draws a mirrored hero), a backend (Firestore for signed-in players, a local mock for tests and practice), and the Arena tab. */
+(function () {
+  'use strict';
+  const COL = { cards: 'wildlightArena', codes: 'wildlightArenaCodes', dir: 'wildlightArenaDir', links: 'wildlightArenaFriends', duels: 'wildlightArenaDuels' };
+  const A = () => save.arena;
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const today = () => new Date().toISOString().slice(0, 10);
+  const ADJ = ['Mossy', 'Brave', 'Swift', 'Quiet', 'Golden', 'Misty', 'Ember', 'Frosty', 'Lucky', 'Wild', 'Sunny', 'Stormy', 'Silver', 'Clever', 'Gentle', 'Bold'];
+  const ANI = ['Fox', 'Wolf', 'Owl', 'Stag', 'Boar', 'Hawk', 'Bear', 'Toad', 'Hare', 'Otter', 'Raven', 'Badger', 'Lynx', 'Newt', 'Heron', 'Moth'];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const newName = () => `${pick(ADJ)} ${pick(ANI)} ${100 + Math.floor(Math.random() * 900)}`;
+  const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const newCode = () => 'WILD-' + Array.from({ length: 4 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
+  const normCode = s => { const t = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); const c = t.startsWith('WILD') ? t.slice(4) : t; return /^[A-Z0-9]{4}$/.test(c) ? 'WILD-' + c : ''; };
+  const pairId = (a, b) => (a < b ? a + '_' + b : b + '_' + a);
+
+  /* ---------------------------------- teams, stats, power ---------------------------------- */
+  /* A snapshot of the player's party (front line first), small enough for a Firestore document. */
+  function snapshot() {
+    return party().map(id => ({ id, lvl: save.heroes[id].lvl, up: save.heroes[id].up, tr: Object.assign({ hp: 0, crit: 0, spd: 0 }, save.heroes[id].tr), weapon: save.heroes[id].weapon,
+      grade: Math.max(0, heroGrade(id)), armor: save.heroes[id].armor, armorG: save.heroes[id].armorG || 0, row: rowOf(id) }));
+  }
+  const defenseTeam = () => (A().locked && A().locked.length ? A().locked : snapshot());
+  /* The numbers of a hero from a snapshot (same formulas as heroStats / armorBonus, without reading the save). */
+  function statsOf(s) {
+    const d = HERO[s.id], lm = 1 + 0.12 * (s.lvl - 1), w = WEAPONS[s.weapon] || WEAPONS[d.start], g = Math.max(0, Math.min(GRADES.length - 1, s.grade | 0));
+    const lv = k => (k === 'atk' ? s.up : (s.tr || {})[k]) | 0, bon = k => { const b = trPer(s.id, k) * trEff(lv(k)); return k === 'spd' ? Math.min(2, b) : b; };
+    const Ar = ARMORS[s.armor] || ARMORS.garb, m = Ar.tier ? GRADES[Math.max(0, Math.min(GRADES.length - 1, s.armorG | 0))].mult : 1, um = (1 + bon('atk')) * GRADES[g].mult;
+    return { maxHp: Math.round(d.hp * lm * (1 + Ar.hp * m) * (1 + bon('hp'))), atk: d.atk * lm * um, heal: 14 * lm * um, crit: Math.min(0.8, w.crit + CRIT.perGrade * g + bon('crit')), spd: 1 + bon('spd'), dr: Math.min(0.5, Ar.dr * m), w };
+  }
+  function powerOf(s) {
+    const st = statsOf(s), dps = st.atk * st.w.hits.reduce((a, b) => a + b, 0) * st.spd / st.w.int;
+    const raw = 1 + (Math.sqrt(dps * st.maxHp / (1 - st.dr)) / heroP0(s.id) - 1) / 0.12;
+    return Math.max(s.lvl, s.lvl + 0.5 * (raw - s.lvl));
+  }
+  const teamPower = team => (team.length ? team.reduce((a, s) => a + powerOf(s), 0) / team.length : 1);
+  const lmOf = p => 1 + 0.12 * (p - 1);
+
+  /* A ghost: one hero of a friend's team as a monster-like unit of the battle engine (see game.js: MON[type].ghost, drawn mirrored). */
+  function registerGhosts(team, mul) {
+    return team.slice(0, 4).map((s, i) => {
+      const st = statsOf(s), w = st.w, sh = w.shield || 0, hits = w.hits.reduce((a, b) => a + b, 0), type = 'ghost' + i;
+      const hp = Math.round(st.maxHp * mul / ((1 - sh) * (1 - st.dr)));                 // armor and shield become extra health
+      const dmg = st.atk * mul * hits * (1 + (w.splash || 0) * 0.5 + (w.behind || 0) * 0.3 + (w.pierce || 0) * 0.25);
+      MON[type] = { name: HERO[s.id].name, role: HERO[s.id].role, hp, armor: 0, cd: Math.max(0.5, w.int / st.spd), wind: w.ranged ? 0.55 : 0.45, dmg, crit: st.crit, tgt: w.ranged ? 'back' : 'front', scale: 1,
+        heal: w.heal ? { every: 4, mult: Math.min(0.5, st.heal * mul * (w.healMult || 1) / hp) } : undefined, ghost: { id: s.id, weapon: s.weapon, armor: s.armor } };
+      MON_CAT[type] = 'orc';
+      return type;
+    });
+  }
+
+  /* Win chance estimate shown in the preview (a rough logistic on the power ratio; equal-power duels are close to even). */
+  const winChance = (pMe, pFoe, mode) => { if (mode === 'equal') return 50; const r = Math.log(lmOf(pMe) / lmOf(pFoe)); return Math.round(100 / (1 + Math.exp(-5 * r))); };
+  const defaultMode = (pMe, pFoe) => { const r = lmOf(pMe) / lmOf(pFoe); return r > 1.8 || r < 1 / 1.8 ? 'equal' : 'real'; };
+
+  function startDuel(foe, mode) {                                                  // foe = { uid, name, team }
+    if (B) return;
+    const mine = party().map(id => ({ id })).length ? snapshot() : [], pMe = teamPower(mine), pFoe = teamPower(foe.team);
+    let myMul = 1, foeMul = 1;
+    if (mode === 'equal') { const T = (pMe + pFoe) / 2; myMul = lmOf(T) / lmOf(pMe); foeMul = lmOf(T) / lmOf(pFoe); }
+    const enemies = registerGhosts(foe.team, foeMul);
+    withRegionArt('vale', () => startBattle({ title: 'vs ' + foe.name, sky: ['#2d5a45', '#14301f'], enemies, hpMult: 1, power: { hp: 1, dmg: 1 }, bg: 'path', rec: 1, repeatable: false,
+      duel: { myMul, foeMul, mode, uid: foe.uid, foeName: foe.name, foeTeam: foe.team, myTeam: mine, pMe, pFoe } }));
+  }
+
+  /* ---------------------------------- backends ---------------------------------- */
+  /* The shape both backends share. A "link" is { pair, users: [a, b], status: 'pending' | 'friends', requester }. */
+  function realBackend() {
+    const f = window.cloud && window.cloud.firestore && window.cloud.firestore();
+    if (!f || !f.user) return null;
+    const { fs, db, user } = f, uid = user.uid, col = n => fs.collection(db, n), dref = (n, id) => fs.doc(db, n, id);
+    return {
+      kind: 'cloud', uid,
+      async publish(card) {
+        await fs.setDoc(dref(COL.cards, uid), card);
+        await fs.setDoc(dref(COL.dir, uid), { name: card.name, nameLower: card.name.toLowerCase(), code: card.code, photo: card.photo || '' });
+        try { await fs.setDoc(dref(COL.codes, card.code), { uid }); } catch (e) { /* the code may exist already (it is ours) */ }
+      },
+      async unpublish(code) { for (const [n, id] of [[COL.cards, uid], [COL.dir, uid], [COL.codes, code]]) { try { await fs.deleteDoc(dref(n, id)); } catch (e) { /* ignore */ } } },
+      async lookupCode(code) { const s = await fs.getDoc(dref(COL.codes, code)); return s.exists() ? s.data().uid : null; },
+      async search(prefix) {
+        const p = prefix.toLowerCase(), q = fs.query(col(COL.dir), fs.where('nameLower', '>=', p), fs.where('nameLower', '<', p + ''), fs.limit(10));
+        return (await fs.getDocs(q)).docs.map(d => ({ uid: d.id, name: d.data().name, code: d.data().code })).filter(x => x.uid !== uid);
+      },
+      async links() { const s = await fs.getDocs(fs.query(col(COL.links), fs.where('users', 'array-contains', uid))); return s.docs.map(d => Object.assign({ pair: d.id }, d.data())); },
+      async request(other) { await fs.setDoc(dref(COL.links, pairId(uid, other)), { users: [uid, other].sort(), status: 'pending', requester: uid, at: Date.now() }); },
+      async accept(other) { await fs.updateDoc(dref(COL.links, pairId(uid, other)), { status: 'friends' }); },
+      async remove(other) {
+        await fs.deleteDoc(dref(COL.links, pairId(uid, other)));
+        for (const id of [uid + '_' + other, other + '_' + uid]) { try { await fs.deleteDoc(dref(COL.duels, id)); } catch (e) { /* the other side's document may not be ours to delete */ } }
+      },
+      async card(other) { const s = await fs.getDoc(dref(COL.cards, other)); return s.exists() ? s.data() : null; },
+      async duelDocs() {
+        const [m, t] = await Promise.all([fs.getDocs(fs.query(col(COL.duels), fs.where('a', '==', uid))), fs.getDocs(fs.query(col(COL.duels), fs.where('b', '==', uid)))]);
+        return { mine: m.docs.map(d => d.data()), theirs: t.docs.map(d => d.data()) };
+      },
+      async recordDuel(other, names, outcome, extra) {
+        const id = uid + '_' + other, ref = dref(COL.duels, id), s = await fs.getDoc(ref), old = s.exists() ? s.data() : { w: 0, l: 0, d: 0 };
+        const nd = { a: uid, b: other, aName: names[0], bName: names[1], w: old.w + (outcome === 'a' ? 1 : 0), l: old.l + (outcome === 'b' ? 1 : 0), d: old.d + (outcome === 'draw' ? 1 : 0),
+          last: { winner: outcome, mode: extra.mode, hpA: extra.hpA, hpB: extra.hpB, at: Date.now() } };
+        await fs.setDoc(ref, nd);
+      },
+    };
+  }
+
+  /* A local stand-in with three made-up players, for tests (?arenamock=1 or developer mode) and for trying the screens without a friend. */
+  function mockBackend() {
+    const KEY = 'wl-arena-mock', me = 'me-local';
+    const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+    const saveDb = db => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } };
+    const lvl = Math.max(3, Math.round(Math.max(...Object.values(save.heroes).map(h => h.lvl)) * 0.9));
+    const mk = (ids, L, w, ar) => ids.map((id, i) => ({ id, lvl: L, up: Math.floor(L / 8), tr: { hp: Math.floor(L / 10), crit: 0, spd: 0 }, weapon: (w || {})[id] || HERO[id].start, grade: Math.min(4, Math.floor(L / 12)), armor: ar, armorG: Math.min(4, Math.floor(L / 12)), row: HERO[id].row }));
+    let db = load();
+    if (!db) {
+      db = { players: {
+        'bot-mossy': { name: 'Mossy Fox 482', code: 'WILD-MOSS', defense: mk(['bren', 'tavi', 'iona'], lvl, {}, 'chainmail') },
+        'bot-ember': { name: 'Ember Hare 117', code: 'WILD-EMBR', defense: mk(['milo', 'rook', 'elric', 'maren'], lvl + 4, { rook: 'twindaggers', maren: 'halberd' }, 'leatherarmor') },
+        'bot-quartz': { name: 'Silver Owl 905', code: 'WILD-QRTZ', defense: mk(['bren', 'maren', 'tavi', 'iona'], Math.max(2, lvl - 2), { bren: 'great' }, 'platearmor') },
+      }, links: {}, duels: {} };
+      db.links[pairId(me, 'bot-mossy')] = { users: [me, 'bot-mossy'].sort(), status: 'friends', requester: 'bot-mossy' };
+      db.links[pairId(me, 'bot-ember')] = { users: [me, 'bot-ember'].sort(), status: 'pending', requester: 'bot-ember' };
+      saveDb(db);
+    }
+    const commit = () => saveDb(db), mine = () => db.links;
+    return {
+      kind: 'mock', uid: me,
+      async publish(card) { db.players[me] = { name: card.name, code: card.code, defense: card.defense }; commit(); },
+      async unpublish() { delete db.players[me]; commit(); },
+      async lookupCode(code) { return Object.keys(db.players).find(u => db.players[u].code === code && u !== me) || null; },
+      async search(prefix) { const p = prefix.toLowerCase(); return Object.entries(db.players).filter(([u, v]) => u !== me && v.name.toLowerCase().startsWith(p)).map(([u, v]) => ({ uid: u, name: v.name, code: v.code })); },
+      async links() { return Object.entries(mine()).filter(([, l]) => l.users.includes(me)).map(([pair, l]) => Object.assign({ pair }, l)); },
+      async request(other) { db.links[pairId(me, other)] = { users: [me, other].sort(), status: 'pending', requester: me }; commit(); },
+      async accept(other) { db.links[pairId(me, other)].status = 'friends'; commit(); },
+      async remove(other) { delete db.links[pairId(me, other)]; delete db.duels[me + '_' + other]; delete db.duels[other + '_' + me]; commit(); },
+      async card(other) { const p = db.players[other]; return p ? { name: p.name, code: p.code, defense: p.defense, power: teamPower(p.defense), enabled: true } : null; },
+      async duelDocs() { const all = Object.values(db.duels); return { mine: all.filter(d => d.a === me), theirs: all.filter(d => d.b === me) }; },
+      async recordDuel(other, names, outcome, extra) {
+        const id = me + '_' + other, old = db.duels[id] || { w: 0, l: 0, d: 0 };
+        db.duels[id] = { a: me, b: other, aName: names[0], bName: names[1], w: old.w + (outcome === 'a' ? 1 : 0), l: old.l + (outcome === 'b' ? 1 : 0), d: old.d + (outcome === 'draw' ? 1 : 0), last: { winner: outcome, mode: extra.mode, hpA: extra.hpA, hpB: extra.hpB, at: Date.now() } };
+        commit();
+      },
+    };
+  }
+  const useMock = () => { try { return devMode() || /[?&]arenamock=1/.test(location.search); } catch (e) { return false; } };
+  let backend = null;
+  const getBackend = () => { const real = realBackend(); if (real) return real; if (useMock()) return backend && backend.kind === 'mock' ? backend : mockBackend(); return null; };
+
+  /* ---------------------------------- state and data ---------------------------------- */
+  const ui = { status: 'idle', error: '', friends: [], requests: [], sent: [], recent: [], results: [], query: '', note: '', busy: false, pendingCode: '', loadedAt: 0 };
+  const unlocked = () => { try { return devMode() || (!!save.cleared.crossing && hired().length >= 2); } catch (e) { return false; } };
+  const fail = e => { ui.status = 'error'; ui.error = (e && e.code === 'permission-denied') ? 'Friend duels are not switched on on the server yet (permission denied).' : 'Could not reach friend duels: ' + ((e && e.message) || 'unknown error'); };
+
+  async function refresh() {
+    backend = getBackend();
+    if (!backend || !A().on) { ui.status = backend ? 'idle' : 'guest'; draw(); return; }
+    ui.status = 'loading'; draw();
+    try {
+      const [links, duels] = await Promise.all([backend.links(), backend.duelDocs()]);
+      const others = links.map(l => ({ l, uid: l.users.find(u => u !== backend.uid) }));
+      const cards = await Promise.all(others.map(o => backend.card(o.uid).catch(() => null)));
+      const rec = {};                                                                        // head to head, from the duel documents of both sides
+      for (const d of duels.mine) { const r = rec[d.b] = rec[d.b] || { w: 0, l: 0, d: 0 }; r.w += d.w; r.l += d.l; r.d += d.d; }
+      for (const d of duels.theirs) { const r = rec[d.a] = rec[d.a] || { w: 0, l: 0, d: 0 }; r.w += d.l; r.l += d.w; r.d += d.d; }
+      ui.friends = []; ui.requests = []; ui.sent = [];
+      others.forEach((o, i) => {
+        const c = cards[i], name = (c && c.name) || 'Friend';
+        if (o.l.status === 'friends') ui.friends.push({ uid: o.uid, name, card: c, rec: rec[o.uid] || { w: 0, l: 0, d: 0 } });
+        else if (o.l.requester === backend.uid) ui.sent.push({ uid: o.uid, name });
+        else ui.requests.push({ uid: o.uid, name });
+      });
+      ui.recent = duels.theirs.filter(d => d.last).map(d => ({ who: d.aName, foe: d.bName, winner: d.last.winner, at: d.last.at, hp: d.last.hpA, dir: 'in' }))
+        .concat(duels.mine.filter(d => d.last).map(d => ({ who: d.aName, foe: d.bName, winner: d.last.winner, at: d.last.at, hp: d.last.hpA, dir: 'out' }))).sort((a, b) => b.at - a.at).slice(0, 8);
+      ui.status = 'ready'; ui.loadedAt = Date.now();
+    } catch (e) { fail(e); }
+    draw();
+  }
+
+  async function publishCard() {
+    if (!backend || !A().on) return;
+    const team = defenseTeam(), card = { code: A().code, name: A().name, defense: team, power: Math.round(teamPower(team) * 10) / 10, updatedAt: Date.now(), enabled: true };
+    try { await backend.publish(card); } catch (e) { fail(e); draw(); }
+  }
+
+  async function turnOn() {
+    backend = getBackend();
+    if (!backend) { toast('Sign in with Google (Settings) to duel friends.'); return; }
+    if (!A().code) A().code = newCode();
+    if (!A().name) A().name = newName();
+    A().on = true; persist(true);
+    await publishCard();
+    await refresh();
+    if (ui.pendingCode) { const c = ui.pendingCode; ui.pendingCode = ''; addByCode(c); }
+  }
+  async function turnOff() {
+    A().on = false; persist(true);
+    if (backend) { try { await backend.unpublish(A().code); } catch (e) { /* ignore */ } }
+    ui.friends = []; ui.requests = []; ui.sent = []; ui.recent = []; ui.status = 'idle'; draw();
+  }
+
+  async function addByCode(raw) {
+    const code = normCode(raw);
+    if (!code) { toast('That does not look like a friend code (like WILD-4K7Q).'); return; }
+    if (code === A().code) { toast('That is your own code.'); return; }
+    try { const other = await backend.lookupCode(code); if (!other) { toast('No player with that code.'); return; } await sendRequest(other); } catch (e) { fail(e); draw(); }
+  }
+  async function sendRequest(other) {
+    try {
+      const old = (await backend.links()).find(l => l.users.includes(other));                  // never overwrite a link that already exists
+      if (old) {
+        if (old.status === 'friends') toast('You are already friends.');
+        else if (old.requester === backend.uid) toast('You already sent that request.');
+        else { await backend.accept(other); toast('They had already asked: you are friends now.'); }
+        ui.results = []; await refresh(); return;
+      }
+      await backend.request(other); toast('Friend request sent.'); snd('tap'); ui.results = []; ui.query = ''; await refresh();
+    } catch (e) { fail(e); draw(); }
+  }
+
+  /* ---------------------------------- screens ---------------------------------- */
+  const faces = team => `<span class="afaces">${team.slice(0, 4).map(s => heroFace(s.id)).join('')}</span>`;
+  const recText = r => (r.w + r.l + r.d ? `${r.w}-${r.l}${r.d ? '-' + r.d : ''}` : 'no duels yet');
+  const ago = t => { const m = Math.max(1, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' d ago'; };
+  const powerTxt = p => 'Power ' + Math.round(p);
+
+  function view() {
+    const a = A(), team = defenseTeam(), mine = teamPower(team);
+    let h = '<div class="arenaview">';
+    h += `<div class="card arhead"><div class="row between"><h2>Friend duels</h2><span class="tag">Beta</span></div>
+      <p class="sub">Add a friend, then press <b>PvP</b> to fight a copy of their team. They don't need to be online.</p>`;
+    if (!a.on) {
+      h += `<button class="btn primary" data-act="arenaon">${backend || useMock() || (window.cloud && window.cloud.isSignedIn && window.cloud.isSignedIn()) ? 'Turn on friend duels' : 'Sign in to duel friends'}</button>
+        <button class="btn alt" data-act="arenapractice">Practice duel (training team)</button>`;
+    } else {
+      h += `<div class="mycard"><div><small>Your name</small><b>${esc(a.name)}</b></div><button class="btn alt small" data-act="arenareroll">New name</button></div>
+        <div class="mycard"><div><small>Your friend code</small><b class="code">${esc(a.code)}</b></div><div class="rbtn"><button class="btn alt small" data-act="arenacopy">Copy</button><button class="btn alt small" data-act="arenashare">Share link</button></div></div>`;
+    }
+    h += '</div>';
+    if (ui.status === 'error') h += `<div class="card arerr">${esc(ui.error)}<button class="btn alt small" data-act="arenarefresh">Try again</button></div>`;
+    if (a.on) {
+      h += `<div class="card"><div class="row between"><h3>Your defense team</h3><span class="muted">${powerTxt(mine)}</span></div>
+        <div class="drow">${faces(team)}<span class="muted">${a.locked && a.locked.length ? 'Locked team' : 'Your current party'}</span></div>
+        <div class="row">${a.locked && a.locked.length ? '<button class="btn alt small" data-act="arenaunlock">Use my current party</button>' : ''}<button class="btn alt small" data-act="arenalock">Lock this team now</button></div>
+        <p class="fine">Friends fight this team. Change your party and positions in the Party tab; lock a team if you want friends to always meet that one.</p></div>`;
+      if (ui.requests.length) h += `<div class="card"><h3>Friend requests</h3>${ui.requests.map(r => `<div class="frow"><div class="afinfo"><b>${esc(r.name)}</b><small>wants to be your friend</small></div><div class="rbtn"><button class="btn primary small" data-act="arenaaccept" data-arg="${esc(r.uid)}">Accept</button><button class="btn alt small" data-act="arenadecline" data-arg="${esc(r.uid)}">Decline</button></div></div>`).join('')}</div>`;
+      h += `<div class="card"><h3>Friends${ui.friends.length ? ` <small class="muted">${ui.friends.length}</small>` : ''}</h3>`;
+      if (ui.status === 'loading') h += '<p class="fine">Loading…</p>';
+      else if (!ui.friends.length) h += '<p class="fine">No friends yet. Add one below, or share your code.</p>';
+      h += ui.friends.map(f => { const c = f.card, team2 = (c && c.defense) || [], p = c ? teamPower(team2) : 0;
+        return `<div class="frow"><div class="afinfo"><b>${esc(f.name)}</b><small>${c ? powerTxt(p) + ' · ' : ''}${recText(f.rec)}</small>${c ? faces(team2) : '<small>team not available</small>'}</div>
+          <div class="rbtn"><button class="btn primary small" data-act="arenapvp" data-arg="${esc(f.uid)}" ${c && team2.length ? '' : 'disabled'}>PvP</button><button class="btn alt small" data-act="arenaunfriend" data-arg="${esc(f.uid)}" aria-label="Remove ${esc(f.name)}">✕</button></div></div>`; }).join('');
+      h += `${ui.sent.length ? `<p class="fine">Waiting for: ${ui.sent.map(s => esc(s.name)).join(', ')}</p>` : ''}</div>`;
+      h += `<div class="card"><h3>Add a friend</h3><div class="addrow"><input id="arena-q" type="text" inputmode="text" autocomplete="off" placeholder="Friend code or name" value="${esc(ui.query)}" maxlength="30"><button class="btn primary small" data-act="arenaadd">Add</button></div>
+        ${ui.results.length ? ui.results.map(r => `<div class="frow"><div class="afinfo"><b>${esc(r.name)}</b><small>${esc(r.code || '')}</small></div><button class="btn primary small" data-act="arenareq" data-arg="${esc(r.uid)}">Add friend</button></div>`).join('') : ''}
+        ${ui.note ? `<p class="fine">${esc(ui.note)}</p>` : '<p class="fine">Type a code like WILD-4K7Q, or the start of a name. A friend request has to be accepted.</p>'}</div>`;
+      if (ui.recent.length) h += `<div class="card"><h3>Recent duels</h3>${ui.recent.map(d => `<div class="frow slim"><div class="afinfo"><b>${d.dir === 'in' ? esc(d.who) + ' fought your team' : 'You fought ' + esc(d.foe)}</b><small>${d.winner === 'draw' ? 'Draw' : (d.winner === 'a') === (d.dir === 'out') ? (d.dir === 'out' ? 'You won' : 'Your team won') : (d.dir === 'out' ? 'You lost' : 'Your team lost')} · ${ago(d.at)}</small></div></div>`).join('')}</div>`;
+    }
+    h += `<div class="card"><h3>Arena Marks</h3><p class="sub"><b>${fmt(a.marks)}</b> marks. The first duel of the day and the first against each friend each day give a few.</p></div>`;
+    return h + '</div>';
+  }
+  function draw() { if (save.tab === 'arena' && typeof render === 'function') { const q = document.getElementById('arena-q'), keep = q && document.activeElement === q; const val = q ? q.value : ''; ui.query = val || ui.query; render(); if (keep) { const n = document.getElementById('arena-q'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } } }
+
+  /* the PvP preview dialog */
+  function previewHtml(p) {
+    const mineTeam = snapshot(), pMe = teamPower(mineTeam), pFoe = teamPower(p.team), eq = p.mode === 'equal';
+    return `<div class="box prbox"><div class="sethead"><h2>PvP</h2><button type="button" class="setx" data-act="arenaclose" aria-label="Close">×</button></div>
+      <div class="vsrow"><div class="side"><b>You</b>${faces(mineTeam)}<small>${powerTxt(pMe)}</small></div><div class="vs">vs</div><div class="side"><b>${esc(p.name)}</b>${faces(p.team)}<small>${powerTxt(pFoe)}</small></div></div>
+      <div class="modes"><button class="btn ${eq ? 'alt' : 'primary'} small" data-act="arenamode" data-arg="real">Real stats</button><button class="btn ${eq ? 'primary' : 'alt'} small" data-act="arenamode" data-arg="equal">Equal power</button></div>
+      <p class="note">${eq ? 'Both teams are scaled to the same power, so team building and positions decide.' : 'You fight as you are.'} Estimated win chance: <b>${winChance(pMe, pFoe, p.mode)}%</b> ${eq ? '(even match)' : ''}</p>
+      <p class="fine">No skills in duels. Nothing in your progress changes, win or lose.</p>
+      <div class="stack"><button class="btn primary" data-act="arenafight">Fight</button><button class="btn alt" data-act="arenaclose">Cancel</button></div></div>`;
+  }
+  function openPreview(foe) {
+    closePreview();
+    const mineTeam = snapshot();
+    ui.preview = { uid: foe.uid, name: foe.name, team: foe.team, mode: defaultMode(teamPower(mineTeam), teamPower(foe.team)) };
+    const d = document.createElement('div'); d.className = 'result dialog'; d.id = 'arena-preview'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'PvP');
+    d.innerHTML = previewHtml(ui.preview); d.addEventListener('click', e => { if (e.target === d) closePreview(); });
+    document.body.appendChild(d);
+  }
+  function closePreview() { const d = document.getElementById('arena-preview'); if (d) d.remove(); }
+  function repaintPreview() { const d = document.getElementById('arena-preview'); if (d && ui.preview) d.innerHTML = previewHtml(ui.preview); }
+
+  /* the duel result (game.js calls this from showResult) */
+  function duelResult(r) {
+    const du = B.spec.duel, won = B.result === 'win', mine = B.heroes, foes = B.enemies;
+    const share = us => { const m = us.reduce((a, u) => a + u.maxHp, 0); return m ? Math.round(100 * us.reduce((a, u) => a + (u.dead ? 0 : u.hp), 0) / m) : 0; };
+    const hpMe = share(mine), hpFoe = share(foes), outcome = won ? 'a' : 'b';
+    if (window.ach) { ach.count('duels'); if (won) ach.count('duelWins'); }
+    const a = A(), day = today(); let marks = 0, bonus = [];
+    if (a.day !== day) { a.day = day; a.first = false; a.vs = {}; }
+    if (du.uid) { if (!a.first) { a.first = true; marks += 3; bonus.push('first duel today +3'); } if (!a.vs[du.uid]) { a.vs[du.uid] = true; marks += 2; bonus.push('first against ' + esc(du.foeName) + ' today +2'); } }
+    if (marks) { a.marks += marks; persist(true); }
+    if (du.uid && backend) backend.recordDuel(du.uid, [a.name || 'You', du.foeName], outcome, { mode: du.mode, hpA: hpMe, hpB: hpFoe }).then(() => refresh()).catch(() => { /* the result stays local */ });
+    r.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${won ? 'Victory!' : 'Defeated'}</h2><p class="rsub2">vs ${esc(du.foeName)} · ${du.mode === 'equal' ? 'Equal power' : 'Real stats'}</p></div>
+      <div class="rbody"><div class="vsrow"><div class="side"><b>You</b><small>${hpMe}% health left</small></div><div class="vs">vs</div><div class="side"><b>${esc(du.foeName)}</b><small>${hpFoe}% health left</small></div></div>
+      ${bonus.length ? `<p class="note">Arena Marks: ${bonus.join(', ')}</p>` : ''}</div>
+      <div class="rbtns"><button class="btn primary" data-act="arenarematch">Rematch</button><button class="btn alt" data-act="arenaback">Back to the Arena</button></div></div>`;
+    if (window.music) window.music.set('village');
+  }
+
+  /* ---------------------------------- actions ---------------------------------- */
+  const foeOf = uid => { const f = ui.friends.find(x => x.uid === uid); return f && f.card && f.card.defense && f.card.defense.length ? { uid, name: f.name, team: f.card.defense } : null; };
+  const practiceFoe = () => {
+    const L = Math.max(3, Math.round(Math.max(...Object.values(save.heroes).map(h => h.lvl)) * 0.9));
+    const ids = ['bren', 'tavi', 'iona', 'milo'].filter(id => HERO[id]);
+    return { uid: '', name: 'Training team', team: ids.map(id => ({ id, lvl: L, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, weapon: HERO[id].start, grade: 0, armor: 'garb', armorG: 0, row: HERO[id].row })) };
+  };
+  Object.assign(actions, {
+    arenaon() { turnOn(); },
+    arenaoff() { turnOff(); },
+    arenarefresh() { refresh(); },
+    arenapractice() { openPreview(practiceFoe()); },
+    arenareroll() { A().name = newName(); persist(true); publishCard().then(() => { if (backend && backend.kind === 'cloud') {} draw(); }); },
+    arenacopy() { const t = A().code; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Code copied.'), () => toast('Your code: ' + t)); },
+    arenashare() {
+      const url = location.origin + location.pathname + '?friend=' + encodeURIComponent(A().code), text = `Duel me in Wildlight Expedition! My friend code is ${A().code}`;
+      if (navigator.share) navigator.share({ title: 'Wildlight Expedition', text, url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Invite link copied.'), () => toast(url)); else toast(url);
+    },
+    arenalock() { A().locked = snapshot(); persist(true); publishCard().then(draw); toast('Defense team locked.'); },
+    arenaunlock() { A().locked = null; persist(true); publishCard().then(draw); },
+    arenaadd() {
+      const q = (document.getElementById('arena-q') || {}).value || ui.query; ui.query = q.trim(); ui.results = []; ui.note = '';
+      if (!ui.query) return;
+      if (normCode(ui.query) && /^(wild)?-?[a-z0-9]{4}$/i.test(ui.query.replace(/\s/g, ''))) { addByCode(ui.query); return; }
+      backend.search(ui.query).then(res => { ui.results = res; ui.note = res.length ? '' : 'No player with a name starting like that.'; draw(); }).catch(e => { fail(e); draw(); });
+    },
+    arenareq(uid) { sendRequest(uid); },
+    arenaaccept(uid) { backend.accept(uid).then(() => { toast('You are friends now.'); refresh(); }).catch(e => { fail(e); draw(); }); },
+    arenadecline(uid) { backend.remove(uid).then(refresh).catch(e => { fail(e); draw(); }); },
+    arenaunfriend(uid) { const f = ui.friends.find(x => x.uid === uid); if (f && confirm('Remove ' + f.name + ' from your friends?')) backend.remove(uid).then(refresh).catch(e => { fail(e); draw(); }); },
+    arenapvp(uid) { const foe = foeOf(uid); if (foe) openPreview(foe); else toast('Their team is not available right now.'); },
+    arenamode(m) { if (ui.preview) { ui.preview.mode = m === 'equal' ? 'equal' : 'real'; repaintPreview(); } },
+    arenaclose() { closePreview(); },
+    arenafight() { const p = ui.preview; closePreview(); if (p) startDuel(p, p.mode); },
+    arenarematch() { if (B && B.spec.duel) { const du = B.spec.duel; const foe = { uid: du.uid, name: du.foeName, team: du.foeTeam }; closeBattle(); setTimeout(() => startDuel(foe, du.mode), 60); } },
+    arenaback() { closeBattle(); actions.tab('arena'); },
+  });
+
+  /* ---------------------------------- boot ---------------------------------- */
+  function init() {
+    const m = /[?&]friend=([^&#]+)/.exec(location.search);
+    if (m) { ui.pendingCode = decodeURIComponent(m[1]); try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } setTimeout(() => toast('Friend invite found: open the Arena tab to add ' + ui.pendingCode + '.'), 2500); }
+  }
+  function enter() { if (!ui.loadedAt || Date.now() - ui.loadedAt > 30000) refresh(); else draw(); }
+  window.wlArena = { view, refresh, enter, unlocked, startDuel, duelResult, snapshot, teamPower, statsOf, registerGhosts, ui, init, normCode, requests: () => ui.requests.length, _backends: { mock: mockBackend } };
+  document.addEventListener('DOMContentLoaded', init);
+  if (document.readyState !== 'loading') init();
+})();

@@ -975,3 +975,41 @@ body.sheet-open{overflow:hidden}
   .skill .sk-name.long{font-size:9.5px}
   .skill .sk-st{font-size:10px}
 }
+
+/* ---- friend duels (arena.js) ---- */
+.arenaview .card{margin:10px 0}
+.arenaview h2,.arenaview h3{margin:0 0 6px;font-family:var(--heading,Georgia,serif);color:#f4dfb2}
+.arenaview h3 small{font:600 12px system-ui,sans-serif}
+.arenaview .sub{margin:0 0 10px;font-size:13px;color:#cfd6c6;line-height:1.45}
+.arenaview .fine{margin:8px 0 0;font-size:12px;color:#a9b3a6;line-height:1.4}
+.arenaview .btn+.btn{margin-top:8px}
+.arenaview .arhead>.btn{width:100%}
+.mycard{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #33433a}
+.mycard small{display:block;font-size:11px;color:#a9b3a6}
+.mycard b{font-size:15px;color:#f3e7c4}
+.mycard b.code{letter-spacing:.08em;font-size:17px;color:#f6d98f}
+.rbtn{display:flex;gap:6px;flex:none}
+.arenaview .rbtn .btn{margin-top:0}
+.drow{display:flex;align-items:center;gap:10px;margin:6px 0 8px}
+.afaces{display:inline-flex}
+.afaces .face{width:32px;height:32px;margin-right:-8px;box-shadow:0 0 0 2px #17221c;font-size:13px}
+.frow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid #33433a}
+.frow:first-of-type{border-top:0}
+.frow.slim{padding:6px 0}
+.afinfo{display:flex;flex-direction:column;gap:3px;min-width:0}
+.afinfo b{font-size:14.5px;color:#f3e7c4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.afinfo small{font-size:12px;color:#a9b3a6}
+.addrow{display:flex;gap:8px}
+.addrow input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid #4a5a4c;background:#17221c;color:#f3e7c4;font:600 15px system-ui,sans-serif}
+.arerr{border-color:#a05a4a;color:#ffb8a8;font-size:13px;display:flex;flex-direction:column;gap:8px}
+.prbox{max-width:420px;text-align:left}
+.vsrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin:8px 0}
+.vsrow .side{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
+.vsrow .side b{font-size:14px;color:#f3e7c4;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vsrow .side small{font-size:12px;color:#a9b3a6}
+.vsrow .vs{font:700 15px var(--heading,Georgia,serif);color:#f6d98f}
+.modes{display:flex;gap:8px;margin:8px 0}
+.modes .btn{flex:1}
+.vsrow>*{min-width:0}
+.prbox .note,.rescard .note{overflow-wrap:anywhere}
+.rescard{overflow-x:hidden}

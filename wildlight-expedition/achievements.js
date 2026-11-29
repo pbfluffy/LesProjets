@@ -37,6 +37,8 @@
     ['merge15', 'Gear', 'Master smith', 'Merge 15 times', () => S().merges, 15, { gold: 6000, lumber: 100 }],
     ['epic', 'Gear', 'Epic find', 'Own an Epic weapon or armor', () => bestGradeOf([...Object.keys(WEAPONS), ...ARMOR_IDS]) >= 3 ? 1 : 0, 1, { gold: 3000, lumber: 50 }],
     ['legend', 'Gear', 'Legendary', 'Own a Legendary weapon or armor', () => bestGradeOf([...Object.keys(WEAPONS), ...ARMOR_IDS]) >= 4 ? 1 : 0, 1, { gold: 20000, lumber: 300 }],
+    ['duel1', 'Arena', 'First duel', 'Fight a duel (a friend or the training team)', () => S().duels, 1, { gold: 200 }],
+    ['duel10', 'Arena', 'Rival', 'Win 10 duels', () => S().duelWins, 10, { gold: 3000, lumber: 50 }],
     ['train10', 'Training', 'Student', 'Train 10 stat levels in total', trainedTotal, 10, { gold: 1000, lumber: 20 }],
     ['train50', 'Training', 'Disciplined', 'Train 50 stat levels in total', trainedTotal, 50, { gold: 12000, lumber: 200 }],
     ['trainMax', 'Training', 'Specialist', 'Train one stat of a hero to level 25', maxedStat, 25, { gold: 8000, lumber: 120 }],
@@ -68,7 +70,7 @@
     const groups = [...new Set(LIST.map(a => a[1]))];
     return `<div class="box achbox"><div class="sethead"><h2>Achievements</h2><button type="button" class="setx" data-act="achclose" aria-label="Close">×</button></div>
       <p class="note">${doneN()} of ${LIST.length} done${ready() ? ` · <b>${ready()} reward${ready() > 1 ? 's' : ''} ready</b>` : ''}</p>
-      <div class="astats">${stat('Fights won', st.wins)}${stat('Monsters defeated', st.kills)}${stat('Bosses defeated', st.bosses)}${stat('Items found', st.drops)}${stat('Merges', st.merges)}${stat('Skills used', st.skills)}</div>
+      <div class="astats">${stat('Fights won', st.wins)}${stat('Monsters defeated', st.kills)}${stat('Bosses defeated', st.bosses)}${stat('Items found', st.drops)}${stat('Merges', st.merges)}${stat('Skills used', st.skills)}${stat('Duels won', st.duelWins)}${stat('Duels fought', st.duels)}</div>
       ${ready() > 1 ? '<button type="button" class="btn good small achall" data-act="achclaimall">Take all rewards</button>' : ''}
       ${groups.map(g => `<h3 class="agroup">${g}</h3>${LIST.filter(a => a[1] === g).map(a => {
         const v = val(a), s = save.ach[a[0]] || 0, pct = Math.round(100 * v / a[5]);
