@@ -325,6 +325,89 @@ const ARMOR_DROPS = {
   scrapheap: [['chainmail', 4], ['platearmor', 5]], gobmines: [['chainmail', 3], ['platearmor', 6]], kinghall: [['chainmail', 2], ['platearmor', 9]],
   ridge: [['chainmail', 2], ['platearmor', 8]], warcamp: [['chainmail', 1.5], ['platearmor', 9]], throne: [['chainmail', 1], ['platearmor', 11]], quarry: [['chainmail', 3], ['platearmor', 5]], magmagate: [['chainmail', 3], ['platearmor', 6]], skyreach: [['chainmail', 2], ['platearmor', 8]],
 };
+/* Seven stages per region, the boss last. The 19 original stages keep their ids, recommended levels and numbers; 23 new regular stages are placed between them.
+   A new stage is built from the original ones: its rewards (farming, first clear, repeat) and its monster totals (health, damage rate) are interpolated by recommended
+   level between the original regular stages (log-linear), and its monsters' strength multipliers (power) are worked out from those totals for its own pack.
+   Old saves keep their progress: a stage that was cleared stays cleared, and a boss that moved to the end stays cleared (the new stages in front of it are open to play,
+   and the next region still opens with the old boss). The new stages borrow the pictures of the stage beside them (art) until their own backgrounds exist. */
+const SEVEN = {
+  vale: { order: ['path', 'meadow', 'hollow', 'ford', 'barkridge', 'thicket', 'crossing'], recs: [1, 1, 2, 2, 3, 3, 4] },
+  mire: { order: ['mirewood', 'shallows', 'causeway', 'chapel', 'orchard', 'weir', 'toadking'], recs: [6, 7, 8, 8, 9, 9, 10] },
+  frost: { order: ['frostfall', 'whiteout', 'glimmer', 'icicle', 'cairn', 'aurora', 'rimecrown'], recs: [12, 13, 14, 14, 15, 15, 16] },
+  ember: { order: ['cinder', 'ashen', 'quarry', 'furnace', 'magmagate', 'obsidian', 'skyreach'], recs: [18, 19, 20, 21, 22, 23, 25] },
+  warrens: { order: ['scrapheap', 'rustpit', 'gobmines', 'bazaar', 'tunnels', 'den', 'kinghall'], recs: [27, 28, 29, 29, 30, 30, 31] },
+  highlands: { order: ['ridge', 'palisade', 'warcamp', 'spikes', 'banner', 'pens', 'throne'], recs: [33, 34, 35, 35, 36, 36, 37] },
+};
+// id: [name, blurb, enemies, x (the level used to interpolate the numbers), picture of the stage beside it, stage whose drops it copies]
+const NEW_STAGES = {
+  meadow: ['Foxglove Meadow', 'Brushfangs hunt in the tall flowers while hornets buzz overhead.', ['brushfang', 'brushfang', 'brushfang', 'hornet'], 1.5, 'path', 'path'],
+  ford: ['Lantern Ford', 'Hornets circle the old lantern posts and a Spitter guards the crossing.', ['hornet', 'hornet', 'beetle', 'spitter'], 2.4, 'hollow', 'hollow'],
+  barkridge: ['Barkbear Ridge', 'Two Barkbears block the ridge path with a Spitter behind them.', ['barkbear', 'barkbear', 'spitter'], 2.8, 'hollow', 'hollow'],
+  thicket: ['Spitter\'s Thicket', 'Spitters crowd the thorny thicket and a Beetle shields them.', ['beetle', 'spitter', 'spitter', 'hornet'], 3.3, 'crossing', 'hollow'],
+  shallows: ['Lily Pad Shallows', 'Bog Toads sit on the lily pads while a Reed Wisp flickers over the water.', ['bogtoad', 'bogtoad', 'reedwisp'], 7, 'mirewood', 'mirewood'],
+  chapel: ['Sunken Chapel', 'Adders slither through a drowned chapel and a Mist Hag hums in the dark.', ['mireadder', 'mireadder', 'mistheg', 'bogtoad'], 8.4, 'causeway', 'causeway'],
+  orchard: ['Drowned Orchard', 'A Moss-shell Turtle plods between the flooded trees, Wisps above.', ['mossturtle', 'bogtoad', 'reedwisp', 'reedwisp'], 8.8, 'causeway', 'causeway'],
+  weir: ['Hag\'s Weir', 'Two Mist Hags guard the weir with a Turtle and an Adder.', ['mistheg', 'mistheg', 'mossturtle', 'mireadder'], 9.4, 'toadking', 'causeway'],
+  whiteout: ['Whiteout Pass', 'Frost Wolves race through the blizzard with a Snow Yeti at their back.', ['frostwolf', 'frostwolf', 'frostwolf', 'snowyeti'], 13, 'frostfall', 'frostfall'],
+  icicle: ['Icicle Hollow', 'Rime Sprites perch on the icicles above an Ice Golem.', ['rimesprite', 'rimesprite', 'icegolem'], 14.4, 'glimmer', 'glimmer'],
+  cairn: ['Yeti Cairn', 'A Snow Yeti guards its stone cairn with wolves and a Sprite.', ['snowyeti', 'frostwolf', 'frostwolf', 'rimesprite'], 14.8, 'glimmer', 'glimmer'],
+  aurora: ['Aurora Steps', 'A Golem, a Sprite and two wolves hold the glowing stairs.', ['icegolem', 'rimesprite', 'frostwolf', 'frostwolf'], 15.4, 'rimecrown', 'glimmer'],
+  ashen: ['Ashen Trail', 'Cinder Bats swarm over the burnt road with an Ember Imp.', ['cinderbat', 'cinderbat', 'cinderbat', 'emberimp'], 19, 'cinder', 'cinder'],
+  furnace: ['Slag Furnace', 'Magma Crabs wade through molten slag while Imps throw fire.', ['magmacrab', 'magmacrab', 'emberimp', 'emberimp'], 21, 'quarry', 'quarry'],
+  obsidian: ['Obsidian Stair', 'Two Sentinels stand on the black glass steps.', ['sentinel', 'sentinel', 'cinderbat', 'emberimp'], 23.5, 'magmagate', 'magmagate'],
+  rustpit: ['Rust Pit', 'Four Scrappers pour out of a pit of rusty scrap.', ['gscrapper', 'gscrapper', 'gscrapper', 'gscrapper'], 28, 'scrapheap', 'scrapheap'],
+  bazaar: ['Bonepile Bazaar', 'Goblin traders defend their stalls with Scrappers and Archers.', ['gscrapper', 'gscrapper', 'garcher', 'garcher'], 29.4, 'gobmines', 'gobmines'],
+  tunnels: ['Torchlit Tunnels', 'Archers shoot down the tunnel, a Shaman keeps them alive.', ['gscrapper', 'garcher', 'garcher', 'gshaman'], 29.8, 'gobmines', 'gobmines'],
+  den: ['Shaman\'s Den', 'The Shaman\'s den is full of Scrappers and bubbling brews.', ['gscrapper', 'gscrapper', 'gscrapper', 'gshaman'], 30.4, 'kinghall', 'gobmines'],
+  palisade: ['Burnt Palisade', 'Three Orc Grunts hold the charred wooden wall.', ['ogrunt', 'ogrunt', 'ogrunt'], 34, 'ridge', 'ridge'],
+  spikes: ['Spiked Causeway', 'Berserkers rush down the spiked road behind two Grunts.', ['oberserker', 'oberserker', 'ogrunt', 'ogrunt'], 35.4, 'warcamp', 'warcamp'],
+  banner: ['Blood Banner Hill', 'A Grunt and two Berserkers defend the war banner.', ['ogrunt', 'oberserker', 'oberserker'], 35.8, 'warcamp', 'warcamp'],
+  pens: ['Berserker Kennels', 'Chained Berserkers are let loose the moment the party arrives.', ['oberserker', 'oberserker', 'oberserker', 'ogrunt'], 36.4, 'throne', 'warcamp'],
+};
+(() => {
+  const byId = Object.fromEntries(STAGES.map(st => [st.id, st]));
+  const hpSum = en => en.reduce((a, m) => a + MON[m].hp, 0), rate = en => en.reduce((a, m) => a + MON[m].dmg / MON[m].cd, 0);
+  const regular = STAGES.filter(st => !st.boss).map(st => ({ x: st.rec, f: st.farm.gold, fl: st.farm.lumber, g: st.first.gold, gl: st.first.lumber, r: st.repeat.gold, rl: st.repeat.lumber,
+    hp: hpSum(st.enemies) * st.power.hp, dm: rate(st.enemies) * st.power.dmg })).sort((a, b) => a.x - b.x);
+  const armPts = STAGES.filter(st => st.power && st.power.arm).map(st => [st.rec, st.power.arm]).sort((a, b) => a[0] - b[0]);
+  const logInterp = (x, key) => {                                   // log-linear between the two regular stages around x (extrapolated beyond the ends)
+    let i = regular.findIndex(p => p.x >= x); if (i < 0) i = regular.length - 1; if (i === 0) i = 1;
+    const a = regular[i - 1], b = regular[i], t = (x - a.x) / (b.x - a.x);
+    return Math.exp(Math.log(a[key]) + t * (Math.log(b[key]) - Math.log(a[key])));
+  };
+  const linInterp = (x, pts) => { let i = pts.findIndex(p => p[0] >= x); if (i < 0) i = pts.length - 1; if (i === 0) i = 1; const a = pts[i - 1], b = pts[i]; return a[1] + (x - a[0]) / (b[0] - a[0]) * (b[1] - a[1]); };
+  const round = (v, d) => Math.round(v * d) / d;
+  for (const reg of REGIONS) {
+    const cfg = SEVEN[reg.id];
+    cfg.order.forEach((id, i) => {
+      let st = byId[id];
+      if (!st) {
+        const [name, blurb, enemies, x, art, dropsFrom] = NEW_STAGES[id], src = byId[dropsFrom];
+        const arm = armPts.length && reg.id !== 'vale' ? linInterp(x, armPts) : 0;
+        const hpPow = logInterp(x, 'hp') / hpSum(enemies), dmPow = logInterp(x, 'dm') / rate(enemies);
+        st = byId[id] = { id, name, region: reg.id, req: null, enemies, blurb, art, best: 'Gold + lumber',
+          farm: { gold: round(logInterp(x, 'f'), 10), lumber: round(logInterp(x, 'fl'), 10) },
+          first: { gold: Math.round(logInterp(x, 'g')), lumber: Math.round(logInterp(x, 'gl')) },
+          drops: src.drops.map(d => d.slice()), dropGrade: src.dropGrade,
+          repeat: { gold: Math.round(logInterp(x, 'r')), lumber: Math.round(logInterp(x, 'rl')) }, sky: src.sky.slice(),
+          power: reg.id === 'vale' ? { hp: round(hpPow, 100), dmg: round(dmPow, 100) } : { hp: round(hpPow, 100), dmg: round(dmPow, 100), arm: round(arm, 100) } };
+        if (ARMOR_DROPS[dropsFrom]) ARMOR_DROPS[id] = ARMOR_DROPS[dropsFrom].map(d => d.slice());
+      }
+      st.rec = cfg.recs[i];
+      if (i > 0) st.req = cfg.order[i - 1];                                   // the first stage of a region keeps its own req (the previous region's boss)
+    });
+    reg.stages = cfg.order.slice();
+    const P = reg.pins, T = reg.towerPos, n = P.length;
+    const k0 = Math.min(0.6, (P[0][0] - 0.115) / (P[1][0] - P[0][0])), ext = [[P[0][0] - k0 * (P[1][0] - P[0][0]), P[0][1] - k0 * (P[1][1] - P[0][1])], ...P, [P[n - 1][0] + 0.45 * (T[0] - P[n - 1][0]), P[n - 1][1] + 0.45 * (T[1] - P[n - 1][1])]];
+    const seg = ext.slice(1).map((p, k) => Math.hypot(p[0] - ext[k][0], p[1] - ext[k][1])), total = seg.reduce((a, b) => a + b, 0);
+    reg.pins = Array.from({ length: 7 }, (_, k) => {                          // seven signposts spread evenly along the road through the old ones
+      let d = total * k / 6, j = 0; while (j < seg.length - 1 && d > seg[j]) { d -= seg[j]; j++; }
+      const t = seg[j] ? d / seg[j] : 0; return [round(ext[j][0] + t * (ext[j + 1][0] - ext[j][0]), 1000), round(ext[j][1] + t * (ext[j + 1][1] - ext[j][1]), 1000)];
+    });
+  }
+  const all = REGIONS.flatMap(reg => reg.stages.map(id => byId[id]));
+  STAGES.length = 0; STAGES.push(...all);
+})();
 /* Second-wave weapons (7 per hero): they start dropping one after another, spread over the road from Hollow Run to Warcamp Gate (each hero's list goes from the plainer to the stronger),
    with weight 1 in every stage from there on. The armor weights are scaled by the same factor so armor stays about a third of the drops. */
 const WAVE2 = {
@@ -397,7 +480,7 @@ function newSave() {
   return {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
-    stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0 }, ach: {},                // play counters and achievements (achievements.js)
+    stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0 }, ach: {}, stages7: true,                // play counters and achievements (achievements.js)
   };
 }
 /* Every hero wears a piece they own, and nobody wears a copy somebody else already wears (a missing piece becomes the plain garb). */
@@ -412,6 +495,7 @@ function sanitizeArmor(sv) {
 }
 function hydrate(rawIn) {
   const base = newSave();
+  const oldSave = !!(rawIn && typeof rawIn === 'object' && !rawIn.stages7);         // a save from before the seven-stage regions
   let raw = rawIn;
   if (raw && typeof raw === 'object') {
     /* a damaged or hand-edited save (cloud or local) must not crash the game: these fields have to be plain objects and the money a number */
@@ -454,6 +538,12 @@ function hydrate(rawIn) {
   const st0 = base.stats && typeof base.stats === 'object' ? base.stats : {}, a0 = base.ach && typeof base.ach === 'object' ? base.ach : {};
   base.stats = {}; for (const k of ['wins', 'kills', 'bosses', 'drops', 'merges', 'skills']) base.stats[k] = Math.max(0, Math.floor(Number(st0[k])) || 0);
   base.ach = {}; for (const [k, v] of Object.entries(a0)) if (v === 1 || v === 2) base.ach[k] = v;       // 1 = done, 2 = reward taken
+  if (oldSave) {                          // seven stages per region: new stages in front of a boss that was already beaten count as cleared, and their first-clear rewards are paid once
+    let gold = 0, lumber = 0, n = 0;
+    for (const r of REGIONS) if (base.cleared[r.tower]) for (const id of r.stages) if (id !== r.tower && !base.cleared[id]) { base.cleared[id] = true; gold += STAGE[id].first.gold || 0; lumber += STAGE[id].first.lumber || 0; n++; }
+    base.stages7 = true;
+    if (n) { base.gold = (Number(base.gold) || 0) + gold; base.lumber += lumber; base.stageGift = { gold, lumber, n }; }
+  }
   for (const w of Object.keys(WEAPONS)) if (!base.items[w]) base.items[w] = [0, 0, 0, 0, 0];
   base.pity = base.pity || {};
   for (const a of ARMOR_IDS) if (!Array.isArray(base.armors[a])) base.armors[a] = [0, 0, 0, 0, 0];
@@ -673,6 +763,7 @@ const gainText = g => [g.gold ? `${fmt(g.gold)} gold` : '', g.lumber ? `${fmt(g.
 function render() {
   hud();
   if (window.ach) ach.check();                                                    // newly reached achievements
+  if (save.stageGift) { const g = save.stageGift; delete save.stageGift; toast(`New adventures were added to the regions you finished (${g.n}). Their first-clear rewards: ${fmt(g.gold)} gold and ${fmt(g.lumber)} lumber.`); persist(true); }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.arg === save.tab));
   const sheet = $('.fsheet'), sheetTop = sheet ? sheet.scrollTop : 0;                          // an open sheet keeps its scroll position when it is redrawn
   $('#view').innerHTML = ({ map: renderMap, party: renderParty, forge: renderForge })[save.tab]();
@@ -742,7 +833,7 @@ const foesText = s => Object.entries(foeCounts(s)).map(([m, n]) => MON[m].name +
 
 function stageBg(s) {                           // the painted stage art as a banner (a colour gradient until the art has loaded)
   const sky = `--sky1:${s.sky[0]};--sky2:${s.sky[1]};`;
-  return stageArt(s) ? `${sky}--bg:url('${assetSrc(`bg/${s.id}.jpg`)}')` : sky;
+  return stageArt(s) ? `${sky}--bg:url('${assetSrc(`bg/${s.art || s.id}.jpg`)}')` : sky;
 }
 function foesHtml(s) {
   if (!stageArt(s)) return '';
@@ -1649,12 +1740,12 @@ const actions = {
   fight(id) {
     const s = STAGE[id];
     if (!isUnlocked(s)) return;
-    withRegionArt(s.region, () => startBattle({ title: s.name, sky: s.sky, enemies: encounterFor(s), hpMult: partyScale(), power: s.power, bg: s.id, rec: s.rec, repeatable: true, stageId: s.id, onWin: () => stageWin(s) }));
+    withRegionArt(s.region, () => startBattle({ title: s.name, sky: s.sky, enemies: encounterFor(s), hpMult: partyScale(), power: s.power, bg: s.art || s.id, rec: s.rec, repeatable: true, stageId: s.id, onWin: () => stageWin(s) }));
   },
   bonus() {
     if (dailyDone()) return;
     const m = dailyMonster(), s = STAGES.filter(isUnlocked).find(x => x.enemies.includes(m));
-    withRegionArt(s.region, () => startBattle({ title: `Bonus hunt: ${MON[m].name}`, sky: s.sky, enemies: [m], hpMult: (MON[m].boss ? 1 : 1.5) * partyScale(), power: s.power, bg: s.id, rec: s.rec, onWin: () => bonusWin(m) }));
+    withRegionArt(s.region, () => startBattle({ title: `Bonus hunt: ${MON[m].name}`, sky: s.sky, enemies: [m], hpMult: (MON[m].boss ? 1 : 1.5) * partyScale(), power: s.power, bg: s.art || s.id, rec: s.rec, onWin: () => bonusWin(m) }));
   },
   region(id) { if (REGION[id]) { uiStage = stageFrontier(REGION[id]); render(); } },
   testunlock() {                                          // test period: open every area (the last one stays to fight for its first-clear reward)
