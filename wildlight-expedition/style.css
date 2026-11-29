@@ -1009,8 +1009,10 @@ body.sheet-open{overflow:hidden}
 .afinfo{display:flex;flex-direction:column;gap:3px;min-width:0}
 .afinfo b{font-size:14.5px;color:#f3e7c4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .afinfo small{font-size:12px;color:#a9b3a6}
-.addrow{display:flex;gap:8px}
-.addrow input{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid #4a5a4c;background:#17221c;color:#f3e7c4;font:600 15px system-ui,sans-serif}
+.addrow{display:flex;gap:8px;align-items:stretch}
+.addrow input{flex:1 1 0;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid #4a5a4c;background:#17221c;color:#f3e7c4;font:600 16px system-ui,sans-serif}   /* 16px: iPhones zoom into smaller fields */
+.addrow input:focus{outline:2px solid #f3d786;outline-offset:1px}
+.addrow .btn.primary{flex:0 0 auto;width:auto;min-width:84px;padding:10px 20px;font-size:15px}      /* the button must not take the row from the field */
 .arerr{border-color:#a05a4a;color:#ffb8a8;font-size:13px;display:flex;flex-direction:column;gap:8px}
 .prbox{max-width:420px;text-align:left}
 .vsrow{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;margin:8px 0}
