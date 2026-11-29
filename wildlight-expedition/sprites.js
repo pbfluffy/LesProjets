@@ -60,14 +60,19 @@
   };
   const heroPath = (id, w, p) => `heroes/${id}-${w}-${p}.${HERO_PNG.includes(w) ? 'png' : 'webp'}`;
 
-  function load(path) {
+  /* A hero picture that fails to load (a flaky phone connection) is tried again twice; before this one failure left that hero drawn with the old vector art until the next reload. */
+  function loadTry(path, tries) {
     return new Promise(resolve => {
       const im = new Image();
       im.onload = () => { imgs.set(path, im); resolve(true); };
-      im.onerror = () => resolve(false);
-      im.src = url(path);
+      im.onerror = () => { if (tries > 0) setTimeout(() => loadTry(path, tries - 1).then(resolve), 700 * (3 - tries)); else resolve(false); };
+      const u = url(path); im.src = tries < 2 ? u + (u.includes('?') ? '&' : '?') + 'r=' + tries : u;
     });
   }
+  const load = path => loadTry(path, path.startsWith('heroes/') ? 2 : 0);          // (used as paths.map(load): it takes the path only)
+  window.spriteHas = path => imgs.has(path);                                  // for tests: is this picture loaded?
+  const healed = new Set();                                                    // a hero picture still missing when it is drawn: load it again once, then repaint the portraits
+  const heal = path => { if (healed.has(path) || imgs.has(path)) return; healed.add(path); loadTry(path, 2).then(ok => { if (ok && typeof paintPortraits === 'function') paintPortraits(); }); };
   const get = path => imgs.get(path) || null;
 
   /* ------------------------------ helpers ----------------------------- */
@@ -173,7 +178,7 @@
     const near = (typeof WEAPONS !== 'undefined' && WEAPONS[o.weapon] && WEAPONS[o.weapon].pose) || o.weapon;     // the nearest older picture, if a new one is missing
     const pw = [o.weapon, near, files[0]].find(w => pick(w));                                                 // the weapon whose picture is drawn
     const im = pw ? pick(pw) : null;
-    if (!im) return false;
+    if (!im) { for (const w of [o.weapon, files[0]]) if (w && files.includes(w)) { heal(heroPath(id, w, kind)); heal(heroPath(id, w, 'idle')); } return false; }
     const t = o.t || 0, phase = PHASE[id] || 0;
 
     shadow(c, x, y + 1, 26, 6.5);
