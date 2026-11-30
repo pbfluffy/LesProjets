@@ -1466,11 +1466,17 @@ function forgeItems() {
   return list;
 }
 const forgeShown = (it, f) => f === 'all' || (f === 'ready' && it.ready) || (f === 'armor' && it.armor) || (!it.armor && it.group === f) || (it.armor && !!HERO[f]);          // a hero's filter shows their weapons and the armor they can wear
+/* Copies per grade, one coloured dot per grade you own ("2" in the Rare colour...): three of the SAME grade can merge, ×3 over three grades cannot. */
+function forgeDots(id) {
+  const items = (isArmor(id) ? save.armors : save.items)[id] || [];
+  const d = items.map((n, g) => (n > 0 ? `<i class="fdot ${(isArmor(id) ? freeArmor(id, g) : n) >= MERGE_N && g < GRADES.length - 1 ? 'can' : ''}" style="--g:${GRADES[g].color}" title="${n} ${GRADES[g].name}">${n}</i>` : '')).join('');
+  return d ? `<span class="fdots" aria-label="Copies per grade">${d}</span>` : '';
+}
 function forgeTile(it, hero) {                                  // hero = the hero filter in use: the check mark then means "this hero wears it"
   const info = itemInfo(it.id), has = it.total > 0, used = hero && it.armor ? (save.heroes[hero].armor === it.id ? 1 : 0) : (it.garb ? 0 : it.used);
   return `<button class="ftile ${has ? '' : 'locked'} ${it.ready ? 'ready' : ''}" style="--g:${has ? GRADES[it.best].color : '#53635a'}" data-act="forgeopen" data-arg="${it.id}" aria-label="${info.name}">
     ${it.ready ? '<i class="fbadge">Merge</i>' : ''}${has && it.total > 1 ? `<i class="fcount">×${it.total}</i>` : ''}
-    <span class="ficon">${itemIcon(it.id)}</span><b class="fname">${info.name}</b>
+    <span class="ficon">${itemIcon(it.id)}</span><b class="fname">${info.name}</b>${has && !it.garb ? forgeDots(it.id) : ''}
     <span class="fmeta">${it.garb ? '<small>Starter</small>' : has ? gradeTag(it.best) : '<i class="ico m lock sm"></i>Not found'}${used ? '<em class="fworn" title="In use">✓</em>' : ''}</span></button>`;
 }
 /* The armor sheet also lists the heroes, so a piece can be put on from the Forge (the best copy nobody wears). */
@@ -1503,7 +1509,7 @@ function renderForge() {
   const chip = (key, label, extra, cls, style) => `<button class="fchip ${f === key ? 'on' : ''} ${cls || ''}" data-act="forgefilter" data-arg="${key}" ${style ? `style="${style}"` : ''}>${label}${extra ? `<small>${extra}</small>` : ''}</button>`;
   const real = items.filter(i => !i.garb), owned = list => list.filter(i => i.total > 0 && !i.garb).length;
   let h = `<div class="strip idle fstrip"><i class="ico m swords"></i><div><b>${readyN ? `${readyN} merge${readyN > 1 ? 's' : ''} ready!` : 'The Forge'}</b>
-    <span>Tap an item for its details. ${MERGE_N} copies of one grade merge into 1 of the next.</span></div>${readyN ? '<button class="btn good small" data-act="mergeall">Merge all</button>' : ''}</div>`;
+    <span>${readyN ? `Tap an item for its details. ${MERGE_N} copies of one grade merge into 1 of the next.` : `Nothing to merge yet: you need ${MERGE_N} copies of the SAME grade. The coloured dots on each item show how many copies you have of each grade.`}</span></div>${readyN ? '<button class="btn good small" data-act="mergeall">Merge all</button>' : ''}</div>`;
   h += '<div class="fchips">' + (readyN ? chip('ready', 'Ready', readyN, 'ready') : '') + chip('all', 'All', owned(items) + '/' + real.length)
     + chip('armor', 'Armor', owned(items.filter(i => i.armor)) + '/' + ARMOR_IDS.length)
     + HERO_ORDER.map(id => { const l = items.filter(i => !i.armor && i.group === id); return chip(id, `<i class="dot"></i>${firstName(id)}`, owned(l) + '/' + l.length, isHired(id) ? '' : 'off', `--hc:${HERO_ACCENT[id]}`); }).join('') + '</div>';

@@ -371,3 +371,6 @@ The duel document's `last` map now also holds `seed`, `ta` (the attacker's team)
 ## Two lessons (region chips, replay and the cloud)
 - Class names are global: the Last duels W / L chips were first called `rchip`, which the Map tab's region buttons already use, and the Map region row got squeezed into 24px circles. Search style.css for a class name before adding one (`grep -n "\.name" style.css`). The chips are `duelchip` now.
 - A duel replay swaps `save` for a temporary copy. Anything that reads `save` and sends it somewhere must not run meanwhile: `persist()` and `cloud.js pushNow()` check `window.__wlReplay` (pushNow tries again every 3 s until the replay is over; snapshotDoc throws as a second lock). New code that uploads or stores `save` must do the same.
+
+## Forge: copies per grade
+Each owned Forge tile shows one coloured dot per grade with the number of copies (`forgeDots`); a dot with a ring has 3 or more of that grade and can merge. The "×N" badge is the total over all grades, so ×3 over three grades cannot merge: the banner now says "Nothing to merge yet: you need 3 copies of the SAME grade" when nothing is ready.
