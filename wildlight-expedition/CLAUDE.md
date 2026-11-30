@@ -400,3 +400,5 @@ Steps in (standing), then W (wind-up: right sword high and back), MR (middle of 
 
 ## Visible armor (v26 redesign)
 The armor layers of the heroes whose clothing hid them (Iona, Elric, Maren, Tobin) are redrawn so the armor covers the clothing instead of trimming it: see `tools/art-briefs/codex-art-brief-v26-visible-armor.md` for the design of each hero and tier (all layers of one hero are replaced together so every pose looks the same). Iona is done: leather bodice with lacing and pouches, mail hauberk with sleeves, steel breastplate with gold trim and tassets.
+## Rook's twin daggers swing in five steps
+Same as Bren's twin swords: `HAND_EXTRA` in sprites.js lists Rook's in-between pictures (`attackW`, `attackMR`, `attackML` with layers for the three armors). Brief: `tools/art-briefs/codex-art-brief-v25-rook-tobin-inbetweens.md`. Tobin's wraps have their in-between pictures in the dev folder (`assets/heroes-v5`) but are switched on only when his redesigned armor layers (v26) are in.
