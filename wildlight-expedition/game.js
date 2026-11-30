@@ -433,6 +433,9 @@ const GRADES = [
   { name: 'Legendary', mult: 2.30, color: '#f6bf4f' },
 ];
 const MERGE_N = 3;
+const HANDS_W = { twin: 1, twindaggers: 1, wraps: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
+const HANDS_RATE = 1.05, HANDS_HIT = 0.61, HANDS_GAP = 0.17;        // they swing slower so each hand can be seen: the swing lasts 1/HANDS_RATE s (0.95), the right hand hits at HANDS_HIT (0.64 of the swing) and the left HANDS_GAP s later (0.82)
+const hitLag = wid => { const w = WEAPONS[wid]; return w && w.dash ? (HANDS_W[wid] ? HANDS_HIT : DASH_HIT) : 0; };
 const DASH_RATE = 1.5, DASH_HIT = 0.43;       // weapons with dash: true are too short to reach from where the hero stands, so the hero steps in twice (sprites.js motion) until they are next to the monster: the swing lasts 1/DASH_RATE s (0.67) and the first hit lands DASH_HIT s in, on the second step
 
 /* Armor: one piece per hero (the hero's outfit changes with it, see sprites.js). It drops like a weapon (the same stage tables, the same grade) and merges in the Forge.
@@ -1950,7 +1953,7 @@ function step(dt) {
   for (const h of B.heroes) {
     if (h.dead) continue;
     h.hit = Math.max(0, h.hit - dt);
-    h.swing = Math.max(0, h.swing - dt * (WEAPONS[save.heroes[h.id].weapon].dash ? DASH_RATE : 4));
+    h.swing = Math.max(0, h.swing - dt * (WEAPONS[save.heroes[h.id].weapon].dash ? (HANDS_W[save.heroes[h.id].weapon] ? HANDS_RATE : DASH_RATE) : 4));
     const st = heroStats(h.id), w = WEAPONS[save.heroes[h.id].weapon];
     if (w.heal) {
       h.heal -= dt;
@@ -2053,11 +2056,11 @@ function fireHero(h, st, w) {
   if (!t) return;
   h.swing = 1;
   const wid = save.heroes[h.id].weapon;
-  const lag = w.dash ? DASH_HIT : 0;                                                          // a short weapon first steps in twice, then strikes
+  const lag = hitLag(wid), gap = HANDS_W[wid] ? HANDS_GAP : 0.12;                                                          // a short weapon first steps in twice, then strikes
   if (lag) later(lag - 0.05, () => snd('swing', wid)); else snd(w.ranged ? (w.fam === 'bow' ? 'release' : 'cast') : 'swing', wid);                      // every weapon has its own swing, shot or cast
   if (!w.ranged) {
     w.hits.forEach((m, i) => {
-      later(lag + i * 0.12, () => {
+      later(lag + i * gap, () => {
         if (t.dead) return;
         hitEnemy(t, st.atk * m, i, w.pierce, st.crit, wid);
         if (w.behind) { const o = aliveE().find(x => x !== t); if (o) { B.mute = true; hitEnemy(o, st.atk * m * w.behind, i, w.pierce, st.crit, wid); B.mute = false; } }       // a spear reaches past the first monster
@@ -2144,7 +2147,7 @@ function strike(e) {
     const t = frontHero();
     if (!t) return;
     e.lungeDur = 0.35; e.lunge = 0.35; e.lungeDist = Math.max(10, e.x - t.x - lungeGap(e.type));
-    later(d.ghost ? ((WEAPONS[d.ghost.weapon] || {}).dash ? DASH_HIT : 0) : 0.15, () => {   // a ghost's wind-up already took the time a hero's swing takes (a short weapon still steps in first, like the hero's)
+    later(d.ghost ? hitLag(d.ghost.weapon) : 0.15, () => {   // a ghost's wind-up already took the time a hero's swing takes (a short weapon still steps in first, like the hero's)
       monHit(t, e, d);
       const g = d.ghost;
       if (g && (g.splash || g.behind)) {                                                    // a friend's spear reaches the hero behind, a halberd or greatsword hits the others too
