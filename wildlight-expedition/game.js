@@ -164,6 +164,12 @@ const WEAPONS = {
     desc: 'A shining punch whose shockwave hits the other monsters for 30%.' },
 };
 
+/* Monster fields (all optional): hp, armor, cd (seconds between attacks), wind (wind-up), dmg, tgt (front / back), scale, boss, crit.
+   Tricks: charge {first, every, wind, dmg} (a hit on the whole party, bosses), breath {first, every, wind, dmg} (the same with fire), heal {every, mult}, cry {at, haste, dur}, rage (health share),
+   poison {max, dur, share} (stacks on the hit hero, a tick a second, a heal cleans it), drench {dur, slow} (the hit hero attacks slower), silence {dur} (the hit hero cannot cast), hush {at, dur} (the whole party cannot cast),
+   pierceArmor (share of armor reduction a hit ignores), blink (the first strike goes to the back line), burrow {first, every, dur, mult} (untargetable, then erupts under a back-line hero),
+   rise {hp, delay} (falls once and gets up again with that health share), summon {at, mon, n, say} (calls helpers at those health shares), shield {share, reflect, at, start} (soaks that share of max health, throws a part back),
+   plate {first, every, dur, mult, vent, bonus} (armor x mult for dur, then stands still for vent and takes +bonus damage). See mkEnemy / step / hitEnemy / strike in the battle code. */
 const MON = {
   brushfang: { name: 'Brushfang', role: 'Pack melee', hp: 28, armor: 0, cd: 2.2, wind: 0.6, dmg: 6, tgt: 'front', scale: 1 },
   beetle: { name: 'Rustshell Beetle', role: 'Armored melee', hp: 80, armor: 3, cd: 2.4, wind: 0.5, dmg: 9, tgt: 'front', scale: 1 },
@@ -431,6 +437,7 @@ const GRADES = [
   { name: 'Rare',      mult: 1.45, color: '#6db4f2' },
   { name: 'Epic',      mult: 1.80, color: '#c08af0' },
   { name: 'Legendary', mult: 2.30, color: '#f6bf4f' },
+  { name: 'Mythic',    mult: 2.90, color: '#ff5a7a' },          // the road after the Orc Highlands: three Legendary copies merge into one (and the last regions drop it directly)
 ];
 const MERGE_N = 3;
 const HANDS_W = { twin: 1, twindaggers: 1, wraps: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
@@ -464,12 +471,13 @@ const FARM_CAP_MIN = 24 * 60;
 
 /* ---------------------------- save ---------------------------------- */
 const SAVE_KEY = 'wildlight-expedition-v1';
+const gradeRow = (from = []) => Array.from({ length: GRADES.length }, (_, g) => Math.max(0, Math.floor(Number(from[g])) || 0));          // a row of copies per grade; an older save has fewer grades, the new ones start at 0
 function newSave() {
   const heroes = {}, items = {};
   for (const id of HERO_ORDER) heroes[id] = { lvl: 1, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, weapon: HERO[id].start, armor: 'garb', armorG: 0 };
-  for (const w of Object.keys(WEAPONS)) items[w] = [0, 0, 0, 0, 0];       // items[weapon][grade] = how many copies you own
+  for (const w of Object.keys(WEAPONS)) items[w] = gradeRow();       // items[weapon][grade] = how many copies you own
   const armors = {};
-  for (const a of ARMOR_IDS) armors[a] = [0, 0, 0, 0, 0];                  // armors[armor][grade] = how many copies you own (worn ones included)
+  for (const a of ARMOR_IDS) armors[a] = gradeRow();                  // armors[armor][grade] = how many copies you own (worn ones included)
   items.pitchfork[0] = 1;                                                  // Milo starts with his pitchfork; every hero gets their basic weapon when hired
   return {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
@@ -516,10 +524,10 @@ function hydrate(rawIn) {
     base.armors = Object.assign(newSave().armors, raw.armors || {});
     if (!raw.items) {                       // older save: each crafted weapon becomes one Common copy
       base.items = newSave().items;
-      for (const w of Object.keys(raw.crafted || {})) if (raw.crafted[w] && WEAPONS[w]) base.items[w] = [1, 0, 0, 0, 0];
+      for (const w of Object.keys(raw.crafted || {})) if (raw.crafted[w] && WEAPONS[w]) base.items[w] = gradeRow([1]);
     }
     for (const w of Object.keys(raw.recipes || {})) {             // recipes no longer exist: keep the weapon as a copy
-      if (WEAPONS[w] && !(base.items[w] || []).some(n => n > 0)) base.items[w] = [1, 0, 0, 0, 0];
+      if (WEAPONS[w] && !(base.items[w] || []).some(n => n > 0)) base.items[w] = gradeRow([1]);
     }
     for (const id of base.hired) {                                // a hired hero always has something to wield
       const hw = base.heroes[id].weapon;
@@ -550,9 +558,9 @@ function hydrate(rawIn) {
     base.stages7 = true;
     if (n) { base.gold = (Number(base.gold) || 0) + gold; base.lumber += lumber; base.stageGift = { gold, lumber, n }; }
   }
-  for (const w of Object.keys(WEAPONS)) if (!base.items[w]) base.items[w] = [0, 0, 0, 0, 0];
+  for (const w of Object.keys(WEAPONS)) base.items[w] = gradeRow(base.items[w]);
   base.pity = base.pity || {};
-  for (const a of ARMOR_IDS) if (!Array.isArray(base.armors[a])) base.armors[a] = [0, 0, 0, 0, 0];
+  for (const a of ARMOR_IDS) base.armors[a] = gradeRow(base.armors[a]);
   sanitizeArmor(base);
   base.farmLog = Array.isArray(base.farmLog) ? base.farmLog.slice(0, 30) : [];
   return base;
@@ -1899,13 +1907,8 @@ function startBattle(spec) {
     const st = heroStats(id), spot = mp(all.length === 1 ? [108, 184] : SLOTS[i]);
     B.heroes.push({ id, hp: st.maxHp, maxHp: st.maxHp, cd: 0.4 + sr() * 0.4, draw: 0, swing: 0, heal: 2.5, dead: false, hit: 0, x: spot[0], y: spot[1] });
   });
-  spec.enemies.forEach((type, i) => {
-    const d = MON[type], pw = spec.power || { hp: 1, dmg: 1 }, hp = Math.round(d.hp * (spec.hpMult || 1) * pw.hp * (typeof skillHp === 'function' && !spec.duel ? skillHp(spec.rec) : 1));
-    B.enemies.push({ type, hp, maxHp: hp, x: slots[i][0], y: slots[i][1], cd: d.ghost ? Math.max(0.05, 0.4 + d.lead + 0.4 * sr() - d.wind) : d.cd * (0.35 + 0.5 * sr() + i * 0.08),   // a ghost's first strike comes as early as a hero's
-      state: 'idle', kind: null, wt: 0, wd: 0, lunge: 0, lungeDur: 0.35, lungeDist: 0, flash: 0, dead: false, fade: 0,
-      chargeT: d.charge ? d.charge.first : 0, dmgMult: pw.dmg, armMult: pw.arm || pw.dmg,
-      healT: d.heal ? (d.ghost ? 2.5 : d.heal.every * 0.7) : 0, haste: 0, hasteMul: 1, cryN: 0, raged: false });
-  });
+  B.spots = LAYOUT[4].map(mpf);                                                                // where a summoned monster can stand
+  spec.enemies.forEach((type, i) => B.enemies.push(mkEnemy(type, slots[i][0], slots[i][1], i)));
   B.intro = INTRO; B.introDone = false;
   B.heroes.forEach(h => { h.hx = h.x; });
   B.enemies.forEach(e => { e.hx = e.x; });
@@ -1922,6 +1925,18 @@ function startBattle(spec) {
   if (window.music) window.music.set(spec.enemies.some(e => MON[e] && MON[e].boss) ? 'boss' : 'fight');
   introUi();
   B.raf = requestAnimationFrame(loop);
+}
+
+/* One monster of a fight. i is its place in the pack (later ones act a little later). The tricks of the newer regions (MON[].poison, burrow, drench, rise, summon, shield, plate, breath, silence, hush, blink) start here. */
+function mkEnemy(type, x, y, i) {
+  const spec = B.spec, d = MON[type], pw = spec.power || { hp: 1, dmg: 1 }, hp = Math.round(d.hp * (spec.hpMult || 1) * pw.hp * (typeof skillHp === 'function' && !spec.duel ? skillHp(spec.rec) : 1));
+  return { type, hp, maxHp: hp, x, y, cd: d.ghost ? Math.max(0.05, 0.4 + d.lead + 0.4 * sr() - d.wind) : d.cd * (0.35 + 0.5 * sr() + i * 0.08),   // a ghost's first strike comes as early as a hero's
+    state: 'idle', kind: null, wt: 0, wd: 0, lunge: 0, lungeDur: 0.35, lungeDist: 0, flash: 0, dead: false, fade: 0,
+    chargeT: d.charge ? d.charge.first : 0, dmgMult: pw.dmg, armMult: pw.arm || pw.dmg,
+    healT: d.heal ? (d.ghost ? 2.5 : d.heal.every * 0.7) : 0, haste: 0, hasteMul: 1, cryN: 0, raged: false,
+    under: 0, burrowing: false, burrowT: d.burrow ? d.burrow.first : 0, rose: false, sumN: 0, hushN: 0, shieldN: 0, blinked: false,
+    shield: d.shield && d.shield.start !== false ? Math.round(hp * d.shield.share) : 0,
+    plateT: d.plate ? d.plate.first : 0, plated: 0, vented: 0, breathT: d.breath ? d.breath.first : 0 };
 }
 
 function loop(ts) {
@@ -1946,6 +1961,7 @@ function loop(ts) {
 
 const aliveH = () => B.heroes.filter(h => !h.dead);
 const aliveE = () => B.enemies.filter(e => !e.dead);
+const targetE = () => B.enemies.filter(e => !e.dead && !(e.under > 0));              // a monster under the sand or lying down (rise again) cannot be hit
 const heroById = id => B.heroes.find(h => h.id === id);
 
 function step(dt) {
@@ -1954,6 +1970,13 @@ function step(dt) {
   for (const h of B.heroes) {
     if (h.dead) continue;
     h.hit = Math.max(0, h.hit - dt);
+    if (h.drench > 0) h.drench = Math.max(0, h.drench - dt);
+    if (h.silence > 0) h.silence = Math.max(0, h.silence - dt);
+    if (h.poison) {                                                      // poison: every second a tick for each stack, it ignores armor, a healer's heal cleans it
+      h.poison.t -= dt; h.poison.tick -= dt;
+      if (h.poison.tick <= 0) { h.poison.tick += 1; poisonTick(h); if (h.dead) continue; }
+      if (h.poison.t <= 0) h.poison = null;
+    }
     h.swing = Math.max(0, h.swing - dt * (WEAPONS[save.heroes[h.id].weapon].dash ? (HANDS_W[save.heroes[h.id].weapon] ? HANDS_RATE : DASH_RATE) : save.heroes[h.id].weapon === 'great' ? GREAT_RATE : 4));
     const st = heroStats(h.id), w = WEAPONS[save.heroes[h.id].weapon];
     if (w.heal) {
@@ -1961,8 +1984,8 @@ function step(dt) {
       if (h.heal <= 0) h.heal = doHeal(h, st) ? 4 : 0.5;
     }
     if (h.draw > 0) { h.draw -= dt; if (h.draw <= 0) fireHero(h, st, w); continue; }
-    h.cd -= dt * (B.haste > 0 ? 1.3 : 1);
-    if (h.cd <= 0 && aliveE().length) {
+    h.cd -= dt * (B.haste > 0 ? 1.3 : 1) * (h.drench > 0 ? 1 - (h.drenchSlow || 0.25) : 1);          // drenched by the sea: attacks come slower
+    if (h.cd <= 0 && targetE().length) {
       h.cd = w.int / st.spd;                                          // Haste training shortens the wait
       if (HERO[h.id].draws && w.ranged) h.draw = 0.25; else fireHero(h, st, w);
     }
@@ -1974,7 +1997,16 @@ function step(dt) {
     e.flash = Math.max(0, e.flash - dt);
     e.lunge = Math.max(0, e.lunge - dt);
     if (!aliveH().length) continue;
-    let sp = e.stun > 0 ? 0 : e.chill > 0 ? 0.55 : 1;                                        // chilled by a frost wand: acts slower
+    if (e.under > 0) { e.under -= dt; if (e.under <= 0) surface(e, d); continue; }                 // under the sand, or down and about to rise again
+    if (d.plate) {                                                                            // plating: armor up for a while, then it vents (stands still, takes more damage)
+      if (e.vented > 0) { e.vented -= dt; if (e.vented <= 0) e.plateT = d.plate.every; }
+      else if (e.plated > 0) { e.plated -= dt; if (e.plated <= 0) { e.vented = d.plate.vent; floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Venting!', '#ffb36a', true); snd('warn'); B.fx.push({ k: 'burst', x: e.x, y: e.y - 20, kind: 'dust', n: 8, life: 0.7 }); } }
+      else { e.plateT -= dt; if (e.plateT <= 0) { e.plated = d.plate.dur; floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Plated!', '#c9d6e6', true); } }
+    }
+    while (d.summon && e.sumN < d.summon.at.length && e.hp / e.maxHp <= d.summon.at[e.sumN]) { e.sumN++; summon(e, d); }
+    while (d.hush && e.hushN < d.hush.at.length && e.hp / e.maxHp <= d.hush.at[e.hushN]) { e.hushN++; hush(e, d); }
+    if (d.shield && d.shield.at) while (e.shieldN < d.shield.at.length && e.hp / e.maxHp <= d.shield.at[e.shieldN]) { e.shieldN++; e.shield = Math.round(e.maxHp * d.shield.share); floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Crystal shield!', '#d9b3ff', true); B.fx.push({ k: 'ring', x: e.x, y: e.y - 20, t: 0, life: 0.6, c: '#c79cff' }); snd('warn'); }
+    let sp = e.stun > 0 || e.vented > 0 ? 0 : e.chill > 0 ? 0.55 : 1;                                        // chilled by a frost wand: acts slower
     if (d.rage && !e.raged && e.hp / e.maxHp < d.rage) { e.raged = true; floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Enraged!', '#ff7a5a', true); snd('mwind', { c: monCat(e.type), s: d.scale * 1.3 }); }
     while (d.cry && e.cryN < d.cry.at.length && e.hp / e.maxHp <= d.cry.at[e.cryN]) { e.cryN++; warCry(e, d); }
     if (e.haste > 0) e.haste -= dt;
@@ -1984,7 +2016,11 @@ function step(dt) {
       if (d.heal && !d.ghost) { e.healT -= dt * sp; if (e.healT <= 0) e.healT = healAlly(e, d) ? d.heal.every : 1; }
       e.cd -= dt * sp;
       if (d.charge) e.chargeT -= dt * sp;
-      if (d.charge && e.chargeT <= 0) startWind(e, 'charge');
+      if (d.breath) e.breathT -= dt * sp;
+      if (d.burrow) e.burrowT -= dt * sp;
+      if (d.burrow && e.burrowT <= 0 && !(e.stun > 0)) { e.under = d.burrow.dur; e.burrowing = true; e.burrowT = d.burrow.every + d.burrow.dur; floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Burrows!', '#e6c98a', true); B.fx.push({ k: 'burst', x: e.x, y: e.y - 6, kind: 'dust', n: 10, life: 0.8 }); snd('warn'); }
+      else if (d.charge && e.chargeT <= 0) startWind(e, 'charge');
+      else if (d.breath && e.breathT <= 0) startWind(e, 'breath');
       else if (e.cd <= 0) { startWind(e, 'attack'); if (d.ghost) e.wt = -e.cd; }                   // a ghost keeps the time it overshot, so its swing is as often as the hero's (a frame lost per phase adds up)
     } else {
       e.wt += dt * sp;
@@ -2020,6 +2056,42 @@ function warCry(e, d) {
   snd('warn'); snd('mwind', { c: monCat(e.type), s: d.scale * 1.4 });
 }
 
+/* A monster comes back from under the sand (it erupts under the back line) or rises again after it was beaten (once, with part of its health). */
+function surface(e, d) {
+  if (e.burrowing) {
+    e.burrowing = false; e.cd = Math.max(d.cd, 1.2);
+    const back = aliveH().filter(h => rowOf(h.id) === 'back'), t = (back.length ? back : aliveH())[Math.floor(sr() * (back.length || aliveH().length))];
+    B.fx.push({ k: 'burst', x: e.x, y: e.y - 6, kind: 'dust', n: 12, life: 0.8 }); snd('mhit', { c: monCat(e.type), s: d.scale * 1.3 });
+    if (t) { floater(t.x, t.y - unitTop(t.id, 70) - 16, 'Erupts!', '#ffd24a', true); hurt(t, d.dmg * e.dmgMult * (d.burrow.mult || 1.6)); }
+  } else {
+    e.hp = Math.max(1, Math.round(e.maxHp * d.rise.hp)); e.cd = Math.max(0.8, d.cd * 0.5); e.state = 'idle'; e.kind = null; e.flash = 0.2;
+    floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Rises!', '#b9f0d0', true); B.fx.push({ k: 'ring', x: e.x, y: e.y - 20, t: 0, life: 0.6, c: '#9fe8c0' }); snd('warn');
+  }
+}
+/* A boss calls helpers at the health shares in MON[].summon.at: they stand on free spots of the field (at most five monsters in all). */
+function summon(e, d) {
+  floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 14, d.summon.say || 'Arise!', '#b9f0d0', true);
+  B.fx.push({ k: 'ring', x: e.x, y: e.y - 20, t: 0, life: 0.6, c: '#9fe8c0' }); snd('warn');
+  for (let k = 0; k < d.summon.n; k++) {
+    if (aliveE().length >= 5) return;
+    const spot = (B.spots || []).find(p => !aliveE().some(o => Math.hypot(o.x - p[0], o.y - p[1]) < 34)); if (!spot) return;
+    const m = mkEnemy(d.summon.mon, spot[0], spot[1], k + 1); m.hx = spot[0]; m.flash = 0.25; B.enemies.push(m);
+    B.fx.push({ k: 'burst', x: spot[0], y: spot[1] - 6, kind: 'dust', n: 6, life: 0.6 });
+  }
+}
+/* A boss silences the whole party for a while at the health shares in MON[].hush.at. */
+function hush(e, d) {
+  for (const h of aliveH()) h.silence = d.hush.dur;
+  floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 14, 'Silence!', '#c9b8ff', true);
+  B.fx.push({ k: 'ring', x: e.x, y: e.y - 20, t: 0, life: 0.7, c: '#b8a6ff' }); snd('warn');
+}
+function poisonTick(h) {
+  const p = h.poison, d = Math.max(1, Math.round(p.dmg * p.n));
+  h.hp -= d; h.hit = Math.max(h.hit, 0.12);
+  floater(h.x + 8, h.y - unitTop(h.id, 70) - 4, '-' + d, '#8fe04a');
+  if (h.hp <= 0) { h.hp = 0; h.dead = true; snd('herodown'); }
+}
+
 function fxStep(dt) {
   B.fx = B.fx.filter(f => {
     f.t += dt;
@@ -2030,13 +2102,13 @@ function fxStep(dt) {
 const later = (t, cb) => B.later.push({ t, cb });
 const floater = (x, y, text, c, big, crit) => B.fx.push({ k: 'txt', x, y, text, c: c || '#fff', t: 0, life: big ? 1.1 : 0.9, big: !!big, crit: !!crit, dir: Math.random() < 0.5 ? -1 : 1 });
 
-function firstEnemy() { return aliveE()[0]; }
+function firstEnemy() { return targetE()[0]; }
 
 function doHeal(h, st) {
   const cand = aliveH().filter(a => a.hp < a.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
   if (!cand) return false;
   const amt = Math.round(st.heal * ((WEAPONS[save.heroes[h.id].weapon] || {}).healMult || 1));
-  cand.hp = Math.min(cand.maxHp, cand.hp + amt);
+  cand.hp = Math.min(cand.maxHp, cand.hp + amt); cand.poison = null;                 // a heal also cleans poison
   snd('healfx', save.heroes[h.id].weapon);
   floater(cand.x, cand.y - unitTop(cand.id, 70), '+' + amt, '#8ff0a4');
   B.fx.push({ k: 'petals', x: cand.x, y: cand.y - 24, t: 0, life: 0.9 });
@@ -2083,11 +2155,19 @@ function fireHero(h, st, w) {
 }
 
 function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the weapon that hit (for the sound)
-  const crit = critChance > 0 && sr() < critChance;
+  if (e.under > 0) return;                                          // under the sand or lying down: nothing to hit
+  const md = MON[e.type], crit = critChance > 0 && sr() < critChance;
   if (crit) raw *= CRIT.hero;
-  const armor = MON[e.type].armor * (e.armMult || 1) * (1 - (pierce || 0));
-  const d = Math.max(1, Math.round(Math.max(raw * 0.25, raw - armor)));       // armor can take at most 3/4 of a hit
-  e.hp -= d; e.flash = 0.15;
+  const armor = md.armor * (e.armMult || 1) * (1 - (pierce || 0)) * (e.plated > 0 ? md.plate.mult : 1);         // plating doubles the armor
+  let d = Math.max(1, Math.round(Math.max(raw * 0.25, raw - armor)));       // armor can take at most 3/4 of a hit
+  if (e.vented > 0) d = Math.round(d * (1 + md.plate.bonus));          // venting: it is open and takes more
+  let through = d;
+  if (e.shield > 0) {                                                // a crystal shield soaks the damage first and throws a share of it back at the front hero
+    const ab = Math.min(e.shield, d); e.shield -= ab; through = d - ab;
+    const back = Math.round(ab * (md.shield.reflect || 0)), fh = frontHero(); if (back > 0 && fh) hurt(fh, back);
+    if (e.shield <= 0) { floater(e.x, e.y - unitTop(e.type, 62 * md.scale) - 10, 'Shield broken!', '#d9b3ff', true); B.fx.push({ k: 'burst', x: e.x, y: e.y - 24, kind: 'spark', n: 10, life: 0.5, c: '#e0c8ff' }); }
+  }
+  e.hp -= through; e.flash = 0.15;
   const fam = wid && WEAPONS[wid] ? WEAPONS[wid].fam : 'sword';
   if ((wid === 'frostwand' || (WEAPONS[wid] && WEAPONS[wid].chill)) && e.hp > 0) e.chill = 3;
   if (typeof fxOnHit === 'function') fxOnHit(e, wid || 'sword', crit);
@@ -2095,26 +2175,27 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
     snd('wimpact', { w: wid || 'sword', m: monMat(e.type), g: crit ? 0.84 : 1 });
     if (crit) snd('crit', fam === 'staff' ? 'magic' : HEAVY_WEAPONS.includes((WEAPONS[wid] && WEAPONS[wid].like) || wid) ? 'heavy' : 'light');
   }
-  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) - 4, '-' + d, crit ? '#ffd24a' : '#fff', crit, crit);
+  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) - 4, '-' + d, through < d ? '#c79cff' : crit ? '#ffd24a' : '#fff', crit, crit);
+  if (e.hp <= 0 && md.rise && !e.rose) { e.rose = true; e.hp = 1; e.under = md.rise.delay; e.state = 'idle'; e.kind = null; return; }       // a bone walker falls and gets up once more
   if (e.hp <= 0) { if (!e.dead && window.ach) { ach.count('kills'); if (MON[e.type].boss) ach.count('bosses'); } e.hp = 0; e.dead = true; snd('mdie', { c: monCat(e.type), s: MON[e.type].scale }); }
 }
 
 function startWind(e, kind) {
   const d = MON[e.type];
   e.state = 'wind'; e.kind = kind; e.wt = 0;
-  if (kind === 'charge') snd('warn');                                  // the boss is about to charge
+  if (kind === 'charge' || kind === 'breath') snd('warn');             // the boss is about to charge (or breathe fire)
   else if (d.tgt === 'front') snd('mwind', { c: monCat(e.type), s: d.scale });          // a melee monster winds up in its own way (snarl, buzz, croak, grinding stone...)
-  e.wd = kind === 'charge' ? d.charge.wind : d.wind;
+  e.wd = kind === 'charge' ? d.charge.wind : kind === 'breath' ? d.breath.wind : d.wind;
 }
 
 /* how far a monster's centre stops from the hero it attacks: the bigger the monster, the further away (its body reaches towards the hero) */
 const lungeGap = type => { const hw = typeof window.spriteHalfWidth === 'function' ? window.spriteHalfWidth(type) : 0; return Math.max(36, Math.min(120, hw ? 0.9 * hw : 36 + 42 * (MON[type].scale - 1))); };
 function frontHero() { return aliveH()[0]; }
 
-function hurt(h, dmg, crit) {
+function hurt(h, dmg, crit, ignoreDr) {                                      // ignoreDr: the share of the armor's damage reduction this hit ignores (a ghost's hit)
   if (h.dead) return;
   const sh = (WEAPONS[save.heroes[h.id].weapon] || {}).shield || 0;          // Sword & shield
-  const d = Math.round(dmg * (1 - sh) * (1 - armorBonus(h.id).dr) * (h.guard > 0 ? 0.6 : 1));          // armor takes its share off every hit          // Iron Guard: 40% less damage
+  const d = Math.round(dmg * (1 - sh) * (1 - armorBonus(h.id).dr * (1 - (ignoreDr || 0))) * (h.guard > 0 ? 0.6 : 1));          // armor takes its share off every hit          // Iron Guard: 40% less damage
   h.hp -= d; h.hit = 0.25;
   snd(crit ? 'hurtcrit' : 'hurt');
   floater(h.x, h.y - unitTop(h.id, 70) - 4, '-' + d, crit ? '#ff5a3c' : '#ff8a7a', crit, crit);
@@ -2126,7 +2207,11 @@ function hurt(h, dmg, crit) {
 function monHit(t, e, d) {
   const crit = sr() < (d.crit || 0);
   snd('mhit', { c: monCat(e.type), s: d.scale });                 // the strike itself, in the monster's own way (the hero's reaction follows in hurt())
-  hurt(t, d.dmg * e.dmgMult * (crit ? (d.ghost ? CRIT.hero : CRIT.mon) : 1), crit);          // a ghost crits like the hero it copies
+  hurt(t, d.dmg * e.dmgMult * (crit ? (d.ghost ? CRIT.hero : CRIT.mon) : 1), crit, d.pierceArmor || 0);          // a ghost crits like the hero it copies
+  if (t.dead) return;
+  if (d.poison) { const n = Math.min(d.poison.max, ((t.poison && t.poison.n) || 0) + 1); t.poison = { n, t: d.poison.dur, tick: 1, dmg: d.dmg * e.dmgMult * (d.poison.share || 0.06) }; }
+  if (d.drench) { t.drench = d.drench.dur; t.drenchSlow = d.drench.slow; }
+  if (d.silence) t.silence = d.silence.dur;
 }
 
 function strike(e) {
@@ -2143,9 +2228,17 @@ function strike(e) {
     e.cd = Math.max(d.cd, 1.6);
     return;
   }
+  if (kind === 'breath') {                                              // fire breath: the whole party is hit, like a charge
+    e.lungeDur = 0.45; e.lunge = 0.45; e.lungeDist = 0;
+    later(0.2, () => { snd('mhit', { c: monCat(e.type), s: d.scale * 1.4 }); B.fx.push({ k: 'burst', x: e.x - 60, y: e.y - 30, kind: 'ember', n: 14, life: 0.8 }); for (const h of aliveH()) hurt(h, d.breath.dmg * e.dmgMult * CHARGE_SOFT); });
+    e.breathT = d.breath.every; e.cd = Math.max(d.cd, 1.6);
+    return;
+  }
   e.cd = d.ghost ? d.cd - Math.max(0, e.wt - e.wd) : d.cd;
   if (d.tgt === 'front') {
-    const t = frontHero();
+    const bk = d.blink && !e.blinked ? aliveH().filter(h => rowOf(h.id) === 'back') : [];             // a stalker blinks to the back line with its first strike
+    if (bk.length) e.blinked = true;
+    const t = bk.length ? bk[Math.floor(sr() * bk.length)] : frontHero();
     if (!t) return;
     e.lungeDur = 0.35; e.lunge = 0.35; e.lungeDist = Math.max(10, e.x - t.x - lungeGap(e.type));
     later(d.ghost ? hitLag(d.ghost.weapon) : 0.15, () => {   // a ghost's wind-up already took the time a hero's swing takes (a short weapon still steps in first, like the hero's)
@@ -2501,8 +2594,8 @@ function closeBattle() {
 
 /* the warning line above the skills while a boss is winding up its charge */
 function warnUi() {
-  const w = $('#warn'), boss = B.enemies.find(e => !e.dead && e.state === 'wind' && e.kind === 'charge');
-  w.textContent = boss ? `⚠ ${MON[boss.type].name} is about to charge!` : '';
+  const w = $('#warn'), boss = B.enemies.find(e => !e.dead && e.state === 'wind' && (e.kind === 'charge' || e.kind === 'breath'));
+  w.textContent = boss ? `⚠ ${MON[boss.type].name} is about to ${boss.kind === 'breath' ? 'breathe fire' : 'charge'}!` : '';
   w.classList.toggle('on', !!boss);
 }
 
@@ -2528,6 +2621,23 @@ function hpBar(c, x, y, w, frac, kind) {
   else drawBar(c, x, y, w, frac, kind === 'enemy' ? '#e0624a' : '#6cc37c');
 }
 
+/* Small round badges over a hero for poison (green drop, the stacks), drench (blue wave) and silence (violet, crossed). items: [{ k: 'poison' | 'drench' | 'silence', n }] */
+const heroStatus = h => { const r = []; if (h.poison) r.push({ k: 'poison', n: h.poison.n }); if (h.drench > 0) r.push({ k: 'drench' }); if (h.silence > 0) r.push({ k: 'silence' }); return r; };
+function statusIcons(c, x, y, list) {
+  if (!list.length) return;
+  const x0 = x - (list.length - 1) * 6;
+  list.forEach((it, i) => {
+    const bx = x0 + i * 12, col = it.k === 'poison' ? '#7fd13a' : it.k === 'drench' ? '#4fa8e8' : '#a58cff';
+    c.save(); c.translate(bx, y); c.fillStyle = 'rgba(10,16,14,.8)'; c.beginPath(); c.arc(0, 0, 5.6, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 1.2; c.stroke();
+    c.fillStyle = col; c.strokeStyle = col; c.lineCap = 'round';
+    if (it.k === 'poison') { c.beginPath(); c.moveTo(0, -3.4); c.quadraticCurveTo(3.2, 0.6, 0, 3); c.quadraticCurveTo(-3.2, 0.6, 0, -3.4); c.fill(); }
+    else if (it.k === 'drench') { c.lineWidth = 1.3; c.beginPath(); c.moveTo(-3.2, -1); c.quadraticCurveTo(-1.6, -3, 0, -1); c.quadraticCurveTo(1.6, 1, 3.2, -1); c.moveTo(-3.2, 1.6); c.quadraticCurveTo(-1.6, -0.4, 0, 1.6); c.quadraticCurveTo(1.6, 3.6, 3.2, 1.6); c.stroke(); }
+    else { c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, 3, 0, 7); c.moveTo(-2.1, 2.1); c.lineTo(2.1, -2.1); c.stroke(); }
+    if (it.n > 1) { c.fillStyle = '#fff'; c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.fillText(it.n, 5, 7); }
+    c.restore();
+  });
+}
+
 function draw() {
   const c = ctx;
   if (B) { const on = B.t < (B.shakeUntil || 0); B.shakeX = on ? (Math.random() - 0.5) * (B.shakeAmp || 3) : 0; B.shakeY = on ? (Math.random() - 0.5) * (B.shakeAmp || 3) * 0.6 : 0; }
@@ -2535,15 +2645,19 @@ function draw() {
   c.filter = 'none'; c.globalAlpha = 1;
   drawBackground(c);
 
-  const warn = B.enemies.some(e => !e.dead && e.state === 'wind' && e.kind === 'charge');
+  const warn = B.enemies.some(e => !e.dead && e.state === 'wind' && (e.kind === 'charge' || e.kind === 'breath'));
   const items = [];
   for (const h of B.heroes) items.push({ y: h.y, f: () => {
     const w = save.heroes[h.id].weapon;
     drawHero(c, h.id, h.x, h.y, { weapon: w, armor: save.heroes[h.id].armor, t: B.t, swing: h.swing, lean: h.draw > 0 ? 1 - h.draw / 0.25 : 0, dead: h.dead, hit: h.hit, dash: WEAPONS[w].dash ? dashDist(h) : 0 });
-    if (!h.dead) hpBar(c, h.x, h.y - unitTop(h.id, 70) - 8, 34, h.hp / h.maxHp, 'hero');
+    if (!h.dead) { hpBar(c, h.x, h.y - unitTop(h.id, 70) - 8, 34, h.hp / h.maxHp, 'hero'); statusIcons(c, h.x, h.y - unitTop(h.id, 70) - 18, heroStatus(h)); }
   } });
   for (const e of B.enemies) items.push({ y: e.y, f: () => {
     if (e.dead && e.fade > 0.7) return;
+    if (e.under > 0 && e.burrowing) {                                        // under the sand: a mound of dust moving about
+      c.save(); c.globalAlpha = 0.85; c.fillStyle = '#9b7a4a'; ell(c, e.x, e.y - 2, 26, 7); c.fill(); c.fillStyle = '#c4a46a'; ell(c, e.x + Math.sin(B.t * 9) * 6, e.y - 6, 14, 5); c.fill(); c.restore();
+      return;
+    }
     const wf = e.state === 'wind' ? Math.min(1, e.wt / e.wd) : 0;
     const lf = e.lunge > 0 ? 1 - e.lunge / e.lungeDur : 0;
     const off = e.lunge > 0 ? e.lungeDist * Math.sin(Math.PI * lf) : 0;
@@ -2560,7 +2674,7 @@ function draw() {
       c.save(); c.translate(e.x - off, 0); c.scale(-1, 1); c.translate(-(e.x - off), 0);
       drawHero(c, g.id, e.x - off, e.y, { weapon: g.weapon, armor: g.armor, t: B.t, swing: e.lunge > 0 ? 1 - lf * 0.9 : 0, lean: 0, dead: e.dead, hit: e.flash > 0.06 ? 0.2 : 0, dash: 0 });
       c.restore();
-    } else drawMon(c, e.type, e.x, e.y, { t: B.t, wind: e.kind === 'charge' ? 0 : wf, scrape, lunge: off, flash: e.flash, dead: e.dead, fade: e.fade });
+    } else drawMon(c, e.type, e.x, e.y, { t: B.t, wind: e.kind === 'charge' || e.kind === 'breath' ? 0 : wf, scrape, lunge: off, flash: e.flash, dead: e.dead || e.under > 0, fade: e.under > 0 ? 0.25 : e.fade });          // lying down (rise again) looks like a fallen monster
     if (e.chill > 0 && !e.dead) {                                           // frozen: a pale blue glow and a few ice crystals
       const sc = MON[e.type].scale, hh = unitTop(e.type, 56 * sc);
       c.save(); c.globalAlpha = Math.min(0.5, e.chill * 0.4); c.fillStyle = '#9fd8ff'; ell(c, e.x, e.y - hh * 0.5, 22 * sc, hh * 0.55); c.fill(); c.restore();
@@ -2569,13 +2683,20 @@ function draw() {
       const sc = MON[e.type].scale, hh = unitTop(e.type, 56 * sc);
       c.save(); c.globalAlpha = 0.14 + 0.08 * Math.sin(B.t * 10); c.fillStyle = e.raged ? '#ff4a3a' : '#ffc84a'; ell(c, e.x, e.y - hh * 0.5, 24 * sc, hh * 0.55); c.fill(); c.restore();
     }
+    if (!e.dead && e.under > 0) return;
+    if (!e.dead && (e.shield > 0 || e.plated > 0 || e.vented > 0)) {          // a crystal shield (purple), plating (steel) or venting steam (orange)
+      const sc = MON[e.type].scale, hh = unitTop(e.type, 56 * sc), col = e.shield > 0 ? '199,156,255' : e.plated > 0 ? '190,205,225' : '255,170,90';
+      c.save(); c.globalAlpha = 0.16 + 0.07 * Math.sin(B.t * 8); c.fillStyle = `rgb(${col})`; ell(c, e.x, e.y - hh * 0.5, 27 * sc, hh * 0.62); c.fill();
+      c.globalAlpha = 0.75; c.strokeStyle = `rgb(${col})`; c.lineWidth = 1.6; ell(c, e.x, e.y - hh * 0.5, 27 * sc, hh * 0.62); c.stroke(); c.restore();
+    }
     if (!e.dead) {
       const sc = MON[e.type].scale;
       hpBar(c, e.x, e.y - unitTop(e.type, 62 * sc) - 6, 36 * Math.min(1.6, sc), e.hp / e.maxHp, 'enemy');
+      if (e.shield > 0) { c.fillStyle = '#c79cff'; c.fillRect(e.x - 18 * Math.min(1.6, sc), e.y - unitTop(e.type, 62 * sc) - 10, 36 * Math.min(1.6, sc) * Math.min(1, e.shield / (e.maxHp * ((MON[e.type].shield || {}).share || 0.25))), 2); }          // the shield, a thin bar over the health bar
       if (e.state === 'wind') {
-        const pulse = 0.6 + 0.4 * Math.sin(B.t * 20);
-        c.fillStyle = e.kind === 'charge' ? `rgba(255,70,50,${pulse})` : `rgba(255,210,90,${pulse})`;
-        c.font = `bold ${e.kind === 'charge' ? 26 : 16}px sans-serif`; c.textAlign = 'center';
+        const pulse = 0.6 + 0.4 * Math.sin(B.t * 20), big = e.kind === 'charge' || e.kind === 'breath';
+        c.fillStyle = e.kind === 'breath' ? `rgba(255,140,40,${pulse})` : e.kind === 'charge' ? `rgba(255,70,50,${pulse})` : `rgba(255,210,90,${pulse})`;
+        c.font = `bold ${big ? 26 : 16}px sans-serif`; c.textAlign = 'center';
         c.fillText('!', e.x, e.y - unitTop(e.type, 62 * sc) - 14);
       }
     }

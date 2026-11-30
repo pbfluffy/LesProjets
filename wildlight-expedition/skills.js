@@ -86,7 +86,8 @@
     if (!S || !B || B.over || B.t < B.intro || !unlocked(id) || (B.skillCd[id] || 0) > 0) return false;
     const h = heroOf(id);
     if (!h || h.dead) return false;
-    const st = heroStats(h.id), foes = aliveE();
+    if (h.silence > 0) { if (!byAuto) floater(h.x, h.y - unitTop(h.id, 70) - 18, 'Silenced!', '#c9b8ff'); return false; }          // a silenced hero cannot cast (Auto waits too)
+    const st = heroStats(h.id), foes = targetE();
     if (!foes.length && id !== 'bloom' && id !== 'innerpeace' && id !== 'bulwark' && id !== 'rally') return false;
     B.skillCd[id] = S.cd;
     if (window.ach) ach.count('skills');
@@ -192,21 +193,22 @@
     }
     return true;
   }
+  const bigWind = e => e.state === 'wind' && (e.kind === 'charge' || e.kind === 'breath');          // a telegraphed boss attack on the whole party
   /* the auto-cast rules: use a skill when it would help */
   function wants(id) {
-    const foes = aliveE(), boss = foes.some(e => MON[e.type].boss), hurt = aliveH().some(a => a.hp < a.maxHp * 0.7);
+    const foes = targetE(), boss = foes.some(e => MON[e.type].boss), hurt = aliveH().some(a => a.hp < a.maxHp * 0.7);
     if (id === 'whirlwind') return foes.length >= 2 || boss;
-    if (id === 'ironguard') { const b = B.heroes.find(h => h.id === 'bren'); return !!b && !b.dead && (b.hp < b.maxHp * 0.8 || foes.some(e => e.state === 'wind' && e.kind === 'charge')); }
+    if (id === 'ironguard') { const b = B.heroes.find(h => h.id === 'bren'); return !!b && !b.dead && (b.hp < b.maxHp * 0.8 || foes.some(e => bigWind(e))); }
     if (id === 'arrowrain' || id === 'snipe') return foes.length >= 1;
     if (id === 'bloom') return hurt;
     if (id === 'storm') return foes.length >= 2 || boss;
     if (id === 'hardswing' || id === 'ironpalm' || id === 'backstab') return foes.length >= 1;
     if (id === 'rally') return foes.length >= 2 || boss;
-    if (id === 'smoke') return boss ? foes.some(e => e.state === 'wind' && e.kind === 'charge') || aliveH().some(a => a.hp < a.maxHp * 0.5) : (foes.length >= 3 && aliveH().some(a => a.hp < a.maxHp * 0.6));
+    if (id === 'smoke') return boss ? foes.some(e => bigWind(e)) || aliveH().some(a => a.hp < a.maxHp * 0.5) : (foes.length >= 3 && aliveH().some(a => a.hp < a.maxHp * 0.6));
     if (id === 'fireball') return foes.length >= 2 || boss;
     if (id === 'meteor') return foes.length >= 3 || boss;
     if (id === 'lance') return foes.length >= 2 || boss;
-    if (id === 'bulwark') return foes.some(e => e.state === 'wind' && e.kind === 'charge') || (foes.length >= 3 && hurt);
+    if (id === 'bulwark') return foes.some(e => bigWind(e)) || (foes.length >= 3 && hurt);
     if (id === 'innerpeace') return aliveH().some(a => a.hp < a.maxHp * 0.6);
     return false;
   }
@@ -266,11 +268,13 @@
     for (const b of bar.querySelectorAll('.skill')) {
       const id = b.dataset.id, S = SKILLS[id], cd = B.skillCd[id] || 0, h = heroOf(id), ok = unlocked(id), dead = !h || h.dead;
       b.classList.toggle('locked', !ok); b.classList.toggle('dead', ok && dead);
-      b.classList.toggle('ready', ok && !dead && cd <= 0 && !B.over);
+      b.classList.toggle('ready', ok && !dead && cd <= 0 && !B.over && !(h && h.silence > 0));
       b.style.setProperty('--cd', ok ? (cd / S.cd).toFixed(3) : '1');
       const cool = ok && !dead && cd > 0;
       b.classList.toggle('cooling', cool);
-      const st = !ok ? 'Unlocks Lv ' + S.lvl : dead ? 'Fallen' : cool ? Math.ceil(cd) + 's' : TAG[id];
+      const hush = ok && !dead && h.silence > 0;
+      b.classList.toggle('silenced', hush);
+      const st = !ok ? 'Unlocks Lv ' + S.lvl : dead ? 'Fallen' : hush ? 'Silenced' : cool ? Math.ceil(cd) + 's' : TAG[id];
       if (b.lastSt !== st) { b.lastSt = st; b.querySelector('.sk-st').textContent = st; }
     }
   };
