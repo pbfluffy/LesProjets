@@ -62,7 +62,7 @@
 
   /* Replays: a duel has a seed (its random rolls) and runs in fixed steps, so the same seed with the same two teams plays out the same way again. Bump REPLAY_VER whenever
      something that changes a duel's outcome changes (hero stats, weapons, armor, the battle rules); replays kept from an older version are then not offered any more. */
-  const REPLAY_VER = 1;
+  const REPLAY_VER = 2;
   /* A replay fights with the teams as they were, not as they are now: the save is swapped for a copy where those heroes have the old levels, gear and positions.
      persist() is switched off meanwhile (window.__wlReplay) and closeBattle() calls the returned function to give the real save back. */
   function enterReplay(mine) {

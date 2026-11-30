@@ -385,3 +385,6 @@ The x N of a Forge tile or row counts every copy you own, including the one a he
 
 ## Twin weapons show both hands
 Bren's twin swords, Rook's twin daggers and Tobin's wraps (`HANDS`) show the right-hand picture for about 0.15 s (swing 0.50 to 0.27 left, the first hit lands at 0.64 of the swing) and then the left-hand picture for about 0.16 s (to 0.03 left, the second hit at about 0.82). Before, the left picture was on screen for about 0.1 s and was easy to miss.
+
+## Twin weapons swing slower (REPLAY_VER 2)
+Twin swords, twin daggers and wraps (`HANDS_W` in game.js) swing for 0.95 s instead of 0.67 s (`HANDS_RATE`), so the right-hand and the left-hand pictures are each on screen for about 0.23 s: the right hand hits at 0.61 s (`HANDS_HIT`), the left `HANDS_GAP` (0.17 s) later; `hitLag(wid)` gives the hit delay of any weapon and the duel ghosts use it too. Their attack interval (WEAPONS int / spd) is unchanged, so damage per second is the same. Because duel timing changed, `REPLAY_VER` is 2.
