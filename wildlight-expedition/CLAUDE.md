@@ -388,3 +388,6 @@ Bren's twin swords, Rook's twin daggers and Tobin's wraps (`HANDS`) show the rig
 
 ## Twin weapons swing slower (REPLAY_VER 2)
 Twin swords, twin daggers and wraps (`HANDS_W` in game.js) swing for 0.95 s instead of 0.67 s (`HANDS_RATE`), so the right-hand and the left-hand pictures are each on screen for about 0.23 s: the right hand hits at 0.61 s (`HANDS_HIT`), the left `HANDS_GAP` (0.17 s) later; `hitLag(wid)` gives the hit delay of any weapon and the duel ghosts use it too. Their attack interval (WEAPONS int / spd) is unchanged, so damage per second is the same. Because duel timing changed, `REPLAY_VER` is 2.
+
+## Storm Call is an opening nuke
+Storm Call (Iona, level 10) is ready at the very start of a fight (`start: 0` in SKILLS: the share of the cooldown still to wait at the start, 0.3 for every other skill), does 1600% damage to every monster (`mult` 16, was 1.6) and recharges in 60 s (was 22). Example: Iona level 12 does about 149 damage to each monster; Shallows monsters have 435 to 761 HP.

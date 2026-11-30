@@ -12,7 +12,7 @@
     arrowrain: { hero: 'tavi', name: 'Arrow Rain', lvl: 3, cd: 16, mult: 0.7, desc: 'Six arrows fall on the monsters, 70% damage each.' },
     snipe: { hero: 'tavi', name: 'Piercing Shot', lvl: 10, cd: 22, mult: 3.5, desc: 'One huge arrow at the toughest monster: 350% damage, ignores armor, always a critical hit.' },
     bloom: { hero: 'iona', name: 'Radiant Bloom', lvl: 3, cd: 20, mult: 1.0, desc: 'Heals the whole party for a full heal.' },
-    storm: { hero: 'iona', name: 'Storm Call', lvl: 10, cd: 22, mult: 1.6, desc: 'Lightning strikes every monster for 160% damage.' },
+    storm: { hero: 'iona', name: 'Storm Call', lvl: 10, cd: 60, start: 0, mult: 16, desc: 'Lightning strikes every monster for 1600% damage. Ready at the start of every fight, then it needs 60 seconds to recharge.' },
     hardswing: { hero: 'milo', name: 'Hard Swing', lvl: 3, cd: 12, mult: 2.4, desc: 'Puts his back into it: 240% damage to the toughest monster.' },
     rally: { hero: 'milo', name: 'Rally Cry', lvl: 10, cd: 28, desc: 'The whole party attacks 30% faster for 8 seconds.' },
     backstab: { hero: 'rook', name: 'Backstab', lvl: 3, cd: 10, mult: 1.2, desc: 'Three lightning stabs at the weakest monster: 120% each, always critical.' },
@@ -219,7 +219,7 @@
   window.setAutoSkill = on => { auto = !!on; try { localStorage.setItem('wl-autoskill', auto ? '1' : '0'); } catch (e) { /* ignore */ } paintAuto(); };
   window.initSkills = function () {
     B.skillCd = {}; B.skillGap = 0;
-    for (const id of ORDER) B.skillCd[id] = SKILLS[id].cd * 0.3;            // not at the very first second
+    for (const id of ORDER) B.skillCd[id] = SKILLS[id].cd * (SKILLS[id].start != null ? SKILLS[id].start : 0.3);            // not at the very first second (SKILLS[id].start: the share of the cooldown still to wait at the start; Storm Call has none)
     if (!(B.spec && B.spec.duel)) for (const id of slots()) picsOf(id);       // start loading the painted effects of this party's skills (picsOf asks for each picture once)
     buildBar(); paintAuto();
   };
