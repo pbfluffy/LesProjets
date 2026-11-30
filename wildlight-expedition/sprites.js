@@ -85,13 +85,13 @@
     for (const w of ws) {
       out.push(heroPath(id, w, 'idle'), heroPath(id, w, 'attack'));
       const hands = HAND_PICS.some(([h, x]) => h === id && x === w);
-      if (hands) out.push(heroPath(id, w, 'attackR'), heroPath(id, w, 'attackL'));
+      if (hands) { out.push(heroPath(id, w, 'attackR'), heroPath(id, w, 'attackL')); for (const x of HAND_EXTRA[id + ':' + w] || []) out.push(heroPath(id, w, 'attack' + x)); }
       if (ARMOR_TIERS.includes(armor)) {
         if (w === files[0]) out.push(armorPath(id, armor, 'idle'), armorPath(id, armor, 'attack'));
         else out.push(armorPath(id, armor, 'idle'));                                       // the generic standing layer
         if ((ARMOR_FIT[id] || []).includes(w) && !gapped(id, armor, w, 'attack')) out.push(armorPath(id, armor, 'attack', w));
         if ((ARMOR_IDLE_FIT[id] || []).includes(w) && !gapped(id, armor, w, 'idle')) out.push(armorPath(id, armor, 'idle', w));
-        if (hands) out.push(armorPath(id, armor, 'attackR', w), armorPath(id, armor, 'attackL', w));
+        if (hands) { out.push(armorPath(id, armor, 'attackR', w), armorPath(id, armor, 'attackL', w)); for (const x of HAND_EXTRA[id + ':' + w] || []) out.push(armorPath(id, armor, 'attack' + x, w)); }
       }
     }
     return out;
@@ -158,7 +158,9 @@
   /* Twin weapons strike with the right hand first, then the left: pictures <hero>-<weapon>-attackR / attackL (the plain attack picture is the fallback). */
   const HANDS = { twin: 1, twindaggers: 1, wraps: 1 };
   const HAND_PICS = [['bren', 'twin'], ['rook', 'twindaggers'], ['tobin', 'wraps']];                       // [hero, weapon] pairs that have right-hand / left-hand attack pictures (heroes/<hero>-<weapon>-attackR|attackL.webp) and armor layers (armor/<hero>-<armor>-<weapon>-attackR|attackL.webp)
-  const handPaths = () => HAND_PICS.flatMap(([id, w]) => ['attackR', 'attackL'].flatMap(p => [heroPath(id, w, p), ...ARMOR_TIERS.map(a => armorPath(id, a, p, w))]));
+  /* In-between pictures of a twin attack (heroes/<hero>-<weapon>-attack<X>.webp and armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up, MR = middle of the right slash, ML = middle of the left slash. A weapon listed here plays the whole swing W, MR, R, ML, L; without them (or until they are loaded) only R and L. */
+  const HAND_EXTRA = { 'bren:twin': ['W', 'MR', 'ML'] };
+  const handPaths = () => HAND_PICS.flatMap(([id, w]) => ['attackR', 'attackL', ...(HAND_EXTRA[id + ':' + w] || []).map(x => 'attack' + x)].flatMap(p => [heroPath(id, w, p), ...ARMOR_TIERS.map(a => armorPath(id, a, p, w))]));
   const ease = x => x * x * (3 - 2 * x);
   const seg = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a)));
   /* a newer weapon moves like the older one it is modelled on (WEAPONS[w].like) */
@@ -209,8 +211,10 @@
   function drawHeroSprite(c, id, x, y, o) {
     const m = meta.data && meta.data[id];
     if (!m) return false;
-    const sw = o.swing || 0, attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : HANDS[o.weapon] ? (sw > 0.03 && sw < 0.5) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
-    const files = HERO_FILES[id] || [], hand = attacking && HANDS[o.weapon] ? (1 - sw < 0.73 ? 'R' : 'L') : '', kind = attacking ? 'attack' : 'idle';       // twin weapons: right hand (the first hit lands at 0.64 of the swing), then left (the second at about 0.82); each picture is on screen for about 0.15 s
+    const sw = o.swing || 0, ph = 1 - sw, extra = HAND_EXTRA[id + ':' + o.weapon];
+    const fullHands = !!extra && extra.every(x => get(heroPath(id, o.weapon, 'attack' + x)) && (!ARMOR_TIERS.includes(o.armor) || get(armorPath(id, o.armor, 'attack' + x, o.weapon))));       // the in-between pictures (and their armor layers) are loaded: draw the whole swing
+    const attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : HANDS[o.weapon] ? (fullHands ? (sw > 0.02 && sw < 0.6) : (sw > 0.03 && sw < 0.5)) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
+    const files = HERO_FILES[id] || [], hand = attacking && HANDS[o.weapon] ? (fullHands ? (ph < 0.54 ? 'W' : ph < 0.64 ? 'MR' : ph < 0.76 ? 'R' : ph < 0.82 ? 'ML' : 'L') : (ph < 0.73 ? 'R' : 'L')) : '', kind = attacking ? 'attack' : 'idle';       // twin weapons: right hand (the first hit lands at 0.64 of the swing), then left (the second at about 0.82); each picture is on screen for about 0.15 s
     const pick = w => files.includes(w) && ((hand && get(heroPath(id, w, 'attack' + hand))) || get(heroPath(id, w, kind)) || get(heroPath(id, w, 'idle')));
     const near = (typeof WEAPONS !== 'undefined' && WEAPONS[o.weapon] && WEAPONS[o.weapon].pose) || o.weapon;     // the nearest older picture, if a new one is missing
     const pw = [o.weapon, near, files[0]].find(w => pick(w));                                                 // the weapon whose picture is drawn
