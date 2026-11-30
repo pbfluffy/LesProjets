@@ -1728,6 +1728,7 @@ function artFxLabel(c,text,color) {
 
 function drawFx(c, f, t) {
   if (f.k !== 'txt' && f.k !== 'proj' && f.k !== 'ring' && f.k !== 'petals') return false;
+  if (f.k === 'txt' && f.crit) return false;                      // critical hit numbers are drawn by game.js (the Ragnarok-style spiky bubble)
   if (f.k === 'proj' && f.kind !== 'arrow' && f.kind !== 'bolt' && f.kind !== 'seed') return false;
   const q=artClamp(f.t/(f.life||f.dur||1));
   c.save();
