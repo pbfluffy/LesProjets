@@ -48,12 +48,14 @@
 
   /* ------------------------------ cloud I/O ------------------------------ */
   function snapshotDoc() {
+    if (window.__wlReplay) throw new Error('A duel replay is running: the save on screen is a temporary copy.');          // second lock, in case a path forgets the check in pushNow
     return { state: JSON.stringify(save), updatedAt: save.updatedAt || Date.now(), level: levelSum(save), cleared: stageCount(save) };
   }
 
   async function pushNow() {
     clearTimeout(pushTimer);
     if (!linked || !backend || !st.user) return;
+    if (window.__wlReplay) { pushTimer = setTimeout(pushNow, 3000); return; }   // a duel replay runs on a temporary copy of the save: never upload that copy, try again when it is over
     if (pushing) { pushAgain = true; return; }
     pushing = true; pushAgain = false;
     st.sync = 'saving'; paint();

@@ -367,3 +367,7 @@ A duel has a seed: `sr()` (game.js) gives the rolls that decide a fight (crits, 
 
 ## Duel replays: the defender can watch too
 The duel document's `last` map now also holds `seed`, `ta` (the attacker's team), `tb` (the defender's team) and `rv` (REPLAY_VER) next to the result; `firestore.rules` only checks the top-level fields, so no rules change was needed. The defender's Last duels row ("X fought your team") gets a Watch button (`arenawatchin`): the attacker's team fights as the heroes on the left (`enterReplay` swaps the save for a copy), the defender's team as ghosts on the right, labelled with the names. Everything from the server is cleaned (`cleanName`, `cleanSnapTeam`, seed range) and a different `rv` shows "old version" without a button. Only the latest duel per pair is kept on the server, so the defender can watch the latest attack of each friend.
+
+## Two lessons (region chips, replay and the cloud)
+- Class names are global: the Last duels W / L chips were first called `rchip`, which the Map tab's region buttons already use, and the Map region row got squeezed into 24px circles. Search style.css for a class name before adding one (`grep -n "\.name" style.css`). The chips are `duelchip` now.
+- A duel replay swaps `save` for a temporary copy. Anything that reads `save` and sends it somewhere must not run meanwhile: `persist()` and `cloud.js pushNow()` check `window.__wlReplay` (pushNow tries again every 3 s until the replay is over; snapshotDoc throws as a second lock). New code that uploads or stores `save` must do the same.
