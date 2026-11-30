@@ -46,12 +46,12 @@
   /* The generic layers (no weapon in the name) fit the hero's FIRST weapon. The other weapons' attack pictures stand differently, so each has its own layers (v15 art);
      until a weapon's own layer exists the armor is left out during that attack instead of floating in the wrong place. */
   const ARMOR_FIT = { bren: ['twin', 'great', 'falchion', 'saber', 'rapier', 'buckler'], tavi: ['shortbow', 'longbow', 'crossbow', 'recurve', 'repeater', 'stormbow'], iona: ['heartwood', 'stormstaff', 'frostwand', 'moonstaff', 'bloomstaff', 'emberstaff'],
-    milo: ['woodaxe', 'shovel', 'hoe', 'scythe', 'mallet'], rook: ['twindaggers', 'maingauche', 'stiletto', 'kukri', 'triple', 'assassin'], elric: ['grimoire', 'spark', 'frosttome', 'missile', 'tempest'],
-    maren: ['halberd', 'banner', 'pike', 'trident', 'glaive'], tobin: ['gauntlets', 'knuckles', 'beads', 'claws', 'thunder'] };
+    milo: ['woodaxe', 'shovel', 'hoe', 'scythe', 'mallet'], rook: ['twindaggers', 'maingauche', 'stiletto', 'kukri', 'triple', 'assassin'], elric: ['grimoire', 'spark', 'frosttome', 'missile', 'tempest', 'solar'],
+    maren: ['halberd', 'banner', 'pike', 'trident', 'glaive', 'lance'], tobin: ['gauntlets', 'knuckles', 'beads', 'claws', 'thunder', 'sunfist'] };
   /* Standing pictures that need their own layers (the generic idle layers do not fit), and layers still to be made (the armor is left out of that picture until they exist; no file is requested).
-     Missing for now (image quota): attack layers of elric solar, maren lance, tobin sunfist (all three armors), tavi recurve and elric tempest (plate), idle layer of tavi repeater (plate). */
+     ARMOR_GAPS lists layers that do not exist yet (none now): add "hero:armor:weapon:pose" there when a weapon is added before its layers are made. */
   const ARMOR_IDLE_FIT = { bren: ['rapier'], tavi: ['repeater'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar'], tobin: ['beads', 'claws', 'thunder', 'sunfist'] };
-  const ARMOR_GAPS = new Set(['tavi:platearmor:recurve:attack', 'elric:platearmor:tempest:attack', 'tavi:platearmor:repeater:idle']);
+  const ARMOR_GAPS = new Set([]);
   const armorFitPaths = () => {
     const out = [];
     for (const [id, ws] of Object.entries(ARMOR_FIT)) for (const w of ws) for (const a of ARMOR_TIERS) if (!ARMOR_GAPS.has(id + ':' + a + ':' + w + ':attack')) out.push(armorPath(id, a, 'attack', w));
