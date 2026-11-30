@@ -1402,9 +1402,9 @@ function weaponCard(w) {
   for (let gr = 0; gr < GRADES.length; gr++) {
     const n = items[gr] || 0;
     if (!n) continue;
-    const last = gr === GRADES.length - 1, can = !last && n >= MERGE_N;
+    const last = gr === GRADES.length - 1, can = !last && n >= MERGE_N, inUse = gr === best && save.heroes[who].weapon === w && isHired(who);          // the hero uses the best copy: it is one of the ×N, not an extra
     const pips = last ? '' : `<span class="pips" aria-label="${Math.min(n, MERGE_N)} of ${MERGE_N}">${Array.from({ length: MERGE_N }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
-    rows.push(`<div class="mergerow ${can ? 'can' : ''}"><span class="mleft">${gradeTag(gr)}<b>×${n}</b><small>+${Math.round((GRADES[gr].mult - 1) * 100)}%</small></span>${
+    rows.push(`<div class="mergerow ${can ? 'can' : ''}"><span class="mleft">${gradeTag(gr)}<b>×${n}</b><small>${inUse ? 'in use · ' : ''}+${Math.round((GRADES[gr].mult - 1) * 100)}%</small></span>${
       last ? '<small>Max grade</small>' : `${pips}<button class="btn ${can ? 'good' : 'alt'} small" data-act="merge" data-arg="${w}:${gr}" ${can ? '' : 'disabled'}>Merge → ${GRADES[gr + 1].name}</button>`}</div>`);
   }
   const equipped = save.heroes[who].weapon === w, hired = isHired(who);
@@ -1434,9 +1434,9 @@ function armorCard(a) {
   for (let gr = 0; gr < GRADES.length; gr++) {
     const n = items[gr] || 0;
     if (!n) continue;
-    const last = gr === GRADES.length - 1, can = !last && freeArmor(a, gr) >= MERGE_N, who = wearers(a, gr);
-    const pips = last ? '' : `<span class="pips" aria-label="${Math.min(n, MERGE_N)} of ${MERGE_N}">${Array.from({ length: MERGE_N }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`;
-    rows.push(`<div class="mergerow ${can ? 'can' : ''}"><span class="mleft">${gradeTag(gr)}<b>×${n}</b><small>${stat(gr)}</small></span>${
+    const last = gr === GRADES.length - 1, free = freeArmor(a, gr), can = !last && free >= MERGE_N, who = wearers(a, gr);
+    const pips = last ? '' : `<span class="pips" aria-label="${Math.min(free, MERGE_N)} of ${MERGE_N} free copies">${Array.from({ length: MERGE_N }, (_, i) => `<i class="${i < free ? 'on' : ''}"></i>`).join('')}</span>`;          // pips: the copies nobody wears (only those can merge)
+    rows.push(`<div class="mergerow ${can ? 'can' : ''}"><span class="mleft">${gradeTag(gr)}<b>×${n}</b><small>${who.length ? who.length + ' worn · ' : ''}${stat(gr)}</small></span>${
       last ? '<small>Max grade</small>' : `${pips}<button class="btn ${can ? 'good' : 'alt'} small" data-act="merge" data-arg="${a}:${gr}" ${can ? '' : 'disabled'}>Merge → ${GRADES[gr + 1].name}</button>`}</div>${
       who.length ? `<p class="fine">Worn by ${who.map(id => HERO[id].name).join(', ')}.</p>` : ''}`);
   }
@@ -1469,7 +1469,7 @@ const forgeShown = (it, f) => f === 'all' || (f === 'ready' && it.ready) || (f =
 /* Copies per grade, one coloured dot per grade you own ("2" in the Rare colour...): three of the SAME grade can merge, ×3 over three grades cannot. */
 function forgeDots(id) {
   const items = (isArmor(id) ? save.armors : save.items)[id] || [];
-  const d = items.map((n, g) => (n > 0 ? `<i class="fdot ${(isArmor(id) ? freeArmor(id, g) : n) >= MERGE_N && g < GRADES.length - 1 ? 'can' : ''}" style="--g:${GRADES[g].color}" title="${n} ${GRADES[g].name}">${n}</i>` : '')).join('');
+  const d = items.map((n0, g) => { const n = isArmor(id) ? freeArmor(id, g) : n0; return n > 0 ? `<i class="fdot ${n >= MERGE_N && g < GRADES.length - 1 ? 'can' : ''}" style="--g:${GRADES[g].color}" title="${n} ${GRADES[g].name}${isArmor(id) ? ' not worn' : ''}">${n}</i>` : ''; }).join('');
   return d ? `<span class="fdots" aria-label="Copies per grade">${d}</span>` : '';
 }
 function forgeTile(it, hero) {                                  // hero = the hero filter in use: the check mark then means "this hero wears it"
