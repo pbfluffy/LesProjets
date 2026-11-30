@@ -13,7 +13,7 @@ Semi-idle fantasy RPG (design brief: three heroes, Pinewood Trail stages, telegr
 - Weapons can NOT be bought. Each weapon is an item: `save.items[weapon][grade]` counts copies. Fights and farming drop Common copies from the
   stage's weighted `drops` table (`dropWeapon`). `MERGE_N` (3) copies of the same weapon and grade merge in the Forge into one of the next grade
   (`GRADES` in `game.js`: Common → Legendary, each with a damage/heal multiplier). A hero uses the best grade owned.
-- Drop chances (`DROP` in `game.js`): `manual` per won fight (+`pity` per fight without a drop), and `autoPerHour` (12%) rolled for every full farmed hour (max 24) when the loot is claimed, about 3 weapons per full day. The farming card on the Map tab shows the rolls earned so far and the time to the next one (`farmRollText`).
+- Drop chances (`DROP` in `game.js`): `manual` per won fight (+`pity` per fight without a drop), and `autoPerHour` (18%, was 12%) rolled for every full farmed hour (max 24) when the loot is claimed, about 4 items per full day. The farming card on the Map tab shows the rolls earned so far and the time to the next one (`farmRollText`).
 - Old saves migrate in `hydrate()`: crafted weapons and known recipes both become one Common copy.
 - Art loading: `sprites.js` publishes `window.spriteState` (`map` / `units`: loading, ready, failed). While `loading`, `game.js` shows a placeholder
   (never the drawn fallback art), and fights wait until the heroes and monsters are ready. Map art loads first and in parallel with `meta.json`.
@@ -422,3 +422,6 @@ Design: `design/new-regions.md` (seven regions after the Orc Highlands, `rec` 39
 - Telegraphed boss attacks: `charge` and `breath` both show the `!`, the warning bar and make Auto use Iron Guard / Smoke Bomb / Bulwark (`bigWind` in skills.js). Duels are not touched (ghosts have none of these fields), so `REPLAY_VER` stays 3.
 - Placeholders: the shield, plating and burrow are drawn with simple shapes until painted effect pictures exist.
 - Checked in the browser: each trick on test monsters (stepped fights), old saves with 5-grade rows, Forge with Mythic, normal fights still win.
+
+## Farming: half the gold, 50% more drops
+Idle farming pays `FARM_GOLD` = 0.5 of a stage's `farm.gold` (`farmGain` and the per-hour text `perHour`); lumber is unchanged, the daily hunt reward and the tables keep the full numbers. The farming drop chance `DROP.autoPerHour` went from 12% to 18% per full hour (the UI texts read it from `DROP`). Fights by hand (`DROP.manual`, 13%) are unchanged.

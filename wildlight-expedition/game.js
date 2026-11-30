@@ -464,7 +464,8 @@ const pct0 = x => Math.round(x * 100);
    Winning a fight by hand is the best way to get one; auto-farming rolls once per hour away.
    manual: chance per won fight (pity: extra chance added per won fight without a drop, bad-luck protection);
    autoPerHour: chance per hour of farming, rolled when you claim. */
-const DROP = { manual: 0.13, pity: 0.15, autoPerHour: 0.12 };
+const DROP = { manual: 0.13, pity: 0.15, autoPerHour: 0.18 };          // farming: +50% item drops (was 0.12) in exchange for half the gold (FARM_GOLD)
+const FARM_GOLD = 0.5;                                                  // idle farming pays this share of a stage's farm.gold (lumber is unchanged); the daily hunt reward still uses the full number
 
 const CHARGE_SOFT = 0.15;                              // a boss charge hits the whole party for this share of its damage (no barrier any more; simulated: the Bog King is beaten at the recommended level with about 75% health left)
 const FARM_CAP_MIN = 24 * 60;
@@ -693,7 +694,7 @@ function farmGain() {
   const st = STAGE[save.farm.stage];
   const mins = Math.max(0, Math.min(FARM_CAP_MIN, (Date.now() - save.farm.since) / 60000));
   const m = farmMult();
-  return { mins, full: mins >= FARM_CAP_MIN, gold: Math.floor(mins * st.farm.gold * m), lumber: Math.floor(mins * st.farm.lumber * m) };
+  return { mins, full: mins >= FARM_CAP_MIN, gold: Math.floor(mins * st.farm.gold * FARM_GOLD * m), lumber: Math.floor(mins * st.farm.lumber * m) };
 }
 /* Pick one item (a weapon or an armor) from a stage's weighted drop table and add a copy of it at the stage's grade. */
 function dropWeapon(s) {
@@ -1608,7 +1609,7 @@ function resetGame() {
 }
 
 /* ------------------------- resource information ---------------------------- */
-const perHour = (s, k) => fmt(s.farm[k] * 60 * farmMult());
+const perHour = (s, k) => fmt(s.farm[k] * (k === 'gold' ? FARM_GOLD : 1) * 60 * farmMult());
 const RESOURCES = {
   gold: {
     name: 'Gold', what: 'The expedition\'s coin.',
