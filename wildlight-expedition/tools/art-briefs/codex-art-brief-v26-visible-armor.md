@@ -1,0 +1,42 @@
+# Art v26: armor that clearly changes how a hero looks (generate bitmap images)
+
+Heroes wear armor as a transparent layer drawn over the hero picture. READ FIRST: `C:\Temp\Game\codex-art-brief-v12-armor-layers.md` (what a layer is, the three armors `leatherarmor`, `chainmail`, `platearmor`, the method and the rules) and `C:\Temp\Game\codex-art-brief-v15-armor-attack-layers.md` (layers that fit one weapon's attack picture). They all apply here, EXCEPT the point below.
+Problem: for the heroes in this brief the existing layers change the look very little. Tobin's orange robe, the lilac dress of Iona, the indigo robe of Elric and the white shirt of Maren stay almost fully visible under the armor, so leather, chain and plate look like small trims. You REDO the layers so the armor clearly covers the clothing it is worn over.
+Use your built-in image generation tool for every armor picture (never draw armor with code; code only to measure, compare, cut out, convert and save). Do NOT edit or overwrite any existing file: everything goes to the NEW folder `C:\Temp\Game\assets\armor-v6\` with exactly the same file names as the layers they replace. Other sections work at the same time: do not touch their files or scratch folders.
+
+## The rule: cover, do not trim
+The armor REPLACES the visible clothing on the torso (collar to waist), the shoulders, the forearms (wrist to elbow, hands left clear) and the lower legs (boots to knee) where the pose shows them. The old clothing stays visible only where the armor leaves it open (a robe or skirt below the waist, trousers above the knee, sleeves above the elbow where listed). A player must see at a glance whether the hero wears leather, chain or plate, and the three must look clearly different from each other and from the plain outfit. Never over the face, hair, hands, the weapon and its effects or trails, no ground shadow, no halo. Pieces follow the pose exactly (raised arms: raised sleeves and vambraces; twisted torso: twisted cuirass); nothing floating, nothing poking through.
+Method (as v12 / v15): in edit mode take the hero's base picture (named below) and make the full picture of the same figure wearing the armor (same pose, face, weapon, effects, canvas), then cut the layer out by comparing it with the base picture (keep the pixels that differ, including armor that covers clothing; clean specks, fill small holes inside armor, smooth edges, fully transparent elsewhere, no fringe). Use ONE consistent armor design for all pictures of a hero and tier; generate the first one, then make every other picture of that tier in edit mode with the first finished one as a second reference so the design and colours match.
+Verify each layer over its base picture on a dark and a light background, and over the hero's other weapons' idle pictures for the generic `idle` layer (it is drawn over every weapon's standing picture of that hero). Redo bad ones.
+
+## Which base picture belongs to which file
+A file `<hero>-<armor>-<weapon>-<pose>` fits `C:\Temp\Game\assets\heroes\<hero>-<weapon>-<pose>.webp`. The files without a weapon, `<hero>-<armor>-attack` and `<hero>-<armor>-idle`, fit the hero's FIRST weapon's attack and idle pictures (Iona `staff`, Elric `tome`, Maren `spear`, Tobin `wraps`) and the `idle` file must also fit the standing pictures of the other weapons. Same canvas as the base picture, same file name as the old layer in `C:\Temp\Game\assets\armor\`.
+
+## Designs (colours and shapes: keep them the same in every picture of a hero and tier)
+### Iona (lilac dress with a long skirt, wavy brown hair, a staff; section I)
+- `leatherarmor`: a dark brown leather bodice with lacing, wide shoulder straps and small leather pauldrons covering the dress from collar to waist, leather vambraces on both forearms, a broad belt with two pouches. The lilac skirt stays visible.
+- `chainmail`: a grey chainmail hauberk over the torso with elbow-length mail sleeves and a short mail hem at the hips, steel vambraces below the elbow, a leather belt. The skirt stays visible below the hem.
+- `platearmor`: a polished steel breastplate with gold trim and a steel gorget under the chin (never over the face), steel pauldrons, vambraces, steel tassets over the upper skirt, a gold-trimmed belt. The lilac skirt shows below the tassets.
+### Elric (indigo robe with wide sleeves, short blond hair, a tome; section E)
+- `leatherarmor`: a brown leather jerkin with buckled straps over the chest and a leather mantle over the shoulders, leather bracers pushing the wide sleeves tight at the forearms, a belt with a pouch; the indigo robe skirt stays visible.
+- `chainmail`: a grey chain shirt over the torso with a mail mantle over the shoulders and mail sleeves to the wrists (sleeves of the robe hidden), steel bracers, the robe skirt visible below a mail hem.
+- `platearmor`: a steel cuirass with gold trim and a small steel gorget, ornate pauldrons, steel vambraces, a steel girdle; the indigo robe skirt visible below.
+### Maren (white shirt, dark trousers, red sash, long dark braid, a spear; section M)
+- `leatherarmor`: a brown leather cuirass with straps covering the shirt completely, leather pauldrons, bracers, a leather thigh wrap and shin guards over the boots tops; the red sash stays.
+- `chainmail`: a grey chain hauberk to mid-thigh with short mail sleeves, steel bracers and greaves; the red sash stays over the mail.
+- `platearmor`: a steel breastplate with red-and-gold trim, round pauldrons, steel vambraces, tassets over the thighs, full steel greaves with knee guards; the red sash stays.
+### Tobin (bald, muscular, a sleeveless orange monk robe with a brown sash, trousers, sandals, wraps on the hands; sections T1, T2, T3)
+- `leatherarmor`: a studded brown leather cuirass covering the whole upper robe (the orange chest is no longer visible), round leather pauldrons, leather bracers from wrist to elbow (the wraps on the hands stay), leather shin guards over the trousers; the brown sash and the orange lower robe stay.
+- `chainmail`: a grey chainmail hauberk with short sleeves reaching mid upper arm and a mail hem over the sash, steel bracers, steel-plated shin guards; the orange lower robe stays visible below the hem.
+- `platearmor`: a polished steel breastplate with gold trim, large rounded pauldrons, steel vambraces from wrist to elbow, steel tassets over the sash, steel greaves with knee cops; the orange robe shows between the tassets and the greaves.
+
+## Sections, files and outputs
+Each section covers all the files of its hero (3 tiers): `<armor>` in `leatherarmor`, `chainmail`, `platearmor`.
+- **I Iona** (8 per tier): `attack`, `idle`, `bloomstaff-attack`, `emberstaff-attack`, `frostwand-attack`, `heartwood-attack`, `moonstaff-attack`, `stormstaff-attack`.
+- **E Elric** (11 per tier): `attack`, `idle`, `frosttome-attack`, `grimoire-attack`, `grimoire-idle`, `missile-attack`, `solar-attack`, `solar-idle`, `spark-attack`, `tempest-attack`, `tempest-idle`.
+- **M Maren** (8 per tier): `attack`, `idle`, `banner-attack`, `glaive-attack`, `halberd-attack`, `lance-attack`, `pike-attack`, `trident-attack`.
+- **T1 / T2 / T3 Tobin** (one tier each: T1 `leatherarmor`, T2 `chainmail`, T3 `platearmor`; 17 files per tier): `attack`, `idle`, `beads-attack`, `beads-idle`, `claws-attack`, `claws-idle`, `gauntlets-attack`, `gauntlets-idle`, `knuckles-attack`, `sunfist-attack`, `sunfist-idle`, `thunder-attack`, `thunder-idle`, `wraps-attackR`, `wraps-attackL`, `wraps-attackW`, `wraps-attackMR`, `wraps-attackML`. (The last three base pictures, `assets\heroes-v5\tobin-wraps-attackW|MR|ML.webp`, exist once the Tobin in-between pictures are finished; if they are not there yet when you reach them, make those three last and wait for the files.)
+- Output: `C:\Temp\Game\assets\armor-v6\<hero>-<armor>-<file>.png` AND `.webp` (quality 92, alpha kept) with the same names as in `assets\armor\`.
+- Contact sheet `C:\Temp\Game\assets-preview-v26-<section>.html`: for each layer the base picture, the OLD layer over it, the NEW layer over it (dark and light backgrounds) and the new layer alone on a checkerboard; plus one row with the plain outfit and the three tiers side by side for the hero's first-weapon idle picture.
+- Scratch only in `C:\Temp\Game\.art-scratch-v26-<section>\`.
+- Look at every picture before finishing; redo bad ones. Finish with the list of files and sizes and an honest note on how well each fits.
