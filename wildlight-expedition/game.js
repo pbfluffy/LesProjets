@@ -435,7 +435,8 @@ const GRADES = [
 const MERGE_N = 3;
 const HANDS_W = { twin: 1, twindaggers: 1, wraps: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
 const HANDS_RATE = 1.05, HANDS_HIT = 0.61, HANDS_GAP = 0.17;        // they swing slower so each hand can be seen: the swing lasts 1/HANDS_RATE s (0.95), the right hand hits at HANDS_HIT (0.64 of the swing) and the left HANDS_GAP s later (0.82)
-const hitLag = wid => { const w = WEAPONS[wid]; return w && w.dash ? (HANDS_W[wid] ? HANDS_HIT : DASH_HIT) : 0; };
+const GREAT_RATE = 1.25, GREAT_HIT = 0.32;                   // the greatsword's overhead swing lasts 1/GREAT_RATE s (0.8) and the hit (impact picture) lands GREAT_HIT s in (0.40 of the swing)
+const hitLag = wid => { const w = WEAPONS[wid]; return w && w.dash ? (HANDS_W[wid] ? HANDS_HIT : DASH_HIT) : wid === 'great' ? GREAT_HIT : 0; };
 const DASH_RATE = 1.5, DASH_HIT = 0.43;       // weapons with dash: true are too short to reach from where the hero stands, so the hero steps in twice (sprites.js motion) until they are next to the monster: the swing lasts 1/DASH_RATE s (0.67) and the first hit lands DASH_HIT s in, on the second step
 
 /* Armor: one piece per hero (the hero's outfit changes with it, see sprites.js). It drops like a weapon (the same stage tables, the same grade) and merges in the Forge.
@@ -1953,7 +1954,7 @@ function step(dt) {
   for (const h of B.heroes) {
     if (h.dead) continue;
     h.hit = Math.max(0, h.hit - dt);
-    h.swing = Math.max(0, h.swing - dt * (WEAPONS[save.heroes[h.id].weapon].dash ? (HANDS_W[save.heroes[h.id].weapon] ? HANDS_RATE : DASH_RATE) : 4));
+    h.swing = Math.max(0, h.swing - dt * (WEAPONS[save.heroes[h.id].weapon].dash ? (HANDS_W[save.heroes[h.id].weapon] ? HANDS_RATE : DASH_RATE) : save.heroes[h.id].weapon === 'great' ? GREAT_RATE : 4));
     const st = heroStats(h.id), w = WEAPONS[save.heroes[h.id].weapon];
     if (w.heal) {
       h.heal -= dt;
