@@ -50,7 +50,7 @@
     maren: ['halberd', 'banner', 'pike', 'trident', 'glaive'], tobin: ['gauntlets', 'knuckles', 'beads', 'claws', 'thunder'] };
   /* Standing pictures that need their own layers (the generic idle layers do not fit), and layers still to be made (the armor is left out of that picture until they exist; no file is requested).
      Missing for now (image quota): attack layers of elric solar, maren lance, tobin sunfist (all three armors), tavi recurve and elric tempest (plate), idle layer of tavi repeater (plate). */
-  const ARMOR_IDLE_FIT = { tavi: ['repeater'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar'], tobin: ['beads', 'claws', 'thunder', 'sunfist'] };
+  const ARMOR_IDLE_FIT = { bren: ['rapier'], tavi: ['repeater'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar'], tobin: ['beads', 'claws', 'thunder', 'sunfist'] };
   const ARMOR_GAPS = new Set(['tavi:platearmor:recurve:attack', 'elric:platearmor:tempest:attack', 'tavi:platearmor:repeater:idle']);
   const armorFitPaths = () => {
     const out = [];
@@ -150,7 +150,8 @@
      (dx forward, dy up, rot tilt forward, sx / sy squash) and 'ghost' = how strongly a motion trail is drawn behind a very fast attack. */
   const pulse = (p, a, b) => (p <= a || p >= b ? 0 : Math.sin((p - a) / (b - a) * Math.PI));
   const HEAVY = { great: 1, halberd: 1, woodaxe: 0.9, falchion: 0.6, club: 0.7 };
-  const THRUST = { spear: 13, rapier: 11, pitchfork: 9 };
+  const THRUST = { spear: 13, pitchfork: 9 };
+  const LUNGE = { rapier: 30 };                                // a fencer's lunge: drive forward in the lunge picture, hold it, then recover to the stance (how far, in picture units)
   const QUICK = { saber: 3 };
   /* Short weapons (dash: true in WEAPONS) are used up close: the hero steps in twice (how far, in picture units), strikes on the second step, then slides back. */
   const DASH = { dagger: 56, twindaggers: 64, twin: 60, wraps: 50 };
@@ -173,6 +174,9 @@
     } else if (HEAVY[w]) {                                    // wind up and slam
       const k = HEAVY[w], back = pulse(p, 0, 0.42), slam = pulse(p, 0.3, 0.85);
       m.dx = -5 * k * back + 11 * k * slam; m.rot = -0.1 * k * back + 0.13 * k * slam; m.dy = 2 * back * k; m.sy = 1 - 0.07 * slam * k; m.sx = 1 + 0.06 * slam * k;
+    } else if (LUNGE[w]) {                                    // the lunge: a quick drive forward (0 - 0.18), hold the extended pose (to 0.5), then recover
+      const drive = ease(seg(p, 0, 0.18)), rec = ease(seg(p, 0.5, 1));
+      m.dx = LUNGE[w] * drive * (1 - rec); m.rot = 0.03 * drive * (1 - rec); m.ghost = 0.2 * Math.sin(Math.PI * seg(p, 0, 0.3));
     } else if (THRUST[w]) {                                   // pull back, then a long jab
       const back = pulse(p, 0, 0.3), jab = pulse(p, 0.2, 0.7);
       m.dx = -3.5 * back + THRUST[w] * jab; m.rot = 0.04 * jab; m.sx = 1 + 0.03 * jab;

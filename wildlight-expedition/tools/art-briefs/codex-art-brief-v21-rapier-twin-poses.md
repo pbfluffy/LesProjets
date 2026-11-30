@@ -1,0 +1,31 @@
+# Art v21: new poses for Bren's rapier and twin swords (generate bitmap images)
+
+The poses of two of Bren's weapons are being redrawn so they read clearly. Use your built-in image generation tool for every picture: do NOT draw anything with code and do not fake images (code only to measure, compare, cut out, convert and save). Do NOT overwrite any existing file: everything goes to NEW folders named below. Other sections work at the same time: do not touch their files or scratch folders. READ FIRST: `C:\Temp\Game\codex-art-brief-v16-twin-hands.md` (how the twin right / left pictures were made) and `C:\Temp\Game\codex-art-brief-v15-armor-attack-layers.md` and `C:\Temp\Game\codex-art-brief-v12-armor-layers.md` (armor layers: what a layer is, the method, the rules).
+
+Sections: `A1` rapier pictures · `A2` rapier armor layers (after A1) · `B1` twin-sword right / left pictures · `B2` twin-sword armor layers (after B1).
+
+## Rules for all Bren pictures
+Same hero as the existing pictures (face, hair, simple outfit, colours), same camera, **canvas 812 x 512 pixels**, feet at x 50% and y 97.46% of the height, same scale, facing RIGHT, transparent background, no ground shadow, no halo, no text. Weapons and effects stay fully inside the canvas. Method: edit mode from the existing picture named for each image, change the pose, weapon grip and effect as described, keep everything else identical. Style of the effects: the same painted cel-shaded light trails as the existing attack pictures (thin, clean, warm white and gold; the twin swords use the same gold arc style as now).
+
+## A1: rapier (new pictures; output `C:\Temp\Game\assets\heroes-v3\bren-rapier-idle.png|webp` and `bren-rapier-attack.png|webp`)
+The rapier is a thin fencing sword with a swept guard (look at `C:\Temp\Game\assets\items\rapier.webp` and the current `assets\heroes\bren-rapier-attack.webp`). Today the idle is Bren standing upright with a long horizontal stick, and the attack waves the blade up like a normal sword. Redraw as a fencer:
+- **idle (ready stance, en garde)**: Bren stands SIDE-ON to the camera (like a fencer), knees slightly bent, weight on the back foot, the sword arm in front with the elbow bent and the rapier pointing forward-right with its tip slightly raised at about chest height, the OFF hand raised and curved behind him at head height (classic fencing balance), calm and sharp. Base: `assets\heroes\bren-rapier-idle.webp` (hero) for the look.
+- **attack (the lunge)**: the full fencing lunge: front knee bent deeply, back leg straight and extended, torso leaning forward in one long line, the sword arm fully extended straight forward so the rapier is a straight horizontal line at chest height pointing right, the off hand thrown up and back for balance. Effect: one thin straight speed line along the blade and a small bright spark at the tip, nothing more (no wide arc). Base: `assets\heroes\bren-rapier-attack.webp` for the look, but the pose changes as described.
+- Check both pictures: still Bren, rapier thin and straight, feet in the same place as the other Bren pictures, the lunge clearly different from the ready stance, nothing cut off.
+
+## A2: rapier armor layers (after A1; output `C:\Temp\Game\assets\armor-v3\`)
+For each armor in `leatherarmor`, `chainmail`, `platearmor`: a transparent layer fitting the NEW `heroes-v3\bren-rapier-attack.webp` (name `bren-<armor>-rapier-attack.png|webp`) and one fitting the NEW `heroes-v3\bren-rapier-idle.webp` (name `bren-<armor>-rapier-idle.png|webp`): 6 layers. Same canvas as the pictures, only the armor pieces (never the face, hair, hands or the weapon and its effects), designed exactly like the existing layers (`assets\armor\bren-<armor>-attack.webp`, `bren-<armor>-idle.webp`), made by the v12 / v15 method. Verify each over its picture on dark and light backgrounds.
+
+## B1: twin swords, right and left hand (new pictures; output `C:\Temp\Game\assets\heroes-v3\bren-twin-attackR.png|webp` and `bren-twin-attackL.png|webp`)
+The two swords are shown one after the other (right hand, then left). Today both pictures look nearly the same: the arm points straight out with the blade forward (it reads as a stab) and the other sword trails behind. Redraw them as two different slashes that make an X:
+- **attackR (right hand)**: the RIGHT sword slashes DOWN and ACROSS the body in a diagonal from high at the back to low in front: the right arm swung forward and down, the blade ending low and forward, with a gold arc trail sweeping from above-behind to the blade tip; the LEFT sword is held back near the hip, point down and back; shoulders turned toward the camera a little.
+- **attackL (left hand)**: the LEFT sword slashes back UP from low to high in front: the left arm rising, the blade ending high and forward with a gold arc trail sweeping from low-front up to the tip; the body turned the opposite way from attackR (hips and shoulders twisted the other way); the RIGHT sword now drawn back high behind the head, point up and back.
+- The two arcs must go in clearly different directions (down-forward vs up-forward) so the combo reads as an X. Both: same swords (shape, size, colour) as the current twin pictures (`assets\heroes\bren-twin-attackR.webp`, `-attackL.webp`, `-idle.webp` for the look), same trail colour and thickness, nothing cut off, feet in the same place as the idle.
+
+## B2: twin-sword armor layers (after B1; output `C:\Temp\Game\assets\armor-v3\`)
+For each armor in `leatherarmor`, `chainmail`, `platearmor` a layer fitting each NEW picture: `bren-<armor>-twin-attackR.png|webp` and `bren-<armor>-twin-attackL.png|webp` (6 layers), same rules as A2. The idle layer for the twin swords is unchanged (the idle picture is not redrawn).
+
+## Output for every section
+- Contact sheet `C:\Temp\Game\assets-preview-v21-<section>.html`: the old picture next to the new one (dark and light backgrounds, feet line at 97.46% and centre line marked); for armor layers: the picture, the layer alone on a checkerboard and the layer over the picture.
+- Scratch only in `C:\Temp\Game\.art-scratch-v21-<section>\`.
+- Look at every picture before finishing; redo bad ones. Finish with the list of files and sizes and an honest note on how well each fits.
