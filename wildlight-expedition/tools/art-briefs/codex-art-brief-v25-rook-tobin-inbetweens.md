@@ -1,0 +1,33 @@
+# Art v25: in-between poses for Rook's twin daggers and Tobin's wraps (generate bitmap images)
+
+The twin attack of Rook (twin daggers) and Tobin (hand wraps) plays only three pictures: the standing picture, `attackR` (the END of the right-hand strike) and `attackL` (the END of the left-hand strike). Between them the arms jump from one place to another in a single frame. Bren's twin swords were fixed by adding three in-between pictures (a wind-up, the middle of the right strike, the arms crossing in the middle of the left strike); do the same for Rook and Tobin. Use your built-in image generation tool for every picture: do NOT draw anything with code and do not fake images (code only to measure, compare, cut out, convert and save). Do NOT overwrite any existing file: everything goes to NEW folders named below. Other sections work at the same time: do not touch their files or scratch folders.
+READ FIRST: `C:\Temp\Game\codex-art-brief-v24-twin-inbetweens.md` (the same job for Bren: how the pictures were made, the six-picture filmstrip check, the armor layer method) and `C:\Temp\Game\codex-art-brief-v12-armor-layers.md` and `C:\Temp\Game\codex-art-brief-v15-armor-attack-layers.md` (armor layers). The finished Bren pictures are examples: `C:\Temp\Game\assets\heroes\bren-twin-attackW.webp`, `-attackMR.webp`, `-attackML.webp` with the layers `assets\armor\bren-<armor>-twin-attackW|MR|ML.webp`.
+
+## Rules for all pictures
+Same hero as the existing pictures (face, hair, outfit, weapons, colours), same camera, the SAME canvas as that hero's existing pictures (Rook 620 x 512, Tobin 600 x 512), feet at x 50% and y 97.46% of the height, same scale, facing RIGHT, transparent background, no ground shadow, no halo, no text, nothing cut off. Make each picture in edit mode from the nearest existing picture, change only the pose, keep everything else identical. Names: `<hero>-<weapon>-attack<name>` with `<name>` = `W` (wind-up), `MR` (middle of the right strike), `ML` (middle of the left strike).
+
+## Rook, twin daggers (sections A and B)
+Existing pictures (`C:\Temp\Game\assets\heroes\`): `rook-twindaggers-idle.webp` (standing, a curved dagger low in each hand), `rook-twindaggers-attackR.webp` (the END of the right strike: the body leaning forward, the right arm fully extended forward-up with the right dagger and its curved light trail, the left arm back and low), `rook-twindaggers-attackL.webp` (the END of the left strike: the left arm extended forward-low with its dagger and trail, the right arm drawn back).
+Choreography: right strike = the right arm starts drawn BACK (dagger by the right hip or shoulder), shoots forward and up, ends fully extended (= attackR); the left arm stays back and low ready. Left strike = the left arm starts back and low (already so in attackR), swings forward, ends extended forward-low (= attackL); the right arm, which finished extended, travels BACK to the hip while it happens.
+- `attackW`: the right arm pulled back (dagger at the right shoulder, point forward), the left dagger forward and low as a guard, the body coiled, weight on the back leg, between the standing picture and `attackR`. No trail.
+- `attackMR`: the right arm halfway out (elbow still bent, dagger forward at shoulder height), a short curved light trail, the body leaning forward about half as far as in `attackR`, the left arm back.
+- `attackML`: the arms crossing: the left arm half extended forward at hip height with a short trail beginning, the right arm half retracted at shoulder height (dagger pointing forward-up); the body turning between the two leans.
+
+## Tobin, hand wraps (sections C and D)
+Existing pictures: `tobin-wraps-idle.webp` (standing guard: both fists raised in front of the chest), `tobin-wraps-attackR.webp` (the END of the right punch: the right arm fully extended forward at shoulder height, the left fist back near the chest, the weight forward), `tobin-wraps-attackL.webp` (the END of the left punch: the left arm fully extended, the right fist drawn back).
+Choreography: right punch = the right fist pulled back to the hip while the shoulder turns back, then it drives forward to full extension (= attackR) while the left fist guards; left punch = the left fist drives forward from the guard to full extension (= attackL) while the right fist snaps back to the guard.
+- `attackW`: the wind-up: the right fist pulled back beside the hip, the right shoulder turned back, the left fist forward as a guard, the knees slightly bent, weight on the back leg. No effect.
+- `attackMR`: the right arm halfway: the right fist forward at chest height with the elbow bent about 90 degrees, the shoulders turning toward the target, the left fist guarding, the stance as in `attackR` but not yet lunged.
+- `attackML`: the arms crossing: the right fist snapping back to about chest height, the left fist halfway out at chest height, the shoulders turning back between the two punches.
+
+## Checks (every section of pictures)
+After making the three pictures of a hero, put the six pictures in order (idle, W, MR, R, ML, L) in a filmstrip on a dark and a light background and check that the arms read as one continuous movement: no jump of an arm larger than about a quarter of its travel between neighbours (say honestly in your notes where one is larger). Redo any picture that breaks the flow.
+
+## Sections and outputs
+- `A` Rook pictures: `C:\Temp\Game\assets\heroes-v5\rook-twindaggers-attackW|MR|ML.png|webp`
+- `B` Rook armor layers (after A): for each armor in `leatherarmor`, `chainmail`, `platearmor` and each of W, MR, ML (9 layers): a transparent layer fitting the new picture exactly, only the armor pieces (never face, hair, hands, daggers or trails), designed exactly like the existing `C:\Temp\Game\assets\armor\rook-<armor>-twindaggers-attackR.webp`, made by the v12 / v15 method. Output `C:\Temp\Game\assets\armor-v5\rook-<armor>-twindaggers-attackW|MR|ML.png|webp`.
+- `C` Tobin pictures: `C:\Temp\Game\assets\heroes-v5\tobin-wraps-attackW|MR|ML.png|webp`
+- `D` Tobin armor layers (after C): the same 9 layers for Tobin, designed like `C:\Temp\Game\assets\armor\tobin-<armor>-wraps-attackR.webp`. Output `C:\Temp\Game\assets\armor-v5\tobin-<armor>-wraps-attackW|MR|ML.png|webp`.
+- Contact sheet `C:\Temp\Game\assets-preview-v25-<section>.html`: for pictures the six-picture filmstrip (dark and light, feet line and centre line marked); for layers the picture, the layer alone on a checkerboard and the layer over the picture.
+- Scratch only in `C:\Temp\Game\.art-scratch-v25-<section>\`.
+- Look at every picture before finishing; redo bad ones. Finish with the list of files and sizes and an honest note on how well each fits.
