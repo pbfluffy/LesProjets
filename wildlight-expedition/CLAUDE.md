@@ -378,5 +378,10 @@ Each owned Forge tile shows one coloured dot per grade with the number of copies
 ## Painted skill effects
 `assets/fx/<name>.webp` (26 pictures from `tools/art-briefs/codex-art-brief-v22-skill-effects.md`) are drawn by `drawMagicFx` case `pic` in skills.js: `PIC` gives the width in world units, the anchor (c centre, b bottom, r right tip, d bottom tip) and whether it glows (drawn with additive blending); `pic(name, {x, y, life, anim})` adds one (anims: pop, spin, fly, fall, flash, rise, puff, hold). `SKILL_PICS` lists the pictures each skill needs: a skill uses its painted effects only when ALL of them are loaded (`picsOf`, which also starts the loading when a battle starts), otherwise its old vector effect runs, so a missing file never breaks a skill. While a skill with painted effects hits, `B.skillQuiet` turns off the weapon hit sparks. `fxImage(name)` is in sprites.js. To test a skill without waiting: cancel the battle loop, `castSkill(id)`, `step(0.02)` a few times, `draw()`.
 
+<<<<<<< HEAD
 ## Bren new poses (rapier and twin swords)
 Pictures from `tools/art-briefs/codex-art-brief-v21-rapier-twin-poses.md`: rapier idle = side-on en garde, rapier attack = a full lunge; twin attackR = the right sword cuts down and across, attackL = the left sword cuts back up (an X). Armor layers for all of them (rapier idle layers are new: `ARMOR_IDLE_FIT` bren: rapier). `LUNGE` in sprites.js motion: a quick drive forward (30 units), hold, recover (replaces the small THRUST jab for the rapier). The older pictures are in `.heroes-v1-backup-v21` outside the repo.
+=======
+## Forge: worn and in-use copies
+The x N of a Forge tile or row counts every copy you own, including the one a hero uses. Weapons: the hero uses the best copy (it is one of the N, not an extra), the row says "in use", and it can be merged away (the hero then uses the new best). Armor: a worn copy is assigned to a hero and cannot be merged, so the pips and the tile dots count only the copies nobody wears (`freeArmor`) and the row says "N worn".
+>>>>>>> main
