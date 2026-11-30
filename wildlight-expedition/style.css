@@ -616,6 +616,8 @@ details.farmlog .sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px
 .skill.cooling .sk-st{color:#e6dcc0}
 .skill.locked,.skill.dead{opacity:.55;cursor:default}
 .skill.locked .sk-st,.skill.dead .sk-st{color:#cfc7ab}
+.skill.silenced{opacity:.6;filter:grayscale(.7)}
+.skill.silenced .sk-st{color:#c9b8ff}
 @keyframes skillpulse{from{filter:brightness(1)}to{filter:brightness(1.25)}}
 #auto-skill[hidden]{display:none}
 #auto-skill.on{background:#2f5d3a;border-color:#6cc37c;color:#e6ffe9}
