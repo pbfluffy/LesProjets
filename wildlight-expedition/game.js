@@ -739,9 +739,9 @@ function claimFarm(quiet) {
 }
 
 /* ---------------------------- daily hunt ---------------------------- */
-function dailyPool() {
+function dailyPool() {                                                   // the monsters of the newest areas you can enter
   const pool = [];
-  for (const s of STAGES) if (isUnlocked(s)) for (const m of s.enemies) if (!pool.includes(m)) pool.push(m);
+  for (const s of STAGES.filter(isUnlocked).slice(-8)) for (const m of s.enemies) if (!pool.includes(m)) pool.push(m);
   return pool;
 }
 function dailyMonster() {
@@ -751,11 +751,16 @@ function dailyMonster() {
   return pool[h % pool.length];
 }
 function dailyDone() { return save.daily.date === today() && save.daily.done; }
-function dailyReward(m) {
-  const legacy = { brushfang: { gold: 50, lumber: 8 }, beetle: { gold: 60, lumber: 15 }, spitter: { gold: 60, lumber: 15 }, boar: { gold: 150, lumber: 25 } };
-  if (legacy[m]) return legacy[m];
-  const s = STAGES.find(x => x.enemies.includes(m));                   // newer monsters pay a few minutes of their area's farming
-  return { gold: Math.round(s.farm.gold * 14), lumber: Math.round(s.farm.lumber * 10) };
+/* The daily bounty pays like farming your best cleared area: 4 hours of its gold and 3 hours of its lumber (at your farming rate), plus one guaranteed gear drop from it,
+   and a streak: every day in a row adds 10% (up to +50%). The monster you hunt does not change the pay. */
+const DAILY_HOURS = { gold: 4, lumber: 3 };
+const yesterday = () => new Date(Date.now() - 86400000).toLocaleDateString('sv');
+const dailyStreak = () => (save.daily.date === today() ? (save.daily.streak || 1) : save.daily.date === yesterday() ? (save.daily.streak || 1) + 1 : 1);          // the day of the streak this hunt makes (1 = first day)
+const dailyStreakBonus = () => Math.min(5, dailyStreak() - 1) * 0.1;
+function dailyStage() { const done = STAGES.filter(s => save.cleared[s.id]); return (done.length ? done : [STAGES[0]]).reduce((a, b) => (b.farm.gold > a.farm.gold ? b : a)); }
+function dailyReward() {
+  const s = dailyStage(), m = farmMult() * (1 + dailyStreakBonus());
+  return { gold: Math.round(s.farm.gold * FARM_GOLD * 60 * DAILY_HOURS.gold * m), lumber: Math.round(s.farm.lumber * 60 * DAILY_HOURS.lumber * m), stage: s.id };
 }
 
 /* ---------------------------- UI shell ------------------------------ */
@@ -803,7 +808,7 @@ function render() {
   startMapLoop();
   const chipRow = $('.regions'), chipOn = chipRow && chipRow.querySelector('.on');      // keep the active region chip in view
   if (chipOn) chipRow.scrollLeft = chipOn.offsetLeft - (chipRow.clientWidth - chipOn.offsetWidth) / 2;
-  if (typeof window.ensureRegion === 'function') { window.ensureRegion(featuredStage().region); window.ensureRegion(selStage().region); const ds = STAGES.find(x => x.enemies.includes(dailyMonster())); if (ds) window.ensureRegion(ds.region); }        // the next fight's art, ahead of time, the art of the adventure you are looking at and of the daily bounty's monster
+  if (typeof window.ensureRegion === 'function') { window.ensureRegion(featuredStage().region); window.ensureRegion(selStage().region); const ds = STAGES.filter(isUnlocked).slice(-8).find(x => x.enemies.includes(dailyMonster())); if (ds) window.ensureRegion(ds.region); }        // the next fight's art, ahead of time, the art of the adventure you are looking at and of the daily bounty's monster
 }
 
 /* ------------------------------ map --------------------------------- */
@@ -1027,7 +1032,7 @@ function dailyCard() {
   const left = Math.max(1, Math.ceil((new Date().setHours(24, 0, 0, 0) - Date.now()) / 3600000));
   return `<div class="daily ${done ? 'done' : ''}">
     <span class="dthumb">${artIsReady() && monArtReady(dm) ? `<img src="${monSrc(dm)}" alt="" onerror="this.remove()">` : ''}</span>
-    <div class="dinfo"><b>Daily bounty</b><span>${MON[dm].name} ${resChip('gold', dr.gold)}${resChip('lumber', dr.lumber)}</span><span class="muted">${done ? 'Back tomorrow' : `Ends in ${left} h`}</span></div>
+    <div class="dinfo"><b>Daily bounty</b><span>${MON[dm].name} ${resChip('gold', dr.gold)}${resChip('lumber', dr.lumber)}<span class="res"><i class="ico m swords sm"></i><b>1 gear</b></span></span><span class="muted">${done ? 'Back tomorrow' : `Ends in ${left} h · day ${dailyStreak()}${dailyStreakBonus() ? ' (+' + Math.round(dailyStreakBonus() * 100) + '%)' : ''}`}</span></div>
     ${done ? '<span class="pill ok"><i class="ico m check sm"></i>Done today</span>' : '<button class="btn small" data-act="bonus">Hunt</button>'}</div>`;
 }
 
@@ -1788,7 +1793,7 @@ const actions = {
   },
   bonus() {
     if (dailyDone()) return;
-    const m = dailyMonster(), s = STAGES.filter(isUnlocked).find(x => x.enemies.includes(m));
+    const m = dailyMonster(), s = STAGES.filter(isUnlocked).slice(-8).find(x => x.enemies.includes(m));
     withRegionArt(s.region, () => startBattle({ title: `Bonus hunt: ${MON[m].name}`, sky: s.sky, enemies: [m], hpMult: (MON[m].boss ? 1 : 1.5) * partyScale(), power: s.power, bg: s.art || s.id, rec: s.rec, onWin: () => bonusWin(m) }));
   },
   region(id) { if (REGION[id]) { uiStage = stageFrontier(REGION[id]); render(); } },
@@ -1862,11 +1867,12 @@ function stageWin(s) {
   return r;
 }
 function bonusWin(m) {
-  const d = dailyReward(m);
+  const d = dailyReward(), st = STAGE[d.stage], streak = dailyStreak();
   save.gold += d.gold; save.lumber += d.lumber;
-  save.daily = { date: today(), done: true };
+  const drop = dropWeapon(st);                                                          // one guaranteed gear drop of your best cleared area
+  save.daily = { date: today(), done: true, streak };
   persist();
-  return { title: 'Daily hunt', sub: MON[m].name + ' defeated', gold: d.gold, lumber: d.lumber, first: false, tower: false, unlock: null, drop: null, again: false };
+  return { title: 'Daily hunt', sub: MON[m].name + ' defeated' + (streak > 1 ? ' · day ' + streak : ''), gold: d.gold, lumber: d.lumber, first: false, tower: false, unlock: null, drop, dropGrade: st.dropGrade || 0, again: false };
 }
 
 /* ===================================================================

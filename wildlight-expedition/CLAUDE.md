@@ -425,3 +425,6 @@ Design: `design/new-regions.md` (seven regions after the Orc Highlands, `rec` 39
 
 ## Farming: half the gold, 50% more drops
 Idle farming pays `FARM_GOLD` = 0.5 of a stage's `farm.gold` (`farmGain` and the per-hour text `perHour`); lumber is unchanged, the daily hunt reward and the tables keep the full numbers. The farming drop chance `DROP.autoPerHour` went from 12% to 18% per full hour (the UI texts read it from `DROP`). Fights by hand (`DROP.manual`, 13%) are unchanged.
+
+## Daily bounty pays like farming
+The daily hunt used to pay a few minutes of the area its monster lives in (50 gold at best for the early monsters), so it was not worth a tap. Now `dailyReward()` pays 4 hours of gold and 3 hours of lumber of your **best cleared area** (the highest `farm.gold`, at your farming rate with `FARM_GOLD` and `farmMult()`), plus **one guaranteed gear drop** of that area (`dropWeapon` in `bonusWin`), and a **streak**: each day in a row adds 10% (up to +50%, `save.daily.streak`, kept only when the last hunt was yesterday). The monster does not change the pay; it is picked from the newest 8 unlocked areas. About one sixth of a full day of farming plus a gear roll that farming would need 5 to 6 hours to earn.
