@@ -181,7 +181,7 @@
       m.rot = 0.07 * ease(seg(p, 0.5, 0.64)) * (1 - back); m.ghost = 0.26 * (hop1 + hop2);
     } else if (w === 'great') {                               // an overhead swing: lean back (W), step in and whip over (M), slam (I), hold, recover
       const back = ease(seg(p, 0, 0.16)) * (1 - ease(seg(p, 0.16, 0.3))), step = ease(seg(p, 0.16, 0.38)), slam = ease(seg(p, 0.3, 0.42)) * (1 - ease(seg(p, 0.6, 1)));
-      m.dx = -9 * back + 12 * step * (1 - ease(seg(p, 0.6, 1))) + 12 * slam; m.rot = -0.1 * back + 0.12 * slam; m.dy = 3 * back; m.sy = 1 - 0.07 * slam; m.sx = 1 + 0.06 * slam; m.ghost = 0.22 * pulse(p, 0.18, 0.5);
+      m.dx = -13 * back + 14 * step * (1 - ease(seg(p, 0.6, 1))) + 20 * slam; m.rot = -0.15 * back + 0.17 * slam; m.dy = 5 * back + 3 * slam; m.sy = 1 - 0.11 * slam; m.sx = 1 + 0.09 * slam; m.ghost = 0.22 * pulse(p, 0.18, 0.5);
     } else if (HEAVY[w]) {                                    // wind up and slam
       const k = HEAVY[w], back = pulse(p, 0, 0.42), slam = pulse(p, 0.3, 0.85);
       m.dx = -5 * k * back + 11 * k * slam; m.rot = -0.1 * k * back + 0.13 * k * slam; m.dy = 2 * back * k; m.sy = 1 - 0.07 * slam * k; m.sx = 1 + 0.06 * slam * k;

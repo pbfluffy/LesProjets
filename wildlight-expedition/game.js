@@ -2095,7 +2095,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
     snd('wimpact', { w: wid || 'sword', m: monMat(e.type), g: crit ? 0.84 : 1 });
     if (crit) snd('crit', fam === 'staff' ? 'magic' : HEAVY_WEAPONS.includes((WEAPONS[wid] && WEAPONS[wid].like) || wid) ? 'heavy' : 'light');
   }
-  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) - 4, crit ? '-' + d + '!' : '-' + d, crit ? '#ffd24a' : '#fff', crit, crit);
+  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) - 4, '-' + d, crit ? '#ffd24a' : '#fff', crit, crit);
   if (e.hp <= 0) { if (!e.dead && window.ach) { ach.count('kills'); if (MON[e.type].boss) ach.count('bosses'); } e.hp = 0; e.dead = true; snd('mdie', { c: monCat(e.type), s: MON[e.type].scale }); }
 }
 
@@ -2117,7 +2117,7 @@ function hurt(h, dmg, crit) {
   const d = Math.round(dmg * (1 - sh) * (1 - armorBonus(h.id).dr) * (h.guard > 0 ? 0.6 : 1));          // armor takes its share off every hit          // Iron Guard: 40% less damage
   h.hp -= d; h.hit = 0.25;
   snd(crit ? 'hurtcrit' : 'hurt');
-  floater(h.x, h.y - unitTop(h.id, 70) - 4, crit ? '-' + d + '!' : '-' + d, crit ? '#ff5a3c' : '#ff8a7a', crit, crit);
+  floater(h.x, h.y - unitTop(h.id, 70) - 4, '-' + d, crit ? '#ff5a3c' : '#ff8a7a', crit, crit);
   if (crit) h.hit = 0.4;
   if (h.hp <= 0) { h.hp = 0; h.dead = true; snd('herodown'); }
 }
@@ -2586,12 +2586,16 @@ function draw() {
     if (typeof drawMagicFx === 'function' && drawMagicFx(c, f)) continue;     // skills.js: slash arcs, lightning, ice, leaves, novas...
     if (typeof drawFx === 'function' && drawFx(c, f, B.t)) continue;
     const k = f.t / (f.life || f.dur || 1);
-    if (f.k === 'txt' && f.crit) {                                   // a critical hit: a big number that pops in, drifts to the side and fades (yellow for your hits, red for the monsters')
-      const pop = 1 + 1.15 * Math.pow(Math.max(0, 1 - f.t / 0.16), 2), yel = f.c === '#ffd24a', al = k < 0.72 ? 1 : Math.max(0, (1 - k) / 0.28);
-      c.save(); c.globalAlpha = al; c.translate(f.x + f.dir * k * 18, f.y - 4 - Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * 26); c.scale(pop, pop);
-      c.font = 'bold 25px sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round';
-      const g = c.createLinearGradient(0, -22, 0, 4); g.addColorStop(0, yel ? '#fffbc4' : '#ffd8cf'); g.addColorStop(0.5, f.c); g.addColorStop(1, yel ? '#ff8a1f' : '#c8321e');
-      c.strokeStyle = yel ? '#6a2400' : '#4a0c06'; c.lineWidth = 5; c.strokeText(f.text, 0, 0); c.fillStyle = g; c.fillText(f.text, 0, 0); c.restore();
+    if (f.k === 'txt' && f.crit) {                                   // a critical hit, Ragnarok style: yellow digits on a brown spiky bubble that pops in, bounces to one side, shrinks and fades (red bubble for the monsters' crits)
+      const pop = 1 + 0.9 * Math.pow(Math.max(0, 1 - f.t / 0.18), 2), yel = f.c === '#ffd24a', al = k < 0.7 ? 1 : Math.max(0, (1 - k) / 0.3), sc = pop * (1 - k * 0.22);
+      const bx = f.dir * k * 22, by = -Math.sin(Math.min(1, k * 1.3) * Math.PI) * 11 - k * 14;                                  // a small bounce, then it sinks a little
+      c.save(); c.globalAlpha = al; c.translate(f.x + bx, f.y - 8 + by); c.scale(sc, sc);
+      c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+      const rx = c.measureText(f.text).width / 2 + 13, ry = 17, n = 11;
+      c.beginPath();
+      for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * Math.PI * 2 - Math.PI / 2, m = i % 2 ? 0.72 : 1; const x = Math.cos(a) * rx * m, y = Math.sin(a) * ry * m; i ? c.lineTo(x, y) : c.moveTo(x, y); }
+      c.closePath(); c.fillStyle = yel ? '#6b3a14' : '#6b1a14'; c.fill(); c.strokeStyle = yel ? '#f2b84a' : '#ff8a6a'; c.lineWidth = 2; c.stroke();
+      c.strokeStyle = yel ? '#2c1500' : '#2c0a06'; c.lineWidth = 4; c.strokeText(f.text, 0, 1); c.fillStyle = yel ? '#ffe74d' : '#ffd6c8'; c.fillText(f.text, 0, 1); c.restore();
     } else if (f.k === 'txt') {
       c.globalAlpha = 1 - k * k; c.fillStyle = f.c; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 3;
       c.font = (f.big ? 'bold 21px' : 'bold 15px') + ' sans-serif'; c.textAlign = 'center';

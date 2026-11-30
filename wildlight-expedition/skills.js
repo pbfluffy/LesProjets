@@ -220,7 +220,7 @@
   window.initSkills = function () {
     B.skillCd = {}; B.skillGap = 0;
     for (const id of ORDER) B.skillCd[id] = SKILLS[id].cd * (SKILLS[id].start != null ? SKILLS[id].start : 0.3);            // not at the very first second (SKILLS[id].start: the share of the cooldown still to wait at the start; Storm Call has none)
-    if (window.fxImage) { window.fxImage('common-crit'); window.fxImage('common-ring'); }            // the critical hit starburst
+    if (window.fxImage) { window.fxImage('common-crit'); window.fxImage('common-ring'); window.fxImage('hardswing-hit'); }            // the critical hit starburst
     if (!(B.spec && B.spec.duel)) for (const id of slots()) picsOf(id);       // start loading the painted effects of this party's skills (picsOf asks for each picture once)
     buildBar(); paintAuto();
   };
@@ -305,7 +305,13 @@
       if (wid === 'rapier') fx({ k: 'thrust', x: p.x, y: p.y, life: 0.18 });
       else if (wid === 'buckler') fx({ k: 'nova', x: p.x, y: p.y, r0: 4, r1: 22, c: '255,230,170', life: 0.22 });
       else fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.5, 0.5), r: wid === 'great' ? 26 : wid === 'saber' ? 15 : 19, w: wid === 'great' ? 5 : wid === 'saber' ? 2 : 3.2, life: wid === 'saber' ? 0.16 : 0.24 });
-      if (wid === 'great') fx({ k: 'burst', x: p.x, y: p.y + 14, kind: 'dust', n: 7, life: 0.45 });
+      if (wid === 'great') {                                          // the greatsword lands hard: a painted ground shock, a ring, more dust and a real shake of the scene
+        fx({ k: 'burst', x: p.x, y: p.y + 14, kind: 'dust', n: 11, life: 0.55 });
+        B.shakeUntil = B.t + 0.2; B.shakeAmp = 4.6;
+        if (window.fxImage && window.fxImage('hardswing-hit') && window.fxImage('common-ring')) { fx({ k: 'pic', img: 'hardswing-hit', x: p.x, y: p.y + 18, life: 0.4, anim: 'pop', s0: 0.5, s1: 1.1 }); fx({ k: 'pic', img: 'common-ring', x: p.x, y: p.y + 12, life: 0.34, w: 100, anim: 'pop' }); }
+        else fx({ k: 'nova', x: p.x, y: p.y + 10, r0: 6, r1: 42, c: '255,226,170', life: 0.3 });
+        fx({ k: 'flash', life: 0.08, a: 0.14 });
+      }
     } else if (W.fam === 'tool') {
       if (wid === 'pitchfork') fx({ k: 'thrust', x: p.x, y: p.y, life: 0.18 });
       else fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.3, 0.3), r: wid === 'woodaxe' ? 24 : 18, w: wid === 'woodaxe' ? 5 : 4, life: 0.24 });
@@ -332,7 +338,7 @@
       fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 7, life: 0.4, c: '#e6d8ff' });
     }
     if (crit) {                                                     // a critical hit: a starburst on the target, a ring, a quick flash and a short shake of the scene
-      B.shakeUntil = B.t + 0.13; B.shakeAmp = 3.2;
+      B.shakeUntil = Math.max(B.shakeUntil || 0, B.t + 0.13); B.shakeAmp = Math.max(B.shakeUntil > B.t + 0.14 ? B.shakeAmp : 0, 2.4);
       if (window.fxImage && window.fxImage('common-crit') && window.fxImage('common-ring')) {
         fx({ k: 'pic', img: 'common-crit', x: p.x, y: p.y, life: 0.34, anim: 'pop', s0: 0.45, s1: 1.25, rot: rnd(-0.2, 0.2) }); fx({ k: 'pic', img: 'common-ring', x: p.x, y: p.y + 4, life: 0.3, w: 84, anim: 'pop' });
       } else { fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 40, c: '255,226,130', life: 0.3 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 10, life: 0.45 }); }
