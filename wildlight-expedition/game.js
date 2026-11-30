@@ -2228,7 +2228,7 @@ function rewardsUi(w) {
   const chips = [];
   if (w.gold) chips.push(`<div style="animation-delay:0s,0s"><i class="ico gold"></i>+${fmt(w.gold)}</div>`);
   if (w.lumber) chips.push(`<div style="animation-delay:.12s,0s"><i class="ico lumber"></i>+${fmt(w.lumber)}</div>`);
-  if (w.drop) chips.push(`<div class="vdrop" style="animation-delay:.25s,0s">${itemIcon(w.drop, 'sm')}<span><small>${isArmor(w.drop) ? 'New armor!' : 'New weapon!'}</small><b>${(w.dropGrade ? GRADES[w.dropGrade].name + ' ' : '') + itemInfo(w.drop).name}</b></span></div>`);
+  if (w.drop) chips.push(`<div class="vdrop" style="--g:${GRADES[w.dropGrade || 0].color};animation-delay:.25s,0s">${itemIcon(w.drop, 'sm')}<span><small>${isArmor(w.drop) ? 'New armor!' : 'New weapon!'}</small><b>${(w.dropGrade ? GRADES[w.dropGrade].name + ' ' : '') + itemInfo(w.drop).name}</b></span></div>`);
   if (chips.length) fxAdd(`<div class="vrewards">${chips.join('')}</div>`, 1500);
   if (w.gold || w.lumber) snd('coins');
   if (w.drop) setTimeout(() => snd('drop'), 250);
