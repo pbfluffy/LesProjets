@@ -397,3 +397,6 @@ A crit shows a bigger number that pops in (about 2x, easing down in 0.16 s), dri
 
 ## Bren's twin swing has five pictures
 Steps in (standing), then W (wind-up: right sword high and back), MR (middle of the right slash), R (end of the right slash, the first hit at 0.64 of the swing), ML (the arms crossing, the left slash starting) and L (end of the left slash, the second hit at about 0.82). `HAND_EXTRA` in sprites.js lists the in-between pictures (`attackW`, `attackMR`, `attackML`, with armor layers); the whole swing is drawn only when all of them (and the armor layers) are loaded, otherwise the old R and L swap. Rook's twin daggers and Tobin's wraps still use R and L only. Brief: `tools/art-briefs/codex-art-brief-v24-twin-inbetweens.md`. Codex measured the biggest arm jump between neighbouring pictures at 26% (right hand, W to MR) and 34% (left hand, R to ML).
+
+## Rook's twin daggers swing in five steps
+Same as Bren's twin swords: `HAND_EXTRA` in sprites.js lists Rook's in-between pictures (`attackW`, `attackMR`, `attackML` with layers for the three armors). Brief: `tools/art-briefs/codex-art-brief-v25-rook-tobin-inbetweens.md`. Tobin's wraps have their in-between pictures in the dev folder (`assets/heroes-v5`) but are switched on only when his redesigned armor layers (v26) are in.
