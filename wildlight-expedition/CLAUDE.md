@@ -397,3 +397,6 @@ A crit shows a bigger number that pops in (about 2x, easing down in 0.16 s), dri
 
 ## Bren's twin swing has five pictures
 Steps in (standing), then W (wind-up: right sword high and back), MR (middle of the right slash), R (end of the right slash, the first hit at 0.64 of the swing), ML (the arms crossing, the left slash starting) and L (end of the left slash, the second hit at about 0.82). `HAND_EXTRA` in sprites.js lists the in-between pictures (`attackW`, `attackMR`, `attackML`, with armor layers); the whole swing is drawn only when all of them (and the armor layers) are loaded, otherwise the old R and L swap. Rook's twin daggers and Tobin's wraps still use R and L only. Brief: `tools/art-briefs/codex-art-brief-v24-twin-inbetweens.md`. Codex measured the biggest arm jump between neighbouring pictures at 26% (right hand, W to MR) and 34% (left hand, R to ML).
+
+## Visible armor (v26 redesign)
+The armor layers of the heroes whose clothing hid them (Iona, Elric, Maren, Tobin) are redrawn so the armor covers the clothing instead of trimming it: see `tools/art-briefs/codex-art-brief-v26-visible-armor.md` for the design of each hero and tier (all layers of one hero are replaced together so every pose looks the same). Iona is done: leather bodice with lacing and pouches, mail hauberk with sleeves, steel breastplate with gold trim and tassets.
