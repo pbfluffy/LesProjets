@@ -690,6 +690,9 @@ details.farmlog .sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px
 .ftile .ficon{width:64px;height:64px;display:grid;place-items:center;border-radius:12px;background:radial-gradient(circle at 50% 70%,color-mix(in srgb,var(--g) 30%,transparent),transparent 70%)}
 .ftile .ficon .itemicon{width:100%;height:100%;object-fit:contain}
 .ftile .fname{max-width:100%;font:700 12px/1.25 system-ui,sans-serif;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ftile .fdots{display:flex;justify-content:center;gap:3px;margin:3px 0 1px}
+.ftile .fdot{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--g);color:#10201a;font:800 10px/1 system-ui,sans-serif;font-style:normal}
+.ftile .fdot.can{box-shadow:0 0 0 2px #f3e7c4}
 .ftile .fmeta{display:flex;align-items:center;gap:4px;min-height:20px;font-size:11px;color:#b9b39a}
 .ftile .fcount{position:absolute;top:5px;right:5px;padding:1px 6px;border-radius:8px;background:#0e1713cc;border:1px solid #4d5b48;font:800 11px system-ui,sans-serif;font-style:normal;color:#f3e7c4}
 .ftile .fbadge{position:absolute;top:5px;left:5px;padding:1px 6px;border-radius:8px;background:#2e6a3f;border:1px solid #6cc37c;font:800 10px system-ui,sans-serif;font-style:normal;color:#eaffee}
