@@ -220,6 +220,7 @@
   window.initSkills = function () {
     B.skillCd = {}; B.skillGap = 0;
     for (const id of ORDER) B.skillCd[id] = SKILLS[id].cd * (SKILLS[id].start != null ? SKILLS[id].start : 0.3);            // not at the very first second (SKILLS[id].start: the share of the cooldown still to wait at the start; Storm Call has none)
+    if (window.fxImage) { window.fxImage('common-crit'); window.fxImage('common-ring'); }            // the critical hit starburst
     if (!(B.spec && B.spec.duel)) for (const id of slots()) picsOf(id);       // start loading the painted effects of this party's skills (picsOf asks for each picture once)
     buildBar(); paintAuto();
   };
@@ -330,7 +331,13 @@
     } else {
       fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 7, life: 0.4, c: '#e6d8ff' });
     }
-    if (crit) { fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 40, c: '255,226,130', life: 0.3 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 10, life: 0.45 }); fx({ k: 'flash', life: 0.12, a: 0.3 }); }
+    if (crit) {                                                     // a critical hit: a starburst on the target, a ring, a quick flash and a short shake of the scene
+      B.shakeUntil = B.t + 0.13; B.shakeAmp = 3.2;
+      if (window.fxImage && window.fxImage('common-crit') && window.fxImage('common-ring')) {
+        fx({ k: 'pic', img: 'common-crit', x: p.x, y: p.y, life: 0.34, anim: 'pop', s0: 0.45, s1: 1.25, rot: rnd(-0.2, 0.2) }); fx({ k: 'pic', img: 'common-ring', x: p.x, y: p.y + 4, life: 0.3, w: 84, anim: 'pop' });
+      } else { fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 40, c: '255,226,130', life: 0.3 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 10, life: 0.45 }); }
+      fx({ k: 'flash', life: 0.1, a: 0.22 });
+    }
   };
 
   /* ------------------------------ drawing ------------------------------ */

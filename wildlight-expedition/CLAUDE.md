@@ -391,3 +391,6 @@ Twin swords, twin daggers and wraps (`HANDS_W` in game.js) swing for 0.95 s inst
 
 ## Storm Call is an opening nuke
 Storm Call (Iona, level 10) is ready at the very start of a fight (`start: 0` in SKILLS: the share of the cooldown still to wait at the start, 0.3 for every other skill), does 1600% damage to every monster (`mult` 16, was 1.6) and recharges in 60 s (was 22). Example: Iona level 12 does about 149 damage to each monster; Shallows monsters have 435 to 761 HP.
+
+## Critical hit look (Ragnarok-style)
+A crit shows a bigger number that pops in (about 2x, easing down in 0.16 s), drifts to a random side while rising and fades (`floater(..., big, crit)`, drawn in the `txt` branch of draw: yellow with a heavy dark outline for your hits, red for the monsters'), the painted starburst `common-crit` and ring `common-ring` on the target (fxOnHit in skills.js, the old nova and sparks when the pictures are not loaded), a 0.1 s white flash and a 0.13 s shake of the scene (`B.shakeUntil`, `B.shakeAmp`, applied in `camSet`). Skills that draw their own painted hits (`B.skillQuiet`) do not add the starburst. Not copied from Ragnarok Online's client: its crit visuals could not be verified online, so this is the common action-RPG form of it.

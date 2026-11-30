@@ -1877,9 +1877,9 @@ function makeCam() {
 const camPt = (x, y, foe) => [foe ? 236 + (x - 250) * 0.8 : 44 + (x - 58), 208 + (y - 195) * 1.8];      // heroes keep their spacing, monsters are packed a little closer
 const viewRect = () => (B && B.cam ? [B.cam.x, B.cam.y, B.cam.w, B.cam.h] : [0, 0, 400, 260]);
 function camSet(c) {
-  const m = B && B.cam;
-  if (m) { const k = cv.width / m.w; c.setTransform(k, 0, 0, k, -m.x * k, -m.y * k); }
-  else c.setTransform(cv.width / 400, 0, 0, cv.height / 260, 0, 0);
+  const m = B && B.cam, sx = (B && B.shakeX) || 0, sy = (B && B.shakeY) || 0;                       // sx, sy: a short shake after a critical hit (in world units)
+  if (m) { const k = cv.width / m.w; c.setTransform(k, 0, 0, k, (-m.x + sx) * k, (-m.y + sy) * k); }
+  else c.setTransform(cv.width / 400, 0, 0, cv.height / 260, sx * cv.width / 400, sy * cv.width / 400);
 }
 
 /* make sure the pictures of the heroes (and the armor) in use are loaded; sprites.js loads them on demand */
@@ -2027,7 +2027,7 @@ function fxStep(dt) {
   });
 }
 const later = (t, cb) => B.later.push({ t, cb });
-const floater = (x, y, text, c, big) => B.fx.push({ k: 'txt', x, y, text, c: c || '#fff', t: 0, life: big ? 1.1 : 0.9, big: !!big });
+const floater = (x, y, text, c, big, crit) => B.fx.push({ k: 'txt', x, y, text, c: c || '#fff', t: 0, life: big ? 1.1 : 0.9, big: !!big, crit: !!crit, dir: Math.random() < 0.5 ? -1 : 1 });
 
 function firstEnemy() { return aliveE()[0]; }
 
@@ -2094,7 +2094,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
     snd('wimpact', { w: wid || 'sword', m: monMat(e.type), g: crit ? 0.84 : 1 });
     if (crit) snd('crit', fam === 'staff' ? 'magic' : HEAVY_WEAPONS.includes((WEAPONS[wid] && WEAPONS[wid].like) || wid) ? 'heavy' : 'light');
   }
-  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) - 4, crit ? '-' + d + '!' : '-' + d, crit ? '#ffd24a' : '#fff', crit);
+  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) - 4, crit ? '-' + d + '!' : '-' + d, crit ? '#ffd24a' : '#fff', crit, crit);
   if (e.hp <= 0) { if (!e.dead && window.ach) { ach.count('kills'); if (MON[e.type].boss) ach.count('bosses'); } e.hp = 0; e.dead = true; snd('mdie', { c: monCat(e.type), s: MON[e.type].scale }); }
 }
 
@@ -2116,7 +2116,7 @@ function hurt(h, dmg, crit) {
   const d = Math.round(dmg * (1 - sh) * (1 - armorBonus(h.id).dr) * (h.guard > 0 ? 0.6 : 1));          // armor takes its share off every hit          // Iron Guard: 40% less damage
   h.hp -= d; h.hit = 0.25;
   snd(crit ? 'hurtcrit' : 'hurt');
-  floater(h.x, h.y - unitTop(h.id, 70) - 4, crit ? '-' + d + '!' : '-' + d, crit ? '#ff5a3c' : '#ff8a7a', crit);
+  floater(h.x, h.y - unitTop(h.id, 70) - 4, crit ? '-' + d + '!' : '-' + d, crit ? '#ff5a3c' : '#ff8a7a', crit, crit);
   if (crit) h.hit = 0.4;
   if (h.hp <= 0) { h.hp = 0; h.dead = true; snd('herodown'); }
 }
@@ -2529,6 +2529,7 @@ function hpBar(c, x, y, w, frac, kind) {
 
 function draw() {
   const c = ctx;
+  if (B) { const on = B.t < (B.shakeUntil || 0); B.shakeX = on ? (Math.random() - 0.5) * (B.shakeAmp || 3) : 0; B.shakeY = on ? (Math.random() - 0.5) * (B.shakeAmp || 3) * 0.6 : 0; }
   camSet(c);
   c.filter = 'none'; c.globalAlpha = 1;
   drawBackground(c);
@@ -2584,7 +2585,13 @@ function draw() {
     if (typeof drawMagicFx === 'function' && drawMagicFx(c, f)) continue;     // skills.js: slash arcs, lightning, ice, leaves, novas...
     if (typeof drawFx === 'function' && drawFx(c, f, B.t)) continue;
     const k = f.t / (f.life || f.dur || 1);
-    if (f.k === 'txt') {
+    if (f.k === 'txt' && f.crit) {                                   // a critical hit: a big number that pops in, drifts to the side and fades (yellow for your hits, red for the monsters')
+      const pop = 1 + 1.15 * Math.pow(Math.max(0, 1 - f.t / 0.16), 2), yel = f.c === '#ffd24a', al = k < 0.72 ? 1 : Math.max(0, (1 - k) / 0.28);
+      c.save(); c.globalAlpha = al; c.translate(f.x + f.dir * k * 18, f.y - 4 - Math.sin(Math.min(1, k * 1.6) * Math.PI / 2) * 26); c.scale(pop, pop);
+      c.font = 'bold 25px sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round';
+      const g = c.createLinearGradient(0, -22, 0, 4); g.addColorStop(0, yel ? '#fffbc4' : '#ffd8cf'); g.addColorStop(0.5, f.c); g.addColorStop(1, yel ? '#ff8a1f' : '#c8321e');
+      c.strokeStyle = yel ? '#6a2400' : '#4a0c06'; c.lineWidth = 5; c.strokeText(f.text, 0, 0); c.fillStyle = g; c.fillText(f.text, 0, 0); c.restore();
+    } else if (f.k === 'txt') {
       c.globalAlpha = 1 - k * k; c.fillStyle = f.c; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 3;
       c.font = (f.big ? 'bold 21px' : 'bold 15px') + ' sans-serif'; c.textAlign = 'center';
       c.strokeText(f.text, f.x, f.y - k * 24); c.fillText(f.text, f.x, f.y - k * 24); c.globalAlpha = 1;
