@@ -390,10 +390,10 @@ details.drops .fine{padding:0 12px 10px;margin-top:6px}
 .unlockbar .ico{width:22px;height:22px;flex:0 0 22px;color:#f3d786}
 .unlockbar b{color:#fff1cf}
 .ico.unlock{--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='4.5' y='10.5' width='15' height='10.5' rx='2.2' fill='black'/%3E%3Cpath d='M8 10.5V7.4a4.1 4.1 0 0 1 7.8-1.8' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
-.dropcard{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;text-align:left;border:1px solid #9d7ed4;
-  background:radial-gradient(120% 150% at 0% 50%,#8f6fc84d,#26352b 72%);box-shadow:0 0 26px #8f6fc855;animation:dropGlow 1.7s ease-in-out infinite alternate}
-@keyframes dropGlow{from{box-shadow:0 0 14px #8f6fc833}to{box-shadow:0 0 30px #8f6fc888}}
-.dropcard small{font:700 10.5px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d2bff6}
+.dropcard{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;text-align:left;border:1px solid color-mix(in srgb,var(--g,#9d7ed4) 85%,#10201a);
+  background:radial-gradient(120% 150% at 0% 50%,color-mix(in srgb,var(--g,#8f6fc8) 30%,transparent),#26352b 72%);box-shadow:0 0 26px color-mix(in srgb,var(--g,#8f6fc8) 33%,transparent);animation:dropGlow 1.7s ease-in-out infinite alternate}
+@keyframes dropGlow{from{box-shadow:0 0 14px color-mix(in srgb,var(--g,#8f6fc8) 20%,transparent)}to{box-shadow:0 0 30px color-mix(in srgb,var(--g,#8f6fc8) 53%,transparent)}}
+.dropcard small{font:700 10.5px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--g,#d2bff6) 60%,#fff)}
 .dropcard b{display:block;font:700 18px var(--heading);color:#fff1cf;margin:1px 0 4px}
 .dropcard .dline{display:flex;align-items:center;gap:8px}
 .dropcard p{margin:6px 0 0;font-size:12.5px;line-height:1.35;color:#d8d0b4}
@@ -428,7 +428,7 @@ details.drops .fine{padding:0 12px 10px;margin-top:6px}
 .wport{display:grid;place-items:center}
 .wport .itemicon{width:76px;height:76px}
 .weaponcard.locked .wport .itemicon{filter:grayscale(1) brightness(.55)}
-.dropcard .vport.big{display:grid;place-items:center;width:68px;height:68px;flex:0 0 68px;border-radius:14px;background:radial-gradient(circle at 50% 60%,#8f6fc855,#18221c);border:2px solid #9d7ed4}
+.dropcard .vport.big{display:grid;place-items:center;width:68px;height:68px;flex:0 0 68px;border-radius:14px;background:radial-gradient(circle at 50% 60%,color-mix(in srgb,var(--g,#8f6fc8) 33%,transparent),#18221c);border:2px solid var(--g,#9d7ed4)}
 .dropcard .vport.big .itemicon{width:58px;height:58px}
 /* drop list: one weapon per row, bigger picture, text on tidy lines */
 .dropgrid{grid-template-columns:1fr;gap:6px}
@@ -528,7 +528,7 @@ html,body{overscroll-behavior-y:none}
 .rl-now{font-weight:700;color:#f3deb0;margin-bottom:4px}
 .rl-tot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .rl-tot b{color:#fff1cf}
-.fl-find{color:#d2bff6;font-weight:600}
+.fl-find{color:#f0d68a;font-weight:600}
 .runsum{padding:10px 12px;border-radius:12px;background:#1b2c23;border:1px solid #44604b;text-align:left;font-size:13px}
 .runsum small{display:block;font:700 10.5px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#c4ae72;margin-bottom:4px}
 details.farmlog{padding:0}
@@ -583,8 +583,8 @@ details.farmlog .sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px
 .vrewards{position:absolute;left:0;right:0;bottom:9%;display:flex;flex-direction:column;align-items:center;gap:6px}
 .vrewards>div{display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;background:#0f1a15ec;border:1px solid #c4ae72;color:#fff1cf;font:800 15px system-ui,sans-serif;box-shadow:0 4px 14px #0009;animation:chip .45s cubic-bezier(.2,1.4,.4,1) both,vout .3s 1.05s ease-in forwards}
 .vrewards .ico{width:20px;height:20px}
-.vrewards .vdrop{border-color:#9d7ed4;background:linear-gradient(90deg,#2d2346ee,#0f1a15ec);padding:4px 14px 4px 6px}
-.vrewards .vdrop small{display:block;font:700 9.5px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#d2bff6}
+.vrewards .vdrop{border-color:var(--g,#9d7ed4);background:linear-gradient(90deg,color-mix(in srgb,var(--g,#8f6fc8) 26%,#101b15),#0f1a15ec);padding:4px 14px 4px 6px}
+.vrewards .vdrop small{display:block;font:700 9.5px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:color-mix(in srgb,var(--g,#d2bff6) 60%,#fff)}
 .vrewards .vdrop b{font-size:14px}
 @keyframes chip{from{opacity:0;transform:translateY(14px) scale(.85)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.vbanner,.ibanner,.vrewards>div{animation:none}.spark{display:none}.curtain{transition:none}}
