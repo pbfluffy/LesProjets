@@ -889,14 +889,17 @@ body.sheet-open{overflow:hidden}
 .flane h3{margin:0 0 6px;font:700 15px var(--heading,Georgia,serif);color:#f4dfb2;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .flane h3 small{font:500 11.5px system-ui,sans-serif;color:#a9b3a6}
 .fempty{margin:4px 2px;font-size:12.5px;color:#8d9a8a}
-.fcard{display:flex;align-items:center;gap:8px;padding:6px 4px;border-top:1px solid #33433a}
+.fcard{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;padding:6px 4px;border-top:1px solid #33433a}
 .fcard:first-of-type{border-top:0}
 .fcard .face{flex:none;width:40px;height:40px}
 .finfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .finfo b{font-size:14px;color:#f3e7c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .finfo small{font-size:11.5px;color:#a9b3a6}
 .finfo em{font-style:normal;font-size:11px;font-weight:700;color:#f0c46a}
-.fbtns{display:flex;gap:5px;flex:none}
+.fbtns{display:flex;flex-wrap:wrap;gap:5px;flex:1 1 100%;padding-left:48px}
+.fcard.camp .fbtns{flex:none;padding-left:0}
+.fbtns .frest{margin-left:auto}
+.flane.camp{border-style:dashed}
 .fbtns .btn{padding:6px 9px;min-width:34px}
 .formbox>.btn.primary{width:100%}
 

@@ -1191,7 +1191,7 @@ function partyStrip() {
   const next = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0], camp = hired().length - act.length;
   return `<div class="strip idle pstrip"><div class="slots">${slots}</div>
     <div><b>Your party · ${act.length} of ${MAX_PARTY}</b>
-    <span>${next ? `Hire more heroes with gold: ${HERO[next].name} costs ${fmt(HERO[next].hire)}.` : 'Everyone has joined you.'}${camp > 0 ? ` ${camp} resting in camp.` : ''}</span><div class="pbtns">${act.length > 1 ? '<button type="button" class="btn alt small posbtn" data-act="formation">Positions</button>' : ''}<button type="button" class="btn alt small posbtn" data-act="autoequip">Auto-equip</button></div></div></div>`;
+    <span>${next ? `Hire more heroes with gold: ${HERO[next].name} costs ${fmt(HERO[next].hire)}.` : 'Everyone has joined you.'}${camp > 0 ? ` ${camp} resting in camp.` : ''}</span><div class="pbtns">${hired().length > 1 ? '<button type="button" class="btn alt small posbtn" data-act="formation">Manage party</button>' : ''}<button type="button" class="btn alt small posbtn" data-act="autoequip">Auto-equip</button></div></div></div>`;
 }
 /* Auto-equip: each hero takes the best weapon they own, then the best armor pieces go to the front line first, then the rest of the party, then the camp. */
 function autoEquip() {
@@ -1212,26 +1212,31 @@ function autoEquip() {
   sanitizeArmor(save);
   return before !== JSON.stringify(HERO_ORDER.map(id => [save.heroes[id].weapon, save.heroes[id].armor, save.heroes[id].armorG]));
 }
-/* Positions menu: who stands in the front line (monsters' melee attacks hit the first hero there) and who in the back line (ranged monsters aim there). */
+/* Party menu: who is in the party (add a hero from camp, rest one in camp), who stands in the front line (monsters' melee attacks hit the first hero there) and who in the back line (ranged monsters aim there). */
 function formHtml() {
-  const act = party(), front = act.filter(id => rowOf(id) === 'front'), back = act.filter(id => rowOf(id) === 'back');
+  const act = party(), camp = hired().filter(id => !inParty(id)), full = act.length >= MAX_PARTY, front = act.filter(id => rowOf(id) === 'front'), back = act.filter(id => rowOf(id) === 'back');
   const hp = id => heroStats(id).maxHp, best = act.reduce((m, id) => (hp(id) > hp(m) ? id : m), act[0]);
   const lead = front[0] || act[0], risky = lead && lead !== best && hp(lead) < 0.8 * hp(best);
   const card = (id, lane, i, n) => `<div class="fcard ${lane}" style="--hc:${HERO_ACCENT[id]}">${heroFace(id)}
       <div class="finfo"><b>${HERO[id].name}${HERO[id].tank ? ' <i class="tag">Tank</i>' : ''}</b><small>HP ${fmt(hp(id))} · ${HERO[id].role.split(' · ')[1] || ''}</small>${lane === 'front' && i === 0 ? '<em>Takes the first hit</em>' : ''}</div>
       <div class="fbtns"><button type="button" class="btn alt small" data-act="formmove" data-arg="${id}:-1" aria-label="Move ${HERO[id].name} up" ${i === 0 ? 'disabled' : ''}>▲</button><button type="button" class="btn alt small" data-act="formmove" data-arg="${id}:1" aria-label="Move ${HERO[id].name} down" ${i === n - 1 ? 'disabled' : ''}>▼</button>
-      <button type="button" class="btn alt small" data-act="formrow" data-arg="${id}">${lane === 'front' ? 'To back' : 'To front'}</button></div></div>`;
+      <button type="button" class="btn alt small" data-act="formrow" data-arg="${id}">${lane === 'front' ? 'To back' : 'To front'}</button>
+      <button type="button" class="btn alt small frest" data-act="formrest" data-arg="${id}" aria-label="Send ${HERO[id].name} to camp" ${act.length <= 1 ? 'disabled' : ''}>Rest in camp</button></div></div>`;
+  const campCard = id => `<div class="fcard camp" style="--hc:${HERO_ACCENT[id]}">${heroFace(id)}
+      <div class="finfo"><b>${HERO[id].name}</b><small>Lv ${save.heroes[id].lvl} · HP ${fmt(hp(id))} · ${HERO[id].role.split(' · ')[1] || ''}</small></div>
+      <div class="fbtns"><button type="button" class="btn good small" data-act="formadd" data-arg="${id}" aria-label="Add ${HERO[id].name} to the party" ${full ? 'disabled' : ''}>Add to party</button></div></div>`;
   const lane = (cls, title, sub, ids) => `<section class="flane ${cls}"><h3>${title}<small>${sub}</small></h3>${ids.length ? ids.map((id, i) => card(id, cls, i, ids.length)).join('') : '<p class="fempty">Nobody here.</p>'}</section>`;
-  return `<div class="box formbox"><div class="sethead"><h2>Positions</h2><button type="button" class="setx" data-act="formclose" aria-label="Close">×</button></div>
-    <p class="note">Monsters that fight up close hit the first hero in the front line. Archers, wisps and other ranged monsters aim at the back line. Put your sturdiest hero first.</p>
+  return `<div class="box formbox"><div class="sethead"><h2>Your party</h2><button type="button" class="setx" data-act="formclose" aria-label="Close">×</button></div>
+    <p class="note">Up to ${MAX_PARTY} heroes fight; the others rest in camp. Monsters that fight up close hit the first hero in the front line. Archers, wisps and other ranged monsters aim at the back line. Put your sturdiest hero first.</p>
     ${risky ? `<p class="fwarn">⚠ ${HERO[lead].name} (HP ${fmt(hp(lead))}) is first in line and will take most melee hits. ${HERO[best].name} has ${fmt(hp(best))} HP: try moving them to the front.</p>` : ''}
     ${lane('front', 'Front line', 'melee monsters hit here', front)}${lane('back', 'Back line', 'ranged monsters aim here', back)}
+    ${camp.length ? `<section class="flane camp"><h3>In camp<small>${full ? 'the party is full: rest someone first' : 'tap to add to the party'}</small></h3>${camp.map(campCard).join('')}</section>` : ''}
     <button type="button" class="btn primary small" data-act="formclose">Done</button></div>`;
 }
 function showFormation() {
   closeFormation();
   const d = document.createElement('div');
-  d.className = 'result dialog formdlg'; d.id = 'form-dialog'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Positions');
+  d.className = 'result dialog formdlg'; d.id = 'form-dialog'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Your party');
   d.innerHTML = formHtml();
   d.addEventListener('click', e => { if (e.target === d) closeFormation(); });
   document.body.appendChild(d);
@@ -1735,12 +1740,14 @@ const actions = {
   },
   toparty(id) {
     if (!isHired(id) || inParty(id) || save.party.length >= MAX_PARTY) { snd('nope'); return; }
-    save.party = [...save.party, id]; persist(); render();
+    save.party = [...save.party, id]; ensureArtFor([id]); persist(); render(); refreshFormation();
   },
   torest(id) {
     if (!inParty(id) || save.party.length <= 1) return;
-    save.party = save.party.filter(x => x !== id); persist(); render();
+    save.party = save.party.filter(x => x !== id); persist(); render(); refreshFormation();
   },
+  formadd(id) { if (!B) actions.toparty(id); },                           // from the party menu: bring a hero out of camp
+  formrest(id) { if (!B) actions.torest(id); },                           // from the party menu: send a hero to camp (the last one cannot go)
   lvl(id) {
     if (!isHired(id)) return;
     const c = { gold: lvlCost(save.heroes[id].lvl) };
