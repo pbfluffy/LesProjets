@@ -209,8 +209,8 @@
   function drawHeroSprite(c, id, x, y, o) {
     const m = meta.data && meta.data[id];
     if (!m) return false;
-    const sw = o.swing || 0, attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
-    const files = HERO_FILES[id] || [], hand = attacking && HANDS[o.weapon] ? (1 - sw < 0.74 ? 'R' : 'L') : '', kind = attacking ? 'attack' : 'idle';       // twin weapons: right hand, then left
+    const sw = o.swing || 0, attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : HANDS[o.weapon] ? (sw > 0.03 && sw < 0.5) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
+    const files = HERO_FILES[id] || [], hand = attacking && HANDS[o.weapon] ? (1 - sw < 0.73 ? 'R' : 'L') : '', kind = attacking ? 'attack' : 'idle';       // twin weapons: right hand (the first hit lands at 0.64 of the swing), then left (the second at about 0.82); each picture is on screen for about 0.15 s
     const pick = w => files.includes(w) && ((hand && get(heroPath(id, w, 'attack' + hand))) || get(heroPath(id, w, kind)) || get(heroPath(id, w, 'idle')));
     const near = (typeof WEAPONS !== 'undefined' && WEAPONS[o.weapon] && WEAPONS[o.weapon].pose) || o.weapon;     // the nearest older picture, if a new one is missing
     const pw = [o.weapon, near, files[0]].find(w => pick(w));                                                 // the weapon whose picture is drawn
