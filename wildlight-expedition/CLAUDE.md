@@ -374,3 +374,6 @@ The duel document's `last` map now also holds `seed`, `ta` (the attacker's team)
 
 ## Forge: copies per grade
 Each owned Forge tile shows one coloured dot per grade with the number of copies (`forgeDots`); a dot with a ring has 3 or more of that grade and can merge. The "×N" badge is the total over all grades, so ×3 over three grades cannot merge: the banner now says "Nothing to merge yet: you need 3 copies of the SAME grade" when nothing is ready.
+
+## Painted skill effects
+`assets/fx/<name>.webp` (26 pictures from `tools/art-briefs/codex-art-brief-v22-skill-effects.md`) are drawn by `drawMagicFx` case `pic` in skills.js: `PIC` gives the width in world units, the anchor (c centre, b bottom, r right tip, d bottom tip) and whether it glows (drawn with additive blending); `pic(name, {x, y, life, anim})` adds one (anims: pop, spin, fly, fall, flash, rise, puff, hold). `SKILL_PICS` lists the pictures each skill needs: a skill uses its painted effects only when ALL of them are loaded (`picsOf`, which also starts the loading when a battle starts), otherwise its old vector effect runs, so a missing file never breaks a skill. While a skill with painted effects hits, `B.skillQuiet` turns off the weapon hit sparks. `fxImage(name)` is in sprites.js. To test a skill without waiting: cancel the battle loop, `castSkill(id)`, `step(0.02)` a few times, `draw()`.

@@ -71,6 +71,9 @@
   }
   const load = path => loadTry(path, path.startsWith('heroes/') ? 2 : 0);          // (used as paths.map(load): it takes the path only)
   window.spriteHas = path => imgs.has(path);
+  /* Skill effect pictures (assets/fx/<name>.webp, skills.js): the picture when it is loaded, null while it is not (asking for it starts the loading, once), so a skill falls back to its old vector effect. */
+  const fxAsked = new Set();
+  window.fxImage = name => { const p = 'fx/' + name + '.webp'; if (imgs.has(p)) return imgs.get(p); if (!fxAsked.has(p)) { fxAsked.add(p); load(p); } return null; };
   window.spriteCount = () => imgs.size;                                        // for tests: how many pictures are loaded
   window.spriteBoot = () => ({ done: boot$.done, total: boot$.total, shown: boot$.shown, finished: boot$.finished });                                  // for tests: is this picture loaded?
   /* Everything needed to draw one hero holding a weapon in an armor: the weapon's idle and attack pictures (and the right / left hand ones), the hero's first weapon as the fallback,

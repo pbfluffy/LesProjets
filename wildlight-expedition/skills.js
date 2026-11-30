@@ -56,6 +56,20 @@
   const heroOf = id => B.heroes.find(h => h.id === SKILLS[id].hero);
   const centerOf = e => ({ x: e.x, y: e.y - unitTop(e.type, 56 * MON[e.type].scale) * 0.5 });
   const fx = o => B.fx.push(Object.assign({ t: 0 }, o));
+  /* Painted effect pictures (assets/fx, see codex-art-brief-v22-skill-effects.md). PIC: name -> [width in world units, anchor, glow]. Anchors: c = centre, b = bottom centre,
+     r = tip at the middle of the right edge, d = tip at the bottom centre. A skill uses its pictures only when all of them are loaded (SKILL_PICS), else its old vector effect. */
+  const PIC = {
+    'whirlwind-swirl': [150, 'c', 1], 'ironguard-dome': [96, 'b', 1], 'arrowrain-arrow': [26, 'd', 0], 'arrowrain-hit': [56, 'c', 1], 'snipe-arrow': [190, 'r', 1], 'snipe-hit': [84, 'c', 1],
+    'bloom-burst': [96, 'c', 1], 'storm-bolt': [46, 'd', 1], 'storm-hit': [60, 'c', 1], 'hardswing-slash': [104, 'c', 0], 'hardswing-hit': [88, 'b', 0], 'rally-wave': [110, 'c', 1],
+    'backstab-slash': [84, 'c', 1], 'smoke-puff': [120, 'b', 0], 'fireball-ball': [54, 'c', 1], 'fireball-boom': [112, 'c', 1], 'meteor-rock': [58, 'd', 1], 'meteor-boom': [86, 'c', 1],
+    'lance-sweep': [210, 'c', 1], 'bulwark-dome': [94, 'b', 1], 'ironpalm-impact': [100, 'c', 1], 'innerpeace-aura': [92, 'c', 1], 'common-heal': [46, 'c', 1], 'common-crit': [76, 'c', 1],
+    'common-ring': [62, 'c', 1], 'common-spark': [34, 'c', 1] };
+  const SKILL_PICS = { whirlwind: ['whirlwind-swirl', 'common-ring'], ironguard: ['ironguard-dome', 'common-ring', 'common-heal'], arrowrain: ['arrowrain-arrow', 'arrowrain-hit'],
+    snipe: ['snipe-arrow', 'snipe-hit', 'common-crit'], bloom: ['bloom-burst', 'common-heal'], storm: ['storm-bolt', 'storm-hit'], hardswing: ['hardswing-slash', 'hardswing-hit'], rally: ['rally-wave'],
+    backstab: ['backstab-slash', 'common-spark'], smoke: ['smoke-puff'], fireball: ['fireball-ball', 'fireball-boom'], meteor: ['meteor-rock', 'meteor-boom'], lance: ['lance-sweep', 'common-ring'],
+    bulwark: ['bulwark-dome', 'common-ring'], ironpalm: ['ironpalm-impact'], innerpeace: ['innerpeace-aura', 'common-heal'] };
+  const picsOf = id => (SKILL_PICS[id] || []).map(n => !!(window.fxImage && window.fxImage(n))).every(Boolean);          // (map, not every: ask for all pictures at once)
+  const pic = (img, o) => fx(Object.assign({ k: 'pic', img }, o));
   const unlocked = id => inParty(SKILLS[id].hero) && save.heroes[SKILLS[id].hero].lvl >= SKILLS[id].lvl;
   const slots = () => ORDER.filter(id => inParty(SKILLS[id].hero));
   function winCheck() { if (B && !B.over && aliveE().length === 0) endBattle('win'); }
@@ -79,54 +93,64 @@
     h.swing = 1;
     snd('skill_' + id);
     floater(h.x, h.y - unitTop(h.id, 70) - 18, S.name + '!', '#ffe9a8', true);
-    const dmg = (e, mult, i, pierce, crit, wid) => { if (e.dead) return; B.mute = i > 0; hitEnemy(e, st.atk * mult, i, pierce, crit, wid); B.mute = false; };
+    const dmg = (e, mult, i, pierce, crit, wid) => { if (e.dead) return; B.mute = i > 0; B.skillQuiet = ok; hitEnemy(e, st.atk * mult, i, pierce, crit, wid); B.skillQuiet = false; B.mute = false; };          // with painted effects the skill draws its own hits: no extra weapon sparks on top
+    const ok = picsOf(id);                                                          // all of this skill's painted pictures are loaded
     if (id === 'whirlwind') {
-      fx({ k: 'whirl', x: h.x, y: h.y - 30, life: 0.7 }); fx({ k: 'nova', x: h.x, y: h.y - 24, r0: 8, r1: 70, c: '255,226,150', life: 0.45 });
+      if (ok) { pic('whirlwind-swirl', { x: h.x, y: h.y - 22, life: 0.8, anim: 'spin', spin: 5 }); pic('common-ring', { x: h.x, y: h.y - 6, life: 0.5, w: 140, anim: 'pop' }); }
+      else { fx({ k: 'whirl', x: h.x, y: h.y - 30, life: 0.7 }); fx({ k: 'nova', x: h.x, y: h.y - 24, r0: 8, r1: 70, c: '255,226,150', life: 0.45 }); }
       foes.forEach((e, i) => later(0.2 + i * 0.05, () => { dmg(e, S.mult, i, 0, st.crit, 'great'); if (i === foes.length - 1) winCheck(); }));
     } else if (id === 'ironguard') {
       h.guard = 6; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.15));
-      fx({ k: 'dome', hid: h.id, life: 6 }); fx({ k: 'nova', x: h.x, y: h.y - 26, r0: 10, r1: 60, c: '255,214,110', life: 0.5 });
-      fx({ k: 'burst', x: h.x, y: h.y - 30, kind: 'spark', n: 10, life: 0.6 });
+      if (ok) { pic('ironguard-dome', { hid: h.id, life: 6, anim: 'hold' }); pic('common-ring', { x: h.x, y: h.y - 4, life: 0.5, w: 110, anim: 'pop' }); pic('common-heal', { x: h.x, y: h.y - 28, life: 0.9, anim: 'rise' }); }
+      else { fx({ k: 'dome', hid: h.id, life: 6 }); fx({ k: 'nova', x: h.x, y: h.y - 26, r0: 10, r1: 60, c: '255,214,110', life: 0.5 });
+        fx({ k: 'burst', x: h.x, y: h.y - 30, kind: 'spark', n: 10, life: 0.6 }); }
     } else if (id === 'arrowrain') {
       const n = 6, targets = Array.from({ length: n }, () => pick(foes));
       targets.forEach((tg, i) => {
         const at = 0.1 + i * 0.12;
-        later(at, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e); fx({ k: 'rain', x: p.x + rnd(-8, 8), y: p.y, life: 0.28 }); });
-        later(at + 0.26, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg; dmg(e, S.mult, i % 3, 0, st.crit, 'bow'); if (i === n - 1) winCheck(); });
+        later(at, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e); if (ok) pic('arrowrain-arrow', { x: p.x + rnd(-8, 8), y: p.y, life: 0.28, anim: 'fall', drop: 170, dx: 26, rot: 0.12 }); else fx({ k: 'rain', x: p.x + rnd(-8, 8), y: p.y, life: 0.28 }); });
+        later(at + 0.26, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg; if (ok) { const p = centerOf(e); pic('arrowrain-hit', { x: p.x, y: p.y + 6, life: 0.32, anim: 'pop' }); } dmg(e, S.mult, i % 3, 0, st.crit, 'bow'); if (i === n - 1) winCheck(); });
       });
     } else if (id === 'snipe') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
-      fx({ k: 'beam', x0: h.x + 22, y0: h.y - 32, x1: p.x, y1: p.y, life: 0.4 });
-      later(0.3, () => { dmg(tg, S.mult, 0, 1, 1, 'longbow'); fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 48, c: '255,240,200', life: 0.35 }); winCheck(); });
+      if (ok) pic('snipe-arrow', { x0: h.x + 22, y0: h.y - 32, x1: p.x, y1: p.y, life: 0.4, anim: 'fly' }); else fx({ k: 'beam', x0: h.x + 22, y0: h.y - 32, x1: p.x, y1: p.y, life: 0.4 });
+      later(0.3, () => { dmg(tg, S.mult, 0, 1, 1, 'longbow'); if (ok) { pic('snipe-hit', { x: p.x, y: p.y, life: 0.4, anim: 'pop' }); pic('common-crit', { x: p.x, y: p.y, life: 0.3, anim: 'pop' }); } else fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 48, c: '255,240,200', life: 0.35 }); winCheck(); });
     } else if (id === 'bloom') {
       const amt = Math.round(st.heal * S.mult * ((WEAPONS[save.heroes[h.id].weapon] || {}).healMult || 1));
       for (const a of aliveH()) {
         a.hp = Math.min(a.maxHp, a.hp + amt);
         floater(a.x, a.y - unitTop(a.id, 70) - 4, '+' + amt, '#8ff0a4');
-        fx({ k: 'nova', x: a.x, y: a.y - 22, r0: 8, r1: 46, c: '143,240,164', life: 0.55 }); fx({ k: 'burst', x: a.x, y: a.y - 26, kind: 'leaf', n: 9, life: 0.8 });
+        if (ok) { pic('bloom-burst', { x: a.x, y: a.y - 20, life: 0.9, w: 84, anim: 'pop' }); pic('common-heal', { x: a.x, y: a.y - 26, life: 0.9, anim: 'rise' }); }
+        else { fx({ k: 'nova', x: a.x, y: a.y - 22, r0: 8, r1: 46, c: '143,240,164', life: 0.55 }); fx({ k: 'burst', x: a.x, y: a.y - 26, kind: 'leaf', n: 9, life: 0.8 }); }
       }
     } else if (id === 'hardswing') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
-      fx({ k: 'slash', x: p.x, y: p.y, a: -0.3, r: 30, w: 6, life: 0.3 }); fx({ k: 'burst', x: p.x, y: p.y + 12, kind: 'dust', n: 9, life: 0.5 });
+      if (ok) { pic('hardswing-slash', { x: p.x, y: p.y, life: 0.32, rot: -0.3, anim: 'pop' }); later(0.18, () => pic('hardswing-hit', { x: p.x, y: p.y + 18, life: 0.45, anim: 'pop' })); }
+      else { fx({ k: 'slash', x: p.x, y: p.y, a: -0.3, r: 30, w: 6, life: 0.3 }); fx({ k: 'burst', x: p.x, y: p.y + 12, kind: 'dust', n: 9, life: 0.5 }); }
       later(0.2, () => { dmg(tg, S.mult, 0, 0, st.crit, 'woodaxe'); winCheck(); });
     } else if (id === 'rally') {
       B.haste = 8;
-      for (const a of aliveH()) { fx({ k: 'nova', x: a.x, y: a.y - 24, r0: 8, r1: 44, c: '255,226,150', life: 0.5 }); fx({ k: 'burst', x: a.x, y: a.y - 30, kind: 'spark', n: 6, life: 0.5 }); }
+      for (const a of aliveH()) { if (ok) pic('rally-wave', { x: a.x, y: a.y - 26, life: 0.6, w: 92, anim: 'pop' }); else { fx({ k: 'nova', x: a.x, y: a.y - 24, r0: 8, r1: 44, c: '255,226,150', life: 0.5 }); fx({ k: 'burst', x: a.x, y: a.y - 30, kind: 'spark', n: 6, life: 0.5 }); } }
     } else if (id === 'backstab') {
       const tg = foes.reduce((a, b) => (b.hp < a.hp ? b : a));
       for (let i = 0; i < 3; i++) later(0.1 + i * 0.12, () => {
         if (tg.dead) { winCheck(); return; }
-        const p = centerOf(tg); fx({ k: 'thrust', x: p.x, y: p.y + rnd(-6, 6), life: 0.18 }); fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.8, 0.8), r: 15, w: 2.4, life: 0.16 });
+        const p = centerOf(tg);
+        if (ok) { pic('backstab-slash', { x: p.x, y: p.y + rnd(-6, 6), life: 0.22, rot: rnd(-0.9, 0.9), anim: 'pop' }); pic('common-spark', { x: p.x, y: p.y, life: 0.2, anim: 'pop' }); }
+        else { fx({ k: 'thrust', x: p.x, y: p.y + rnd(-6, 6), life: 0.18 }); fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.8, 0.8), r: 15, w: 2.4, life: 0.16 }); }
         dmg(tg, S.mult, i, 0, 1, 'twindaggers'); if (i === 2) winCheck();
       });
     } else if (id === 'smoke') {
-      const sp = B.cam ? camPt(270, 190, true) : [270, 190]; fx({ k: 'smoke', x: sp[0], y: sp[1], life: 1.4 }); fx({ k: 'burst', x: h.x, y: h.y - 24, kind: 'dust', n: 10, life: 0.6 });
-      for (const e of foes) { e.stun = 3; fx({ k: 'burst', x: e.x, y: e.y - 34, kind: 'dust', n: 6, life: 0.7 }); }
+      const sp = B.cam ? camPt(270, 190, true) : [270, 190];
+      if (ok) { pic('smoke-puff', { x: sp[0], y: sp[1] + 24, life: 1.5, w: 150, anim: 'puff' }); pic('smoke-puff', { x: h.x, y: h.y + 4, life: 1.0, w: 84, anim: 'puff' }); }
+      else { fx({ k: 'smoke', x: sp[0], y: sp[1], life: 1.4 }); fx({ k: 'burst', x: h.x, y: h.y - 24, kind: 'dust', n: 10, life: 0.6 }); }
+      for (const e of foes) { e.stun = 3; if (ok) pic('smoke-puff', { x: e.x, y: e.y + 2, life: 1.2, w: 70, anim: 'puff' }); else fx({ k: 'burst', x: e.x, y: e.y - 34, kind: 'dust', n: 6, life: 0.7 }); }
     } else if (id === 'fireball') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
-      fx({ k: 'fireball', x0: h.x + 22, y0: h.y - 34, x1: p.x, y1: p.y, life: 0.4 });
+      if (ok) pic('fireball-ball', { x0: h.x + 22, y0: h.y - 34, x1: p.x, y1: p.y, life: 0.4, anim: 'fly', arc: 16 }); else fx({ k: 'fireball', x0: h.x + 22, y0: h.y - 34, x1: p.x, y1: p.y, life: 0.4 });
       later(0.38, () => {
-        fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 56, c: '255,150,70', life: 0.45 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'ember', n: 12, life: 0.6 }); fx({ k: 'flash', life: 0.12, a: 0.25 });
+        if (ok) pic('fireball-boom', { x: p.x, y: p.y, life: 0.6, anim: 'pop' }); else { fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 56, c: '255,150,70', life: 0.45 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'ember', n: 12, life: 0.6 }); }
+        fx({ k: 'flash', life: 0.12, a: 0.25 });
         dmg(tg, S.mult, 0, 0, st.crit, 'grimoire');
         aliveE().filter(o => o !== tg).forEach((o, i) => dmg(o, S.mult * 0.5, i + 1, 0, st.crit, 'grimoire'));
         winCheck();
@@ -135,32 +159,34 @@
       const n = 5;
       for (let i = 0; i < n; i++) {
         const tg = pick(foes);
-        later(0.1 + i * 0.18, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e); fx({ k: 'meteor', x: p.x + rnd(-6, 6), y: p.y, life: 0.34 }); });
+        later(0.1 + i * 0.18, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e); if (ok) pic('meteor-rock', { x: p.x + rnd(-6, 6), y: p.y, life: 0.34, anim: 'fall', drop: 190, dx: 60 }); else fx({ k: 'meteor', x: p.x + rnd(-6, 6), y: p.y, life: 0.34 }); });
         later(0.1 + i * 0.18 + 0.32, () => {
           const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e);
-          fx({ k: 'nova', x: p.x, y: p.y, r0: 5, r1: 38, c: '255,140,60', life: 0.4 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'ember', n: 8, life: 0.5 });
+          if (ok) pic('meteor-boom', { x: p.x, y: p.y, life: 0.5, anim: 'pop' }); else { fx({ k: 'nova', x: p.x, y: p.y, r0: 5, r1: 38, c: '255,140,60', life: 0.4 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'ember', n: 8, life: 0.5 }); }
           dmg(e, S.mult, i % 3, 0, st.crit, 'grimoire'); if (i === n - 1) winCheck();
         });
       }
     } else if (id === 'lance') {
-      fx({ k: 'beam', x0: h.x + 20, y0: h.y - 34, x1: 395, y1: h.y - 34, life: 0.35 }); fx({ k: 'nova', x: h.x + 40, y: h.y - 30, r0: 8, r1: 64, c: '255,236,190', life: 0.4 });
+      if (ok) { pic('lance-sweep', { x: (h.x + 395) / 2 + 10, y: h.y - 32, w: Math.max(150, 395 - h.x), life: 0.45, anim: 'pop', s0: 0.7, s1: 1.04 }); pic('common-ring', { x: h.x + 36, y: h.y - 8, life: 0.45, w: 96, anim: 'pop' }); }
+      else { fx({ k: 'beam', x0: h.x + 20, y0: h.y - 34, x1: 395, y1: h.y - 34, life: 0.35 }); fx({ k: 'nova', x: h.x + 40, y: h.y - 30, r0: 8, r1: 64, c: '255,236,190', life: 0.4 }); }
       foes.forEach((e, i) => later(0.18 + i * 0.05, () => { dmg(e, S.mult, i, 1, st.crit, 'halberd'); if (i === foes.length - 1) winCheck(); }));
     } else if (id === 'bulwark') {
-      for (const a of aliveH()) { a.guard = 6; fx({ k: 'dome', hid: a.id, life: 6 }); fx({ k: 'nova', x: a.x, y: a.y - 26, r0: 10, r1: 52, c: '255,214,110', life: 0.5 }); }
+      for (const a of aliveH()) { a.guard = 6; if (ok) { pic('bulwark-dome', { hid: a.id, life: 6, anim: 'hold' }); pic('common-ring', { x: a.x, y: a.y - 4, life: 0.5, w: 100, anim: 'pop' }); } else { fx({ k: 'dome', hid: a.id, life: 6 }); fx({ k: 'nova', x: a.x, y: a.y - 26, r0: 10, r1: 52, c: '255,214,110', life: 0.5 }); } }
     } else if (id === 'ironpalm') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
-      fx({ k: 'nova', x: p.x, y: p.y, r0: 4, r1: 34, c: '255,226,150', life: 0.3 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'dust', n: 9, life: 0.5 });
+      if (ok) pic('ironpalm-impact', { x: p.x, y: p.y, life: 0.5, anim: 'pop' }); else { fx({ k: 'nova', x: p.x, y: p.y, r0: 4, r1: 34, c: '255,226,150', life: 0.3 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'dust', n: 9, life: 0.5 }); }
       later(0.18, () => { dmg(tg, S.mult, 0, 0, st.crit, 'gauntlets'); if (!tg.dead) tg.stun = 2; winCheck(); });
     } else if (id === 'innerpeace') {
       for (const a of aliveH()) {
         const amt = Math.round(a.maxHp * 0.3); a.hp = Math.min(a.maxHp, a.hp + amt);
         floater(a.x, a.y - unitTop(a.id, 70) - 4, '+' + amt, '#8ff0a4');
-        fx({ k: 'nova', x: a.x, y: a.y - 22, r0: 8, r1: 46, c: '255,226,150', life: 0.6 }); fx({ k: 'burst', x: a.x, y: a.y - 26, kind: 'spark', n: 7, life: 0.7, c: '#fff0b8' });
+        if (ok) { pic('innerpeace-aura', { x: a.x, y: a.y - 14, life: 1.0, w: 78, anim: 'pop' }); pic('common-heal', { x: a.x, y: a.y - 26, life: 0.9, anim: 'rise' }); }
+        else { fx({ k: 'nova', x: a.x, y: a.y - 22, r0: 8, r1: 46, c: '255,226,150', life: 0.6 }); fx({ k: 'burst', x: a.x, y: a.y - 26, kind: 'spark', n: 7, life: 0.7, c: '#fff0b8' }); }
       }
     } else if (id === 'storm') {
       foes.forEach((e, i) => {
         const p = centerOf(e);
-        later(i * 0.1, () => { fx({ k: 'strike', x: p.x, y: p.y, pts: jag(p.x + rnd(-14, 14), -10, p.x, p.y, 8, 11), life: 0.34 }); });
+        later(i * 0.1, () => { if (ok) { pic('storm-bolt', { x: p.x + rnd(-8, 8), y: p.y, life: 0.34, anim: 'flash', flip: Math.random() < 0.5 }); pic('storm-hit', { x: p.x, y: p.y + 6, life: 0.36, anim: 'pop' }); } else fx({ k: 'strike', x: p.x, y: p.y, pts: jag(p.x + rnd(-14, 14), -10, p.x, p.y, 8, 11), life: 0.34 }); });
         later(i * 0.1 + 0.08, () => { dmg(e, S.mult, i, 0, st.crit, 'stormstaff'); if (i === foes.length - 1) winCheck(); });
       });
     }
@@ -194,6 +220,7 @@
   window.initSkills = function () {
     B.skillCd = {}; B.skillGap = 0;
     for (const id of ORDER) B.skillCd[id] = SKILLS[id].cd * 0.3;            // not at the very first second
+    if (!(B.spec && B.spec.duel)) for (const id of slots()) picsOf(id);       // start loading the painted effects of this party's skills (picsOf asks for each picture once)
     buildBar(); paintAuto();
   };
   window.skillsStep = function (dt) {
@@ -270,7 +297,7 @@
   window.projKind = wid => ({ stormstaff: 'zap', frostwand: 'shard', heartwood: 'leaf', tome: 'fire', grimoire: 'fire' }[likeW(wid)] || 'bolt');
   window.projDur = wid => ({ stormstaff: 0.1, frostwand: 0.28, heartwood: 0.3, tome: 0.26, grimoire: 0.4 }[likeW(wid)] || 0.25);
   window.fxOnHit = function (e, wid, crit) {
-    if (!B) return;
+    if (!B || B.skillQuiet) return;
     const p = centerOf(e), W = WEAPONS[wid] || WEAPONS.sword;
     wid = likeW(wid);
     if (W.fam === 'sword') {
@@ -310,6 +337,29 @@
   window.drawMagicFx = function (c, f) {
     const k = f.life ? f.t / f.life : 0, a = Math.max(0, 1 - k);
     switch (f.k) {
+      case 'pic': {                                                   // a painted effect picture, moved / scaled / turned / faded by code
+        const im = window.fxImage && window.fxImage(f.img), P = PIC[f.img]; if (!im || !P) return true;
+        const q = Math.min(1, Math.max(0, k)), ease = 1 - (1 - q) * (1 - q);
+        let x = f.x, y = f.y, rot = f.rot || 0, s = 1, al = 1;
+        switch (f.anim) {
+          case 'spin': s = 0.7 + 0.35 * ease; rot += (f.spin || 4) * ease; al = q < 0.6 ? 1 : (1 - q) / 0.4; break;
+          case 'fly': x = f.x0 + (f.x1 - f.x0) * q; y = f.y0 + (f.y1 - f.y0) * q - (f.arc ? Math.sin(q * Math.PI) * f.arc : 0); rot = Math.atan2(f.y1 - f.y0, f.x1 - f.x0); al = q < 0.85 ? 1 : (1 - q) / 0.15; break;
+          case 'fall': { const e2 = q * q; x = f.x + (f.dx || 0) * (1 - e2); y = f.y - (f.drop || 160) * (1 - e2); rot = Math.atan2(f.dx || 0, f.drop || 160); al = q < 0.9 ? 1 : (1 - q) / 0.1; break; }
+          case 'flash': s = 0.9 + 0.12 * q; al = q < 0.25 ? 1 : (1 - q) / 0.75; break;
+          case 'rise': y = f.y - 18 * ease; s = 0.85 + 0.2 * ease; al = q < 0.2 ? q / 0.2 : (1 - q) / 0.8 + 0.0; break;
+          case 'puff': s = 0.6 + 0.55 * ease; al = q < 0.2 ? q / 0.2 : q < 0.65 ? 1 : (1 - q) / 0.35; break;
+          case 'hold': {                                              // a barrier that follows its hero and breathes
+            const hero = B.heroes.find(h => h.id === f.hid); if (!hero || hero.dead) return true;
+            x = hero.x; y = hero.y + 6; s = 1 + 0.025 * Math.sin(B.t * 5); al = Math.min(1, f.t / 0.25, (f.life - f.t) / 0.6); break;
+          }
+          default: s = (f.s0 != null ? f.s0 : 0.55) + ((f.s1 != null ? f.s1 : 1.05) - (f.s0 != null ? f.s0 : 0.55)) * ease; al = q < 0.5 ? 1 : (1 - q) / 0.5;      // pop: grows quickly, fades in the second half
+        }
+        if (al <= 0) return true;
+        const w0 = (f.w || P[0]) * s, sc = w0 / im.width, iw = im.width, ih = im.height;
+        const ox = P[1] === 'r' ? -iw : -iw / 2, oy = P[1] === 'c' || P[1] === 'r' ? -ih / 2 : -ih;
+        c.save(); c.globalAlpha = Math.max(0, Math.min(1, al)); if (P[2]) c.globalCompositeOperation = 'lighter';
+        c.translate(x, y); c.rotate(rot); if (f.flip) c.scale(-1, 1); c.scale(sc, sc); c.drawImage(im, ox, oy); c.restore(); return true;
+      }
       case 'slash': {
         c.save(); c.globalAlpha = a; c.lineCap = 'round';
         c.strokeStyle = '#fff6d8'; c.lineWidth = f.w * (1 - k * 0.5); c.beginPath(); c.arc(f.x - f.r * 0.5, f.y, f.r * (0.8 + k * 0.4), f.a - 1.1, f.a + 1.1); c.stroke();
