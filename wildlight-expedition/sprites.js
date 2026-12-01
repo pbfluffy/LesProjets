@@ -53,7 +53,7 @@
     maren: ['halberd', 'banner', 'pike', 'trident', 'glaive', 'lance'], tobin: ['gauntlets', 'knuckles', 'beads', 'claws', 'thunder', 'sunfist'] };
   /* Standing pictures that need their own layers (the generic idle layers do not fit), and layers still to be made (the armor is left out of that picture until they exist; no file is requested).
      ARMOR_GAPS lists layers that do not exist yet (none now): add "hero:armor:weapon:pose" there when a weapon is added before its layers are made. */
-  const ARMOR_IDLE_FIT = { bren: ['rapier'], tavi: ['repeater'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar'], tobin: ['beads', 'claws', 'thunder', 'sunfist'] };
+  const ARMOR_IDLE_FIT = { bren: ['rapier', 'saber', 'great', 'twin', 'falchion', 'buckler'], tavi: ['repeater', 'crossbow'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar', 'grimoire'], tobin: ['beads', 'claws', 'thunder', 'sunfist', 'gauntlets'] };       // saber, great, twin, falchion, buckler, crossbow, grimoire and gauntlets were missing: their standing pictures were drawn with the first weapon's generic layer (a floating bracer, armor off the arm); their own layers existed
   const ARMOR_GAPS = new Set([]);
   const armorFitPaths = () => {
     const out = [];
