@@ -5,12 +5,13 @@ const MON_CAT = { brushfang: 'beast', frostwolf: 'beast', barkbear: 'beast', boa
   hornet: 'insect', beetle: 'insect', bogtoad: 'frog', bogking: 'frog', mireadder: 'snake', mossturtle: 'crab', magmacrab: 'crab',
   icegolem: 'golem', sentinel: 'golem', cinderbat: 'bat', spitter: 'plant', reedwisp: 'spirit', mistheg: 'hag', rimesprite: 'ice', emberimp: 'fire',
   gscrapper: 'goblin', garcher: 'goblin', gshaman: 'hag', gking: 'goblin', ogrunt: 'orc', oberserker: 'orc', obrute: 'orc', owarlord: 'orc',
-  sandjackal: 'beast', dunescorpion: 'crab', dustwraith: 'spirit', sandtyrant: 'dragon' };
+  sandjackal: 'beast', dunescorpion: 'crab', dustwraith: 'spirit', sandtyrant: 'dragon',
+  brinecrab: 'crab', gullraider: 'bat', siren: 'spirit', tidalkraken: 'giant' };
 const monCat = type => MON_CAT[type] || 'beast';
 /* what a monster is made of, for the sound of the weapon landing on it */
 const MON_MAT = { hornet: 'armored', beetle: 'armored', mossturtle: 'armored', magmacrab: 'armored', stormdrake: 'armored', bogtoad: 'slime', bogking: 'slime',
   icegolem: 'golem', sentinel: 'golem', spitter: 'plant', reedwisp: 'ghost', mistheg: 'ghost', rimesprite: 'ghost', emberimp: 'ghost',
-  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored' };
+  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime' };
 const monMat = type => MON_MAT[type] || 'beast';
 const HEAVY_WEAPONS = ['great', 'falchion', 'longbow', 'crossbow', 'buckler'];
 const snd = (n, a) => { try { if (window.sfx) window.sfx.play(n, a); } catch (e) { /* ignore */ } };
@@ -168,7 +169,7 @@ const WEAPONS = {
 /* Monster fields (all optional): hp, armor, cd (seconds between attacks), wind (wind-up), dmg, tgt (front / back), scale, boss, crit.
    Tricks: charge {first, every, wind, dmg} (a hit on the whole party, bosses), breath {first, every, wind, dmg} (the same with fire), heal {every, mult}, cry {at, haste, dur}, rage (health share),
    poison {max, dur, share} (stacks on the hit hero, a tick a second, a heal cleans it), drench {dur, slow} (the hit hero attacks slower), silence {dur} (the hit hero cannot cast), hush {at, dur} (the whole party cannot cast),
-   pierceArmor (share of armor reduction a hit ignores), blink (the first strike goes to the back line), burrow {first, every, dur, mult} (untargetable, then erupts under a back-line hero),
+   pierceArmor (share of armor reduction a hit ignores), blink (the first strike goes to the back line), burrow {first, every, dur, mult} (untargetable, then erupts under a back-line hero), sweep (a second hero takes that share of the hit and the same drench: tentacles),
    rise {hp, delay} (falls once and gets up again with that health share), summon {at, mon, n, say} (calls helpers at those health shares), shield {share, reflect, at, start} (soaks that share of max health, throws a part back),
    plate {first, every, dur, mult, vent, bonus} (armor x mult for dur, then stands still for vent and takes +bonus damage). See mkEnemy / step / hitEnemy / strike in the battle code. */
 const MON = {
@@ -209,6 +210,11 @@ const MON = {
   dunescorpion: { name: 'Dune Scorpion', role: 'Armored melee', hp: 125, armor: 3, cd: 2.7, wind: 0.6, dmg: 11, tgt: 'front', scale: 1.2, poison: { max: 3, dur: 4, share: 0.06 } },
   dustwraith: { name: 'Dust Wraith', role: 'Ranged attacker', hp: 50, armor: 0, cd: 3, wind: 0.8, dmg: 12, tgt: 'back', scale: 1.05 },
   sandtyrant: { name: 'Sand Tyrant', role: 'Stage boss', hp: 1500, armor: 2, cd: 2.5, wind: 0.5, dmg: 16, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, burrow: { first: 8, every: 9, dur: 2, mult: 1.6 } },
+  /* Storm series (Stormcoast). Tricks: the siren's song drenches (the hit hero attacks 25% slower for 4 s), the Tidal Kraken's tentacles hit two heroes and drench both. */
+  brinecrab: { name: 'Brine Crab', role: 'Armored melee', hp: 135, armor: 3, cd: 2.7, wind: 0.6, dmg: 12, tgt: 'front', scale: 1.15 },
+  gullraider: { name: 'Gull Raider', role: 'Pack melee', hp: 40, armor: 0, cd: 1.6, wind: 0.45, dmg: 10, tgt: 'front', scale: 1 },
+  siren: { name: 'Siren', role: 'Ranged attacker', hp: 52, armor: 0, cd: 3, wind: 0.8, dmg: 12, tgt: 'back', scale: 1.05, drench: { dur: 4, slow: 0.25 } },
+  tidalkraken: { name: 'Tidal Kraken', role: 'Stage boss', hp: 1700, armor: 2, cd: 2.4, wind: 0.5, dmg: 17, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, drench: { dur: 4, slow: 0.25 }, sweep: 0.6 },
 };
 
 /* Critical hits. A weapon's crit chance (plus 1% per grade of the best copy) and the monsters' crit chance are rolled on every hit;
@@ -223,7 +229,7 @@ for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
   beetle: 0.04, barkbear: 0.05, mossturtle: 0.04, icegolem: 0.05, snowyeti: 0.06, magmacrab: 0.05, sentinel: 0.05,
   spitter: 0.07, reedwisp: 0.07, mistheg: 0.08, rimesprite: 0.08, emberimp: 0.08,
-  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10 };
+  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10, brinecrab: 0.05, gullraider: 0.12, siren: 0.08, tidalkraken: 0.08 };
 for (const m of Object.keys(MON)) MON[m].crit = MON_CRIT[m] || 0.05;
 
 /* Regions: each has its own painted map. pins are the stage signposts (x, y as fractions of the map), towerPos is where
@@ -243,6 +249,8 @@ const REGIONS = [
     pins: [[0.18, 0.74], [0.44, 0.64], [0.70, 0.52]], towerPos: [0.91, 0.33] },
   { id: 'dunes', name: 'Sunscorch Dunes', stages: ['drywash', 'obelisk', 'glassflats', 'buriedgate', 'tyrantpit'], tower: 'tyrantpit', map: 'map/dunes.jpg',
     pins: [[0.14, 0.76], [0.32, 0.68], [0.50, 0.59], [0.68, 0.50], [0.84, 0.42]], towerPos: [0.92, 0.34], exactPins: true },       // exactPins: the five signposts stand on the measured clear spots of the painted road
+  { id: 'storm', name: 'Stormcoast', stages: ['wreckbeach', 'lighthouse', 'smugglers', 'tidecave', 'krakenmaw'], tower: 'krakenmaw', map: 'map/storm.jpg',
+    pins: [[0.13, 0.74], [0.31, 0.65], [0.50, 0.62], [0.69, 0.53], [0.85, 0.44]], towerPos: [0.92, 0.36], exactPins: true },
 ];
 
 /* Stage power = monster HP and damage multipliers (armor scales with damage); rec = the hero level the area is balanced for
@@ -304,6 +312,7 @@ const STAGES = [
     first: { gold: 48025, lumber: 2307, tower: true }, drops: [['sword', 1], ['bow', 1.5], ['staff', 1.5], ['twin', 3], ['great', 3.5], ['rapier', 2], ['buckler', 2.5], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3]], dropGrade: 3, repeat: { gold: 2307, lumber: 87 }, sky: ['#3a3f5a','#14162a'],
     power: { hp: 10.22, dmg: 3.88, arm: 9.29 }, rec: 25 },
   /* Sunscorch Dunes (rec 39-43): the same method; they need Legendary weapons and plate (4 heroes with Legendary gear at rec: drywash 100%, obelisk 65%, glass flats 90%, buried gate 67%, Tyrant 87% health left in 230 s; Epic gear only wins Dry Wash). The Tyrant's burrow eruption one-shots a back-line hero above dmg 19, so its dmg stays at 18.
+   Stormcoast (rec 45-49), same method (4 heroes, Legendary weapons + Legendary plate at rec, health left / fight length): Wreck Beach 61-97% / 85 s, Lighthouse Stair 60-95% / 77 s, Smugglers' Cove 56-75% / 60 s, Tide Cave 48-86% / 55 s, Kraken's Maw 78-91% / 243 s (two levels under rec: 65-79%); Epic gear loses even the first stage. The numbers are steep: a few points of dmg turn a win with half health into a wipe, so change them in small steps.
    Goblin Warrens and Orc Highlands: power first = stage total HP and team damage rate divided by the monsters' base values, arm about 0.36 x rec, then tuned by stepped simulations
    (4 heroes at rec with grade 3 / 4 weapons: every stage is won with 60-100% health left, 3 levels under rec it often loses; see wildlight-balance). */
   { id: 'scrapheap', name: 'Scrapheap Trail', region: 'warrens', req: 'skyreach', enemies: ['gscrapper', 'gscrapper', 'gscrapper', 'garcher'],
@@ -334,6 +343,10 @@ const STAGES = [
     blurb: 'The Sand Tyrant digs under the dunes and erupts beneath your back line. Defeat it to light the watchtower of the Sunscorch Dunes.', farm: { gold: 820, lumber: 240 }, best: 'Gold + lumber',
     first: { gold: 400000, lumber: 17500, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 12500, lumber: 390 }, sky: ['#6a4a22', '#241508'],
     power: { hp: 19, dmg: 18, arm: 16.5 }, rec: 43 },
+  { id: 'krakenmaw', name: "Kraken's Maw", region: 'storm', req: 'tidecave', enemies: ['tidalkraken', 'siren'], boss: true,
+    blurb: 'The Tidal Kraken rises from the whirlpool: its tentacles hit two heroes at once and soak them, slowing their attacks. Defeat it to light the Stormcoast watchtower.', farm: { gold: 1230, lumber: 350 }, best: 'Gold + lumber',
+    first: { gold: 1000000, lumber: 40000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 22000, lumber: 640 }, sky: ['#2a4a52', '#0c1a20'],
+    power: { hp: 19, dmg: 14, arm: 17.5 }, rec: 49 },
 ];
 /* Armor drops from the same table as weapons (about a third of all drops): the early areas give leather, the middle ones chainmail, the last ones plate. */
 const ARMOR_DROPS = {
@@ -343,7 +356,7 @@ const ARMOR_DROPS = {
   cinder: [['chainmail', 4], ['platearmor', 4]],
   scrapheap: [['chainmail', 4], ['platearmor', 5]], gobmines: [['chainmail', 3], ['platearmor', 6]], kinghall: [['chainmail', 2], ['platearmor', 9]],
   ridge: [['chainmail', 2], ['platearmor', 8]], warcamp: [['chainmail', 1.5], ['platearmor', 9]], throne: [['chainmail', 1], ['platearmor', 11]], quarry: [['chainmail', 3], ['platearmor', 5]], magmagate: [['chainmail', 3], ['platearmor', 6]], skyreach: [['chainmail', 2], ['platearmor', 8]],
-  tyrantpit: [['chainmail', 1], ['platearmor', 11]],
+  tyrantpit: [['chainmail', 1], ['platearmor', 11]], krakenmaw: [['chainmail', 1], ['platearmor', 11]],
 };
 /* Seven stages per region, the boss last. The 19 original stages keep their ids, recommended levels and numbers; 23 new regular stages are placed between them.
    A new stage is built from the original ones: its rewards (farming, first clear, repeat) and its monster totals (health, damage rate) are interpolated by recommended
@@ -358,6 +371,7 @@ const SEVEN = {                                  // (the name is old: it was 7 s
   warrens: { order: ['scrapheap', 'rustpit', 'gobmines', 'tunnels', 'kinghall'], recs: [27, 28, 29, 30, 31] },
   highlands: { order: ['ridge', 'palisade', 'warcamp', 'banner', 'throne'], recs: [33, 34, 35, 36, 37] },
   dunes: { order: ['drywash', 'obelisk', 'glassflats', 'buriedgate', 'tyrantpit'], recs: [39, 40, 41, 42, 43] },
+  storm: { order: ['wreckbeach', 'lighthouse', 'smugglers', 'tidecave', 'krakenmaw'], recs: [45, 46, 47, 48, 49] },
 };
 /* Stages that existed for a while (7 per region) and were dropped: a save that was farming one is moved to the nearest stage that is left (hydrate). */
 const STAGE_ALIAS = { meadow: 'path', thicket: 'barkridge', chapel: 'causeway', weir: 'orchard', icicle: 'glimmer', aurora: 'cairn', ashen: 'cinder', furnace: 'magmagate', bazaar: 'gobmines', den: 'tunnels', spikes: 'warcamp', pens: 'banner' };
@@ -378,6 +392,10 @@ const NEW_STAGES = {
   obelisk: ['Obelisk Row', 'A Dune Scorpion guards the leaning obelisks: its sting poisons, so bring a healer.', ['dunescorpion', 'sandjackal', 'sandjackal', 'dustwraith'], 40, 'warcamp', 'warcamp', null, { hp: 44.6, dmg: 11.2, arm: 14.5 }],
   glassflats: ['Glass Flats', 'Two Dune Scorpions patrol the shimmering glass with a Wraith behind them.', ['dunescorpion', 'dunescorpion', 'dustwraith'], 41, 'warcamp', 'warcamp', null, { hp: 38.6, dmg: 15, arm: 15 }],
   buriedgate: ['Buried Gate', 'A jackal pack and a Scorpion hold the half-buried gate.', ['sandjackal', 'sandjackal', 'sandjackal', 'dunescorpion'], 42, 'warcamp', 'warcamp', null, { hp: 42.9, dmg: 15, arm: 15.5 }],
+  wreckbeach: ['Wreck Beach', 'Brine Crabs patrol the wrecked ship while Gull Raiders dive at anyone on the sand.', ['brinecrab', 'brinecrab', 'gullraider'], 45, 'warcamp', 'warcamp', 'tyrantpit', { hp: 40, dmg: 14.5, arm: 16 }],
+  lighthouse: ['Lighthouse Stair', 'Crabs hold the cliff stair and a Siren sings from the rocks behind them: her song slows your attacks.', ['brinecrab', 'brinecrab', 'siren'], 46, 'warcamp', 'warcamp', null, { hp: 40, dmg: 18, arm: 16.5 }],
+  smugglers: ['Smugglers\' Cove', 'A Crab, two Gulls and a Siren guard the smugglers\' loot.', ['brinecrab', 'gullraider', 'gullraider', 'siren'], 47, 'warcamp', 'warcamp', null, { hp: 50, dmg: 13.5, arm: 17 }],
+  tidecave: ['Tide Cave', 'Only Gulls and Sirens: fast, fragile and soaking wet.', ['gullraider', 'gullraider', 'siren', 'siren'], 48, 'warcamp', 'warcamp', null, { hp: 90, dmg: 14.5, arm: 17.5 }],
 };
 (() => {
   const byId = Object.fromEntries(STAGES.map(st => [st.id, st]));
@@ -2277,6 +2295,7 @@ function strike(e) {
     e.lungeDur = 0.35; e.lunge = 0.35; e.lungeDist = Math.max(10, e.x - t.x - lungeGap(e.type));
     later(d.ghost ? hitLag(d.ghost.weapon) : 0.15, () => {   // a ghost's wind-up already took the time a hero's swing takes (a short weapon still steps in first, like the hero's)
       monHit(t, e, d);
+      if (d.sweep) { const o2 = aliveH().find(x => x !== t); if (o2) { hurt(o2, d.dmg * e.dmgMult * d.sweep); if (d.drench) { o2.drench = d.drench.dur; o2.drenchSlow = d.drench.slow; } } }          // tentacles: a second hero is hit and soaked too
       const g = d.ghost;
       if (g && (g.splash || g.behind)) {                                                    // a friend's spear reaches the hero behind, a halberd or greatsword hits the others too
         const others = aliveH().filter(x => x !== t);
