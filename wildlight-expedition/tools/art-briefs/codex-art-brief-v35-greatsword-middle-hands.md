@@ -1,0 +1,25 @@
+# Art v35: fix the hands on the handle in the MIDDLE picture of Bren's greatsword swing (generate bitmap images)
+
+Bren's greatsword swing plays: idle, `attackW` (wind-up), `attackU` (sword straight up), `attackM` (middle), `attackD`, `attackI`, `attack`, idle. In the current `attackM` (`C:\Temp\Game\assets\heroes\bren-great-attackM.webp`) BOTH hands are bunched together at the TOP of the handle, right under the crossguard, with a long bare black grip showing down to the pommel, and the two hands overlap like one hand. In the neighbouring pictures the hands are at the POMMEL end of the handle (the rear hand just above the gold pommel, the front hand a hand-width above it). So between `attackU` and `attackM` the hands slide up the handle and then back down: wrong. You redraw `attackM` with the hands where they belong. Use your built-in image generation tool: do NOT draw anything with code and do not fake images (code only to measure, compare, cut out, convert and save). Do NOT overwrite any existing file: everything goes to NEW folders named below. Another section may work at the same time: do not touch its files or scratch folders.
+READ FIRST: `C:\Temp\Game\codex-art-brief-v32-greatsword-middle-pose.md`, `C:\Temp\Game\codex-art-brief-v34-greatsword-overhead-redo.md`, `C:\Temp\Game\codex-art-brief-v30-greatsword-arms.md` and `C:\Temp\Game\codex-art-brief-v27-greatsword-swing.md` (pose rules, arm anatomy, flow check, armor layer method), `C:\Temp\Game\codex-art-brief-v12-armor-layers.md` and `C:\Temp\Game\codex-art-brief-v15-armor-attack-layers.md`.
+
+## Look first (Bren's canvas 812 x 512, feet at x 50% and y 97.46%, facing RIGHT, transparent), all in `C:\Temp\Game\assets\heroes\`
+`bren-great-attackW.webp`, `bren-great-attackU.webp` (the hands at the pommel end: this is the grip to copy), `bren-great-attackM.webp` (the wrong hands), `bren-great-attackD.webp`, `bren-great-attackI.webp`. Measure where the hands sit on the handle in W, U, D and I (the distance from the pommel centre to the rear hand, and from the rear hand to the front hand, in pixels) and report the numbers.
+
+## The corrected `attackM`
+Keep EVERYTHING of the current `attackM` except the hands and the forearms: the same pose of the body and legs, the head, the sword (angle, position and size: the blade up and forward at about 50 degrees, the crossguard and the pommel where they are now), the gold arc trail, the scarf, tunic, belt, trousers and boots. Change only:
+- the REAR hand: on the handle just above the gold pommel (as in `attackU`: a fist about one fist-width above the pommel);
+- the FRONT hand: one hand-width above the rear hand, with a visible gap between the two fists (they must not overlap and must not touch each other); the long grip between the front hand and the crossguard stays visible;
+- the arms re-joined to these hands: both arms drawn completely and anatomically, the forearms parallel and side by side (not crossing, not bunched into one), the near arm with shoulder, upper arm, elbow and forearm, the far arm with a visible far shoulder at the back of the chest, upper arm and elbow, its forearm reaching the front hand; since the hands move down the handle toward the pommel, the elbows move with them (the arms are slightly more bent than now, and the hands a little lower and closer to the body than now: that is fine).
+Make it in EDIT mode from the current `attackM` with `attackU` as a reference for the grip. Make 3 candidates and keep the best one. Nothing cut off, same canvas and feet line, no ground shadow, no halo.
+
+## Section A: the picture (output `C:\Temp\Game\assets\heroes-v11\bren-great-attackM.png|webp`, same 812 x 512 canvas)
+Check the pictures together in this order: idle, W, U, M (new), D, I, attack: the hands must stay at the same place on the handle (the pommel end) in W, U, M, D and I, and travel in one smooth path; the grip must look identical in every picture. Say honestly where a jump is larger than about a quarter of the travel, and report the hand measurements for all five pictures.
+
+## Section B: armor layers (after A; output `C:\Temp\Game\assets\armor-v11\bren-<armor>-great-attackM.png|webp`)
+For `leatherarmor`, `chainmail`, `platearmor` (3 layers): a transparent layer fitting the new `attackM` exactly (same canvas), only the armor pieces (never face, hair, hands, the sword or the trail), designed exactly like the existing `C:\Temp\Game\assets\armor\bren-<armor>-great-attackU.webp` layers, made by the v12 / v15 method. The armor must cover the arms in their new position (sleeves, vambraces follow the new forearms). Verify each over its picture on dark and light backgrounds.
+
+## Output
+- Contact sheet `C:\Temp\Game\assets-preview-v35-<section>.html`: for A the filmstrip W, U, old M, new M, D (dark and light, feet line marked, the pommel marked); for B the picture, the layer alone on a checkerboard and the layer over the picture.
+- Scratch only in `C:\Temp\Game\.art-scratch-v35-<section>\`.
+- Look at every picture before finishing; redo bad ones. Finish with the list of files and sizes and an honest note on how well each fits.

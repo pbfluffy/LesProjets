@@ -165,9 +165,10 @@
   const HAND_PICS = [['bren', 'twin'], ['rook', 'twindaggers'], ['tobin', 'wraps']];                       // [hero, weapon] pairs that have right-hand / left-hand attack pictures (heroes/<hero>-<weapon>-attackR|attackL.webp) and armor layers (armor/<hero>-<armor>-<weapon>-attackR|attackL.webp)
   /* In-between pictures of a twin attack (heroes/<hero>-<weapon>-attack<X>.webp and armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up, MR = middle of the right slash, ML = middle of the left slash. A weapon listed here plays the whole swing W, MR, R, ML, L; without them (or until they are loaded) only R and L. */
   const HAND_EXTRA = { 'bren:twin': ['W', 'MR', 'ML'], 'rook:twindaggers': ['W', 'MR', 'ML'], 'tobin:wraps': ['W', 'MR', 'ML'] };
-  /* A heavy weapon with its own swing pictures (heroes/<hero>-<weapon>-attack<X>.webp, armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up, M = middle of the swing, D = the sword coming down, I = impact; the plain attack picture is the follow-through. The swing lasts 1/GREAT_RATE seconds (game.js): W 0-0.18, M 0.18-0.30, D 0.30-0.37, I 0.37-0.52 (the hit lands at 0.40), attack 0.52-0.72, then standing. Drawn only when all of them (and the armor layers) are loaded. */
-  const SEQ = { 'bren:great': ['W', 'M', 'D', 'I'] };
-  const seqFrame = ph => (ph < 0.18 ? 'W' : ph < 0.30 ? 'M' : ph < 0.37 ? 'D' : ph < 0.52 ? 'I' : '');
+  /* A heavy weapon with its own swing pictures (heroes/<hero>-<weapon>-attack<X>.webp, armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up (blade up and back), U = the sword straight up overhead, M = middle of the swing (blade up and forward), D = the sword coming down, I = impact; the plain attack picture is the follow-through. The swing lasts 1/GREAT_RATE seconds (game.js): W 0-0.18, U 0.18-0.24, M 0.24-0.31, D 0.31-0.37, I 0.37-0.52 (the hit lands at 0.40), attack 0.52-0.72, then standing. SEQ_SCALE: a picture that was drawn smaller than its neighbours is drawn bigger by that factor (around the feet). Drawn only when all of them (and the armor layers) are loaded. */
+  const SEQ = { 'bren:great': ['W', 'U', 'M', 'D', 'I'] };
+  const SEQ_SCALE = { 'bren:great': { U: 1.13 } };
+  const seqFrame = ph => (ph < 0.18 ? 'W' : ph < 0.24 ? 'U' : ph < 0.31 ? 'M' : ph < 0.37 ? 'D' : ph < 0.52 ? 'I' : '');
   const seqPaths = () => Object.entries(SEQ).flatMap(([k, xs]) => { const [id, w] = k.split(':'); return xs.flatMap(x => [heroPath(id, w, 'attack' + x), ...ARMOR_TIERS.map(a => armorPath(id, a, 'attack' + x, w))]); });
   const handPaths = () => HAND_PICS.flatMap(([id, w]) => ['attackR', 'attackL', ...(HAND_EXTRA[id + ':' + w] || []).map(x => 'attack' + x)].flatMap(p => [heroPath(id, w, p), ...ARMOR_TIERS.map(a => armorPath(id, a, p, w))]));
   const ease = x => x * x * (3 - 2 * x);
@@ -184,7 +185,7 @@
       m.rot = 0.07 * ease(seg(p, 0.5, 0.64)) * (1 - back); m.ghost = 0.26 * (hop1 + hop2);
     } else if (w === 'great') {                               // an overhead swing: lean back (W), step in and whip over (M), slam (I), hold, recover
       const back = ease(seg(p, 0, 0.16)) * (1 - ease(seg(p, 0.16, 0.3))), step = ease(seg(p, 0.16, 0.38)), slam = ease(seg(p, 0.3, 0.42)) * (1 - ease(seg(p, 0.52, 0.8)));
-      m.dx = -13 * back + 14 * step * (1 - ease(seg(p, 0.52, 0.8))) + 20 * slam; m.rot = -0.15 * back + 0.17 * slam; m.dy = 5 * back + 3 * slam; m.sy = 1 - 0.11 * slam; m.sx = 1 + 0.09 * slam; m.ghost = 0.22 * pulse(p, 0.18, 0.5);
+      m.dx = -13 * back + 14 * step * (1 - ease(seg(p, 0.52, 0.8))) + 20 * slam; m.rot = -0.15 * back + 0.17 * slam; m.dy = 5 * back + 3 * slam; m.sy = 1 - 0.11 * slam; m.sx = 1 + 0.09 * slam; m.ghost = 0;                                          // no motion trail: the swing pictures have their own painted trail, and a ghost copy of the whole figure only looked like a double image
     } else if (HEAVY[w]) {                                    // wind up and slam
       const k = HEAVY[w], back = pulse(p, 0, 0.42), slam = pulse(p, 0.3, 0.85);
       m.dx = -5 * k * back + 11 * k * slam; m.rot = -0.1 * k * back + 0.13 * k * slam; m.dy = 2 * back * k; m.sy = 1 - 0.07 * slam * k; m.sx = 1 + 0.06 * slam * k;
@@ -236,6 +237,7 @@
     if (!im) { needHero(id, o.weapon, o.armor); for (const w of [o.weapon, files[0]]) if (w && files.includes(w)) { heal(heroPath(id, w, kind)); heal(heroPath(id, w, 'idle')); } return false; }
     if (pw !== o.weapon && files.includes(o.weapon)) needHero(id, o.weapon, o.armor);        // drawn with the fallback picture while the weapon's own one is on its way
     const t = o.t || 0, phase = PHASE[id] || 0;
+    const fs = (hand && (SEQ_SCALE[id + ':' + o.weapon] || {})[hand]) || 1;                 // a swing picture drawn smaller than its neighbours is scaled up (SEQ_SCALE)
 
     shadow(c, x, y + 1, 26, 6.5);
     c.save();
@@ -263,13 +265,13 @@
     if (!layer && ARMOR_TIERS.includes(o.armor)) needHero(id, o.weapon, o.armor);              // the armor layer may not have arrived yet
     const putLayer = flash => {                                       // the armor, placed exactly like the hero picture
       if (!layer) return;
-      const sc = (HEIGHT[id] / m.figureH) / im.naturalHeight, dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
+      const sc = (HEIGHT[id] * fs / m.figureH) / im.naturalHeight, dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
       c.drawImage(flash ? flashOf(layer) : layer, -m.feetX * dw, -m.feetY * dh, dw, dh);
     };
     if (mv && mv.ghost > 0.02) {                                      // a motion trail behind very fast attacks (with the armor, like the hero)
-      c.save(); c.globalAlpha = mv.ghost; c.translate(-9, 0); stand(c, im, m, HEIGHT[id], 0, 0, false); putLayer(false); c.restore();
+      c.save(); c.globalAlpha = mv.ghost; c.translate(-9, 0); stand(c, im, m, HEIGHT[id] * fs, 0, 0, false); putLayer(false); c.restore();
     }
-    stand(c, im, m, HEIGHT[id], 0, 0, o.hit > 0.12 && !o.dead);
+    stand(c, im, m, HEIGHT[id] * fs, 0, 0, o.hit > 0.12 && !o.dead);
     putLayer(o.hit > 0.12 && !o.dead);
     c.restore();
     return true;
