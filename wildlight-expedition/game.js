@@ -4,12 +4,13 @@
 const MON_CAT = { brushfang: 'beast', frostwolf: 'beast', barkbear: 'beast', boar: 'giant', snowyeti: 'giant', frostgiant: 'giant', stormdrake: 'dragon',
   hornet: 'insect', beetle: 'insect', bogtoad: 'frog', bogking: 'frog', mireadder: 'snake', mossturtle: 'crab', magmacrab: 'crab',
   icegolem: 'golem', sentinel: 'golem', cinderbat: 'bat', spitter: 'plant', reedwisp: 'spirit', mistheg: 'hag', rimesprite: 'ice', emberimp: 'fire',
-  gscrapper: 'goblin', garcher: 'goblin', gshaman: 'hag', gking: 'goblin', ogrunt: 'orc', oberserker: 'orc', obrute: 'orc', owarlord: 'orc' };
+  gscrapper: 'goblin', garcher: 'goblin', gshaman: 'hag', gking: 'goblin', ogrunt: 'orc', oberserker: 'orc', obrute: 'orc', owarlord: 'orc',
+  sandjackal: 'beast', dunescorpion: 'crab', dustwraith: 'spirit', sandtyrant: 'dragon' };
 const monCat = type => MON_CAT[type] || 'beast';
 /* what a monster is made of, for the sound of the weapon landing on it */
 const MON_MAT = { hornet: 'armored', beetle: 'armored', mossturtle: 'armored', magmacrab: 'armored', stormdrake: 'armored', bogtoad: 'slime', bogking: 'slime',
   icegolem: 'golem', sentinel: 'golem', spitter: 'plant', reedwisp: 'ghost', mistheg: 'ghost', rimesprite: 'ghost', emberimp: 'ghost',
-  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored' };
+  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored' };
 const monMat = type => MON_MAT[type] || 'beast';
 const HEAVY_WEAPONS = ['great', 'falchion', 'longbow', 'crossbow', 'buckler'];
 const snd = (n, a) => { try { if (window.sfx) window.sfx.play(n, a); } catch (e) { /* ignore */ } };
@@ -203,6 +204,11 @@ const MON = {
   oberserker: { name: 'Orc Berserker', role: 'Frenzied melee', hp: 70, armor: 0, cd: 1.9, wind: 0.5, dmg: 12, tgt: 'front', scale: 1.1, rage: 0.5 },
   obrute: { name: 'Orc Brute', role: 'Heavy tank', hp: 190, armor: 4, cd: 3.2, wind: 0.7, dmg: 14, tgt: 'front', scale: 1.35 },
   owarlord: { name: 'Orc Warlord', role: 'Stage boss', hp: 1300, armor: 2, cd: 2.6, wind: 0.5, dmg: 15, tgt: 'front', scale: 1.85, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, cry: { at: [0.7, 0.35], haste: 1.4, dur: 7 } },
+  /* Dune series (Sunscorch Dunes). Tricks: the scorpion's sting poisons (up to 3 stacks, a heal cleans it), the Sand Tyrant digs under the sand (burrow: it cannot be hit, then erupts under a back-line hero). */
+  sandjackal: { name: 'Sand Jackal', role: 'Pack melee', hp: 46, armor: 0, cd: 1.8, wind: 0.5, dmg: 10, tgt: 'front', scale: 1 },
+  dunescorpion: { name: 'Dune Scorpion', role: 'Armored melee', hp: 125, armor: 3, cd: 2.7, wind: 0.6, dmg: 11, tgt: 'front', scale: 1.2, poison: { max: 3, dur: 4, share: 0.06 } },
+  dustwraith: { name: 'Dust Wraith', role: 'Ranged attacker', hp: 50, armor: 0, cd: 3, wind: 0.8, dmg: 12, tgt: 'back', scale: 1.05 },
+  sandtyrant: { name: 'Sand Tyrant', role: 'Stage boss', hp: 1500, armor: 2, cd: 2.5, wind: 0.5, dmg: 16, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, burrow: { first: 8, every: 9, dur: 2, mult: 1.6 } },
 };
 
 /* Critical hits. A weapon's crit chance (plus 1% per grade of the best copy) and the monsters' crit chance are rolled on every hit;
@@ -217,7 +223,7 @@ for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
   beetle: 0.04, barkbear: 0.05, mossturtle: 0.04, icegolem: 0.05, snowyeti: 0.06, magmacrab: 0.05, sentinel: 0.05,
   spitter: 0.07, reedwisp: 0.07, mistheg: 0.08, rimesprite: 0.08, emberimp: 0.08,
-  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10 };
+  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10 };
 for (const m of Object.keys(MON)) MON[m].crit = MON_CRIT[m] || 0.05;
 
 /* Regions: each has its own painted map. pins are the stage signposts (x, y as fractions of the map), towerPos is where
@@ -235,6 +241,8 @@ const REGIONS = [
     pins: [[0.20, 0.72], [0.46, 0.62], [0.72, 0.50]], towerPos: [0.90, 0.34] },
   { id: 'highlands', name: 'Orc Highlands', stages: ['ridge', 'warcamp', 'throne'], tower: 'throne', map: 'map/highlands.jpg',
     pins: [[0.18, 0.74], [0.44, 0.64], [0.70, 0.52]], towerPos: [0.91, 0.33] },
+  { id: 'dunes', name: 'Sunscorch Dunes', stages: ['drywash', 'obelisk', 'glassflats', 'buriedgate', 'tyrantpit'], tower: 'tyrantpit', map: 'map/dunes.jpg',
+    pins: [[0.14, 0.76], [0.32, 0.68], [0.50, 0.59], [0.68, 0.50], [0.84, 0.42]], towerPos: [0.92, 0.34], exactPins: true },       // exactPins: the five signposts stand on the measured clear spots of the painted road
 ];
 
 /* Stage power = monster HP and damage multipliers (armor scales with damage); rec = the hero level the area is balanced for
@@ -295,7 +303,8 @@ const STAGES = [
     blurb: 'The Storm Drake circles the last spire. Defeat it to light the final watchtower.', farm: { gold: 246.5, lumber: 72.3 }, best: 'Gold + lumber',
     first: { gold: 48025, lumber: 2307, tower: true }, drops: [['sword', 1], ['bow', 1.5], ['staff', 1.5], ['twin', 3], ['great', 3.5], ['rapier', 2], ['buckler', 2.5], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3]], dropGrade: 3, repeat: { gold: 2307, lumber: 87 }, sky: ['#3a3f5a','#14162a'],
     power: { hp: 10.22, dmg: 3.88, arm: 9.29 }, rec: 25 },
-  /* Goblin Warrens and Orc Highlands: power first = stage total HP and team damage rate divided by the monsters' base values, arm about 0.36 x rec, then tuned by stepped simulations
+  /* Sunscorch Dunes (rec 39-43): the same method; they need Legendary weapons and plate (4 heroes with Legendary gear at rec: drywash 100%, obelisk 65%, glass flats 90%, buried gate 67%, Tyrant 87% health left in 230 s; Epic gear only wins Dry Wash). The Tyrant's burrow eruption one-shots a back-line hero above dmg 19, so its dmg stays at 18.
+   Goblin Warrens and Orc Highlands: power first = stage total HP and team damage rate divided by the monsters' base values, arm about 0.36 x rec, then tuned by stepped simulations
    (4 heroes at rec with grade 3 / 4 weapons: every stage is won with 60-100% health left, 3 levels under rec it often loses; see wildlight-balance). */
   { id: 'scrapheap', name: 'Scrapheap Trail', region: 'warrens', req: 'skyreach', enemies: ['gscrapper', 'gscrapper', 'gscrapper', 'garcher'],
     blurb: 'Goblin Scrappers swarm out of the junk heaps while an Archer picks targets from a rusty roof.', farm: { gold: 280, lumber: 82 }, best: 'Gold + lumber',
@@ -321,6 +330,10 @@ const STAGES = [
     blurb: 'The Orc Warlord calls war cry after war cry. Break his warband to light the last watchtower.', farm: { gold: 540, lumber: 159 }, best: 'Gold + lumber',
     first: { gold: 170000, lumber: 8000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 7000, lumber: 250 }, sky: ['#5a2a2a', '#180a0a'],
     power: { hp: 17.3, dmg: 6.3, arm: 13.32 }, rec: 37 },
+  { id: 'tyrantpit', name: "Sand Tyrant's Pit", region: 'dunes', req: 'buriedgate', enemies: ['sandtyrant', 'sandjackal', 'sandjackal'], boss: true,
+    blurb: 'The Sand Tyrant digs under the dunes and erupts beneath your back line. Defeat it to light the watchtower of the Sunscorch Dunes.', farm: { gold: 820, lumber: 240 }, best: 'Gold + lumber',
+    first: { gold: 400000, lumber: 17500, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 12500, lumber: 390 }, sky: ['#6a4a22', '#241508'],
+    power: { hp: 19, dmg: 18, arm: 16.5 }, rec: 43 },
 ];
 /* Armor drops from the same table as weapons (about a third of all drops): the early areas give leather, the middle ones chainmail, the last ones plate. */
 const ARMOR_DROPS = {
@@ -330,6 +343,7 @@ const ARMOR_DROPS = {
   cinder: [['chainmail', 4], ['platearmor', 4]],
   scrapheap: [['chainmail', 4], ['platearmor', 5]], gobmines: [['chainmail', 3], ['platearmor', 6]], kinghall: [['chainmail', 2], ['platearmor', 9]],
   ridge: [['chainmail', 2], ['platearmor', 8]], warcamp: [['chainmail', 1.5], ['platearmor', 9]], throne: [['chainmail', 1], ['platearmor', 11]], quarry: [['chainmail', 3], ['platearmor', 5]], magmagate: [['chainmail', 3], ['platearmor', 6]], skyreach: [['chainmail', 2], ['platearmor', 8]],
+  tyrantpit: [['chainmail', 1], ['platearmor', 11]],
 };
 /* Seven stages per region, the boss last. The 19 original stages keep their ids, recommended levels and numbers; 23 new regular stages are placed between them.
    A new stage is built from the original ones: its rewards (farming, first clear, repeat) and its monster totals (health, damage rate) are interpolated by recommended
@@ -343,10 +357,11 @@ const SEVEN = {                                  // (the name is old: it was 7 s
   ember: { order: ['cinder', 'quarry', 'magmagate', 'obsidian', 'skyreach'], recs: [18, 20, 22, 23, 25] },
   warrens: { order: ['scrapheap', 'rustpit', 'gobmines', 'tunnels', 'kinghall'], recs: [27, 28, 29, 30, 31] },
   highlands: { order: ['ridge', 'palisade', 'warcamp', 'banner', 'throne'], recs: [33, 34, 35, 36, 37] },
+  dunes: { order: ['drywash', 'obelisk', 'glassflats', 'buriedgate', 'tyrantpit'], recs: [39, 40, 41, 42, 43] },
 };
 /* Stages that existed for a while (7 per region) and were dropped: a save that was farming one is moved to the nearest stage that is left (hydrate). */
 const STAGE_ALIAS = { meadow: 'path', thicket: 'barkridge', chapel: 'causeway', weir: 'orchard', icicle: 'glimmer', aurora: 'cairn', ashen: 'cinder', furnace: 'magmagate', bazaar: 'gobmines', den: 'tunnels', spikes: 'warcamp', pens: 'banner' };
-// id: [name, blurb, enemies, x (the level used to interpolate the numbers), picture of the stage beside it, stage whose drops it copies]
+// id: [name, blurb, enemies, x (the level used to interpolate the numbers), picture of the stage beside it, stage whose drops it copies, req (first stage of a region only), power (hand-tuned, replaces the computed one)]
 const NEW_STAGES = {
   ford: ['Lantern Ford', 'Hornets circle the old lantern posts and a Spitter guards the crossing.', ['hornet', 'hornet', 'beetle', 'spitter'], 2.4, 'hollow', 'hollow'],
   barkridge: ['Barkbear Ridge', 'Two Barkbears block the ridge path with a Spitter behind them.', ['barkbear', 'barkbear', 'spitter'], 2.8, 'hollow', 'hollow'],
@@ -359,6 +374,10 @@ const NEW_STAGES = {
   tunnels: ['Torchlit Tunnels', 'Archers shoot down the tunnel, a Shaman keeps them alive.', ['gscrapper', 'garcher', 'garcher', 'gshaman'], 29.8, 'gobmines', 'gobmines'],
   palisade: ['Burnt Palisade', 'Three Orc Grunts hold the charred wooden wall.', ['ogrunt', 'ogrunt', 'ogrunt'], 34, 'ridge', 'ridge'],
   banner: ['Blood Banner Hill', 'A Grunt and two Berserkers defend the war banner.', ['ogrunt', 'oberserker', 'oberserker'], 35.8, 'warcamp', 'warcamp'],
+  drywash: ['Dry Wash', 'Jackals stalk the cracked riverbed while a Dust Wraith throws sand from the bank.', ['sandjackal', 'sandjackal', 'dustwraith'], 39, 'warcamp', 'warcamp', 'throne', { hp: 95, dmg: 12, arm: 14 }],
+  obelisk: ['Obelisk Row', 'A Dune Scorpion guards the leaning obelisks: its sting poisons, so bring a healer.', ['dunescorpion', 'sandjackal', 'sandjackal', 'dustwraith'], 40, 'warcamp', 'warcamp', null, { hp: 44.6, dmg: 11.2, arm: 14.5 }],
+  glassflats: ['Glass Flats', 'Two Dune Scorpions patrol the shimmering glass with a Wraith behind them.', ['dunescorpion', 'dunescorpion', 'dustwraith'], 41, 'warcamp', 'warcamp', null, { hp: 38.6, dmg: 15, arm: 15 }],
+  buriedgate: ['Buried Gate', 'A jackal pack and a Scorpion hold the half-buried gate.', ['sandjackal', 'sandjackal', 'sandjackal', 'dunescorpion'], 42, 'warcamp', 'warcamp', null, { hp: 42.9, dmg: 15, arm: 15.5 }],
 };
 (() => {
   const byId = Object.fromEntries(STAGES.map(st => [st.id, st]));
@@ -378,21 +397,22 @@ const NEW_STAGES = {
     cfg.order.forEach((id, i) => {
       let st = byId[id];
       if (!st) {
-        const [name, blurb, enemies, x, art, dropsFrom] = NEW_STAGES[id], src = byId[dropsFrom];
+        const [name, blurb, enemies, x, art, dropsFrom, req0, pw] = NEW_STAGES[id], src = byId[dropsFrom];
         const arm = armPts.length && reg.id !== 'vale' ? linInterp(x, armPts) : 0;
         const hpPow = logInterp(x, 'hp') / hpSum(enemies), dmPow = logInterp(x, 'dm') / rate(enemies);
-        st = byId[id] = { id, name, region: reg.id, req: null, enemies, blurb, best: 'Gold + lumber',
+        st = byId[id] = { id, name, region: reg.id, req: req0 || null, enemies, blurb, best: 'Gold + lumber',
           farm: { gold: round(logInterp(x, 'f'), 10), lumber: round(logInterp(x, 'fl'), 10) },
           first: { gold: Math.round(logInterp(x, 'g')), lumber: Math.round(logInterp(x, 'gl')) },
           drops: src.drops.map(d => d.slice()), dropGrade: src.dropGrade,
           repeat: { gold: Math.round(logInterp(x, 'r')), lumber: Math.round(logInterp(x, 'rl')) }, sky: src.sky.slice(),
-          power: reg.id === 'vale' ? { hp: round(hpPow, 100), dmg: round(dmPow, 100) } : { hp: round(hpPow, 100), dmg: round(dmPow, 100), arm: round(arm, 100) } };
+          power: pw || (reg.id === 'vale' ? { hp: round(hpPow, 100), dmg: round(dmPow, 100) } : { hp: round(hpPow, 100), dmg: round(dmPow, 100), arm: round(arm, 100) }) };
         if (ARMOR_DROPS[dropsFrom]) ARMOR_DROPS[id] = ARMOR_DROPS[dropsFrom].map(d => d.slice());
       }
       st.rec = cfg.recs[i];
       if (i > 0) st.req = cfg.order[i - 1];                                   // the first stage of a region keeps its own req (the previous region's boss)
     });
     reg.stages = cfg.order.slice();
+    if (reg.exactPins) continue;
     const P = reg.pins, T = reg.towerPos, n = P.length;
     const k0 = Math.min(0.6, (P[0][0] - 0.115) / (P[1][0] - P[0][0])), ext = [[P[0][0] - k0 * (P[1][0] - P[0][0]), P[0][1] - k0 * (P[1][1] - P[0][1])], ...P, [P[n - 1][0] + 0.45 * (T[0] - P[n - 1][0]), P[n - 1][1] + 0.45 * (T[1] - P[n - 1][1])]];
     const seg = ext.slice(1).map((p, k) => Math.hypot(p[0] - ext[k][0], p[1] - ext[k][1])), total = seg.reduce((a, b) => a + b, 0);
@@ -414,7 +434,7 @@ const WAVE2 = {
 (() => {
   const heroes = Object.keys(WAVE2), most = Math.max(...heroes.map(h => WAVE2[h].length)), order = [];
   for (let k = 0; k < most; k++) for (const h of heroes) if (WAVE2[h][k]) order.push(WAVE2[h][k]);
-  const lastIdx = STAGES.length - 2, base = STAGES.map(st => (st.drops || []).reduce((a, [, wt]) => a + wt, 0));
+  const lastIdx = 28, base = STAGES.map(st => (st.drops || []).reduce((a, [, wt]) => a + wt, 0));
   order.forEach((w, i) => { const from = 1 + Math.floor(i * (lastIdx - 1) / order.length); STAGES.forEach((st, k) => { if (k >= from) (st.drops = st.drops || []).push([w, 1]); }); });
   STAGES.forEach((st, k) => { st.waveScale = base[k] ? (st.drops || []).reduce((a, [, wt]) => a + wt, 0) / base[k] : 1; });
 })();
