@@ -6,12 +6,13 @@ const MON_CAT = { brushfang: 'beast', frostwolf: 'beast', barkbear: 'beast', boa
   icegolem: 'golem', sentinel: 'golem', cinderbat: 'bat', spitter: 'plant', reedwisp: 'spirit', mistheg: 'hag', rimesprite: 'ice', emberimp: 'fire',
   gscrapper: 'goblin', garcher: 'goblin', gshaman: 'hag', gking: 'goblin', ogrunt: 'orc', oberserker: 'orc', obrute: 'orc', owarlord: 'orc',
   sandjackal: 'beast', dunescorpion: 'crab', dustwraith: 'spirit', sandtyrant: 'dragon',
-  brinecrab: 'crab', gullraider: 'bat', siren: 'spirit', tidalkraken: 'giant' };
+  brinecrab: 'crab', gullraider: 'bat', siren: 'spirit', tidalkraken: 'giant',
+  bonewalker: 'goblin', wailingghost: 'hag', graveknight: 'golem', hollowlich: 'spirit' };
 const monCat = type => MON_CAT[type] || 'beast';
 /* what a monster is made of, for the sound of the weapon landing on it */
 const MON_MAT = { hornet: 'armored', beetle: 'armored', mossturtle: 'armored', magmacrab: 'armored', stormdrake: 'armored', bogtoad: 'slime', bogking: 'slime',
   icegolem: 'golem', sentinel: 'golem', spitter: 'plant', reedwisp: 'ghost', mistheg: 'ghost', rimesprite: 'ghost', emberimp: 'ghost',
-  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime' };
+  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime', bonewalker: 'armored', wailingghost: 'ghost', graveknight: 'armored', hollowlich: 'ghost' };
 const monMat = type => MON_MAT[type] || 'beast';
 const HEAVY_WEAPONS = ['great', 'falchion', 'longbow', 'crossbow', 'buckler'];
 const snd = (n, a) => { try { if (window.sfx) window.sfx.play(n, a); } catch (e) { /* ignore */ } };
@@ -215,6 +216,11 @@ const MON = {
   gullraider: { name: 'Gull Raider', role: 'Pack melee', hp: 40, armor: 0, cd: 1.6, wind: 0.45, dmg: 10, tgt: 'front', scale: 1 },
   siren: { name: 'Siren', role: 'Ranged attacker', hp: 52, armor: 0, cd: 3, wind: 0.8, dmg: 12, tgt: 'back', scale: 1.05, drench: { dur: 4, slow: 0.25 } },
   tidalkraken: { name: 'Tidal Kraken', role: 'Stage boss', hp: 1700, armor: 2, cd: 2.4, wind: 0.5, dmg: 17, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, drench: { dur: 4, slow: 0.25 }, sweep: 0.6 },
+  /* Grave series (Gravewood). Tricks: the bone walker falls once and gets up again (rise: back at 30% health after 3 s), the ghost's hits ignore half the armor (pierceArmor 0.5), the Hollow Lich raises two bone walkers at 70% and 35% health (summon). */
+  bonewalker: { name: 'Bone Walker', role: 'Pack melee', hp: 70, armor: 1, cd: 2.2, wind: 0.55, dmg: 11, tgt: 'front', scale: 1.05, rise: { hp: 0.3, delay: 3 } },
+  wailingghost: { name: 'Wailing Ghost', role: 'Ranged attacker', hp: 55, armor: 0, cd: 3, wind: 0.8, dmg: 13, tgt: 'back', scale: 1.1, pierceArmor: 0.5 },
+  graveknight: { name: 'Grave Knight', role: 'Heavy tank', hp: 200, armor: 5, cd: 3.2, wind: 0.7, dmg: 15, tgt: 'front', scale: 1.35 },
+  hollowlich: { name: 'Hollow Lich', role: 'Stage boss', hp: 1800, armor: 2, cd: 2.5, wind: 0.5, dmg: 17, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, summon: { at: [0.7, 0.35], mon: 'bonewalker', n: 2, say: 'Arise!' } },
 };
 
 /* Critical hits. A weapon's crit chance (plus 1% per grade of the best copy) and the monsters' crit chance are rolled on every hit;
@@ -229,7 +235,7 @@ for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
   beetle: 0.04, barkbear: 0.05, mossturtle: 0.04, icegolem: 0.05, snowyeti: 0.06, magmacrab: 0.05, sentinel: 0.05,
   spitter: 0.07, reedwisp: 0.07, mistheg: 0.08, rimesprite: 0.08, emberimp: 0.08,
-  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10, brinecrab: 0.05, gullraider: 0.12, siren: 0.08, tidalkraken: 0.08 };
+  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10, brinecrab: 0.05, gullraider: 0.12, siren: 0.08, tidalkraken: 0.08, bonewalker: 0.06, wailingghost: 0.08, graveknight: 0.05, hollowlich: 0.08 };
 for (const m of Object.keys(MON)) MON[m].crit = MON_CRIT[m] || 0.05;
 
 /* Regions: each has its own painted map. pins are the stage signposts (x, y as fractions of the map), towerPos is where
@@ -251,6 +257,8 @@ const REGIONS = [
     pins: [[0.14, 0.76], [0.32, 0.68], [0.50, 0.59], [0.68, 0.50], [0.84, 0.42]], towerPos: [0.92, 0.34], exactPins: true },       // exactPins: the five signposts stand on the measured clear spots of the painted road
   { id: 'storm', name: 'Stormcoast', stages: ['wreckbeach', 'lighthouse', 'smugglers', 'tidecave', 'krakenmaw'], tower: 'krakenmaw', map: 'map/storm.jpg',
     pins: [[0.13, 0.74], [0.31, 0.65], [0.50, 0.62], [0.69, 0.53], [0.85, 0.44]], towerPos: [0.92, 0.36], exactPins: true },
+  { id: 'grave', name: 'Gravewood', stages: ['coldlanterns', 'chapelyard', 'hollowcrypt', 'boneorchard', 'mausoleum'], tower: 'mausoleum', map: 'map/gravewood.jpg',
+    pins: [[0.12, 0.70], [0.30, 0.62], [0.49, 0.66], [0.68, 0.55], [0.84, 0.46]], towerPos: [0.92, 0.38], exactPins: true },
 ];
 
 /* Stage power = monster HP and damage multipliers (armor scales with damage); rec = the hero level the area is balanced for
@@ -313,6 +321,7 @@ const STAGES = [
     power: { hp: 10.22, dmg: 3.88, arm: 9.29 }, rec: 25 },
   /* Sunscorch Dunes (rec 39-43): the same method; they need Legendary weapons and plate (4 heroes with Legendary gear at rec: drywash 100%, obelisk 65%, glass flats 90%, buried gate 67%, Tyrant 87% health left in 230 s; Epic gear only wins Dry Wash). The Tyrant's burrow eruption one-shots a back-line hero above dmg 19, so its dmg stays at 18.
    Stormcoast (rec 45-49), same method (4 heroes, Legendary weapons + Legendary plate at rec, health left / fight length): Wreck Beach 61-97% / 85 s, Lighthouse Stair 60-95% / 77 s, Smugglers' Cove 56-75% / 60 s, Tide Cave 48-86% / 55 s, Kraken's Maw 78-91% / 243 s (two levels under rec: 65-79%); Epic gear loses even the first stage. The numbers are steep: a few points of dmg turn a win with half health into a wipe, so change them in small steps.
+   Gravewood (rec 51-55), same method: Cold Lanterns 67-88% health left / 70 s, Chapel Yard 65-79% / 52 s, Hollow Crypt 96-100% / 90 s (the Grave Knight's armor makes it long, not dangerous), Bone Orchard 53-77% / 65 s, Lich's Mausoleum 58-94% / 210 s (two levels under rec 65-96%); Epic gear loses even the first stage. The ghosts' hits ignore half the armor, so a back-line hero dying is what turns a win into a wipe: change dmg in small steps.
    Goblin Warrens and Orc Highlands: power first = stage total HP and team damage rate divided by the monsters' base values, arm about 0.36 x rec, then tuned by stepped simulations
    (4 heroes at rec with grade 3 / 4 weapons: every stage is won with 60-100% health left, 3 levels under rec it often loses; see wildlight-balance). */
   { id: 'scrapheap', name: 'Scrapheap Trail', region: 'warrens', req: 'skyreach', enemies: ['gscrapper', 'gscrapper', 'gscrapper', 'garcher'],
@@ -347,6 +356,10 @@ const STAGES = [
     blurb: 'The Tidal Kraken rises from the whirlpool: its tentacles hit two heroes at once and soak them, slowing their attacks. Defeat it to light the Stormcoast watchtower.', farm: { gold: 1230, lumber: 350 }, best: 'Gold + lumber',
     first: { gold: 1000000, lumber: 40000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 22000, lumber: 640 }, sky: ['#2a4a52', '#0c1a20'],
     power: { hp: 19, dmg: 14, arm: 17.5 }, rec: 49 },
+  { id: 'mausoleum', name: "Lich's Mausoleum", region: 'grave', req: 'boneorchard', enemies: ['hollowlich', 'wailingghost'], boss: true,
+    blurb: 'The Hollow Lich raises Bone Walkers twice during the fight, and a fallen Bone Walker gets up once more. Burst the pack down, then the Lich. Defeat it to light the Gravewood watchtower.', farm: { gold: 1750, lumber: 500 }, best: 'Gold + lumber',
+    first: { gold: 2400000, lumber: 90000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 40000, lumber: 1050 }, sky: ['#3a2a52', '#120c1c'],
+    power: { hp: 19, dmg: 12.5, arm: 19.5 }, rec: 55 },
 ];
 /* Armor drops from the same table as weapons (about a third of all drops): the early areas give leather, the middle ones chainmail, the last ones plate. */
 const ARMOR_DROPS = {
@@ -356,7 +369,7 @@ const ARMOR_DROPS = {
   cinder: [['chainmail', 4], ['platearmor', 4]],
   scrapheap: [['chainmail', 4], ['platearmor', 5]], gobmines: [['chainmail', 3], ['platearmor', 6]], kinghall: [['chainmail', 2], ['platearmor', 9]],
   ridge: [['chainmail', 2], ['platearmor', 8]], warcamp: [['chainmail', 1.5], ['platearmor', 9]], throne: [['chainmail', 1], ['platearmor', 11]], quarry: [['chainmail', 3], ['platearmor', 5]], magmagate: [['chainmail', 3], ['platearmor', 6]], skyreach: [['chainmail', 2], ['platearmor', 8]],
-  tyrantpit: [['chainmail', 1], ['platearmor', 11]], krakenmaw: [['chainmail', 1], ['platearmor', 11]],
+  tyrantpit: [['chainmail', 1], ['platearmor', 11]], krakenmaw: [['chainmail', 1], ['platearmor', 11]], mausoleum: [['chainmail', 1], ['platearmor', 11]],
 };
 /* Seven stages per region, the boss last. The 19 original stages keep their ids, recommended levels and numbers; 23 new regular stages are placed between them.
    A new stage is built from the original ones: its rewards (farming, first clear, repeat) and its monster totals (health, damage rate) are interpolated by recommended
@@ -372,6 +385,7 @@ const SEVEN = {                                  // (the name is old: it was 7 s
   highlands: { order: ['ridge', 'palisade', 'warcamp', 'banner', 'throne'], recs: [33, 34, 35, 36, 37] },
   dunes: { order: ['drywash', 'obelisk', 'glassflats', 'buriedgate', 'tyrantpit'], recs: [39, 40, 41, 42, 43] },
   storm: { order: ['wreckbeach', 'lighthouse', 'smugglers', 'tidecave', 'krakenmaw'], recs: [45, 46, 47, 48, 49] },
+  grave: { order: ['coldlanterns', 'chapelyard', 'hollowcrypt', 'boneorchard', 'mausoleum'], recs: [51, 52, 53, 54, 55] },
 };
 /* Stages that existed for a while (7 per region) and were dropped: a save that was farming one is moved to the nearest stage that is left (hydrate). */
 const STAGE_ALIAS = { meadow: 'path', thicket: 'barkridge', chapel: 'causeway', weir: 'orchard', icicle: 'glimmer', aurora: 'cairn', ashen: 'cinder', furnace: 'magmagate', bazaar: 'gobmines', den: 'tunnels', spikes: 'warcamp', pens: 'banner' };
@@ -396,6 +410,10 @@ const NEW_STAGES = {
   lighthouse: ['Lighthouse Stair', 'Crabs hold the cliff stair and a Siren sings from the rocks behind them: her song slows your attacks.', ['brinecrab', 'brinecrab', 'siren'], 46, 'warcamp', 'warcamp', null, { hp: 40, dmg: 18, arm: 16.5 }],
   smugglers: ['Smugglers\' Cove', 'A Crab, two Gulls and a Siren guard the smugglers\' loot.', ['brinecrab', 'gullraider', 'gullraider', 'siren'], 47, 'warcamp', 'warcamp', null, { hp: 50, dmg: 13.5, arm: 17 }],
   tidecave: ['Tide Cave', 'Only Gulls and Sirens: fast, fragile and soaking wet.', ['gullraider', 'gullraider', 'siren', 'siren'], 48, 'warcamp', 'warcamp', null, { hp: 90, dmg: 14.5, arm: 17.5 }],
+  coldlanterns: ['Cold Lanterns', 'Three Bone Walkers shamble along the lantern path while a Wailing Ghost sings behind them: the ghost\'s hits ignore half your armor.', ['bonewalker', 'bonewalker', 'bonewalker', 'wailingghost'], 51, 'warcamp', 'warcamp', 'krakenmaw', { hp: 60, dmg: 14.5, arm: 18 }],
+  chapelyard: ['Crooked Chapel Yard', 'Bone Walkers rise again once from the graves, so finish them twice. Two Ghosts wail from the headstones.', ['bonewalker', 'bonewalker', 'wailingghost', 'wailingghost'], 52, 'warcamp', 'warcamp', null, { hp: 60, dmg: 13.5, arm: 18.3 }],
+  hollowcrypt: ['Hollow Crypt', 'A Grave Knight guards the crypt: heavy iron, and two Ghosts behind it.', ['graveknight', 'wailingghost', 'wailingghost'], 53, 'warcamp', 'warcamp', null, { hp: 50, dmg: 17, arm: 18.6 }],
+  boneorchard: ['Bone Orchard', 'A Grave Knight leads three Bone Walkers through the pale orchard: area attacks shine here.', ['graveknight', 'bonewalker', 'bonewalker', 'bonewalker'], 54, 'warcamp', 'warcamp', null, { hp: 40, dmg: 11, arm: 19 }],
 };
 (() => {
   const byId = Object.fromEntries(STAGES.map(st => [st.id, st]));

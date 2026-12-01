@@ -372,5 +372,37 @@
     "feetY": 0.975,
     "figureH": 0.77969,
     "ext": "webp"
+  },
+  "bonewalker": {
+    "frameW": 560,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.80078,
+    "ext": "webp"
+  },
+  "wailingghost": {
+    "frameW": 640,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.80078,
+    "ext": "webp"
+  },
+  "graveknight": {
+    "frameW": 576,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.80078,
+    "ext": "webp"
+  },
+  "hollowlich": {
+    "frameW": 640,
+    "frameH": 640,
+    "feetX": 0.5,
+    "feetY": 0.975,
+    "figureH": 0.77969,
+    "ext": "webp"
   }
 }
