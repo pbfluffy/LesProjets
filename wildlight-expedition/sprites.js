@@ -164,9 +164,9 @@
   const HAND_PICS = [['bren', 'twin'], ['rook', 'twindaggers'], ['tobin', 'wraps']];                       // [hero, weapon] pairs that have right-hand / left-hand attack pictures (heroes/<hero>-<weapon>-attackR|attackL.webp) and armor layers (armor/<hero>-<armor>-<weapon>-attackR|attackL.webp)
   /* In-between pictures of a twin attack (heroes/<hero>-<weapon>-attack<X>.webp and armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up, MR = middle of the right slash, ML = middle of the left slash. A weapon listed here plays the whole swing W, MR, R, ML, L; without them (or until they are loaded) only R and L. */
   const HAND_EXTRA = { 'bren:twin': ['W', 'MR', 'ML'], 'rook:twindaggers': ['W', 'MR', 'ML'], 'tobin:wraps': ['W', 'MR', 'ML'] };
-  /* A heavy weapon with its own swing pictures (heroes/<hero>-<weapon>-attack<X>.webp, armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up, M = middle of the swing, I = impact; the plain attack picture is the follow-through. The swing lasts SWING_LEN of the animation (game.js GREAT_RATE): W 0-0.18, M 0.18-0.34, I 0.34-0.55, attack 0.55-0.82, then standing. Drawn only when all of them (and the armor layers) are loaded. */
-  const SEQ = { 'bren:great': ['W', 'M', 'I'] };
-  const seqFrame = ph => (ph < 0.18 ? 'W' : ph < 0.34 ? 'M' : ph < 0.55 ? 'I' : '');
+  /* A heavy weapon with its own swing pictures (heroes/<hero>-<weapon>-attack<X>.webp, armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up, M = middle of the swing, D = the sword coming down, I = impact; the plain attack picture is the follow-through. The swing lasts 1/GREAT_RATE seconds (game.js): W 0-0.18, M 0.18-0.30, D 0.30-0.37, I 0.37-0.52 (the hit lands at 0.40), attack 0.52-0.72, then standing. Drawn only when all of them (and the armor layers) are loaded. */
+  const SEQ = { 'bren:great': ['W', 'M', 'D', 'I'] };
+  const seqFrame = ph => (ph < 0.18 ? 'W' : ph < 0.30 ? 'M' : ph < 0.37 ? 'D' : ph < 0.52 ? 'I' : '');
   const seqPaths = () => Object.entries(SEQ).flatMap(([k, xs]) => { const [id, w] = k.split(':'); return xs.flatMap(x => [heroPath(id, w, 'attack' + x), ...ARMOR_TIERS.map(a => armorPath(id, a, 'attack' + x, w))]); });
   const handPaths = () => HAND_PICS.flatMap(([id, w]) => ['attackR', 'attackL', ...(HAND_EXTRA[id + ':' + w] || []).map(x => 'attack' + x)].flatMap(p => [heroPath(id, w, p), ...ARMOR_TIERS.map(a => armorPath(id, a, p, w))]));
   const ease = x => x * x * (3 - 2 * x);
@@ -182,8 +182,8 @@
       m.dy = 4.5 * (hop1 + hop2);                                                                            // a clear little hop with each step
       m.rot = 0.07 * ease(seg(p, 0.5, 0.64)) * (1 - back); m.ghost = 0.26 * (hop1 + hop2);
     } else if (w === 'great') {                               // an overhead swing: lean back (W), step in and whip over (M), slam (I), hold, recover
-      const back = ease(seg(p, 0, 0.16)) * (1 - ease(seg(p, 0.16, 0.3))), step = ease(seg(p, 0.16, 0.38)), slam = ease(seg(p, 0.3, 0.42)) * (1 - ease(seg(p, 0.6, 1)));
-      m.dx = -13 * back + 14 * step * (1 - ease(seg(p, 0.6, 1))) + 20 * slam; m.rot = -0.15 * back + 0.17 * slam; m.dy = 5 * back + 3 * slam; m.sy = 1 - 0.11 * slam; m.sx = 1 + 0.09 * slam; m.ghost = 0.22 * pulse(p, 0.18, 0.5);
+      const back = ease(seg(p, 0, 0.16)) * (1 - ease(seg(p, 0.16, 0.3))), step = ease(seg(p, 0.16, 0.38)), slam = ease(seg(p, 0.3, 0.42)) * (1 - ease(seg(p, 0.52, 0.8)));
+      m.dx = -13 * back + 14 * step * (1 - ease(seg(p, 0.52, 0.8))) + 20 * slam; m.rot = -0.15 * back + 0.17 * slam; m.dy = 5 * back + 3 * slam; m.sy = 1 - 0.11 * slam; m.sx = 1 + 0.09 * slam; m.ghost = 0.22 * pulse(p, 0.18, 0.5);
     } else if (HEAVY[w]) {                                    // wind up and slam
       const k = HEAVY[w], back = pulse(p, 0, 0.42), slam = pulse(p, 0.3, 0.85);
       m.dx = -5 * k * back + 11 * k * slam; m.rot = -0.1 * k * back + 0.13 * k * slam; m.dy = 2 * back * k; m.sy = 1 - 0.07 * slam * k; m.sx = 1 + 0.06 * slam * k;
@@ -226,7 +226,7 @@
     const fullHands = !!extra && extra.every(x => get(heroPath(id, o.weapon, 'attack' + x)) && (!ARMOR_TIERS.includes(o.armor) || get(armorPath(id, o.armor, 'attack' + x, o.weapon))));       // the in-between pictures (and their armor layers) are loaded: draw the whole swing
     const seq = SEQ[id + ':' + o.weapon];
     const fullSeq = !!seq && seq.every(x => get(heroPath(id, o.weapon, 'attack' + x)) && (!ARMOR_TIERS.includes(o.armor) || get(armorPath(id, o.armor, 'attack' + x, o.weapon))));       // the swing pictures (and their armor layers) are loaded
-    const attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : fullSeq ? (sw > 0.18 && sw <= 1) : HANDS[o.weapon] ? (fullHands ? (sw > 0.02 && sw < 0.6) : (sw > 0.03 && sw < 0.5)) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
+    const attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : fullSeq ? (sw > 0.28 && sw <= 1) : HANDS[o.weapon] ? (fullHands ? (sw > 0.02 && sw < 0.6) : (sw > 0.03 && sw < 0.5)) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
     const files = HERO_FILES[id] || [], hand = attacking && fullSeq ? seqFrame(ph) : attacking && HANDS[o.weapon] ? (fullHands ? (ph < 0.54 ? 'W' : ph < 0.64 ? 'MR' : ph < 0.76 ? 'R' : ph < 0.82 ? 'ML' : 'L') : (ph < 0.73 ? 'R' : 'L')) : '', kind = attacking ? 'attack' : 'idle';       // twin weapons: right hand (the first hit lands at 0.64 of the swing), then left (the second at about 0.82); each picture is on screen for about 0.15 s
     const pick = w => files.includes(w) && ((hand && get(heroPath(id, w, 'attack' + hand))) || get(heroPath(id, w, kind)) || get(heroPath(id, w, 'idle')));
     const near = (typeof WEAPONS !== 'undefined' && WEAPONS[o.weapon] && WEAPONS[o.weapon].pose) || o.weapon;     // the nearest older picture, if a new one is missing
