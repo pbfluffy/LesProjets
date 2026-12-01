@@ -2608,7 +2608,14 @@ actions.repeat = () => {
   repeatUi();
 };
 actions.farmreportok = closeFarmReport;
-actions.awaycollect = () => { closeAway(); claimFarm(false); render(); };
+actions.awaycollect = () => {                                  // the Welcome back card already showed what was waiting: collect and tell the rest in one toast (no second report card)
+  const g = farmGain(); closeAway();
+  if (!g) return;
+  const grade = STAGE[save.farm.stage].dropGrade || 0, found = claimFarm(true);
+  snd(found.length ? 'drop' : 'coins');
+  toast(`Collected ${fmt(g.gold)} gold and ${fmt(g.lumber)} lumber${found.length ? ` · found ${dropNames(found, grade)}` : ''}.`);
+  render();
+};
 actions.awaylater = closeAway;
 actions.__away = () => awayReport(true);                  // for testing
 
