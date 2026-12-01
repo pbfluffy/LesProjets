@@ -1929,10 +1929,16 @@ const cv = $('#stage'), ctx = cv.getContext('2d');
 /* Phone in portrait: the battle gets a tall, zoomed view instead of the wide 400 x 260 one. The game still thinks in the 400 x 260 space;
    B.cam = { x, y, w, h } is the window of that space that is shown, and units are spread out for it (camPt). */
 const CAM_W = 366, CAM_BOTTOM = 272, CAM_SCALE = 3.6;       // 366 (was 340): the view is a little wider so the party and the monsters have room between them
-function makeCam() {
+/* the bottom safe area (the home-indicator strip of a phone): #battle pads its bottom by it, so the arena must leave room for it */
+function safeBottom() {
+  const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(d); const v = parseFloat(getComputedStyle(d).paddingBottom) || 0; d.remove(); return v;
+}
+function makeCam(spec) {
   const iw = window.innerWidth, ih = window.innerHeight;
   if (!iw || !ih || iw >= 720 || ih < iw * 1.2) return null;
-  const sw = Math.min(480, iw - 20), rows = Math.ceil(Math.max(1, partySize()) / 2), avail = ih - (150 + 104 * rows + 8 * (rows - 1)), ratio = Math.max(0.86, Math.min(1.35, avail / sw)), h = Math.round(CAM_W * ratio);          // the skill cards (two heroes per row) take the space under the scene
+  const extra = (spec && spec.repeatable ? 56 : 0) + safeBottom();                      // the "wins so far" bar of a repeat run (it appears after the first win) and the safe area: the whole battle screen must fit without scrolling
+  const sw = Math.min(480, iw - 20), rows = Math.ceil(Math.max(1, partySize()) / 2), avail = ih - (150 + extra + 104 * rows + 8 * (rows - 1)), ratio = Math.max(0.86, Math.min(1.35, avail / sw)), h = Math.round(CAM_W * ratio);          // the skill cards (two heroes per row) take the space under the scene
   return { x: 0, y: CAM_BOTTOM - h, w: CAM_W, h };
 }
 const camPt = (x, y, foe) => [foe ? 236 + (x - 250) * 0.8 : 44 + (x - 58), 208 + (y - 195) * 1.8];      // heroes keep their spacing, monsters are packed a little closer
@@ -1952,7 +1958,7 @@ const sr = () => (B && B.rng ? B.rng() : Math.random());
 const FIXED_STEP = 1 / 60;
 function startBattle(spec) {
   ensureArtFor(party());
-  const cam = makeCam(), mp = p => (cam ? camPt(p[0], p[1]) : p), mpf = p => (cam ? camPt(p[0], p[1], true) : p);
+  const cam = makeCam(spec), mp = p => (cam ? camPt(p[0], p[1]) : p), mpf = p => (cam ? camPt(p[0], p[1], true) : p);
   const slots = (LAYOUT[spec.enemies.length] || LAYOUT[4]).map(mpf);
   B = { spec, cam, t: 0, over: false, result: null, endT: 0, heroes: [], enemies: [], fx: [], later: [], last: 0, raf: 0, acc: 0, rng: spec.seed != null ? mulberry32(spec.seed >>> 0) : null };
   party().forEach((id, i, all) => {
