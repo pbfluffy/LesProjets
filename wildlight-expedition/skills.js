@@ -18,7 +18,7 @@
     backstab: { hero: 'rook', name: 'Backstab', lvl: 3, cd: 10, mult: 1.2, desc: 'Three lightning stabs at the weakest monster: 120% each, always critical.' },
     smoke: { hero: 'rook', name: 'Smoke Bomb', lvl: 10, cd: 26, desc: 'Monsters are stunned for 3 seconds.' },
     fireball: { hero: 'elric', name: 'Fireball', lvl: 3, cd: 14, mult: 2.2, desc: 'A blazing ball: 220% damage to one monster, half of that to the others.' },
-    meteor: { hero: 'elric', name: 'Meteor Shower', lvl: 10, cd: 26, mult: 1.1, desc: 'Five meteors fall on the monsters, 110% damage each.' },
+    meteor: { hero: 'elric', name: 'Meteor Shower', lvl: 10, cd: 26, mult: 11, desc: 'Five meteors fall on the monsters at once, 1,100% damage each.' },
     lance: { hero: 'maren', name: 'Spear Sweep', lvl: 3, cd: 14, mult: 1.5, desc: 'A long sweep hits every monster for 150% damage and ignores armor.' },
     bulwark: { hero: 'maren', name: 'Bulwark', lvl: 10, cd: 26, desc: 'The whole party takes 40% less damage for 6 seconds.' },
     ironpalm: { hero: 'tobin', name: 'Iron Palm', lvl: 3, cd: 12, mult: 2.6, desc: 'A crushing palm: 260% damage to one monster, and it is stunned for 2 seconds.' },
@@ -160,11 +160,12 @@
       const n = 5;
       for (let i = 0; i < n; i++) {
         const tg = pick(foes);
-        later(0.1 + i * 0.18, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e); if (ok) pic('meteor-rock', { x: p.x + rnd(-6, 6), y: p.y, life: 0.34, anim: 'fall', drop: 190, dx: 60 }); else fx({ k: 'meteor', x: p.x + rnd(-6, 6), y: p.y, life: 0.34 }); });
-        later(0.1 + i * 0.18 + 0.32, () => {
+        // the damage lands the moment each meteor is called (no wait for the fall): the rock drops in a blink and the blast follows it
+        later(i * 0.18, () => {
           const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e);
-          if (ok) pic('meteor-boom', { x: p.x, y: p.y, life: 0.5, anim: 'pop' }); else { fx({ k: 'nova', x: p.x, y: p.y, r0: 5, r1: 38, c: '255,140,60', life: 0.4 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'ember', n: 8, life: 0.5 }); }
+          if (ok) pic('meteor-rock', { x: p.x + rnd(-6, 6), y: p.y, life: 0.14, anim: 'fall', drop: 80, dx: 30 }); else fx({ k: 'meteor', x: p.x + rnd(-6, 6), y: p.y, life: 0.14 });
           dmg(e, S.mult, i % 3, 0, st.crit, 'grimoire'); if (i === n - 1) winCheck();
+          later(0.12, () => { if (ok) pic('meteor-boom', { x: p.x, y: p.y, life: 0.5, anim: 'pop' }); else { fx({ k: 'nova', x: p.x, y: p.y, r0: 5, r1: 38, c: '255,140,60', life: 0.4 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'ember', n: 8, life: 0.5 }); } });
         });
       }
     } else if (id === 'lance') {
