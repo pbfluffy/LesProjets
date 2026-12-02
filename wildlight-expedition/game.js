@@ -1234,7 +1234,7 @@ function renderMap() {
   h += `<div class="vcol"><div class="vg o4">${farmStrip()}${farmLogCard()}</div><div class="vg o5">${dailyCard()}${window.pwaCard ? window.pwaCard() : ''}</div><div class="vg o6">${journeyHtml(reg, sel)}</div>`;   // pwaCard: "Install the game" (pwa.js)
   h += '<div class="vg o7">';
   if (window.ach) h += ach.card();
-  if (!next) h += '<p class="note">Every watchtower is lit. More areas will open in a later version.</p>';
+  if (!next) h += save.cleared[ENDING_LAST] ? endingCardHtml() : '<p class="note">Every watchtower is lit.</p>';
   if (devMode()) h += `<div class="card testtools"><div class="row between"><h3>Test tools</h3><span class="tag">Test period</span></div>
     <p class="sub">Want to start over? This wipes your progress and begins a brand-new game.</p>
     <button class="btn danger" data-act="resetask">Reset game data</button>
@@ -1965,6 +1965,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'r' && B && !e.ctrlKey && !e.metaKey && !e.altKey) actions.repeat();
   if (B && /^[1-8]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && typeof castSkillSlot === 'function') castSkillSlot(Number(e.key) - 1);
   if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '')) { const off = window.sfx && window.sfx.toggleMute(); toast(off ? 'Sound off' : 'Sound on'); }
+  if (e.key === 'Escape' && document.getElementById('ending')) { closeEnding(); return; }
   if (e.key === 'Escape' && uiForge.open) { actions.forgeclose(); return; }
   if (e.key === 'Escape' && uiHero.open) { actions.heroclose(); return; }
   if (e.key === 'Escape') {
@@ -1985,6 +1986,7 @@ function stageWin(s) {
     r.first = true; r.sub = 'First clear!'; uiStage = null;          // the map then shows the next adventure
     r.gold = s.first.gold; r.lumber = s.first.lumber;
     if (s.first.tower) { save.towers[s.id] = true; r.tower = true; r.regionName = regionOf(s).name; }
+    if (s.id === ENDING_LAST) r.ending = true;                          // the last boss: the ending screen follows the victory card
     const nxt = STAGES.find(x => x.req === s.id);
     if (nxt) r.unlock = nxt.name;
   } else {
@@ -2619,7 +2621,7 @@ function winHtml(r) {
       ${heroesRow()}
       ${tiles ? `<div class="rtiles">${tiles}</div>` : ''}
       ${r.drop ? dropCardHtml(r.drop, r.dropGrade) : ''}
-      ${r.tower ? `<div class="unlockbar"><i class="ico m flame"></i><span><b>The ${r.regionName} watchtower is relit!</b> ${r.unlock ? '' : "That's every watchtower: more areas will open in a later version."}</span></div>` : ''}
+      ${r.tower ? `<div class="unlockbar"><i class="ico m flame"></i><span><b>The ${r.regionName} watchtower is relit!</b> ${r.unlock ? '' : "That's every watchtower: your journey is complete!"}</span></div>` : ''}
       ${r.unlock ? `<div class="unlockbar"><i class="ico m unlock"></i><span><b>New area open:</b> ${r.unlock}</span></div>` : ''}
       ${runSumHtml()}
       ${winButtons(r)}
@@ -2699,12 +2701,63 @@ function showResult() {
     r.innerHTML = winHtml(w);
     if (window.music) window.music.set('village');
     if (w.first || w.tower) { setTimeout(() => snd('fanfare'), 500); if (window.music) window.music.duck(3.6); } else if (w.drop) snd('drop'); else snd('coins');
+    if (w.ending) setTimeout(showEnding, 2800);                          // the story pages open over the victory card once the rewards have been seen
   } else { B.repeatStopped = repeatOn; repeatOn = false; fxClear(); r.innerHTML = loseHtml(); if (window.music) window.music.set('village'); }          // losing a fight always ends a repeat run
   repeatUi();
   r.hidden = false;
   paintPortraits();
   animateCounts(r);
 }
+/* ---------------------------------- the ending ----------------------------------
+   Beating The Hollow Star (stage 'starheart', the boss of the last region) for the first time opens a short story screen of four pages
+   on top of the victory card; the Map tab keeps a "Journey complete" card with a button to watch it again. Nothing is saved for it: the ending
+   is shown when the first clear happens (r.ending) and whenever the player asks (actions.endwatch). */
+const ENDING_LAST = 'starheart';
+let ending = null;                                                    // { i, pages } while the screen is open
+function endingPages() {
+  const st = save.stats || {}, heroes = save.party.filter(id => HERO[id]);
+  const tile = (n, v) => `<div class="rtile"><b>${fmt(v || 0)}</b><small>${n}</small></div>`;
+  return [
+    { bg: 'assets/bg/starheart.jpg', tag: 'Starfall Rift', title: 'The Hollow Star falls',
+      body: '<p>Its cold eye closes. The great ring dims, and the falling stars slow in the dark.</p><p>For the first time in an age, the Rift is quiet.</p>' },
+    { bg: 'assets/map/starfall.jpg', tag: 'The road home', title: `${REGIONS.length} watchtowers`,
+      body: `<div class="endflames">${REGIONS.map((r, i) => `<i class="ico m flame" style="--d:${(0.5 + i * 0.16).toFixed(2)}s" title="${r.name}"></i>`).join('')}</div>
+        <p>From the Pinewood Vale to the edge of the world, every watchtower burns again. The roads are open and the villages sleep without fear.</p>` },
+    { bg: 'assets/bg/path.jpg', tag: 'Your company', title: 'Side by side',
+      body: `<div class="vheroes endparty">${heroes.map(id => `<div class="vhero"><canvas class="vport" data-hero="${id}" data-scale="1.05" width="112" height="122"></canvas><small>${HERO[id].name}</small></div>`).join('')}</div>
+        <div class="rtiles endstats">${tile('Fights won', st.wins)}${tile('Monsters defeated', st.kills)}${tile('Bosses defeated', st.bosses)}</div>
+        <p>Every road, every boss, and every hard-earned weapon: you did it together.</p>` },
+    { bg: 'assets/bg/starheart.jpg', tag: 'Wildlight Expedition', title: 'The End',
+      body: '<p>Thank you for playing.</p><p>The roads stay open: farm for treasure, merge your gear into something stronger, and test your party against friends in the Arena.</p>' },
+  ];
+}
+function closeEnding() { const d = document.getElementById('ending'); if (d) d.remove(); ending = null; }
+function drawEnding() {
+  const d = document.getElementById('ending');
+  if (!d || !ending) return;
+  const p = ending.pages[ending.i], last = ending.i === ending.pages.length - 1;
+  d.innerHTML = `<div class="endbg" style="background-image:url('${p.bg}')"></div><div class="endshade"></div>
+    <div class="endpage" role="document"><small class="endtag">${p.tag}</small><h2 class="endtitle">${p.title}</h2><div class="endbody">${p.body}</div></div>
+    <div class="endnav"><span class="enddots" aria-hidden="true">${ending.pages.map((_, k) => `<i class="${k === ending.i ? 'on' : ''}"></i>`).join('')}</span>
+      ${last ? '' : '<button class="btn alt small" data-act="endclose">Skip</button>'}<button class="btn primary" data-act="${last ? 'endclose' : 'endnext'}">${last ? 'Back to the game' : 'Next'}</button></div>`;
+  if (typeof paintPortraits === 'function') paintPortraits();
+}
+function showEnding() {
+  if (document.getElementById('ending')) return;
+  const d = document.createElement('div');
+  d.className = 'result dialog ending'; d.id = 'ending';
+  document.body.appendChild(d);
+  ending = { i: 0, pages: endingPages() };
+  drawEnding();
+  snd('fanfare');
+}
+actions.endwatch = () => { snd('tap'); showEnding(); };
+actions.endnext = () => { if (!ending || ending.i >= ending.pages.length - 1) return; snd('tap'); ending.i++; drawEnding(); };
+actions.endclose = () => { snd('tap'); closeEnding(); };
+const endingCardHtml = () => `<div class="card endcard"><div class="row between"><h3>Journey complete</h3><span class="tag">${REGIONS.length} watchtowers lit</span></div>
+  <p class="sub">The Hollow Star has fallen and every watchtower burns. The roads stay open for farming, gear and the Arena.</p>
+  <button class="btn alt small" data-act="endwatch">Watch the ending</button></div>`;
+
 actions.__party = () => { closeBattle(); actions.tab('party'); };
 actions.__forge = () => { closeBattle(); actions.tab('forge'); };
 actions.__close = () => { snd('tap'); closeBattle(); };

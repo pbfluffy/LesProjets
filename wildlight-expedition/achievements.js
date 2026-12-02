@@ -26,6 +26,7 @@
     ['clear3', 'Journey', 'First steps', 'Clear 3 adventures', clearedN, 3, { gold: 300 }],
     ['clear10', 'Journey', 'On the road', 'Clear 10 adventures', clearedN, 10, { gold: 3000, lumber: 60 }],
     ['clearAll', 'Journey', 'Every flag raised', 'Clear every adventure', clearedN, Object.keys(STAGE).length, { gold: 50000, lumber: 600 }],
+    ['ending', 'Journey', 'Beyond the last star', 'Defeat The Hollow Star, the last boss', () => (save.cleared && save.cleared.starheart ? 1 : 0), 1, { gold: 300000, lumber: 4000 }],
     ['hire4', 'Journey', 'A full party', 'Hire 4 heroes', () => save.hired.length, 4, { gold: 1500 }],
     ['hireAll', 'Journey', 'The whole company', 'Hire every hero', () => save.hired.length, HERO_ORDER.length, { gold: 40000, lumber: 400 }],
     ['lv10', 'Journey', 'Rising star', 'Reach hero level 10', maxHeroLevel, 10, { gold: 500 }],
