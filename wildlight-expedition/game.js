@@ -2839,16 +2839,28 @@ function hpBar(c, x, y, w, frac, kind) {
   else drawBar(c, x, y, w, frac, kind === 'enemy' ? '#e0624a' : '#6cc37c');
 }
 
-/* Small round badges over a hero for poison (green drop, the stacks), drench (blue wave) and silence (violet, crossed). items: [{ k: 'poison' | 'drench' | 'silence', n }] */
+/* Small round badges over a hero for poison (green drop, the stacks), drench (blue wave) and silence (violet, crossed), and over a monster for a crystal shield (violet diamond),
+   plating (steel plate) and venting steam (orange steam). items: [{ k: 'poison' | 'drench' | 'silence' | 'shield' | 'plate' | 'vent', n, f }]; f (0 to 1) draws a ring that shrinks as the effect runs out. */
 const heroStatus = h => { const r = []; if (h.poison) r.push({ k: 'poison', n: h.poison.n }); if (h.drench > 0) r.push({ k: 'drench' }); if (h.silence > 0) r.push({ k: 'silence' }); return r; };
+const enemyStatus = e => {
+  const d = MON[e.type], r = [];
+  if (e.shield > 0) r.push({ k: 'shield', f: Math.min(1, e.shield / (e.maxHp * ((d.shield || {}).share || 0.25))) });          // the part of the shield that is left
+  if (d.plate) { if (e.vented > 0) r.push({ k: 'vent', f: Math.min(1, e.vented / d.plate.vent) }); else if (e.plated > 0) r.push({ k: 'plate', f: Math.min(1, e.plated / d.plate.dur) }); }
+  return r;
+};
+const STATUS_COL = { poison: '#7fd13a', drench: '#4fa8e8', silence: '#a58cff', shield: '#c79cff', plate: '#c3d3e4', vent: '#ffaa5a' };
 function statusIcons(c, x, y, list) {
   if (!list.length) return;
   const x0 = x - (list.length - 1) * 6;
   list.forEach((it, i) => {
-    const bx = x0 + i * 12, col = it.k === 'poison' ? '#7fd13a' : it.k === 'drench' ? '#4fa8e8' : '#a58cff';
-    c.save(); c.translate(bx, y); c.fillStyle = 'rgba(10,16,14,.8)'; c.beginPath(); c.arc(0, 0, 5.6, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 1.2; c.stroke();
+    const bx = x0 + i * 12, col = STATUS_COL[it.k] || '#a58cff', ring = it.f != null;
+    c.save(); c.translate(bx, y); c.fillStyle = 'rgba(10,16,14,.8)'; c.beginPath(); c.arc(0, 0, 5.6, 0, 7); c.fill(); c.strokeStyle = ring ? 'rgba(255,255,255,.2)' : col; c.lineWidth = 1.2; c.stroke();
+    if (ring && it.f > 0) { c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); c.arc(0, 0, 5.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, it.f)); c.stroke(); }          // time (or shield) left
     c.fillStyle = col; c.strokeStyle = col; c.lineCap = 'round';
-    if (it.k === 'poison') { c.beginPath(); c.moveTo(0, -3.4); c.quadraticCurveTo(3.2, 0.6, 0, 3); c.quadraticCurveTo(-3.2, 0.6, 0, -3.4); c.fill(); }
+    if (it.k === 'shield') { c.beginPath(); c.moveTo(0, -3.4); c.lineTo(2.8, 0); c.lineTo(0, 3.4); c.lineTo(-2.8, 0); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.moveTo(0, -2.2); c.lineTo(1.1, -0.3); c.lineTo(0, 0.6); c.lineTo(-0.9, -0.4); c.closePath(); c.fill(); }
+    else if (it.k === 'plate') { c.lineWidth = 1.3; c.beginPath(); c.moveTo(-3, -3); c.lineTo(3, -3); c.lineTo(3, 0.6); c.quadraticCurveTo(3, 3.2, 0, 3.8); c.quadraticCurveTo(-3, 3.2, -3, 0.6); c.closePath(); c.stroke(); c.fillRect(-0.8, -1.2, 1.6, 1.6); }
+    else if (it.k === 'vent') { c.lineWidth = 1.2; for (const dx of [-2.2, 0, 2.2]) { c.beginPath(); c.moveTo(dx, 3.2); c.quadraticCurveTo(dx + 1.5, 0.8, dx, -0.8); c.quadraticCurveTo(dx - 1.3, -2.2, dx, -3.4); c.stroke(); } }
+    else if (it.k === 'poison') { c.beginPath(); c.moveTo(0, -3.4); c.quadraticCurveTo(3.2, 0.6, 0, 3); c.quadraticCurveTo(-3.2, 0.6, 0, -3.4); c.fill(); }
     else if (it.k === 'drench') { c.lineWidth = 1.3; c.beginPath(); c.moveTo(-3.2, -1); c.quadraticCurveTo(-1.6, -3, 0, -1); c.quadraticCurveTo(1.6, 1, 3.2, -1); c.moveTo(-3.2, 1.6); c.quadraticCurveTo(-1.6, -0.4, 0, 1.6); c.quadraticCurveTo(1.6, 3.6, 3.2, 1.6); c.stroke(); }
     else { c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, 3, 0, 7); c.moveTo(-2.1, 2.1); c.lineTo(2.1, -2.1); c.stroke(); }
     if (it.n > 1) { c.fillStyle = '#fff'; c.font = 'bold 6px sans-serif'; c.textAlign = 'center'; c.fillText(it.n, 5, 7); }
@@ -2911,11 +2923,13 @@ function draw() {
       const sc = MON[e.type].scale;
       hpBar(c, e.x, e.y - unitTop(e.type, 62 * sc) - 6, 36 * Math.min(1.6, sc), e.hp / e.maxHp, 'enemy');
       if (e.shield > 0) { c.fillStyle = '#c79cff'; c.fillRect(e.x - 18 * Math.min(1.6, sc), e.y - unitTop(e.type, 62 * sc) - 10, 36 * Math.min(1.6, sc) * Math.min(1, e.shield / (e.maxHp * ((MON[e.type].shield || {}).share || 0.25))), 2); }          // the shield, a thin bar over the health bar
+      const est = enemyStatus(e);
+      if (est.length) statusIcons(c, e.x, e.y - unitTop(e.type, 62 * sc) - 17, est);                       // shield / plating / venting badges over the health bar
       if (e.state === 'wind') {
         const pulse = 0.6 + 0.4 * Math.sin(B.t * 20), big = e.kind === 'charge' || e.kind === 'breath' || e.kind === 'nova';
         c.fillStyle = e.kind === 'nova' ? `rgba(160,225,255,${pulse})` : e.kind === 'breath' ? `rgba(255,140,40,${pulse})` : e.kind === 'charge' ? `rgba(255,70,50,${pulse})` : `rgba(255,210,90,${pulse})`;
         c.font = `bold ${big ? 26 : 16}px sans-serif`; c.textAlign = 'center';
-        c.fillText('!', e.x, e.y - unitTop(e.type, 62 * sc) - 14);
+        c.fillText('!', e.x, e.y - unitTop(e.type, 62 * sc) - 14 - (est.length ? 13 : 0));          // above the badges when there are any
       }
     }
   } });
