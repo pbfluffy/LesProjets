@@ -284,13 +284,13 @@ const REGIONS = [
   { id: 'grave', name: 'Gravewood', stages: ['coldlanterns', 'chapelyard', 'hollowcrypt', 'boneorchard', 'mausoleum'], tower: 'mausoleum', map: 'map/gravewood.jpg',
     pins: [[0.12, 0.70], [0.30, 0.62], [0.49, 0.66], [0.68, 0.55], [0.84, 0.46]], towerPos: [0.92, 0.38], exactPins: true },
   { id: 'amethyst', name: 'Amethyst Deep', stages: ['glowvein', 'echohall', 'mirrorlake', 'geodecathedral', 'prismheart'], tower: 'prismheart', map: 'map/amethyst.jpg',
-    pins: [[0.10, 0.68], [0.27, 0.60], [0.46, 0.65], [0.65, 0.53], [0.82, 0.45]], towerPos: [0.91, 0.36], exactPins: true },
+    pins: [[0.10, 0.68], [0.27, 0.60], [0.46, 0.65], [0.65, 0.53], [0.82, 0.45]], towerPos: [0.91, 0.36], exactPins: true, dropGrade: 5 },       // dropGrade 5: the Amethyst Deep, Foundry, Wyrmspire and Starfall Rift drop Mythic copies (Legendary is grade 4)
   { id: 'foundry', name: 'Clockwork Foundry', stages: ['scrapgate', 'boilerhall', 'gearwalk', 'assemblyline', 'wardensforge'], tower: 'wardensforge', map: 'map/foundry.jpg',
-    pins: [[0.11, 0.72], [0.29, 0.64], [0.47, 0.68], [0.67, 0.57], [0.83, 0.47]], towerPos: [0.92, 0.39], exactPins: true },
+    pins: [[0.11, 0.72], [0.29, 0.64], [0.47, 0.68], [0.67, 0.57], [0.83, 0.47]], towerPos: [0.92, 0.39], exactPins: true, dropGrade: 5 },
   { id: 'wyrmspire', name: 'Wyrmspire', stages: ['scorchedstair', 'nestledge', 'bonebridge', 'hoardcavern', 'wyrmroost'], tower: 'wyrmroost', map: 'map/wyrmspire.jpg',
-    pins: [[0.12, 0.71], [0.30, 0.63], [0.48, 0.67], [0.66, 0.55], [0.83, 0.46]], towerPos: [0.92, 0.37], exactPins: true },
+    pins: [[0.12, 0.71], [0.30, 0.63], [0.48, 0.67], [0.66, 0.55], [0.83, 0.46]], towerPos: [0.92, 0.37], exactPins: true, dropGrade: 5 },
   { id: 'starfall', name: 'Starfall Rift', stages: ['shatteredlanding', 'fallinggarden', 'mirrorbridge', 'eventedge', 'starheart'], tower: 'starheart', map: 'map/starfall.jpg',
-    pins: [[0.10, 0.70], [0.28, 0.62], [0.47, 0.66], [0.65, 0.54], [0.82, 0.45]], towerPos: [0.91, 0.36], exactPins: true },
+    pins: [[0.10, 0.70], [0.28, 0.62], [0.47, 0.66], [0.65, 0.54], [0.82, 0.45]], towerPos: [0.91, 0.36], exactPins: true, dropGrade: 5 },
 ];
 
 /* Stage power = monster HP and damage multipliers (armor scales with damage); rec = the hero level the area is balanced for
@@ -513,6 +513,7 @@ const NEW_STAGES = {
         if (ARMOR_DROPS[dropsFrom]) ARMOR_DROPS[id] = ARMOR_DROPS[dropsFrom].map(d => d.slice());
       }
       st.rec = cfg.recs[i];
+      if (reg.dropGrade != null) st.dropGrade = reg.dropGrade;                 // a region can drop a better grade than the stage it copied (Mythic from the Amethyst Deep on)
       if (i > 0) st.req = cfg.order[i - 1];                                   // the first stage of a region keeps its own req (the previous region's boss)
     });
     reg.stages = cfg.order.slice();

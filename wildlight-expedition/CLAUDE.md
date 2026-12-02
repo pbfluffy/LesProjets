@@ -12,7 +12,7 @@ Semi-idle fantasy RPG (design brief: three heroes, Pinewood Trail stages, telegr
 ## Weapon drops, grades and cloud save
 - Weapons can NOT be bought. Each weapon is an item: `save.items[weapon][grade]` counts copies. Fights and farming drop Common copies from the
   stage's weighted `drops` table (`dropWeapon`). `MERGE_N` (3) copies of the same weapon and grade merge in the Forge into one of the next grade
-  (`GRADES` in `game.js`: Common → Legendary, each with a damage/heal multiplier). A hero uses the best grade owned.
+  (`GRADES` in `game.js`: Common → Mythic, each with a damage/heal multiplier). A hero uses the best grade owned.
 - Drop chances (`DROP` in `game.js`): `manual` per won fight (+`pity` per fight without a drop), and `autoPerHour` (18%, was 12%) rolled for every full farmed hour (max 24) when the loot is claimed, about 4 items per full day. The farming card on the Map tab shows the rolls earned so far and the time to the next one (`farmRollText`).
 - Old saves migrate in `hydrate()`: crafted weapons and known recipes both become one Common copy.
 - Art loading: `sprites.js` publishes `window.spriteState` (`map` / `units`: loading, ready, failed). While `loading`, `game.js` shows a placeholder
@@ -526,3 +526,11 @@ Beating The Hollow Star (stage `starheart`, boss of the last region) for the fir
 - **Achievement**: "Beyond the last star" (Journey group, 300,000 gold + 4,000 lumber) is done when The Hollow Star is cleared.
 - Checked in the browser: a real Hollow Star fight to the first-clear victory card ("your journey is complete!"), the ending opening on its own after the card, all four pages, Skip / Back to the game / Esc, the replay button on the Map tab, the achievement count (18 of 32), phone 390 x 844 and 360 x 640 and desktop (button width limited to 260 px), no console errors. Text is in English only, like the rest of the game.
 - Not done: a credits roll, an ending picture painted for it, a separate music track.
+
+
+## Mythic drops in the last four regions
+The Mythic grade (`GRADES[5]`, x2.9, pink) has existed since the engine PR (three Legendary copies merge into one, old saves with 5-grade rows load with the sixth grade at 0). What was missing was a way to find it: the Amethyst Deep, Clockwork Foundry, Wyrmspire and Starfall Rift now drop **Mythic copies directly**.
+- **How**: a region may carry `dropGrade` (`REGIONS[]`, 5 for these four); the stage generator copies it onto every stage of the region (`st.dropGrade = reg.dropGrade`), the explicit boss entries included, so a region can drop a better grade than the stage it copied its drops from. The earlier regions are unchanged (Dunes, Stormcoast and Gravewood drop Legendary, grade 4). Farming and the daily bounty use the stage grade too, so a party farming Wyrmspire collects Mythic copies. The map's loot row and the Forge's "where it drops" list show the pink Mythic tag.
+- **Achievement** "Mythic" (Gear group, 200,000 gold + 3,000 lumber): own a Mythic weapon or armor.
+- **Balance** (stepped sim, 4 heroes bren / tavi / iona / maren at `rec`, Mythic weapons + Mythic plate, 2 runs each): Glowvein 98%, Prism Heart 92-97%, Scrap Gate 95-98%, Warden's Forge 96-99%, Scorched Stair 94-95%, Wyrm's Roost 87-95%, Shattered Landing 92-98%, The Hollow Star 87-90% health left, and all of them are still won three levels under `rec` (Hollow Star at 76: 85-90%, Warden's Forge at 64: 87-95%). The regions were balanced for Legendary gear (60-90% left), so Mythic gear makes them easy: that is the reward for finding it. If it is too fast, lower the Mythic share by giving a region's `drops` lower weights or set `dropGrade` back to 4 on its early stages.
+- Checked in the browser: stage `dropGrade` per region (5 for the four regions, 4 / 3 / 2 / 1 / 0 for the earlier ones), 5 manual drops at Shattered Landing all Mythic, three Legendary Sabers merged into one Mythic Saber in the Forge ("Max grade", +190%), a save with 5-grade rows hydrating to 6 grades, the Mythic tag on the Map loot row.
