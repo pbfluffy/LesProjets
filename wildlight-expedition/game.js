@@ -8,12 +8,13 @@ const MON_CAT = { brushfang: 'beast', frostwolf: 'beast', barkbear: 'beast', boa
   sandjackal: 'beast', dunescorpion: 'crab', dustwraith: 'spirit', sandtyrant: 'dragon',
   brinecrab: 'crab', gullraider: 'bat', siren: 'spirit', tidalkraken: 'giant',
   bonewalker: 'goblin', wailingghost: 'hag', graveknight: 'golem', hollowlich: 'spirit',
-  geodebeetle: 'insect', glowbat: 'bat', crystalgolem: 'golem', prismcolossus: 'giant' };
+  geodebeetle: 'insect', glowbat: 'bat', crystalgolem: 'golem', prismcolossus: 'giant',
+  cogdrone: 'golem', steamarcher: 'golem', boltcrusher: 'golem', ironwarden: 'giant' };
 const monCat = type => MON_CAT[type] || 'beast';
 /* what a monster is made of, for the sound of the weapon landing on it */
 const MON_MAT = { hornet: 'armored', beetle: 'armored', mossturtle: 'armored', magmacrab: 'armored', stormdrake: 'armored', bogtoad: 'slime', bogking: 'slime',
   icegolem: 'golem', sentinel: 'golem', spitter: 'plant', reedwisp: 'ghost', mistheg: 'ghost', rimesprite: 'ghost', emberimp: 'ghost',
-  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime', bonewalker: 'armored', wailingghost: 'ghost', graveknight: 'armored', hollowlich: 'ghost', geodebeetle: 'armored', crystalgolem: 'golem', prismcolossus: 'golem' };
+  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime', bonewalker: 'armored', wailingghost: 'ghost', graveknight: 'armored', hollowlich: 'ghost', geodebeetle: 'armored', crystalgolem: 'golem', prismcolossus: 'golem', cogdrone: 'armored', steamarcher: 'armored', boltcrusher: 'armored', ironwarden: 'armored' };
 const monMat = type => MON_MAT[type] || 'beast';
 const HEAVY_WEAPONS = ['great', 'falchion', 'longbow', 'crossbow', 'buckler'];
 const snd = (n, a) => { try { if (window.sfx) window.sfx.play(n, a); } catch (e) { /* ignore */ } };
@@ -227,6 +228,11 @@ const MON = {
   glowbat: { name: 'Glow Bat', role: 'Pack melee', hp: 48, armor: 0, cd: 1.6, wind: 0.45, dmg: 11, tgt: 'front', scale: 1 },
   crystalgolem: { name: 'Crystal Golem', role: 'Heavy tank', hp: 210, armor: 5, cd: 3.2, wind: 0.7, dmg: 16, tgt: 'front', scale: 1.4, shield: { share: 0.25, reflect: 0.15 } },
   prismcolossus: { name: 'Prism Colossus', role: 'Stage boss', hp: 2000, armor: 2, cd: 2.5, wind: 0.5, dmg: 18, tgt: 'front', scale: 1.95, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, shield: { share: 0.2, reflect: 0.15, at: [0.66, 0.33] } },
+  /* Foundry series (Clockwork Foundry). Tricks: the Bolt Crusher plates up (armor x2 for 5 s), then vents steam (stands still 1.5 s and takes +30% damage): wait for the vent. The Iron Warden plates up the same way and keeps the boss charge (its stomp). */
+  cogdrone: { name: 'Cog Drone', role: 'Pack melee', hp: 55, armor: 1, cd: 1.9, wind: 0.5, dmg: 12, tgt: 'front', scale: 1 },
+  steamarcher: { name: 'Steam Archer', role: 'Ranged attacker', hp: 58, armor: 0, cd: 3, wind: 0.8, dmg: 14, tgt: 'back', scale: 1.1 },
+  boltcrusher: { name: 'Bolt Crusher', role: 'Heavy tank', hp: 230, armor: 4, cd: 3.2, wind: 0.7, dmg: 17, tgt: 'front', scale: 1.4, plate: { first: 3, every: 4, dur: 5, mult: 2, vent: 1.5, bonus: 0.3 } },
+  ironwarden: { name: 'Iron Warden', role: 'Stage boss', hp: 2200, armor: 2, cd: 2.5, wind: 0.5, dmg: 19, tgt: 'front', scale: 1.95, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, plate: { first: 6, every: 5, dur: 4, mult: 2, vent: 1.5, bonus: 0.3 } },
 };
 
 /* Critical hits. A weapon's crit chance (plus 1% per grade of the best copy) and the monsters' crit chance are rolled on every hit;
@@ -241,7 +247,7 @@ for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
   beetle: 0.04, barkbear: 0.05, mossturtle: 0.04, icegolem: 0.05, snowyeti: 0.06, magmacrab: 0.05, sentinel: 0.05,
   spitter: 0.07, reedwisp: 0.07, mistheg: 0.08, rimesprite: 0.08, emberimp: 0.08,
-  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10, brinecrab: 0.05, gullraider: 0.12, siren: 0.08, tidalkraken: 0.08, bonewalker: 0.06, wailingghost: 0.08, graveknight: 0.05, hollowlich: 0.08, geodebeetle: 0.05, glowbat: 0.12, crystalgolem: 0.05, prismcolossus: 0.08 };
+  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10, brinecrab: 0.05, gullraider: 0.12, siren: 0.08, tidalkraken: 0.08, bonewalker: 0.06, wailingghost: 0.08, graveknight: 0.05, hollowlich: 0.08, geodebeetle: 0.05, glowbat: 0.12, crystalgolem: 0.05, prismcolossus: 0.08, cogdrone: 0.08, steamarcher: 0.08, boltcrusher: 0.05, ironwarden: 0.08 };
 for (const m of Object.keys(MON)) MON[m].crit = MON_CRIT[m] || 0.05;
 
 /* Regions: each has its own painted map. pins are the stage signposts (x, y as fractions of the map), towerPos is where
@@ -267,6 +273,8 @@ const REGIONS = [
     pins: [[0.12, 0.70], [0.30, 0.62], [0.49, 0.66], [0.68, 0.55], [0.84, 0.46]], towerPos: [0.92, 0.38], exactPins: true },
   { id: 'amethyst', name: 'Amethyst Deep', stages: ['glowvein', 'echohall', 'mirrorlake', 'geodecathedral', 'prismheart'], tower: 'prismheart', map: 'map/amethyst.jpg',
     pins: [[0.10, 0.68], [0.27, 0.60], [0.46, 0.65], [0.65, 0.53], [0.82, 0.45]], towerPos: [0.91, 0.36], exactPins: true },
+  { id: 'foundry', name: 'Clockwork Foundry', stages: ['scrapgate', 'boilerhall', 'gearwalk', 'assemblyline', 'wardensforge'], tower: 'wardensforge', map: 'map/foundry.jpg',
+    pins: [[0.11, 0.72], [0.29, 0.64], [0.47, 0.68], [0.67, 0.57], [0.83, 0.47]], towerPos: [0.92, 0.39], exactPins: true },
 ];
 
 /* Stage power = monster HP and damage multipliers (armor scales with damage); rec = the hero level the area is balanced for
@@ -372,6 +380,10 @@ const STAGES = [
     blurb: 'The Prism Colossus wears a crystal shield that throws damage back, and grows a new one at two thirds and one third of its health. Break the shield with a big hit, then strike. Defeat it to light the Amethyst Deep watchtower.', farm: { gold: 2500, lumber: 700 }, best: 'Gold + lumber',
     first: { gold: 5700000, lumber: 200000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2.5], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2.5], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 72000, lumber: 1700 }, sky: ['#3a1f5e', '#12081f'],
     power: { hp: 14, dmg: 16, arm: 20.5 }, rec: 61 },
+  { id: 'wardensforge', name: "Warden's Forge", region: 'foundry', req: 'assemblyline', enemies: ['ironwarden', 'steamarcher'], boss: true,
+    blurb: 'The Iron Warden plates itself in steel (double armor), then vents steam and stands still: wait for the vent, then strike. Its stomp hits the whole party. Defeat it to light the Clockwork Foundry watchtower.', farm: { gold: 3500, lumber: 950 }, best: 'Gold + lumber',
+    first: { gold: 13500000, lumber: 440000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2.5], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2.5], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 130000, lumber: 2700 }, sky: ['#4a2a18', '#1a0e08'],
+    power: { hp: 20, dmg: 27, arm: 21.5 }, rec: 67 },
 ];
 /* Armor drops from the same table as weapons (about a third of all drops): the early areas give leather, the middle ones chainmail, the last ones plate. */
 const ARMOR_DROPS = {
@@ -381,7 +393,7 @@ const ARMOR_DROPS = {
   cinder: [['chainmail', 4], ['platearmor', 4]],
   scrapheap: [['chainmail', 4], ['platearmor', 5]], gobmines: [['chainmail', 3], ['platearmor', 6]], kinghall: [['chainmail', 2], ['platearmor', 9]],
   ridge: [['chainmail', 2], ['platearmor', 8]], warcamp: [['chainmail', 1.5], ['platearmor', 9]], throne: [['chainmail', 1], ['platearmor', 11]], quarry: [['chainmail', 3], ['platearmor', 5]], magmagate: [['chainmail', 3], ['platearmor', 6]], skyreach: [['chainmail', 2], ['platearmor', 8]],
-  tyrantpit: [['chainmail', 1], ['platearmor', 11]], krakenmaw: [['chainmail', 1], ['platearmor', 11]], mausoleum: [['chainmail', 1], ['platearmor', 11]], prismheart: [['chainmail', 1], ['platearmor', 11]],
+  tyrantpit: [['chainmail', 1], ['platearmor', 11]], krakenmaw: [['chainmail', 1], ['platearmor', 11]], mausoleum: [['chainmail', 1], ['platearmor', 11]], prismheart: [['chainmail', 1], ['platearmor', 11]], wardensforge: [['chainmail', 1], ['platearmor', 11]],
 };
 /* Seven stages per region, the boss last. The 19 original stages keep their ids, recommended levels and numbers; 23 new regular stages are placed between them.
    A new stage is built from the original ones: its rewards (farming, first clear, repeat) and its monster totals (health, damage rate) are interpolated by recommended
@@ -399,6 +411,7 @@ const SEVEN = {                                  // (the name is old: it was 7 s
   storm: { order: ['wreckbeach', 'lighthouse', 'smugglers', 'tidecave', 'krakenmaw'], recs: [45, 46, 47, 48, 49] },
   grave: { order: ['coldlanterns', 'chapelyard', 'hollowcrypt', 'boneorchard', 'mausoleum'], recs: [51, 52, 53, 54, 55] },
   amethyst: { order: ['glowvein', 'echohall', 'mirrorlake', 'geodecathedral', 'prismheart'], recs: [57, 58, 59, 60, 61] },
+  foundry: { order: ['scrapgate', 'boilerhall', 'gearwalk', 'assemblyline', 'wardensforge'], recs: [63, 64, 65, 66, 67] },
 };
 /* Stages that existed for a while (7 per region) and were dropped: a save that was farming one is moved to the nearest stage that is left (hydrate). */
 const STAGE_ALIAS = { meadow: 'path', thicket: 'barkridge', chapel: 'causeway', weir: 'orchard', icicle: 'glimmer', aurora: 'cairn', ashen: 'cinder', furnace: 'magmagate', bazaar: 'gobmines', den: 'tunnels', spikes: 'warcamp', pens: 'banner' };
@@ -431,6 +444,10 @@ const NEW_STAGES = {
   echohall: ['Echoing Hall', 'A Crystal Golem stands in the pillared hall behind a crystal shield that throws damage back: burst it down first.', ['crystalgolem', 'glowbat', 'glowbat'], 58, 'warcamp', 'warcamp', null, { hp: 40, dmg: 14, arm: 20 }],
   mirrorlake: ['Mirror Lake', 'Two Geode Beetles and a shielded Crystal Golem hold the shore of the still lake.', ['geodebeetle', 'geodebeetle', 'crystalgolem'], 59, 'warcamp', 'warcamp', null, { hp: 40, dmg: 14.2, arm: 20.2 }],
   geodecathedral: ['Geode Cathedral', 'Two Crystal Golems and a pair of Bats fill the giant geode: break each shield before you strike.', ['crystalgolem', 'crystalgolem', 'glowbat', 'glowbat'], 60, 'warcamp', 'warcamp', null, { hp: 40, dmg: 12, arm: 20.4 }],
+  scrapgate: ['Scrap Gate', 'Three Cog Drones spin out of the scrap piles while a Steam Archer shoots from behind them.', ['cogdrone', 'cogdrone', 'cogdrone', 'steamarcher'], 63, 'warcamp', 'warcamp', 'prismheart', { hp: 130, dmg: 14, arm: 20.7 }],
+  boilerhall: ['Boiler Hall', 'Drones guard the boilers and two Steam Archers fire through the steam.', ['cogdrone', 'cogdrone', 'steamarcher', 'steamarcher'], 64, 'warcamp', 'warcamp', null, { hp: 130, dmg: 15.5, arm: 20.9 }],
+  gearwalk: ['Gear Walk', 'A Bolt Crusher plates itself in steel on the gantry: wait for it to vent, then hit it hard.', ['boltcrusher', 'cogdrone', 'steamarcher'], 65, 'warcamp', 'warcamp', null, { hp: 55, dmg: 22, arm: 21.1 }],
+  assemblyline: ['Assembly Line', 'Two Bolt Crushers stand at the line with an Archer behind them: they plate and vent out of step.', ['boltcrusher', 'boltcrusher', 'steamarcher'], 66, 'warcamp', 'warcamp', null, { hp: 40, dmg: 23, arm: 21.3 }],
 };
 (() => {
   const byId = Object.fromEntries(STAGES.map(st => [st.id, st]));

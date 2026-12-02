@@ -436,5 +436,37 @@
     "feetY": 0.975,
     "figureH": 0.77969,
     "ext": "webp"
+  },
+  "cogdrone": {
+    "frameW": 704,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.80078,
+    "ext": "webp"
+  },
+  "steamarcher": {
+    "frameW": 528,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.80078,
+    "ext": "webp"
+  },
+  "boltcrusher": {
+    "frameW": 688,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.80078,
+    "ext": "webp"
+  },
+  "ironwarden": {
+    "frameW": 640,
+    "frameH": 640,
+    "feetX": 0.5,
+    "feetY": 0.975,
+    "figureH": 0.77969,
+    "ext": "webp"
   }
 }
