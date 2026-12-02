@@ -10,12 +10,13 @@ const MON_CAT = { brushfang: 'beast', frostwolf: 'beast', barkbear: 'beast', boa
   bonewalker: 'goblin', wailingghost: 'hag', graveknight: 'golem', hollowlich: 'spirit',
   geodebeetle: 'insect', glowbat: 'bat', crystalgolem: 'golem', prismcolossus: 'giant',
   cogdrone: 'golem', steamarcher: 'golem', boltcrusher: 'golem', ironwarden: 'giant',
-  ashwhelp: 'dragon', drakeguard: 'dragon', emberseer: 'hag', elderwyrm: 'dragon' };
+  ashwhelp: 'dragon', drakeguard: 'dragon', emberseer: 'hag', elderwyrm: 'dragon',
+  voidwisp: 'spirit', riftstalker: 'beast', starwarden: 'golem', hollowstar: 'spirit' };
 const monCat = type => MON_CAT[type] || 'beast';
 /* what a monster is made of, for the sound of the weapon landing on it */
 const MON_MAT = { hornet: 'armored', beetle: 'armored', mossturtle: 'armored', magmacrab: 'armored', stormdrake: 'armored', bogtoad: 'slime', bogking: 'slime',
   icegolem: 'golem', sentinel: 'golem', spitter: 'plant', reedwisp: 'ghost', mistheg: 'ghost', rimesprite: 'ghost', emberimp: 'ghost',
-  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime', bonewalker: 'armored', wailingghost: 'ghost', graveknight: 'armored', hollowlich: 'ghost', geodebeetle: 'armored', crystalgolem: 'golem', prismcolossus: 'golem', cogdrone: 'armored', steamarcher: 'armored', boltcrusher: 'armored', ironwarden: 'armored', ashwhelp: 'armored', drakeguard: 'armored', elderwyrm: 'armored' };
+  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime', bonewalker: 'armored', wailingghost: 'ghost', graveknight: 'armored', hollowlich: 'ghost', geodebeetle: 'armored', crystalgolem: 'golem', prismcolossus: 'golem', cogdrone: 'armored', steamarcher: 'armored', boltcrusher: 'armored', ironwarden: 'armored', ashwhelp: 'armored', drakeguard: 'armored', elderwyrm: 'armored', voidwisp: 'ghost', starwarden: 'armored', hollowstar: 'ghost' };
 const monMat = type => MON_MAT[type] || 'beast';
 const HEAVY_WEAPONS = ['great', 'falchion', 'longbow', 'crossbow', 'buckler'];
 const snd = (n, a) => { try { if (window.sfx) window.sfx.play(n, a); } catch (e) { /* ignore */ } };
@@ -239,6 +240,11 @@ const MON = {
   drakeguard: { name: 'Drake Guard', role: 'Armored melee', hp: 170, armor: 4, cd: 2.7, wind: 0.6, dmg: 15, tgt: 'front', scale: 1.25 },
   emberseer: { name: 'Ember Seer', role: 'Ranged healer', hp: 65, armor: 0, cd: 3, wind: 0.8, dmg: 16, tgt: 'back', scale: 1.1, heal: { every: 5, mult: 0.1 } },
   elderwyrm: { name: 'Elder Wyrm', role: 'Stage boss', hp: 2400, armor: 3, cd: 2.4, wind: 0.5, dmg: 20, tgt: 'front', scale: 2, boss: true, breath: { first: 6, every: 12, wind: 1.5, dmg: 80 } },
+  /* Rift series (Starfall Rift, the last region). Tricks: the Rift Stalker blinks to the back line with its first strike (blink), the Star Warden's hit silences one hero (silence: 4 s without skills), the Hollow Star silences the whole party at 50% health (hush) and keeps the boss charge. */
+  voidwisp: { name: 'Void Wisp', role: 'Ranged attacker', hp: 62, armor: 0, cd: 3, wind: 0.8, dmg: 17, tgt: 'back', scale: 1.1 },
+  riftstalker: { name: 'Rift Stalker', role: 'Pack melee', hp: 72, armor: 0, cd: 1.7, wind: 0.45, dmg: 15, tgt: 'front', scale: 1, blink: true },
+  starwarden: { name: 'Star Warden', role: 'Heavy tank', hp: 250, armor: 5, cd: 3.2, wind: 0.7, dmg: 19, tgt: 'front', scale: 1.4, silence: { dur: 4 } },
+  hollowstar: { name: 'The Hollow Star', role: 'Stage boss', hp: 2600, armor: 3, cd: 2.4, wind: 0.5, dmg: 22, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, hush: { at: [0.5], dur: 4 } },
 };
 
 /* Critical hits. A weapon's crit chance (plus 1% per grade of the best copy) and the monsters' crit chance are rolled on every hit;
@@ -253,7 +259,7 @@ for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
   beetle: 0.04, barkbear: 0.05, mossturtle: 0.04, icegolem: 0.05, snowyeti: 0.06, magmacrab: 0.05, sentinel: 0.05,
   spitter: 0.07, reedwisp: 0.07, mistheg: 0.08, rimesprite: 0.08, emberimp: 0.08,
-  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10, brinecrab: 0.05, gullraider: 0.12, siren: 0.08, tidalkraken: 0.08, bonewalker: 0.06, wailingghost: 0.08, graveknight: 0.05, hollowlich: 0.08, geodebeetle: 0.05, glowbat: 0.12, crystalgolem: 0.05, prismcolossus: 0.08, cogdrone: 0.08, steamarcher: 0.08, boltcrusher: 0.05, ironwarden: 0.08, ashwhelp: 0.10, drakeguard: 0.05, emberseer: 0.08, elderwyrm: 0.08 };
+  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10, brinecrab: 0.05, gullraider: 0.12, siren: 0.08, tidalkraken: 0.08, bonewalker: 0.06, wailingghost: 0.08, graveknight: 0.05, hollowlich: 0.08, geodebeetle: 0.05, glowbat: 0.12, crystalgolem: 0.05, prismcolossus: 0.08, cogdrone: 0.08, steamarcher: 0.08, boltcrusher: 0.05, ironwarden: 0.08, ashwhelp: 0.10, drakeguard: 0.05, emberseer: 0.08, elderwyrm: 0.08, voidwisp: 0.08, riftstalker: 0.12, starwarden: 0.05, hollowstar: 0.08 };
 for (const m of Object.keys(MON)) MON[m].crit = MON_CRIT[m] || 0.05;
 
 /* Regions: each has its own painted map. pins are the stage signposts (x, y as fractions of the map), towerPos is where
@@ -283,6 +289,8 @@ const REGIONS = [
     pins: [[0.11, 0.72], [0.29, 0.64], [0.47, 0.68], [0.67, 0.57], [0.83, 0.47]], towerPos: [0.92, 0.39], exactPins: true },
   { id: 'wyrmspire', name: 'Wyrmspire', stages: ['scorchedstair', 'nestledge', 'bonebridge', 'hoardcavern', 'wyrmroost'], tower: 'wyrmroost', map: 'map/wyrmspire.jpg',
     pins: [[0.12, 0.71], [0.30, 0.63], [0.48, 0.67], [0.66, 0.55], [0.83, 0.46]], towerPos: [0.92, 0.37], exactPins: true },
+  { id: 'starfall', name: 'Starfall Rift', stages: ['shatteredlanding', 'fallinggarden', 'mirrorbridge', 'eventedge', 'starheart'], tower: 'starheart', map: 'map/starfall.jpg',
+    pins: [[0.10, 0.70], [0.28, 0.62], [0.47, 0.66], [0.65, 0.54], [0.82, 0.45]], towerPos: [0.91, 0.36], exactPins: true },
 ];
 
 /* Stage power = monster HP and damage multipliers (armor scales with damage); rec = the hero level the area is balanced for
@@ -396,6 +404,10 @@ const STAGES = [
     blurb: 'The Elder Wyrm warns for a moment, then breathes fire on your whole party every twelve seconds, and its Ember Seer heals it. Keep your health up and break the Seer first. Defeat it to light the Wyrmspire watchtower.', farm: { gold: 5000, lumber: 1300 }, best: 'Gold + lumber',
     first: { gold: 32000000, lumber: 1000000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2.5], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2.5], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 230000, lumber: 4000 }, sky: ['#3a1018', '#12060a'],
     power: { hp: 20, dmg: 27, arm: 22.5 }, rec: 73 },
+  { id: 'starheart', name: 'The Hollow Star', region: 'starfall', req: 'wyrmroost', enemies: ['hollowstar', 'voidwisp'], boss: true,
+    blurb: 'The Hollow Star charges like the old bosses and, at half health, silences your whole party for a few seconds: save your skills for after the silence. Defeat it to light the last watchtower of the Starfall Rift.', farm: { gold: 7000, lumber: 1800 }, best: 'Gold + lumber',
+    first: { gold: 77000000, lumber: 2400000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2.5], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2.5], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 410000, lumber: 6000 }, sky: ['#0a1430', '#03060f'],
+    power: { hp: 20, dmg: 23, arm: 23.5 }, rec: 79 },
 ];
 /* Armor drops from the same table as weapons (about a third of all drops): the early areas give leather, the middle ones chainmail, the last ones plate. */
 const ARMOR_DROPS = {
@@ -405,7 +417,7 @@ const ARMOR_DROPS = {
   cinder: [['chainmail', 4], ['platearmor', 4]],
   scrapheap: [['chainmail', 4], ['platearmor', 5]], gobmines: [['chainmail', 3], ['platearmor', 6]], kinghall: [['chainmail', 2], ['platearmor', 9]],
   ridge: [['chainmail', 2], ['platearmor', 8]], warcamp: [['chainmail', 1.5], ['platearmor', 9]], throne: [['chainmail', 1], ['platearmor', 11]], quarry: [['chainmail', 3], ['platearmor', 5]], magmagate: [['chainmail', 3], ['platearmor', 6]], skyreach: [['chainmail', 2], ['platearmor', 8]],
-  tyrantpit: [['chainmail', 1], ['platearmor', 11]], krakenmaw: [['chainmail', 1], ['platearmor', 11]], mausoleum: [['chainmail', 1], ['platearmor', 11]], prismheart: [['chainmail', 1], ['platearmor', 11]], wardensforge: [['chainmail', 1], ['platearmor', 11]], wyrmroost: [['chainmail', 1], ['platearmor', 11]],
+  tyrantpit: [['chainmail', 1], ['platearmor', 11]], krakenmaw: [['chainmail', 1], ['platearmor', 11]], mausoleum: [['chainmail', 1], ['platearmor', 11]], prismheart: [['chainmail', 1], ['platearmor', 11]], wardensforge: [['chainmail', 1], ['platearmor', 11]], wyrmroost: [['chainmail', 1], ['platearmor', 11]], starheart: [['chainmail', 1], ['platearmor', 11]],
 };
 /* Seven stages per region, the boss last. The 19 original stages keep their ids, recommended levels and numbers; 23 new regular stages are placed between them.
    A new stage is built from the original ones: its rewards (farming, first clear, repeat) and its monster totals (health, damage rate) are interpolated by recommended
@@ -425,6 +437,7 @@ const SEVEN = {                                  // (the name is old: it was 7 s
   amethyst: { order: ['glowvein', 'echohall', 'mirrorlake', 'geodecathedral', 'prismheart'], recs: [57, 58, 59, 60, 61] },
   foundry: { order: ['scrapgate', 'boilerhall', 'gearwalk', 'assemblyline', 'wardensforge'], recs: [63, 64, 65, 66, 67] },
   wyrmspire: { order: ['scorchedstair', 'nestledge', 'bonebridge', 'hoardcavern', 'wyrmroost'], recs: [69, 70, 71, 72, 73] },
+  starfall: { order: ['shatteredlanding', 'fallinggarden', 'mirrorbridge', 'eventedge', 'starheart'], recs: [75, 76, 77, 78, 79] },
 };
 /* Stages that existed for a while (7 per region) and were dropped: a save that was farming one is moved to the nearest stage that is left (hydrate). */
 const STAGE_ALIAS = { meadow: 'path', thicket: 'barkridge', chapel: 'causeway', weir: 'orchard', icicle: 'glimmer', aurora: 'cairn', ashen: 'cinder', furnace: 'magmagate', bazaar: 'gobmines', den: 'tunnels', spikes: 'warcamp', pens: 'banner' };
@@ -465,6 +478,10 @@ const NEW_STAGES = {
   nestledge: ['Nest Ledge', 'A Drake Guard shields the nests while Whelps dive and a Seer keeps them all alive.', ['ashwhelp', 'ashwhelp', 'drakeguard', 'emberseer'], 70, 'warcamp', 'warcamp', null, { hp: 80, dmg: 17, arm: 21.9 }],
   bonebridge: ['Bone Bridge', 'Two Drake Guards hold the rib bridge with a Seer behind them.', ['drakeguard', 'drakeguard', 'emberseer'], 71, 'warcamp', 'warcamp', null, { hp: 60, dmg: 19, arm: 22.1 }],
   hoardcavern: ['Hoard Cavern', 'A Guard and two Whelps watch the gold while a Seer heals them.', ['drakeguard', 'ashwhelp', 'ashwhelp', 'emberseer'], 72, 'warcamp', 'warcamp', null, { hp: 70, dmg: 12, arm: 22.3 }],
+  shatteredlanding: ['Shattered Landing', 'Rift Stalkers pounce from the broken arches and a Void Wisp shoots from behind them: a Stalker blinks to your back line with its first strike.', ['riftstalker', 'riftstalker', 'voidwisp'], 75, 'warcamp', 'warcamp', 'wyrmroost', { hp: 170, dmg: 15.5, arm: 22.7 }],
+  fallinggarden: ['Falling Garden', 'A Stalker and two Void Wisps drift through the floating garden.', ['riftstalker', 'voidwisp', 'voidwisp'], 76, 'warcamp', 'warcamp', null, { hp: 170, dmg: 17.5, arm: 22.9 }],
+  mirrorbridge: ['Mirror Bridge', 'A Star Warden holds the glass bridge: its hit silences one hero, so cast before it strikes.', ['starwarden', 'riftstalker', 'voidwisp'], 77, 'warcamp', 'warcamp', null, { hp: 60, dmg: 17, arm: 23.1 }],
+  eventedge: ['Event Edge', 'Two Star Wardens guard the edge of the world with a Void Wisp behind them.', ['starwarden', 'starwarden', 'voidwisp'], 78, 'warcamp', 'warcamp', null, { hp: 60, dmg: 16, arm: 23.3 }],
 };
 (() => {
   const byId = Object.fromEntries(STAGES.map(st => [st.id, st]));

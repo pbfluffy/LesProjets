@@ -500,5 +500,37 @@
     "feetY": 0.975,
     "figureH": 0.77969,
     "ext": "webp"
+  },
+  "voidwisp": {
+    "frameW": 1160,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.80273,
+    "ext": "webp"
+  },
+  "riftstalker": {
+    "frameW": 1112,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.80859,
+    "ext": "webp"
+  },
+  "starwarden": {
+    "frameW": 760,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.80078,
+    "ext": "webp"
+  },
+  "hollowstar": {
+    "frameW": 672,
+    "frameH": 640,
+    "feetX": 0.5,
+    "feetY": 0.975,
+    "figureH": 0.78438,
+    "ext": "webp"
   }
 }

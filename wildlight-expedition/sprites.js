@@ -31,7 +31,8 @@
     bonewalker: 98, wailingghost: 100, graveknight: 124, hollowlich: 150,
     geodebeetle: 84, glowbat: 66, crystalgolem: 130, prismcolossus: 152,
     cogdrone: 72, steamarcher: 104, boltcrusher: 130, ironwarden: 152,
-    ashwhelp: 70, drakeguard: 118, emberseer: 104, elderwyrm: 140 };
+    ashwhelp: 70, drakeguard: 118, emberseer: 104, elderwyrm: 140,
+    voidwisp: 96, riftstalker: 82, starwarden: 128, hollowstar: 150 };
 
   // Every weapon has its own picture of the hero (idle + attack). The first five are PNG, the newer ones WebP.
   const HERO_FILES = {
@@ -484,14 +485,15 @@
     amethyst: { mon: ['geodebeetle', 'glowbat', 'crystalgolem', 'prismcolossus'], bg: ['glowvein', 'echohall', 'mirrorlake', 'geodecathedral', 'prismheart'] },
     foundry: { mon: ['cogdrone', 'steamarcher', 'boltcrusher', 'ironwarden'], bg: ['scrapgate', 'boilerhall', 'gearwalk', 'assemblyline', 'wardensforge'] },
     wyrmspire: { mon: ['ashwhelp', 'drakeguard', 'emberseer', 'elderwyrm'], bg: ['scorchedstair', 'nestledge', 'bonebridge', 'hoardcavern', 'wyrmroost'] },
+    starfall: { mon: ['voidwisp', 'riftstalker', 'starwarden', 'hollowstar'], bg: ['shatteredlanding', 'fallinggarden', 'mirrorbridge', 'eventedge', 'starheart'] },
   };
   /* the skill buttons' painted icons and the hero portraits next to them (skills.js) */
   const SKILL_ART = [...['whirlwind', 'ironguard', 'arrowrain', 'snipe', 'bloom', 'storm', 'hardswing', 'rally', 'backstab', 'smoke', 'fireball', 'meteor', 'lance', 'bulwark', 'ironpalm', 'innerpeace'].map(id => `skills/${id}.webp`),
     ...['milo', 'bren', 'tavi', 'iona', 'rook', 'elric', 'maren', 'tobin'].map(id => `ui/hero-${id}.webp`)];
-  const REGION_MAP = { vale: 'map/map.jpg', mire: 'map/mire.jpg', frost: 'map/frost.jpg', ember: 'map/ember.jpg', warrens: 'map/warrens.jpg', highlands: 'map/highlands.jpg', dunes: 'map/dunes.jpg', storm: 'map/storm.jpg', grave: 'map/gravewood.jpg', amethyst: 'map/amethyst.jpg', foundry: 'map/foundry.jpg', wyrmspire: 'map/wyrmspire.jpg' };
+  const REGION_MAP = { vale: 'map/map.jpg', mire: 'map/mire.jpg', frost: 'map/frost.jpg', ember: 'map/ember.jpg', warrens: 'map/warrens.jpg', highlands: 'map/highlands.jpg', dunes: 'map/dunes.jpg', storm: 'map/storm.jpg', grave: 'map/gravewood.jpg', amethyst: 'map/amethyst.jpg', foundry: 'map/foundry.jpg', wyrmspire: 'map/wyrmspire.jpg', starfall: 'map/starfall.jpg' };
   const MAP_PIECES = ['map/tower-unlit.png', 'map/tower-lit.png', 'map/marker-locked.png', 'map/marker-open.png', 'map/marker-cleared.png', 'map/camp.png'];
   const MAP_PATHS = [...Object.values(REGION_MAP), ...MAP_PIECES];                  // everything (the offline cache); the first screen loads only map/map.jpg and the pieces
-  window.regionArt = { vale: 'loading', mire: 'idle', frost: 'idle', ember: 'idle', warrens: 'idle', highlands: 'idle', dunes: 'idle', storm: 'idle', grave: 'idle', amethyst: 'idle', foundry: 'idle', wyrmspire: 'idle' };       // idle | loading | ready
+  window.regionArt = { vale: 'loading', mire: 'idle', frost: 'idle', ember: 'idle', warrens: 'idle', highlands: 'idle', dunes: 'idle', storm: 'idle', grave: 'idle', amethyst: 'idle', foundry: 'idle', wyrmspire: 'idle', starfall: 'idle' };       // idle | loading | ready
   const regionLoads = {};
 
   // Only the first four monsters are PNG; every newer one is WebP (meta.json says so too, but it may not have loaded yet on the first screen).
