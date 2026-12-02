@@ -38,6 +38,7 @@
     ['merge15', 'Gear', 'Master smith', 'Merge 15 times', () => S().merges, 15, { gold: 6000, lumber: 100 }],
     ['epic', 'Gear', 'Epic find', 'Own an Epic weapon or armor', () => bestGradeOf([...Object.keys(WEAPONS), ...ARMOR_IDS]) >= 3 ? 1 : 0, 1, { gold: 3000, lumber: 50 }],
     ['legend', 'Gear', 'Legendary', 'Own a Legendary weapon or armor', () => bestGradeOf([...Object.keys(WEAPONS), ...ARMOR_IDS]) >= 4 ? 1 : 0, 1, { gold: 20000, lumber: 300 }],
+    ['mythic', 'Gear', 'Mythic', 'Own a Mythic weapon or armor', () => bestGradeOf([...Object.keys(WEAPONS), ...ARMOR_IDS]) >= 5 ? 1 : 0, 1, { gold: 200000, lumber: 3000 }],
     ['duel1', 'Arena', 'First duel', 'Fight a duel (a friend or the training team)', () => S().duels, 1, { gold: 200 }],
     ['duel10', 'Arena', 'Rival', 'Win 10 duels', () => S().duelWins, 10, { gold: 3000, lumber: 50 }],
     ['train10', 'Training', 'Student', 'Train 10 stat levels in total', trainedTotal, 10, { gold: 1000, lumber: 20 }],
