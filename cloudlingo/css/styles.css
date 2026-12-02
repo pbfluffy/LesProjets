@@ -522,6 +522,13 @@ h1, h2, h3, p { margin: 0; }
   .sentence { font-size: 19px; }
   .foot-inner { flex-direction: column; align-items: stretch; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); min-height: 0; }
   .foot-inner .btn { width: 100%; }
+  .diagram, .lbl-dg .diagram { max-width: none; }
+  .diagram svg { padding: 2px; }
+  .feedback > .badge + div { flex: 1; min-width: 0; overflow-wrap: break-word; }
+  /* The auto-width figure takes up the 54px badge and 14px gap. */
+  .feedback .diagram { margin-left: -68px; }
+  /* While feedback is open, leave room below the lesson so the question can always be scrolled into view above the panel. */
+  .lesson:has(> .lesson-foot.good, > .lesson-foot.bad) { padding-bottom: 85vh; }
   .foot-inner .skipbtn { display: none; }
   .tile { font-size: 14px; min-height: 58px; padding: 8px 10px; }
   .seg { grid-template-columns: repeat(2, 1fr); }
