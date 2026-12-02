@@ -499,7 +499,15 @@ h1, h2, h3, p { margin: 0; }
   /* Cards with an icon, text and a button: the button gets its own full-width line. */
   .card > .row:has(> .bigicon):has(> .btn:not(.btn-inline)), .card > .row:has(> .countdown):has(> .btn:not(.btn-inline)) { flex-wrap: wrap; }
   .card > .row:has(> .bigicon) > .btn:not(.btn-inline), .card > .row:has(> .countdown) > .btn:not(.btn-inline) { flex-basis: 100%; }
+  .qotdcard > .row:has(> .btn-inline[data-act="qotd"]) { flex-wrap: wrap; }
+  .qotdcard > .row > .btn-inline[data-act="qotd"] { flex-basis: 100%; }
   .bigicon { width: 52px; height: 52px; }
+  /* Keep result stats in three columns and let longer text wrap inside each card. */
+  .statrow:has(> .stat:nth-child(3)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 8px; }
+  .statrow > .stat:not(.badge-new) { min-width: 0; overflow-wrap: anywhere; }
+  .statrow > .stat:not(.badge-new) .lbl { font-size: 12px; padding-inline: 6px; }
+  .statrow > .stat:not(.badge-new) .val { font-size: 19px; padding: 8px 6px; gap: 4px; flex-wrap: wrap; }
+  .statrow > .stat:not(.badge-new) .sub { padding-inline: 6px; }
   /* Onboarding: language buttons on top, sign-in box full width below. */
   .ob-top { flex-wrap: wrap; justify-content: flex-end; }
   .ob-top > .grow:empty { display: none; }
