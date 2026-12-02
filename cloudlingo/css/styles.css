@@ -508,11 +508,14 @@ h1, h2, h3, p { margin: 0; }
 }
 @media (max-width: 640px) {
   .shell { grid-template-columns: minmax(0, 1fr); }
-  .sidenav { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: auto; flex-direction: row; justify-content: space-around; border-right: 0; border-top: 2px solid var(--border); background: var(--bg); padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 20; }
+  .sidenav { position: fixed; top: auto; bottom: 0; left: 0; right: 0; height: auto; flex-direction: row; justify-content: space-around; gap: 4px; border-right: 0; border-top: 2px solid var(--border); background: var(--bg); padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 20; }
   .brand { display: none; }
   .main { padding: 0 16px 110px; }
   .chip { font-size: 15px; padding: 6px 6px; }
   .certchip { padding: 5px 9px; }
+  html[style*="zoom"] .onboard .hero { flex-direction: column; }
+  html[style*="zoom"] .onboard .hero .speech { align-self: stretch; }
+  html[style*="zoom"] .onboard .hero .speech::before { left: 50%; top: -14px; transform: translateX(-50%) rotate(90deg); }
   .qwrap { padding: 16px 16px 260px; }
   .qtitle { font-size: 20px; }
   .opt { font-size: 16px; padding: 12px 14px; }
@@ -538,6 +541,23 @@ h1, h2, h3, p { margin: 0; }
 .ob-foot .linkbtn:disabled { color: var(--muted); opacity: .6; }
 .topbar .certchip { flex: 0 1 auto; }
 .topstats { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .topbar .certchip { flex: 1 1 0; min-width: min-content; }
+  /* Size the chip's minimum from its code and caret. */
+  .certchip .cname { contain: inline-size; }
+  .certchip .code { white-space: nowrap; }
+  .topstats { flex-shrink: 1; flex-wrap: wrap; justify-content: flex-end; }
+  /* Larger text: tighter spacing so the top bar stays on one row on 360px phones and up. */
+  html[style*="zoom"] .topbar { gap: 2px; }
+  html[style*="zoom"] .topbar .certchip { padding: 4px 5px; gap: 2px; }
+  html[style*="zoom"] .topstats { gap: 0; }
+  html[style*="zoom"] .topstats .chip { padding-inline: 1px; gap: 2px; }
+}
+@media (max-width: 340px) {
+  /* Smallest phones at Larger text: there is no room for the code on one line, so let it wrap and keep the bar on one row. */
+  html[style*="1.25"] .certchip .code { white-space: normal; }
+  html[style*="1.25"] .topstats { flex-wrap: nowrap; }
+}
 @media (max-width: 480px) {
   /* Cards with an icon, text and a button: the button gets its own full-width line. */
   .card > .row:has(> .bigicon):has(> .btn:not(.btn-inline)), .card > .row:has(> .countdown):has(> .btn:not(.btn-inline)) { flex-wrap: wrap; }
@@ -555,7 +575,8 @@ h1, h2, h3, p { margin: 0; }
   /* Keep result stats in three columns and let longer text wrap inside each card. */
   .statrow:has(> .stat:nth-child(3)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 8px; }
   .statrow > .stat:not(.badge-new) { min-width: 0; overflow-wrap: anywhere; }
-  .statrow > .stat:not(.badge-new) .lbl { font-size: 12px; padding-inline: 6px; }
+  .statrow > .stat:not(.badge-new) .lbl { font-size: 12px; padding-inline: 6px; overflow-wrap: normal; }
+  html[style*="zoom"] .statrow > .stat:not(.badge-new) .lbl { font-size: 11px; letter-spacing: 0; padding-inline: 4px; }
   .statrow > .stat:not(.badge-new) .val { font-size: 19px; padding: 8px 6px; gap: 4px; flex-wrap: wrap; }
   .statrow > .stat:not(.badge-new) .sub { padding-inline: 6px; }
   /* Onboarding: language buttons on top, sign-in box full width below. */
@@ -637,7 +658,7 @@ h1, h2, h3, p { margin: 0; }
 .frx { color: var(--muted); padding: 4px; }
 .friend-line { display: flex; gap: 10px; align-items: center; font-weight: 800; }
 .friend-line .ic { color: #ff8a1f; font-size: 22px; flex-shrink: 0; }
-@media (max-width: 640px) { .langseg { width: 116px; } .sidenav .navitem { padding: 10px 8px; } }
+@media (max-width: 640px) { .langseg { width: 116px; } .sidenav .navitem { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 10px 4px; } }
 
 /* Sign-in sheet provider buttons */
 .btn.prov { display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: none; letter-spacing: 0; font-size: 16px; }
