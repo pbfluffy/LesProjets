@@ -501,6 +501,13 @@ h1, h2, h3, p { margin: 0; }
   .card > .row:has(> .bigicon) > .btn:not(.btn-inline), .card > .row:has(> .countdown) > .btn:not(.btn-inline) { flex-basis: 100%; }
   .qotdcard > .row:has(> .btn-inline[data-act="qotd"]) { flex-wrap: wrap; }
   .qotdcard > .row > .btn-inline[data-act="qotd"] { flex-basis: 100%; }
+  .card > .row:has(> .grow):has(> .seg.seg2:not(.langseg)) { flex-wrap: wrap; }
+  .card > .row:has(> .seg.seg2:not(.langseg)) > .grow { flex-basis: 100%; }
+  .card > .row:has(> .grow) > .seg.seg2:not(.langseg),
+  .row > .seg.seg2:has(+ .remind-time) { width: 100% !important; }
+  .card > .row:has(> .grow) > .seg.seg2:not(.langseg) > button,
+  .row > .seg.seg2:has(+ .remind-time) > button,
+  .row > .seg.seg2 + .remind-time select { min-height: 36px; }
   .bigicon { width: 52px; height: 52px; }
   /* Keep result stats in three columns and let longer text wrap inside each card. */
   .statrow:has(> .stat:nth-child(3)) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; gap: 8px; }
@@ -514,14 +521,17 @@ h1, h2, h3, p { margin: 0; }
   .ob-top .ob-signin { order: 2; flex-basis: 100%; }
 }
 @media (max-width: 420px) {
-  .topstats .signin-btn { padding: 7px 9px; }
+  .topbar { gap: 3px; }
+  .topbar .certchip { flex: 1 1 0; max-width: none; gap: 4px; padding: 5px; }
+  .certlabel { flex: 1; }
+  .topbar button { min-height: 36px; }
+  .topstats .signin-btn { padding: 7px 9px; margin-left: 0; }
   .topstats .signin-btn .lbl { display: none; }
   .topstats .x2 { display: none; }
   .topstats .signin-btn .ic { display: block; }
   .certchip .cname { font-size: 13px; }
-  .certchip { padding: 5px 8px; }
-  .topstats { gap: 2px; }
-  .topstats .chip { padding: 6px 5px; gap: 4px; }
+  .topstats { gap: 1px; }
+  .topstats .chip { padding-inline: 2px; gap: 3px; }
 }
 .signin-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--primary-dark); }
 .ob-signin { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin-bottom: 18px; font-weight: 800; }
