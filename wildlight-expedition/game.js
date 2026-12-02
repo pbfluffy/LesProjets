@@ -175,6 +175,7 @@ const WEAPONS = {
    Tricks: charge {first, every, wind, dmg} (a hit on the whole party, bosses), breath {first, every, wind, dmg} (the same with fire), heal {every, mult}, cry {at, haste, dur}, rage (health share),
    poison {max, dur, share} (stacks on the hit hero, a tick a second, a heal cleans it), drench {dur, slow} (the hit hero attacks slower), silence {dur} (the hit hero cannot cast), hush {at, dur} (the whole party cannot cast),
    pierceArmor (share of armor reduction a hit ignores), blink (the first strike goes to the back line), burrow {first, every, dur, mult} (untargetable, then erupts under a back-line hero), sweep (a second hero takes that share of the hit and the same drench: tentacles),
+   nova {at, wind, dmg} (at those health shares it winds up for 'wind' seconds, then hits the whole party for dmg x CHARGE_SOFT: a one-off burst, the warning shows like a charge),
    rise {hp, delay} (falls once and gets up again with that health share), summon {at, mon, n, say} (calls helpers at those health shares), shield {share, reflect, at, start} (soaks that share of max health, throws a part back),
    plate {first, every, dur, mult, vent, bonus} (armor x mult for dur, then stands still for vent and takes +bonus damage). See mkEnemy / step / hitEnemy / strike in the battle code. */
 const MON = {
@@ -244,7 +245,7 @@ const MON = {
   voidwisp: { name: 'Void Wisp', role: 'Ranged attacker', hp: 62, armor: 0, cd: 3, wind: 0.8, dmg: 17, tgt: 'back', scale: 1.1 },
   riftstalker: { name: 'Rift Stalker', role: 'Pack melee', hp: 72, armor: 0, cd: 1.7, wind: 0.45, dmg: 15, tgt: 'front', scale: 1, blink: true },
   starwarden: { name: 'Star Warden', role: 'Heavy tank', hp: 250, armor: 5, cd: 3.2, wind: 0.7, dmg: 19, tgt: 'front', scale: 1.4, silence: { dur: 4 } },
-  hollowstar: { name: 'The Hollow Star', role: 'Stage boss', hp: 2600, armor: 3, cd: 2.4, wind: 0.5, dmg: 22, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, hush: { at: [0.5], dur: 4 } },
+  hollowstar: { name: 'The Hollow Star', role: 'Stage boss', hp: 2600, armor: 3, cd: 2.4, wind: 0.5, dmg: 22, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, hush: { at: [0.5], dur: 4 }, nova: { at: [0.25], wind: 1.6, dmg: 300 } },
 };
 
 /* Critical hits. A weapon's crit chance (plus 1% per grade of the best copy) and the monsters' crit chance are rolled on every hit;
@@ -2081,7 +2082,7 @@ function mkEnemy(type, x, y, i) {
     state: 'idle', kind: null, wt: 0, wd: 0, lunge: 0, lungeDur: 0.35, lungeDist: 0, flash: 0, dead: false, fade: 0,
     chargeT: d.charge ? d.charge.first : 0, dmgMult: pw.dmg, armMult: pw.arm || pw.dmg,
     healT: d.heal ? (d.ghost ? 2.5 : d.heal.every * 0.7) : 0, haste: 0, hasteMul: 1, cryN: 0, raged: false,
-    under: 0, burrowing: false, burrowT: d.burrow ? d.burrow.first : 0, rose: false, sumN: 0, hushN: 0, shieldN: 0, blinked: false,
+    under: 0, burrowing: false, burrowT: d.burrow ? d.burrow.first : 0, rose: false, sumN: 0, hushN: 0, novaN: 0, shieldN: 0, blinked: false,
     shield: d.shield && d.shield.start !== false ? Math.round(hp * d.shield.share) : 0,
     plateT: d.plate ? d.plate.first : 0, plated: 0, vented: 0, breathT: d.breath ? d.breath.first : 0 };
 }
@@ -2165,7 +2166,8 @@ function step(dt) {
       if (d.charge) e.chargeT -= dt * sp;
       if (d.breath) e.breathT -= dt * sp;
       if (d.burrow) e.burrowT -= dt * sp;
-      if (d.burrow && e.burrowT <= 0 && !(e.stun > 0)) { e.under = d.burrow.dur; e.burrowing = true; e.burrowT = d.burrow.every + d.burrow.dur; floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Burrows!', '#e6c98a', true); B.fx.push({ k: 'burst', x: e.x, y: e.y - 6, kind: 'dust', n: 10, life: 0.8 }); snd('warn'); }
+      if (d.nova && e.novaN < d.nova.at.length && e.hp / e.maxHp <= d.nova.at[e.novaN] && !(e.stun > 0)) { e.novaN++; startWind(e, 'nova'); }          // a one-off burst at low health
+      else if (d.burrow && e.burrowT <= 0 && !(e.stun > 0)) { e.under = d.burrow.dur; e.burrowing = true; e.burrowT = d.burrow.every + d.burrow.dur; floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Burrows!', '#e6c98a', true); B.fx.push({ k: 'burst', x: e.x, y: e.y - 6, kind: 'dust', n: 10, life: 0.8 }); snd('warn'); }
       else if (d.charge && e.chargeT <= 0) startWind(e, 'charge');
       else if (d.breath && e.breathT <= 0) startWind(e, 'breath');
       else if (e.cd <= 0) { startWind(e, 'attack'); if (d.ghost) e.wt = -e.cd; }                   // a ghost keeps the time it overshot, so its swing is as often as the hero's (a frame lost per phase adds up)
@@ -2330,9 +2332,9 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
 function startWind(e, kind) {
   const d = MON[e.type];
   e.state = 'wind'; e.kind = kind; e.wt = 0;
-  if (kind === 'charge' || kind === 'breath') snd('warn');             // the boss is about to charge (or breathe fire)
+  if (kind === 'charge' || kind === 'breath' || kind === 'nova') snd('warn');             // the boss is about to charge (or breathe fire, or burst)
   else if (d.tgt === 'front') snd('mwind', { c: monCat(e.type), s: d.scale });          // a melee monster winds up in its own way (snarl, buzz, croak, grinding stone...)
-  e.wd = kind === 'charge' ? d.charge.wind : kind === 'breath' ? d.breath.wind : d.wind;
+  e.wd = kind === 'charge' ? d.charge.wind : kind === 'breath' ? d.breath.wind : kind === 'nova' ? d.nova.wind : d.wind;
 }
 
 /* how far a monster's centre stops from the hero it attacks: the bigger the monster, the further away (its body reaches towards the hero) */
@@ -2379,6 +2381,16 @@ function strike(e) {
     e.lungeDur = 0.45; e.lunge = 0.45; e.lungeDist = 0;
     later(0.2, () => { snd('mhit', { c: monCat(e.type), s: d.scale * 1.4 }); B.fx.push({ k: 'burst', x: e.x - 60, y: e.y - 30, kind: 'ember', n: 14, life: 0.8 }); for (const h of aliveH()) hurt(h, d.breath.dmg * e.dmgMult * CHARGE_SOFT); });
     e.breathT = d.breath.every; e.cd = Math.max(d.cd, 1.6);
+    return;
+  }
+  if (kind === 'nova') {                                                // the star bursts: the whole party is hit once
+    e.lungeDur = 0.45; e.lunge = 0.45; e.lungeDist = 0;
+    later(0.2, () => {
+      snd('mhit', { c: monCat(e.type), s: d.scale * 1.6 }); floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Nova!', '#bfeaff', true);
+      B.fx.push({ k: 'ring', x: e.x, y: e.y - 30, t: 0, life: 0.9, c: '#bfeaff' }); B.fx.push({ k: 'burst', x: e.x - 20, y: e.y - 30, kind: 'spark', n: 18, life: 0.9, c: '#e6f7ff' });
+      for (const h of aliveH()) hurt(h, d.nova.dmg * e.dmgMult * CHARGE_SOFT);
+    });
+    e.cd = Math.max(d.cd, 1.6);
     return;
   }
   e.cd = d.ghost ? d.cd - Math.max(0, e.wt - e.wd) : d.cd;
@@ -2800,8 +2812,8 @@ function closeBattle() {
 
 /* the warning line above the skills while a boss is winding up its charge */
 function warnUi() {
-  const w = $('#warn'), boss = B.enemies.find(e => !e.dead && e.state === 'wind' && (e.kind === 'charge' || e.kind === 'breath'));
-  w.textContent = boss ? `⚠ ${MON[boss.type].name} is about to ${boss.kind === 'breath' ? 'breathe fire' : 'charge'}!` : '';
+  const w = $('#warn'), boss = B.enemies.find(e => !e.dead && e.state === 'wind' && (e.kind === 'charge' || e.kind === 'breath' || e.kind === 'nova'));
+  w.textContent = boss ? `⚠ ${MON[boss.type].name} is about to ${boss.kind === 'breath' ? 'breathe fire' : boss.kind === 'nova' ? 'burst in a nova' : 'charge'}!` : '';
   w.classList.toggle('on', !!boss);
 }
 
@@ -2851,7 +2863,7 @@ function draw() {
   c.filter = 'none'; c.globalAlpha = 1;
   drawBackground(c);
 
-  const warn = B.enemies.some(e => !e.dead && e.state === 'wind' && (e.kind === 'charge' || e.kind === 'breath'));
+  const warn = B.enemies.some(e => !e.dead && e.state === 'wind' && (e.kind === 'charge' || e.kind === 'breath' || e.kind === 'nova'));
   const items = [];
   for (const h of B.heroes) items.push({ y: h.y, f: () => {
     const w = save.heroes[h.id].weapon;
@@ -2880,7 +2892,7 @@ function draw() {
       c.save(); c.translate(e.x - off, 0); c.scale(-1, 1); c.translate(-(e.x - off), 0);
       drawHero(c, g.id, e.x - off, e.y, { weapon: g.weapon, armor: g.armor, t: B.t, swing: e.lunge > 0 ? 1 - lf * 0.9 : 0, lean: 0, dead: e.dead, hit: e.flash > 0.06 ? 0.2 : 0, dash: 0 });
       c.restore();
-    } else drawMon(c, e.type, e.x, e.y, { t: B.t, wind: e.kind === 'charge' || e.kind === 'breath' ? 0 : wf, scrape, lunge: off, flash: e.flash, dead: e.dead || e.under > 0, fade: e.under > 0 ? 0.25 : e.fade });          // lying down (rise again) looks like a fallen monster
+    } else drawMon(c, e.type, e.x, e.y, { t: B.t, wind: e.kind === 'charge' || e.kind === 'breath' || e.kind === 'nova' ? 0 : wf, scrape, lunge: off, flash: e.flash, dead: e.dead || e.under > 0, fade: e.under > 0 ? 0.25 : e.fade });          // lying down (rise again) looks like a fallen monster
     if (e.chill > 0 && !e.dead) {                                           // frozen: a pale blue glow and a few ice crystals
       const sc = MON[e.type].scale, hh = unitTop(e.type, 56 * sc);
       c.save(); c.globalAlpha = Math.min(0.5, e.chill * 0.4); c.fillStyle = '#9fd8ff'; ell(c, e.x, e.y - hh * 0.5, 22 * sc, hh * 0.55); c.fill(); c.restore();
@@ -2900,8 +2912,8 @@ function draw() {
       hpBar(c, e.x, e.y - unitTop(e.type, 62 * sc) - 6, 36 * Math.min(1.6, sc), e.hp / e.maxHp, 'enemy');
       if (e.shield > 0) { c.fillStyle = '#c79cff'; c.fillRect(e.x - 18 * Math.min(1.6, sc), e.y - unitTop(e.type, 62 * sc) - 10, 36 * Math.min(1.6, sc) * Math.min(1, e.shield / (e.maxHp * ((MON[e.type].shield || {}).share || 0.25))), 2); }          // the shield, a thin bar over the health bar
       if (e.state === 'wind') {
-        const pulse = 0.6 + 0.4 * Math.sin(B.t * 20), big = e.kind === 'charge' || e.kind === 'breath';
-        c.fillStyle = e.kind === 'breath' ? `rgba(255,140,40,${pulse})` : e.kind === 'charge' ? `rgba(255,70,50,${pulse})` : `rgba(255,210,90,${pulse})`;
+        const pulse = 0.6 + 0.4 * Math.sin(B.t * 20), big = e.kind === 'charge' || e.kind === 'breath' || e.kind === 'nova';
+        c.fillStyle = e.kind === 'nova' ? `rgba(160,225,255,${pulse})` : e.kind === 'breath' ? `rgba(255,140,40,${pulse})` : e.kind === 'charge' ? `rgba(255,70,50,${pulse})` : `rgba(255,210,90,${pulse})`;
         c.font = `bold ${big ? 26 : 16}px sans-serif`; c.textAlign = 'center';
         c.fillText('!', e.x, e.y - unitTop(e.type, 62 * sc) - 14);
       }
