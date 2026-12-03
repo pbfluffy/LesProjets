@@ -703,6 +703,14 @@ h1, h2, h3, p { margin: 0; }
 /* Readiness, review, achievements */
 .readiness .rpct { font-weight: 900; font-size: 20px; color: var(--muted); }
 .readiness .rpct.close { color: var(--primary); } .readiness .rpct.ready { color: var(--good); }
+/* Readiness breakdown: link on the readiness card and path card, and the per-domain sheet. */
+.readylink { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; min-height: 36px; }
+.pathacts .readylink { margin: 0 auto 0 0; }
+.readymodal { max-height: 85vh; overflow-y: auto; }
+.readymodal .rlist { display: flex; flex-direction: column; gap: 10px; }
+.readymodal .rrow { border: 2px solid var(--border); border-radius: 14px; padding: 10px 12px; background: var(--surface); text-align: left; }
+.readymodal .rscore { font-weight: 900; }
+.readymodal .rgain { flex-shrink: 0; font-size: 12px; font-weight: 800; color: var(--primary-on-tint); background: var(--primary-soft); border-radius: 999px; padding: 2px 8px; }
 .duecard { margin-bottom: 14px; }
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-top: 12px; }
 .badge-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; border: 2px solid var(--border); text-align: center; opacity: .45; filter: grayscale(1); }
