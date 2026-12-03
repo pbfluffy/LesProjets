@@ -1117,3 +1117,41 @@ body.sheet-open{overflow:hidden}
 .trbtns{display:flex;flex-direction:column-reverse;gap:6px;align-items:stretch}
 .trow .trbtns .btn.small{min-width:112px}
 .trow .trbtns .btn{flex:0 0 auto;height:auto}
+
+/* ---- Raid Boss tab (raid.js) ---- */
+.raidview{display:flex;flex-direction:column;gap:10px}
+.raidview .card{margin:0}
+.raidview h2,.raidview h3{margin:0 0 6px;font-family:var(--heading,Georgia,serif);color:#f4dfb2}
+.raidview h3 small{font:600 12px system-ui,sans-serif;color:var(--dim)}
+.raidview .sub{margin:0 0 6px;font-size:13px;color:#cfd6c6;line-height:1.45}
+.raidview .fine{margin:6px 0 0;font-size:12px;color:#a9b3a6;line-height:1.4}
+.rdtok{display:inline-flex;align-items:center;gap:6px;font:700 12.5px system-ui,sans-serif;color:#ffd24a;background:#2a2512;border:1px solid #6d5a1f;border-radius:999px;padding:4px 10px}
+.rdart{display:flex;gap:12px;align-items:center;margin:8px 0}
+.rdart img{flex:0 0 38%;max-width:170px;width:38%;height:auto;object-fit:contain;filter:drop-shadow(0 6px 8px #0009)}
+.rdart > div{flex:1;min-width:0}
+.rdtiers{display:flex;gap:6px;flex-wrap:wrap}
+.rdtier{flex:1 1 auto;padding:8px 10px;border-radius:10px;border:1px solid #4b5d4d;background:#1c2a23;color:#d9e0d0;font:700 13px system-ui,sans-serif}
+.rdtier.on{background:#5a4616;border-color:#ffd24a;color:#fff1cf}
+.rdtier:disabled{opacity:.5}
+.rdslots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rdslot > small{display:block;margin:0 0 4px;font:700 11px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#c4ae72}
+.rdhero{display:flex;align-items:center;gap:8px;width:100%;padding:8px;border-radius:12px;border:1px solid #4b5d4d;background:#1c2a23;color:#f3deb0;text-align:left;font:700 13.5px system-ui,sans-serif;min-width:0}
+.rdhero small{display:block;font-weight:500;font-size:11.5px;color:var(--dim)}
+.rdhero.on{border-color:#ffd24a}
+.rdhero.big{min-height:62px}
+.rdhero.off{opacity:.55;border-style:dashed}
+.rdplus{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;border:2px dashed #5d725f;font-size:22px;color:#8fa08f}
+.rdpick{grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.rdfight{width:100%;padding:14px;font-size:17px}
+.rdlist{display:flex;flex-direction:column;gap:4px}
+.rdms{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#1a2620;font-size:13.5px;color:#d9e0d0}
+.rdms > span:nth-child(2){flex:1}
+.rdms b{color:#ffd24a;font-size:13px}
+.rdms b::after{content:' tokens';font-weight:500;color:#a99a5a;font-size:11px}
+.rdms.got{background:#223a25;color:#bfe6bf}
+.rdchk{display:grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #5d725f;font-size:12px;color:#7ee08a}
+.rdms.got .rdchk{background:#2d5a35;border-color:#7ee08a}
+.rdres{display:flex;gap:8px;justify-content:center;margin:6px 0}
+#battle-title.late{color:#ff8a7a}
+.raidview .btn.rdfight{flex:none;height:auto}
+.rdgem{display:inline-block;width:11px;height:11px;transform:rotate(45deg);background:linear-gradient(135deg,#fff0a0,#e8a923);border:1px solid #fff2b8;border-radius:2px;box-shadow:0 0 6px #ffd24a99}
