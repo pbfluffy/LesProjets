@@ -1180,24 +1180,26 @@
   // Nimbus, the mascot: one pose per mood, cut from the character sheet by art-src/cut.js.
   const POSES = ['hero', 'cool', 'laugh', 'think', 'angry', 'tired', 'proud', 'idea', 'laptop', 'shocked', 'sleep'];
   const POSE_ALIAS = { happy: 'laugh', sad: 'tired' };
-  // Animated vector Nimbus (hero pose only: blinks, breathes, scarf sways), behind a switch while it is
-  // tried out. With reduce-motion the still hero.webp is shown instead (browsers don't reliably pass that
-  // setting into an SVG shown as an image). Off by default, so learners see hero.webp. A tester turns it
-  // on for their own device with ?nimbus=svg (off again with ?nimbus=png); the choice is remembered.
-  // To turn it on for everyone, set NIMBUS_ANIM_DEFAULT to true. Rollback: set it back to false;
-  // hero.webp is kept, so nothing else changes.
-  const NIMBUS_ANIM_DEFAULT = true;
+  // Animated vector Nimbus: some poses also exist as animated SVGs (blinking, breathing, small gestures).
+  // NIMBUS_ANIM_DEFAULT lists the poses animated for everyone; the others keep their .webp image.
+  // A device can opt in to every animated pose with ?nimbus=svg, or out of all of them with ?nimbus=png;
+  // the choice is remembered on that device. With reduce-motion the still .webp is always shown
+  // (browsers don't reliably pass that setting into an SVG shown as an image).
+  // To animate a pose for everyone, add it to NIMBUS_ANIM_DEFAULT. Rollback: remove it again (or revert);
+  // the .webp images are kept, so nothing else changes.
+  const NIMBUS_ANIM_FILES = { hero: 'hero-anim.svg', laugh: 'laugh-anim.svg', think: 'think-anim.svg', shocked: 'shocked-anim.svg' };
+  const NIMBUS_ANIM_DEFAULT = ['hero'];
   const NIMBUS_ANIM = (() => {
     try {
       const q = new URLSearchParams(location.search).get('nimbus');
       if (q === 'svg' || q === 'png') localStorage.setItem('cloudlingo:nimbus', q);
       const v = localStorage.getItem('cloudlingo:nimbus');
-      return v ? v === 'svg' : NIMBUS_ANIM_DEFAULT;
+      return v === 'svg' ? Object.keys(NIMBUS_ANIM_FILES) : v === 'png' ? [] : NIMBUS_ANIM_DEFAULT;
     } catch { return NIMBUS_ANIM_DEFAULT; }
   })();
   function mascot(size = 48, pose = 'hero', cls = '') {
     const p = POSES.includes(pose) ? pose : POSE_ALIAS[pose] || 'hero';
-    const file = p === 'hero' && NIMBUS_ANIM && !reducedMotion() ? 'img/nimbus/hero-anim.svg' : `img/nimbus/${p}.webp`;
+    const file = NIMBUS_ANIM.includes(p) && !reducedMotion() ? `img/nimbus/${NIMBUS_ANIM_FILES[p]}` : `img/nimbus/${p}.webp`;
     return `<img class="mascot ${cls}" src="${(window.NIMBUS_IMG && window.NIMBUS_IMG[p]) || file}" width="${size}" height="${size}" alt="" aria-hidden="true" draggable="false" decoding="async">`;
   }
 

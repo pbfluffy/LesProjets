@@ -19,8 +19,8 @@ self.addEventListener('install', event => {
     await cache.put('./', res);
     const local = [...html.matchAll(/(?:src|href)="((?:js|css|img)\/[^"]+)"/g)].map(m => m[1]);
     const SOUNDS = ['correct', 'wrong', 'complete', 'streak', 'badge', 'freeze', 'pass', 'tryagain'];
-    // hero-anim.svg: the animated Nimbus behind a switch in app.js (12 KB), cached so it also works offline.
-    const extra = POSES.map(p => `img/nimbus/${p}.webp`).concat(SOUNDS.map(n => `sounds/${n}.mp3`), 'manifest.webmanifest', 'img/icons/icon-192.png', 'img/nimbus/hero-anim.svg');
+    // *-anim.svg: the animated Nimbus poses (switch in app.js, 7-12 KB each), cached so they also work offline.
+    const extra = POSES.map(p => `img/nimbus/${p}.webp`).concat(SOUNDS.map(n => `sounds/${n}.mp3`), 'manifest.webmanifest', 'img/icons/icon-192.png', ...['hero', 'laugh', 'think', 'shocked'].map(p => `img/nimbus/${p}-anim.svg`));
     await Promise.all([...new Set(local.concat(extra))].map(u => cache.add(u).catch(() => { /* optional */ })));
     await self.skipWaiting();
   })());
