@@ -143,6 +143,19 @@ const WEAPONS = {
     desc: 'A slow, deadly stab that crits almost one time in three.' },
   kartar: { name: 'Kartar', fam: 'kartar', hits: [0.8], int: 0.62, starter: true, dash: true, like: 'dagger',
     desc: 'A punch dagger held in the fist: the wielder steps in twice before every quick, deadly stab, and crits one time in five.' },
+  /* The other six Kartars (Kaia's second-wave weapons): the same two-step attack, the same picture of Kaia (only the weapon differs, so the generic armor layers fit: BODY_SAME in sprites.js). */
+  hookkartar: { name: 'Hooked kartar', fam: 'kartar', hits: [0.85], int: 0.6, dash: true, pierce: 0.3, like: 'dagger', pose: 'kartar',
+    desc: 'The hooked tip finds the gaps in armor: it ignores 30% of it, and crits a little more often.' },
+  splitkartar: { name: 'Scissor kartar', fam: 'kartar', hits: [0.5, 0.5], int: 0.7, dash: true, like: 'dagger', pose: 'kartar',
+    desc: 'Two prongs, two quick cuts per attack.' },
+  serratedkartar: { name: 'Saw-edged kartar', fam: 'kartar', hits: [1.05], int: 0.72, dash: true, like: 'dagger', pose: 'kartar',
+    desc: 'Saw-toothed edges tear deep: a heavy stab.' },
+  venomkartar: { name: 'Green-fang kartar', fam: 'kartar', hits: [0.95], int: 0.68, dash: true, pierce: 0.5, like: 'dagger', pose: 'kartar',
+    desc: 'Its venom seeps through armor: every stab ignores half of it.' },
+  moonkartar: { name: 'Crescent kartar', fam: 'kartar', hits: [1.15], int: 0.7, dash: true, like: 'dagger', pose: 'kartar',
+    desc: 'A silver crescent edge with the best crit chance of any Kartar but the last.' },
+  shadowkartar: { name: 'Shadow kartar', fam: 'kartar', hits: [1.6], int: 0.85, dash: true, like: 'dagger', pose: 'kartar',
+    desc: 'Slow, deadly stabs from the dark: a heavy hit that crits almost one time in three.' },
   spark: { name: 'Spark scroll', fam: 'tome', hits: [0.6], int: 0.8, ranged: true, like: 'tome', pose: 'tome',
     desc: 'Quick little sparks with a good chance to crit.' },
   frosttome: { name: 'Frost tome', fam: 'tome', hits: [0.8], int: 1.2, ranged: true, chill: true, like: 'tome', pose: 'tome',
@@ -258,7 +271,7 @@ const CRIT = { hero: 1.7, mon: 1.5, perGrade: 0.01 };
 const WEAPON_CRIT = { sword: 0.06, twin: 0.08, great: 0.10, falchion: 0.08, saber: 0.10, rapier: 0.15, buckler: 0.04,
   bow: 0.08, shortbow: 0.12, longbow: 0.14, crossbow: 0.18, staff: 0.05, heartwood: 0.04, stormstaff: 0.07, frostwand: 0.10,
   pitchfork: 0.05, woodaxe: 0.08, club: 0.06, dagger: 0.15, twindaggers: 0.18, tome: 0.08, grimoire: 0.10, spear: 0.07, halberd: 0.09, wraps: 0.08, gauntlets: 0.10,
-  recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1, kartar: 0.2 };
+  recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1, kartar: 0.2, hookkartar: 0.24, splitkartar: 0.22, serratedkartar: 0.2, venomkartar: 0.22, moonkartar: 0.28, shadowkartar: 0.32 };
 for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 // every weapon has its own icon now (assets/items/<id>.webp); a weapon without one yet can be given `noicon: true` to show its `pose` weapon's icon, tinted (itemIcon), without requesting the missing file
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
@@ -540,6 +553,7 @@ const WAVE2 = {
   tavi: ['recurve', 'repeater', 'stormbow'], iona: ['moonstaff', 'bloomstaff', 'emberstaff'], milo: ['shovel', 'hoe', 'scythe', 'mallet'],
   rook: ['maingauche', 'stiletto', 'kukri', 'triple', 'assassin'], elric: ['spark', 'frosttome', 'missile', 'tempest', 'solar'],
   maren: ['banner', 'pike', 'trident', 'glaive', 'lance'], tobin: ['knuckles', 'beads', 'claws', 'thunder', 'sunfist'],
+  kaia: ['hookkartar', 'splitkartar', 'serratedkartar', 'venomkartar', 'moonkartar', 'shadowkartar'],
 };
 STAGES.forEach(st => { if (st.rec >= 25) (st.drops = st.drops || []).push(['kartar', 2]); });          // the Kartar (Kaia's starter) drops from the Goblin Warrens on, like the other late heroes' weapons
 (() => {
