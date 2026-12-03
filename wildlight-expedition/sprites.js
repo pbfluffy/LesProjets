@@ -22,7 +22,7 @@
   const vec = { hero: window.drawHero, mon: window.drawMon, bg: window.drawBackground };
 
   /* Logical height (in the 400x260 battle space) of each standing idle figure, feet to head. */
-  const HEIGHT = { milo: 90, bren: 98, tavi: 98, iona: 94, rook: 92, elric: 96, maren: 101, tobin: 100, brushfang: 46, beetle: 54, spitter: 66, boar: 130,
+  const HEIGHT = { milo: 90, bren: 98, tavi: 98, iona: 94, rook: 92, elric: 96, maren: 101, tobin: 100, kaia: 92, brushfang: 46, beetle: 54, spitter: 66, boar: 130,
     bogtoad: 44, reedwisp: 58, mossturtle: 46, bogking: 130, frostwolf: 48, icegolem: 78, frostgiant: 150, emberimp: 54, magmacrab: 38, stormdrake: 96,
     hornet: 40, barkbear: 62, mireadder: 36, mistheg: 60, rimesprite: 50, snowyeti: 82, cinderbat: 44, sentinel: 80,
     gscrapper: 48, garcher: 52, gshaman: 56, gking: 120, ogrunt: 106, oberserker: 108, obrute: 134, owarlord: 156,
@@ -44,8 +44,9 @@
     elric: ['tome', 'grimoire', 'spark', 'frosttome', 'missile', 'tempest', 'solar'],
     maren: ['spear', 'halberd', 'banner', 'pike', 'trident', 'glaive', 'lance'],
     tobin: ['wraps', 'gauntlets', 'knuckles', 'beads', 'claws', 'thunder', 'sunfist'],
+    kaia: ['kartar'],
   };
-  const PHASE = { bren: 0, tavi: 1.3, iona: 2.6, milo: 3.9, rook: 5.2, elric: 6.5, maren: 7.8, tobin: 9.1 };
+  const PHASE = { bren: 0, tavi: 1.3, iona: 2.6, milo: 3.9, rook: 5.2, elric: 6.5, maren: 7.8, tobin: 9.1, kaia: 10.4 };
   const HERO_PNG = [];                 // every hero picture is a WebP now (the first three heroes used PNG before the simple-outfit redraw)
   /* Armor is drawn over the hero as a transparent layer with the same canvas as the hero pictures (idle and attack, one per tier). 'garb' is the base outfit: no layer. */
   const ARMOR_TIERS = ['leatherarmor', 'chainmail', 'platearmor'];
@@ -224,6 +225,7 @@
     elric: { sp: 2.0, a: 0.01, sway: 0, bob: 1.4 },       // hovers a little
     maren: { sp: 2.0, a: 0.011, sway: 0, bob: 0 },        // planted
     tobin: { sp: 1.6, a: 0.02, sway: 0, bob: 0 },         // slow, deep breaths
+    kaia: { sp: 3.2, a: 0.015, sway: 0.7, bob: 0 },       // light on her feet, ready to spring
   };
   function drawHeroSprite(c, id, x, y, o) {
     const m = meta.data && meta.data[id];
@@ -488,8 +490,8 @@
     starfall: { mon: ['voidwisp', 'riftstalker', 'starwarden', 'hollowstar'], bg: ['shatteredlanding', 'fallinggarden', 'mirrorbridge', 'eventedge', 'starheart'] },
   };
   /* the skill buttons' painted icons and the hero portraits next to them (skills.js) */
-  const SKILL_ART = [...['whirlwind', 'ironguard', 'arrowrain', 'snipe', 'bloom', 'storm', 'hardswing', 'rally', 'backstab', 'smoke', 'fireball', 'meteor', 'lance', 'bulwark', 'ironpalm', 'innerpeace'].map(id => `skills/${id}.webp`),
-    ...['milo', 'bren', 'tavi', 'iona', 'rook', 'elric', 'maren', 'tobin'].map(id => `ui/hero-${id}.webp`)];
+  const SKILL_ART = [...['whirlwind', 'ironguard', 'arrowrain', 'snipe', 'bloom', 'storm', 'hardswing', 'rally', 'backstab', 'smoke', 'fireball', 'meteor', 'lance', 'bulwark', 'ironpalm', 'innerpeace', 'deathmark', 'execute'].map(id => `skills/${id}.webp`),
+    ...['milo', 'bren', 'tavi', 'iona', 'rook', 'elric', 'maren', 'tobin', 'kaia'].map(id => `ui/hero-${id}.webp`)];
   const REGION_MAP = { vale: 'map/map.jpg', mire: 'map/mire.jpg', frost: 'map/frost.jpg', ember: 'map/ember.jpg', warrens: 'map/warrens.jpg', highlands: 'map/highlands.jpg', dunes: 'map/dunes.jpg', storm: 'map/storm.jpg', grave: 'map/gravewood.jpg', amethyst: 'map/amethyst.jpg', foundry: 'map/foundry.jpg', wyrmspire: 'map/wyrmspire.jpg', starfall: 'map/starfall.jpg' };
   const MAP_PIECES = ['map/tower-unlit.png', 'map/tower-lit.png', 'map/marker-locked.png', 'map/marker-open.png', 'map/marker-cleared.png', 'map/camp.png'];
   const MAP_PATHS = [...Object.values(REGION_MAP), ...MAP_PIECES];                  // everything (the offline cache); the first screen loads only map/map.jpg and the pieces
