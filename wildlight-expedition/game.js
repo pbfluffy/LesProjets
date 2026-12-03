@@ -1151,7 +1151,10 @@ function mergeReadyAny() {
 }
 const needsLevels = () => { const s = nextStage() || featuredStage(), c = difficulty(s).cls; return c === 'risky' || c === 'hard'; };       // the next adventure is not safe yet
 const canLevelAny = () => party().some(id => save.gold >= lvlCost(save.heroes[id].lvl));
-const canHireNow = () => { const un = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0]; return !!un && save.gold >= HERO[un].hire; };
+/* What the next hero costs: it depends on how many heroes you already have, not on which hero you pick (the 1st hire 200, then more each time). HERO[id].hire only sets the order the Party tab suggests. */
+const HIRE_PRICES = [200, 500, 1200, 3000, 8000, 20000, 50000, 150000];
+const hireCost = () => HIRE_PRICES[Math.min(HIRE_PRICES.length - 1, Math.max(0, hired().length - 1))];
+const canHireNow = () => { const un = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0]; return !!un && save.gold >= hireCost(); };
 function tabBadges() {
   const want = { party: (needsLevels() && canLevelAny()) || canHireNow(), forge: mergeReadyAny(), arena: !!(window.wlArena && window.wlArena.requests()) };         // Party: you need levels and can pay for one, or you can hire; Forge: a merge is possible
   document.querySelectorAll('#tabs button').forEach(b => {
@@ -1340,7 +1343,7 @@ function partyStrip() {
   const next = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0], camp = hired().length - act.length;
   return `<div class="strip idle pstrip"><div class="slots">${slots}</div>
     <div><b>Your party · ${act.length} of ${MAX_PARTY}</b>
-    <span>${next ? `Hire more heroes with gold: ${HERO[next].name} costs ${fmt(HERO[next].hire)}.` : 'Everyone has joined you.'}${camp > 0 ? ` ${camp} resting in camp.` : ''}</span><div class="pbtns">${hired().length > 1 ? '<button type="button" class="btn alt small posbtn" data-act="formation">Manage party</button>' : ''}<button type="button" class="btn alt small posbtn" data-act="autoequip">Auto-equip</button></div></div></div>`;
+    <span>${next ? `Hire more heroes with gold: ${HERO[next].name} costs ${fmt(hireCost())}.` : 'Everyone has joined you.'}${camp > 0 ? ` ${camp} resting in camp.` : ''}</span><div class="pbtns">${hired().length > 1 ? '<button type="button" class="btn alt small posbtn" data-act="formation">Manage party</button>' : ''}<button type="button" class="btn alt small posbtn" data-act="autoequip">Auto-equip</button></div></div></div>`;
 }
 /* Auto-equip: each hero takes the best weapon they own, then the best armor pieces go to the front line first, then the rest of the party, then the camp. */
 function autoEquip() {
@@ -1513,7 +1516,7 @@ function heroSheet(id) {
 const JOIN_SHARE = 0.7;
 function joinLevel() { return Math.max(1, Math.floor(JOIN_SHARE * Math.max(1, ...HERO_ORDER.filter(isHired).map(x => save.heroes[x].lvl)))); }
 function recruitCard(id) {
-  const d = HERO[id], short = d.hire - save.gold, can = short <= 0, jl = joinLevel();
+  const d = HERO[id], short = hireCost() - save.gold, can = short <= 0, jl = joinLevel();
   return `<article class="herocard recruit" style="--hc:${HERO_ACCENT[id]}">
     <div class="hhead">
       <canvas class="hport" data-hero="${id}" width="240" height="260"></canvas>
@@ -1524,7 +1527,7 @@ function recruitCard(id) {
       </div>
     </div>
     <div class="hactions">
-      <button class="btn primary sm" data-act="hire" data-arg="${id}" ${can ? '' : 'disabled'}>Hire <span class="cost">${costHtml({ gold: d.hire })}</span></button>
+      <button class="btn primary sm" data-act="hire" data-arg="${id}" ${can ? '' : 'disabled'}>Hire <span class="cost">${costHtml({ gold: hireCost() })}</span></button>
       ${can ? '' : `<span class="hint">Need ${fmt(short)} more gold</span>`}
       ${jl > 1 ? `<span class="hint">Joins at Lv ${jl}</span>` : ''}
     </div>
@@ -1792,7 +1795,7 @@ const RESOURCES = {
       "Finish today's bonus hunt on the Map for extra.",
     ],
     use: () => [
-      `Hire more heroes in the Party tab: ${(() => { const n = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0]; return n ? `${HERO[n].name} costs ${fmt(HERO[n].hire)} gold` : 'everyone has joined you'; })()}.`,
+      `Hire more heroes in the Party tab: ${(() => { const n = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0]; return n ? `${HERO[n].name} costs ${fmt(hireCost())} gold` : 'everyone has joined you'; })()}.`,
       `Level up your heroes in the Party tab (${lvlCost(1)} gold at level 1, more for each level).`,
       `Train a hero's stats in the Party tab (it also needs lumber): the first level costs ${upCost(0).gold} gold.`,
     ],
@@ -1869,9 +1872,9 @@ const actions = {
   },
   hire(id) {
     const d = HERO[id];
-    if (!d || isHired(id) || save.gold < d.hire) return;
+    if (!d || isHired(id) || save.gold < hireCost()) return;
     const lvJoin = joinLevel();
-    save.gold -= d.hire;
+    save.gold -= hireCost();
     save.hired = HERO_ORDER.filter(x => x === id || isHired(x));
     if (save.heroes[id].lvl < lvJoin) save.heroes[id].lvl = lvJoin;                             // late heroes do not start at level 1 (see joinLevel)
     if (save.party.length < MAX_PARTY) save.party = [...save.party, id];
@@ -2762,7 +2765,7 @@ function defeatTips() {
   const unhired = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0];
   const lvlId = party().find(id => save.gold >= lvlCost(save.heroes[id].lvl));
   const mergeReady = Object.keys(WEAPONS).some(w => save.items[w].some((n, g) => g < GRADES.length - 1 && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, g) => g < GRADES.length - 1 && freeArmor(a, g) >= MERGE_N));
-  if (unhired && save.gold >= HERO[unhired].hire) tips.push({ t: `You have enough gold to hire ${HERO[unhired].name}. A bigger party hits harder.`, btn: ['Open Party', '__party'] });
+  if (unhired && save.gold >= hireCost()) tips.push({ t: `You have enough gold to hire ${HERO[unhired].name}. A bigger party hits harder.`, btn: ['Open Party', '__party'] });
   else if (lvlId) tips.push({ t: `You can afford to level up ${HERO[lvlId].name}.`, btn: ['Open Party', '__party'] });
   else if (mergeReady) tips.push({ t: 'Some of your weapons or armor can be merged into a stronger grade.', btn: ['Open Forge', '__forge'] });
   if (!tips.length) tips.push({ t: 'Heroes recover fully in the village. Use your skills sooner, or farm some gold and level up.' });
