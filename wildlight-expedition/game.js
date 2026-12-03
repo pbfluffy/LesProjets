@@ -141,20 +141,20 @@ const WEAPONS = {
     desc: 'Three flicking cuts per attack.' },
   assassin: { name: 'Assassin\'s dirk', fam: 'dagger', hits: [1.5], int: 1.4, dash: true, like: 'dagger', pose: 'dagger',
     desc: 'A slow, deadly stab that crits almost one time in three.' },
-  kartar: { name: 'Kartar', fam: 'kartar', hits: [0.8], int: 0.62, starter: true, dash: true, like: 'dagger',
-    desc: 'A punch dagger held in the fist: the wielder steps in twice before every quick, deadly stab, and crits one time in five.' },
+  kartar: { name: 'Kartar', fam: 'kartar', hits: [0.4, 0.4], int: 0.62, starter: true, dash: true, like: 'dagger',
+    desc: 'Punch daggers held in both fists: the wielder steps in twice, then stabs with the right hand and the left in a quick, deadly flurry, and crits one time in five.' },
   /* The other six Kartars (Kaia's second-wave weapons): the same two-step attack, the same picture of Kaia (only the weapon differs, so the generic armor layers fit: BODY_SAME in sprites.js). */
-  hookkartar: { name: 'Hooked kartar', fam: 'kartar', hits: [0.85], int: 0.6, dash: true, pierce: 0.3, like: 'dagger', pose: 'kartar',
+  hookkartar: { name: 'Hooked kartar', fam: 'kartar', hits: [0.425, 0.425], int: 0.6, dash: true, pierce: 0.3, like: 'dagger', pose: 'kartar',
     desc: 'The hooked tip finds the gaps in armor: it ignores 30% of it, and crits a little more often.' },
   splitkartar: { name: 'Scissor kartar', fam: 'kartar', hits: [0.5, 0.5], int: 0.7, dash: true, like: 'dagger', pose: 'kartar',
-    desc: 'Two prongs, two quick cuts per attack.' },
-  serratedkartar: { name: 'Saw-edged kartar', fam: 'kartar', hits: [1.05], int: 0.72, dash: true, like: 'dagger', pose: 'kartar',
+    desc: 'Two prongs in each fist: a quick right and left cut.' },
+  serratedkartar: { name: 'Saw-edged kartar', fam: 'kartar', hits: [0.525, 0.525], int: 0.72, dash: true, like: 'dagger', pose: 'kartar',
     desc: 'Saw-toothed edges tear deep: a heavy stab.' },
-  venomkartar: { name: 'Green-fang kartar', fam: 'kartar', hits: [0.95], int: 0.68, dash: true, pierce: 0.5, like: 'dagger', pose: 'kartar',
+  venomkartar: { name: 'Green-fang kartar', fam: 'kartar', hits: [0.475, 0.475], int: 0.68, dash: true, pierce: 0.5, like: 'dagger', pose: 'kartar',
     desc: 'Its venom seeps through armor: every stab ignores half of it.' },
-  moonkartar: { name: 'Crescent kartar', fam: 'kartar', hits: [1.15], int: 0.7, dash: true, like: 'dagger', pose: 'kartar',
+  moonkartar: { name: 'Crescent kartar', fam: 'kartar', hits: [0.575, 0.575], int: 0.7, dash: true, like: 'dagger', pose: 'kartar',
     desc: 'A silver crescent edge with the best crit chance of any Kartar but the last.' },
-  shadowkartar: { name: 'Shadow kartar', fam: 'kartar', hits: [1.6], int: 0.85, dash: true, like: 'dagger', pose: 'kartar',
+  shadowkartar: { name: 'Shadow kartar', fam: 'kartar', hits: [0.8, 0.8], int: 0.85, dash: true, like: 'dagger', pose: 'kartar',
     desc: 'Slow, deadly stabs from the dark: a heavy hit that crits almost one time in three.' },
   spark: { name: 'Spark scroll', fam: 'tome', hits: [0.6], int: 0.8, ranged: true, like: 'tome', pose: 'tome',
     desc: 'Quick little sparks with a good chance to crit.' },
@@ -585,7 +585,7 @@ const GRADES = [
   { name: 'Mythic',    mult: 2.90, color: '#ff5a7a' },          // the road after the Orc Highlands: three Legendary copies merge into one (and the last regions drop it directly)
 ];
 const MERGE_N = 3;
-const HANDS_W = { twin: 1, twindaggers: 1, wraps: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
+const HANDS_W = { twin: 1, twindaggers: 1, wraps: 1, kartar: 1, hookkartar: 1, splitkartar: 1, serratedkartar: 1, venomkartar: 1, moonkartar: 1, shadowkartar: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
 const HANDS_RATE = 1.05, HANDS_HIT = 0.61, HANDS_GAP = 0.17;        // they swing slower so each hand can be seen: the swing lasts 1/HANDS_RATE s (0.95), the right hand hits at HANDS_HIT (0.64 of the swing) and the left HANDS_GAP s later (0.82)
 const GREAT_RATE = 1.25, GREAT_HIT = 0.32;                   // the greatsword's overhead swing lasts 1/GREAT_RATE s (0.8) and the hit (impact picture) lands GREAT_HIT s in (0.40 of the swing)
 const hitLag = wid => { const w = WEAPONS[wid]; return w && w.dash ? (HANDS_W[wid] ? HANDS_HIT : DASH_HIT) : wid === 'great' ? GREAT_HIT : 0; };
