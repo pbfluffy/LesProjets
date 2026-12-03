@@ -532,5 +532,12 @@
     "feetY": 0.975,
     "figureH": 0.78438,
     "ext": "webp"
+  },
+  "kaia": {
+    "frameW": 640,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.97461,
+    "figureH": 0.890625
   }
 }

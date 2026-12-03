@@ -22,7 +22,7 @@ const HEAVY_WEAPONS = ['great', 'falchion', 'longbow', 'crossbow', 'buckler'];
 const snd = (n, a) => { try { if (window.sfx) window.sfx.play(n, a); } catch (e) { /* ignore */ } };
 /* =====================================================================
    Wildlight Expedition – first playable version
-   Heroes: Milo (the starter), Bren, Tavi, Iona, Rook, Elric, Maren, Tobin · Stages: Pinewood Path, Ironroot Hollow,
+   Heroes: Milo (the starter), Bren, Tavi, Iona, Rook, Elric, Maren, Tobin, Kaia · Stages: Pinewood Path, Ironroot Hollow,
    Thornback Crossing · Weapons: standard sword, twin swords, greatsword,
    hunting bow, wooden staff.
    ===================================================================== */
@@ -45,13 +45,15 @@ const HERO = {
           blurb: 'Her spear reaches past the first monster. Steady and hard to move.' },
   tobin: { hire: 50000, name: 'Brother Tobin', role: 'Monk · Sturdy brawler', family: 'fist', start: 'wraps', row: 'front', spec: 'crit', hp: 180, atk: 9,
           blurb: 'Takes a beating and hits back with both fists.' },
+  kaia: { hire: 150000, name: 'Kaia Thorne', role: 'Assassin · Deadly crits', family: 'kartar', start: 'kartar', row: 'front', spec: 'crit', hp: 92, atk: 10,
+          blurb: 'Steps in twice, then strikes where it hurts. She marks the toughest monster and finishes the weakest, but she is easy to hit.' },
 };
-const HERO_ORDER = ['milo', 'bren', 'tavi', 'iona', 'rook', 'elric', 'maren', 'tobin'];
+const HERO_ORDER = ['milo', 'bren', 'tavi', 'iona', 'rook', 'elric', 'maren', 'tobin', 'kaia'];
 const TRAIN_FULL = 10, TRAIN_CLAMP = 9999;                       // training has no top level: the first 10 levels of a stat give full value, later ones a little less each (hydrate needs these while the save loads, so they live up here)
 const MAX_PARTY = 4;                                             // heroes in a fight; the others rest in camp
 const SLOTS = [[138, 186], [102, 214], [72, 152], [58, 196]];    // where the party stands, front hero first
-const FAMILY = { tool: 'Tool', sword: 'Sword', dagger: 'Dagger', spear: 'Spear', fist: 'Fist', bow: 'Bow', staff: 'Staff', tome: 'Tome' };
-const FAMILY_PLURAL = { tool: 'Tools', sword: 'Swords', dagger: 'Daggers', spear: 'Spears', fist: 'Fists', bow: 'Bows', staff: 'Staves', tome: 'Tomes' };
+const FAMILY = { tool: 'Tool', sword: 'Sword', dagger: 'Dagger', spear: 'Spear', fist: 'Fist', bow: 'Bow', staff: 'Staff', tome: 'Tome', kartar: 'Kartar' };
+const FAMILY_PLURAL = { tool: 'Tools', sword: 'Swords', dagger: 'Daggers', spear: 'Spears', fist: 'Fists', bow: 'Bows', staff: 'Staves', tome: 'Tomes', kartar: 'Kartars' };
 const WEAPONS = {
   sword: { name: 'Standard sword', fam: 'sword', hits: [1], int: 1.0, starter: true,
            desc: 'Steady attacks with balanced speed and damage.' },
@@ -139,6 +141,8 @@ const WEAPONS = {
     desc: 'Three flicking cuts per attack.' },
   assassin: { name: 'Assassin\'s dirk', fam: 'dagger', hits: [1.5], int: 1.4, dash: true, like: 'dagger', pose: 'dagger',
     desc: 'A slow, deadly stab that crits almost one time in three.' },
+  kartar: { name: 'Kartar', fam: 'kartar', hits: [0.8], int: 0.62, starter: true, dash: true, like: 'dagger',
+    desc: 'A punch dagger held in the fist: the wielder steps in twice before every quick, deadly stab, and crits one time in five.' },
   spark: { name: 'Spark scroll', fam: 'tome', hits: [0.6], int: 0.8, ranged: true, like: 'tome', pose: 'tome',
     desc: 'Quick little sparks with a good chance to crit.' },
   frosttome: { name: 'Frost tome', fam: 'tome', hits: [0.8], int: 1.2, ranged: true, chill: true, like: 'tome', pose: 'tome',
@@ -254,7 +258,7 @@ const CRIT = { hero: 1.7, mon: 1.5, perGrade: 0.01 };
 const WEAPON_CRIT = { sword: 0.06, twin: 0.08, great: 0.10, falchion: 0.08, saber: 0.10, rapier: 0.15, buckler: 0.04,
   bow: 0.08, shortbow: 0.12, longbow: 0.14, crossbow: 0.18, staff: 0.05, heartwood: 0.04, stormstaff: 0.07, frostwand: 0.10,
   pitchfork: 0.05, woodaxe: 0.08, club: 0.06, dagger: 0.15, twindaggers: 0.18, tome: 0.08, grimoire: 0.10, spear: 0.07, halberd: 0.09, wraps: 0.08, gauntlets: 0.10,
-  recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1 };
+  recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1, kartar: 0.2 };
 for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 // every weapon has its own icon now (assets/items/<id>.webp); a weapon without one yet can be given `noicon: true` to show its `pose` weapon's icon, tinted (itemIcon), without requesting the missing file
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
@@ -537,6 +541,7 @@ const WAVE2 = {
   rook: ['maingauche', 'stiletto', 'kukri', 'triple', 'assassin'], elric: ['spark', 'frosttome', 'missile', 'tempest', 'solar'],
   maren: ['banner', 'pike', 'trident', 'glaive', 'lance'], tobin: ['knuckles', 'beads', 'claws', 'thunder', 'sunfist'],
 };
+STAGES.forEach(st => { if (st.rec >= 25) (st.drops = st.drops || []).push(['kartar', 2]); });          // the Kartar (Kaia's starter) drops from the Goblin Warrens on, like the other late heroes' weapons
 (() => {
   const heroes = Object.keys(WAVE2), most = Math.max(...heroes.map(h => WAVE2[h].length)), order = [];
   for (let k = 0; k < most; k++) for (const h of heroes) if (WAVE2[h][k]) order.push(WAVE2[h][k]);
@@ -1292,7 +1297,7 @@ setInterval(tickFarm, 1000);
 
 /* ------------------------------ party ------------------------------- */
 // The party starts with one hero (Milo). The others are hired with gold from the Recruit section; up to four fight at a time and the rest rest in camp.
-const HERO_ACCENT = { milo: '#c9b27a', bren: '#c98a2b', tavi: '#4c9a5c', iona: '#b69ce0', rook: '#4fa6a0', elric: '#7078d8', maren: '#c8504a', tobin: '#e08a2c' };
+const HERO_ACCENT = { milo: '#c9b27a', bren: '#c98a2b', tavi: '#4c9a5c', iona: '#b69ce0', rook: '#4fa6a0', elric: '#7078d8', maren: '#c8504a', tobin: '#e08a2c', kaia: '#b43a52' };
 const heroDps = id => {
   const w = WEAPONS[save.heroes[id].weapon], st = heroStats(id);
   return st.atk * w.hits.reduce((a, b) => a + b, 0) * st.spd / w.int;
@@ -2367,6 +2372,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
   if (e.under > 0) return;                                          // under the sand or lying down: nothing to hit
   const md = MON[e.type], crit = critChance > 0 && sr() < critChance;
   if (crit) raw *= CRIT.hero;
+  if (e.mark > 0) raw *= 1.35;                                      // marked for death (Kaia): every hit on it does 35% more
   const armor = md.armor * (e.armMult || 1) * (1 - (pierce || 0)) * (e.plated > 0 ? md.plate.mult : 1);         // plating doubles the armor
   let d = Math.max(1, Math.round(Math.max(raw * 0.25, raw - armor)));       // armor can take at most 3/4 of a hit
   if (e.vented > 0) d = Math.round(d * (1 + md.plate.bonus));          // venting: it is open and takes more
@@ -2934,10 +2940,11 @@ const heroStatus = h => { const r = []; if (h.poison) r.push({ k: 'poison', n: h
 const enemyStatus = e => {
   const d = MON[e.type], r = [];
   if (e.shield > 0) r.push({ k: 'shield', f: Math.min(1, e.shield / (e.shieldMax || e.maxHp * ((d.shield || {}).share || 0.25))) });          // the part of the shield that is left
+  if (e.mark > 0) r.push({ k: 'mark', f: Math.min(1, e.mark / 10) });
   if (d.plate) { if (e.vented > 0) r.push({ k: 'vent', f: Math.min(1, e.vented / d.plate.vent) }); else if (e.plated > 0) r.push({ k: 'plate', f: Math.min(1, e.plated / d.plate.dur) }); }
   return r;
 };
-const STATUS_COL = { poison: '#7fd13a', drench: '#4fa8e8', silence: '#a58cff', shield: '#c79cff', plate: '#c3d3e4', vent: '#ffaa5a' };
+const STATUS_COL = { poison: '#7fd13a', drench: '#4fa8e8', silence: '#a58cff', shield: '#c79cff', plate: '#c3d3e4', vent: '#ffaa5a', mark: '#ff6a5a' };
 function statusIcons(c, x, y, list) {
   if (!list.length) return;
   const x0 = x - (list.length - 1) * 6;
@@ -2947,6 +2954,7 @@ function statusIcons(c, x, y, list) {
     if (ring && it.f > 0) { c.strokeStyle = col; c.lineWidth = 1.6; c.beginPath(); c.arc(0, 0, 5.6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, it.f)); c.stroke(); }          // time (or shield) left
     c.fillStyle = col; c.strokeStyle = col; c.lineCap = 'round';
     if (it.k === 'shield') { c.beginPath(); c.moveTo(0, -3.4); c.lineTo(2.8, 0); c.lineTo(0, 3.4); c.lineTo(-2.8, 0); c.closePath(); c.fill(); c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.moveTo(0, -2.2); c.lineTo(1.1, -0.3); c.lineTo(0, 0.6); c.lineTo(-0.9, -0.4); c.closePath(); c.fill(); }
+    else if (it.k === 'mark') { c.lineWidth = 1.2; c.beginPath(); c.arc(0, 0, 2.8, 0, 7); c.moveTo(0, -4.2); c.lineTo(0, -1.6); c.moveTo(0, 1.6); c.lineTo(0, 4.2); c.moveTo(-4.2, 0); c.lineTo(-1.6, 0); c.moveTo(1.6, 0); c.lineTo(4.2, 0); c.stroke(); }
     else if (it.k === 'plate') { c.lineWidth = 1.3; c.beginPath(); c.moveTo(-3, -3); c.lineTo(3, -3); c.lineTo(3, 0.6); c.quadraticCurveTo(3, 3.2, 0, 3.8); c.quadraticCurveTo(-3, 3.2, -3, 0.6); c.closePath(); c.stroke(); c.fillRect(-0.8, -1.2, 1.6, 1.6); }
     else if (it.k === 'vent') { c.lineWidth = 1.2; for (const dx of [-2.2, 0, 2.2]) { c.beginPath(); c.moveTo(dx, 3.2); c.quadraticCurveTo(dx + 1.5, 0.8, dx, -0.8); c.quadraticCurveTo(dx - 1.3, -2.2, dx, -3.4); c.stroke(); } }
     else if (it.k === 'poison') { c.beginPath(); c.moveTo(0, -3.4); c.quadraticCurveTo(3.2, 0.6, 0, 3); c.quadraticCurveTo(-3.2, 0.6, 0, -3.4); c.fill(); }

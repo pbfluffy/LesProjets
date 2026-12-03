@@ -23,10 +23,12 @@
     bulwark: { hero: 'maren', name: 'Bulwark', lvl: 10, cd: 26, desc: 'The whole party takes 40% less damage for 6 seconds.' },
     ironpalm: { hero: 'tobin', name: 'Iron Palm', lvl: 3, cd: 12, mult: 2.6, desc: 'A crushing palm: 260% damage to one monster, and it is stunned for 2 seconds.' },
     innerpeace: { hero: 'tobin', name: 'Inner Peace', lvl: 10, cd: 26, desc: 'Tobin and his friends recover 30% of their health.' },
+    deathmark: { hero: 'kaia', name: 'Death Mark', lvl: 3, cd: 16, mult: 1, desc: 'Strikes the toughest monster for 100% damage and marks it for 10 seconds: every hit on it does 35% more.' },
+    execute: { hero: 'kaia', name: 'Execute', lvl: 10, cd: 22, mult: 4.5, desc: 'A killing blow at the weakest monster: 450% damage, always critical, ignores half its armor (twice as hard under 35% health), and the other monsters freeze in fear for 3 seconds.' },
   };
   /* the short line on a button: what the skill does */
   const TAG = { whirlwind: 'Hits all', ironguard: 'Defend', arrowrain: 'Hits all', snipe: 'Big hit', bloom: 'Heals all', storm: 'Hits all', hardswing: 'Big hit', rally: 'Faster', backstab: 'Weakest foe',
-    smoke: 'Stuns all', fireball: 'Fire', meteor: 'Hits all', lance: 'Hits all', bulwark: 'Defend all', ironpalm: 'Stun', innerpeace: 'Heals all' };
+    smoke: 'Stuns all', fireball: 'Fire', meteor: 'Hits all', lance: 'Hits all', bulwark: 'Defend all', ironpalm: 'Stun', innerpeace: 'Heals all', deathmark: 'Mark', execute: 'Finisher + stun' };
   const ICON = {
     whirlwind: '<path d="M12 4a8 8 0 0 1 8 8M12 20a8 8 0 0 1-8-8M8 5.2 4.5 5 5.4 8.4M16 18.8l3.5.2-.9-3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
     ironguard: '<path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z" fill="currentColor"/><path d="M12 7v10M8 11h8" stroke="#1a2a22" stroke-width="1.8" stroke-linecap="round"/>',
@@ -43,6 +45,8 @@
     lance: '<path d="M3 21 19 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M15 3h6v6z" fill="currentColor"/><path d="M5 9c3 .4 6 2.4 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
     bulwark: '<path d="M12 3 4 6v6c0 4.6 3.4 7.4 8 9 4.6-1.6 8-4.4 8-9V6z" fill="currentColor"/><path d="M12 7.5 8.5 9v3c0 2 1.6 3.4 3.5 4.2 1.9-.8 3.5-2.2 3.5-4.2V9z" fill="#1a2a22"/>',
     ironpalm: '<path d="M7 20v-8l-2-3 1.6-1.2 2.4 2.4V5.5a1.2 1.2 0 0 1 2.4 0V10V4.5a1.2 1.2 0 0 1 2.4 0V10V5.5a1.2 1.2 0 0 1 2.4 0V12l2-1.6 1 1.4L17 15v5z" fill="currentColor"/>',
+    deathmark: '<circle cx="12" cy="12" r="6.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.6 9.6l4.8 4.8M14.4 9.6l-4.8 4.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    execute: '<path d="M5 19 15 9" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M12 4l8 8-5 .5-3.5-3.5z" fill="currentColor"/><path d="M4 5l3 2.5M3 11l3.5.5M9 3l.8 3.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M16 20h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
     innerpeace: '<path d="M12 21C5 16 3 12 3 8.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 1.5C21 12 19 16 12 21z" fill="currentColor"/><path d="M12 9v7M8.5 12.5h7" stroke="#1a2a22" stroke-width="1.9" stroke-linecap="round"/>',
   };
   const ORDER = Object.keys(SKILLS);
@@ -67,7 +71,7 @@
   const SKILL_PICS = { whirlwind: ['whirlwind-swirl', 'common-ring'], ironguard: ['ironguard-dome', 'common-ring', 'common-heal'], arrowrain: ['arrowrain-arrow', 'arrowrain-hit'],
     snipe: ['snipe-arrow', 'snipe-hit', 'common-crit'], bloom: ['bloom-burst', 'common-heal'], storm: ['storm-bolt', 'storm-hit'], hardswing: ['hardswing-slash', 'hardswing-hit'], rally: ['rally-wave'],
     backstab: ['backstab-slash', 'common-spark'], smoke: ['smoke-puff'], fireball: ['fireball-ball', 'fireball-boom'], meteor: ['meteor-rock', 'meteor-boom'], lance: ['lance-sweep', 'common-ring'],
-    bulwark: ['bulwark-dome', 'common-ring'], ironpalm: ['ironpalm-impact'], innerpeace: ['innerpeace-aura', 'common-heal'] };
+    bulwark: ['bulwark-dome', 'common-ring'], ironpalm: ['ironpalm-impact'], innerpeace: ['innerpeace-aura', 'common-heal'], deathmark: ['backstab-slash', 'common-spark'], execute: ['backstab-slash', 'common-crit', 'smoke-puff'] };
   const picsOf = id => (SKILL_PICS[id] || []).map(n => !!(window.fxImage && window.fxImage(n))).every(Boolean);          // (map, not every: ask for all pictures at once)
   const pic = (img, o) => fx(Object.assign({ k: 'pic', img }, o));
   const unlocked = id => inParty(SKILLS[id].hero) && save.heroes[SKILLS[id].hero].lvl >= SKILLS[id].lvl;
@@ -141,6 +145,30 @@
         else { fx({ k: 'thrust', x: p.x, y: p.y + rnd(-6, 6), life: 0.18 }); fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.8, 0.8), r: 15, w: 2.4, life: 0.16 }); }
         dmg(tg, S.mult, i, 0, 1, 'twindaggers'); if (i === 2) winCheck();
       });
+    } else if (id === 'deathmark') {
+      const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);                // the toughest monster
+      tg.mark = 10;
+      if (ok) { pic('backstab-slash', { x: p.x, y: p.y, life: 0.25, rot: -0.5, anim: 'pop' }); pic('common-spark', { x: p.x, y: p.y, life: 0.3, anim: 'pop' }); }
+      else { fx({ k: 'slash', x: p.x, y: p.y, a: -0.5, r: 22, w: 3.5, life: 0.25 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 8, life: 0.45 }); }
+      floater(tg.x, tg.y - unitTop(tg.type, 62 * MON[tg.type].scale) - 14, 'Marked!', '#ff7a6a', true);
+      later(0.15, () => { dmg(tg, S.mult, 0, 0, 1, 'dagger'); winCheck(); });
+    } else if (id === 'execute') {
+      const tg = foes.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a)), low = tg.hp / tg.maxHp < 0.35, mult = S.mult * (low ? 2 : 1);          // the weakest monster, twice as hard under 35% health
+      for (let i = 0; i < 2; i++) later(0.08 + i * 0.12, () => {
+        if (tg.dead) return;
+        const p = centerOf(tg);
+        if (ok) { pic('backstab-slash', { x: p.x, y: p.y + rnd(-6, 6), life: 0.24, rot: i ? 0.8 : -0.8, anim: 'pop' }); }
+        else { fx({ k: 'slash', x: p.x, y: p.y, a: i ? 0.8 : -0.8, r: 24, w: 4, life: 0.22 }); }
+      });
+      later(0.3, () => {
+        if (tg.dead) { winCheck(); return; }
+        const p = centerOf(tg);
+        if (ok) pic('common-crit', { x: p.x, y: p.y, life: 0.4, anim: 'pop' }); else fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 12, life: 0.5 });
+        if (low) floater(tg.x, tg.y - unitTop(tg.type, 62 * MON[tg.type].scale) - 14, 'Execute!', '#ff7a6a', true);
+        dmg(tg, mult, 0, 0.5, 1, 'dagger');
+        for (const o of aliveE()) if (o !== tg) { o.stun = Math.max(o.stun || 0, 3); if (ok) pic('smoke-puff', { x: o.x, y: o.y + 2, life: 0.9, w: 56, anim: 'puff' }); else fx({ k: 'burst', x: o.x, y: o.y - 30, kind: 'dust', n: 4, life: 0.5 }); }          // the rest of the pack freezes for a moment
+        winCheck();
+      });
     } else if (id === 'smoke') {
       const sp = B.cam ? camPt(270, 190, true) : [270, 190];
       if (ok) { pic('smoke-puff', { x: sp[0], y: sp[1] + 24, life: 1.5, w: 150, anim: 'puff' }); pic('smoke-puff', { x: h.x, y: h.y + 4, life: 1.0, w: 84, anim: 'puff' }); }
@@ -204,6 +232,8 @@
     if (id === 'bloom') return hurt;
     if (id === 'storm') return foes.length >= 2 || boss;
     if (id === 'hardswing' || id === 'ironpalm' || id === 'backstab') return foes.length >= 1;
+    if (id === 'deathmark') return foes.length >= 2 || boss;
+    if (id === 'execute') return boss || foes.some(e => e.hp / e.maxHp < 0.5);
     if (id === 'rally') return foes.length >= 2 || boss;
     if (id === 'smoke') return boss ? foes.some(e => bigWind(e)) || aliveH().some(a => a.hp < a.maxHp * 0.5) : (foes.length >= 3 && aliveH().some(a => a.hp < a.maxHp * 0.6));
     if (id === 'fireball') return foes.length >= 2 || boss;
@@ -234,6 +264,7 @@
     if (B.haste > 0) B.haste = Math.max(0, B.haste - dt);
     for (const e of B.enemies) if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
     for (const e of B.enemies) if (e.chill > 0) e.chill = Math.max(0, e.chill - dt);
+    for (const e of B.enemies) if (e.mark > 0) e.mark = Math.max(0, e.mark - dt);
     B.skillGap = Math.max(0, (B.skillGap || 0) - dt);
     if (auto && B.skillGap <= 0 && B.t >= B.intro) for (const id of slots()) if (unlocked(id) && wants(id) && cast(id, true)) { B.skillGap = 0.6; break; }
   };
