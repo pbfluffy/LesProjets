@@ -1189,7 +1189,7 @@
   // the .webp images are kept, so nothing else changes.
   // Every pose now has an animated version: <pose>-anim.svg.
   const NIMBUS_ANIM_FILES = Object.fromEntries(POSES.map(p => [p, p + '-anim.svg']));
-  const NIMBUS_ANIM_DEFAULT = ['hero', 'laugh', 'think', 'shocked'];
+  const NIMBUS_ANIM_DEFAULT = POSES;
   const NIMBUS_ANIM = (() => {
     try {
       const q = new URLSearchParams(location.search).get('nimbus');
