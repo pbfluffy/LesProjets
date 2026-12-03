@@ -590,8 +590,9 @@ const pct0 = x => Math.round(x * 100);
    Winning a fight by hand is the best way to get one; auto-farming rolls once per hour away.
    manual: chance per won fight (pity: extra chance added per won fight without a drop, bad-luck protection);
    autoPerHour: chance per hour of farming, rolled when you claim. */
-const DROP = { manual: 0.13, pity: 0.15, autoPerHour: 0.18 };          // farming: +50% item drops (was 0.12) in exchange for half the gold (FARM_GOLD)
-const FARM_GOLD = 0.5;                                                  // idle farming pays this share of a stage's farm.gold (lumber is unchanged); the daily hunt reward still uses the full number
+const DROP = { manual: 0.13, pity: 0.15, autoPerHour: 0.30 };          // farming: a weapon or armor roll of 30% per full hour (was 18%, first 12%), in exchange for less gold (FARM_GOLD)
+const FARM_GOLD = 0.3;                                                  // idle farming pays this share of a stage's farm.gold (was 0.5; lumber is unchanged)
+const DAILY_GOLD = 0.5;                                                 // the daily bounty keeps the old share
 
 const CHARGE_SOFT = 0.15;                              // a boss charge hits the whole party for this share of its damage (no barrier any more; simulated: the Bog King is beaten at the recommended level with about 75% health left)
 const FARM_CAP_MIN = 24 * 60;
@@ -774,6 +775,7 @@ const encounterFor = s => {
   return s.enemies.slice(0, size === 1 ? Math.ceil(n / 2) : n - 1);
 };
 const lvlCost = l => 40 * l;
+const maxLevels = id => { let g = save.gold, lv = save.heroes[id].lvl, n = 0, spent = 0; while (g >= lvlCost(lv)) { g -= lvlCost(lv); spent += lvlCost(lv); lv++; n++; } return { n, spent }; };          // how many levels the gold in hand buys
 const upCost = u => { const m = u >= 40 ? Math.pow(1.08, u - 40) : 1; return { gold: Math.round(80 * (u + 1) * m), lumber: Math.round(6 * (u + 1) * m) }; };          // u = levels already trained in all four stats of that hero; from 40 on every level costs 8% more than the one before
 /* Training: four stats per hero. Power is the old weapon upgrade (save.heroes[id].up), the others live in save.heroes[id].tr. Each hero has one specialty
    that grows 1.5x per level (HERO[id].spec), so two heroes with the same gear still end up different. Every level costs more, whichever stat it goes into. */
@@ -886,7 +888,7 @@ const dailyStreakBonus = () => Math.min(5, dailyStreak() - 1) * 0.1;
 function dailyStage() { const done = STAGES.filter(s => save.cleared[s.id]); return (done.length ? done : [STAGES[0]]).reduce((a, b) => (b.farm.gold > a.farm.gold ? b : a)); }
 function dailyReward() {
   const s = dailyStage(), m = farmMult() * (1 + dailyStreakBonus());
-  return { gold: Math.round(s.farm.gold * FARM_GOLD * 60 * DAILY_HOURS.gold * m), lumber: Math.round(s.farm.lumber * 60 * DAILY_HOURS.lumber * m), stage: s.id };
+  return { gold: Math.round(s.farm.gold * DAILY_GOLD * 60 * DAILY_HOURS.gold * m), lumber: Math.round(s.farm.lumber * 60 * DAILY_HOURS.lumber * m), stage: s.id };
 }
 
 /* ---------------------------- UI shell ------------------------------ */
@@ -1437,10 +1439,23 @@ function trainHtml(id) {
     const per1 = Math.round(per * 1000) / 10, now = trBonus(id, k), atCap = (k === 'spd' && now >= 2) || (k === 'crit' && heroStats(id).crit >= 0.8);
     return `<div class="trow ${spec ? 'spec' : ''}"><div class="trname"><b>${TRAIN[k].name} <em class="trl">Lv ${lv}</em>${spec ? ` <button type="button" class="spectag" data-act="specinfo" data-arg="${id}" aria-label="What is a specialty?">Specialty <i>?</i></button>` : ''}</b>
       <small>${TRAIN[k].what(per1)} per level${lv >= TRAIN_FULL ? ' (a bit less each level now)' : ''}</small>${lv ? `<small class="now">Now ${TRAIN[k].what(Math.round(now * 1000) / 10)}${atCap ? ' (maximum)' : ''}</small>` : ''}</div>
-      <button class="btn ${spec ? 'primary' : 'alt'} small" data-act="train" data-arg="${id}:${k}" ${can && !gate && !atCap ? '' : 'disabled'}>${atCap ? 'Maximum' : gate ? `Needs hero Lv ${lv + 1}` : `+1 <span class="cost">${costHtml(c)}</span>`}</button></div>`;
+      <span class="trbtns">${(() => { const mx = trainMaxCount(id, k); return mx.n >= 2 ? `<button class="btn good small" data-act="trainmax" data-arg="${id}:${k}" title="Train as many levels as your gold and lumber allow">Max +${mx.n}</button>` : ''; })()}<button class="btn ${spec ? 'primary' : 'alt'} small" data-act="train" data-arg="${id}:${k}" ${can && !gate && !atCap ? '' : 'disabled'}>${atCap ? 'Maximum' : gate ? `Needs hero Lv ${lv + 1}` : `+1 <span class="cost">${costHtml(c)}</span>`}</button></span></div>`;
   }).join('');
   return `<div class="train"><h4>Training <small>no top level, but every level costs more and a stat can't pass the hero's level</small></h4>${rows}
     ${anyTrained ? `<button type="button" class="btn alt small trreset" data-act="trainreset" data-arg="${id}">${ask ? `Tap again: refund ${fmt(Math.floor(spent.gold * 0.7))} gold and ${fmt(Math.floor(spent.lumber * 0.7))} lumber` : 'Reset training (70% refund)'}</button>` : ''}</div>`;
+}
+/* One level of one stat if the hero's level, the stat's cap and the gold and lumber in hand allow it (no sound, no saving: trainmax loops over it and trainMaxCount tries it on a copy). */
+function trainStep(id, k) {
+  const lv = trLv(id, k), c = upCost(trTotal(id)), st0 = heroStats(id);
+  if (lv >= save.heroes[id].lvl || (k === 'spd' && trBonus(id, 'spd') >= 2) || (k === 'crit' && st0.crit >= 0.8) || !canAfford(c)) return false;
+  pay(c);
+  if (k === 'atk') save.heroes[id].up++; else { save.heroes[id].tr = save.heroes[id].tr || {}; save.heroes[id].tr[k] = lv + 1; }
+  return true;
+}
+function trainMaxCount(id, k) {                                        // how many levels of that stat the gold and lumber in hand buy: tried on a copy, then put back
+  const snap = JSON.stringify([save.gold, save.lumber, save.heroes[id]]); let n = 0;
+  try { while (n < 500 && trainStep(id, k)) n++; } finally { const [g, l, h] = JSON.parse(snap); save.gold = g; save.lumber = l; save.heroes[id] = h; }
+  return { n };
 }
 function heroSheet(id) {
   const d = HERO[id], s = save.heroes[id], st = heroStats(id), w = WEAPONS[s.weapon], A = ARMORS[s.armor] || ARMORS.garb, ab = armorBonus(id);
@@ -1465,6 +1480,7 @@ function heroSheet(id) {
       </div>
       <div class="hactions">
         <button class="btn primary sm" data-act="lvl" data-arg="${id}" ${canAfford(lc) ? '' : 'disabled'}>Level up <span class="cost">${costHtml(lc)}</span></button>
+        ${(() => { const m = maxLevels(id); return `<button class="btn good sm" data-act="lvlmax" data-arg="${id}" ${m.n >= 2 ? '' : 'disabled'}>Max${m.n >= 2 ? ` <span class="cost">+${m.n} levels · ${costHtml({ gold: m.spent })}</span>` : ''}</button>`; })()}
       </div>
       ${trainHtml(id)}
       ${campRow(id)}
@@ -1880,6 +1896,19 @@ const actions = {
     if (!canAfford(c)) return;
     pay(c); save.heroes[id].lvl++; snd('levelup'); persist(); render();
   },
+  lvlmax(id) {
+    if (!isHired(id)) return;
+    let n = 0; while (canAfford({ gold: lvlCost(save.heroes[id].lvl) })) { pay({ gold: lvlCost(save.heroes[id].lvl) }); save.heroes[id].lvl++; n++; }
+    if (!n) { snd('nope'); return; }
+    snd('levelup'); persist(); toast(`${firstName(id)} went up ${n} level${n > 1 ? 's' : ''}.`); render();
+  },
+  trainmax(arg) {
+    const [id, k] = String(arg).split(':');
+    if (!isHired(id) || !TRAIN[k]) return;
+    let n = 0; while (trainStep(id, k)) n++;
+    if (!n) { snd('nope'); return; }
+    uiHero.rt = null; snd('upgrade'); persist(); toast(`${TRAIN[k].name} +${n} level${n > 1 ? 's' : ''}.`); render();
+  },
   train(arg) {
     const [id, k] = String(arg).split(':');
     if (!isHired(id) || !TRAIN[k]) return;
@@ -1922,7 +1951,7 @@ const actions = {
   fight(id) {
     const s = STAGE[id];
     if (!isUnlocked(s)) return;
-    withRegionArt(s.region, () => startBattle({ title: s.name, sky: s.sky, enemies: encounterFor(s), hpMult: partyScale(), power: s.power, bg: s.art || s.id, rec: s.rec, repeatable: true, stageId: s.id, onWin: () => stageWin(s) }));
+    withRegionArt(s.region, () => startBattle({ title: s.name, sky: s.sky, enemies: encounterFor(s), hpMult: partyScale(), power: s.power, bg: s.art || s.id, rec: s.rec, repeatable: true, stageId: s.id, eliteChance: !s.boss && s.rec >= CHAMP_MIN_REC ? champChance(s) : 0, onWin: () => stageWin(s) }));
   },
   bonus() {
     if (dailyDone()) return;
@@ -1996,8 +2025,11 @@ function stageWin(s) {
   }
   const nx = STAGES.find(x => x.req === s.id);                                           // the "Next stage" button on the victory card
   if (nx && isUnlocked(nx)) r.next = nx.id;
+  const ch = B && B.enemies && B.enemies.find(e => e.champ && e.dead);                     // a champion fell: +50% gold and lumber and one more drop roll
+  if (ch) { r.gold += Math.round(r.gold * 0.5); r.lumber += Math.round(r.lumber * 0.5); r.champ = ch.champ.name; }
   save.gold += r.gold; save.lumber += r.lumber;
-  r.drop = rollManualDrop(s); r.dropGrade = s.dropGrade || 0;                           // random weapon drop, on every win (see DROP)
+  r.drop = rollManualDrop(s); r.dropGrade = s.dropGrade || 0;
+  if (ch && !r.drop) r.drop = rollManualDrop(s);                           // random weapon drop, on every win (see DROP)
   persist();
   return r;
 }
@@ -2057,6 +2089,7 @@ function startBattle(spec) {
   });
   B.spots = LAYOUT[4].map(mpf);                                                                // where a summoned monster can stand
   spec.enemies.forEach((type, i) => B.enemies.push(mkEnemy(type, slots[i][0], slots[i][1], i)));
+  rollChampion();
   B.intro = INTRO; B.introDone = false;
   B.heroes.forEach(h => { h.hx = h.x; });
   B.enemies.forEach(e => { e.hx = e.x; });
@@ -2073,6 +2106,33 @@ function startBattle(spec) {
   if (window.music) window.music.set(spec.enemies.some(e => MON[e] && MON[e].boss) ? 'boss' : 'fight');
   introUi();
   B.raf = requestAnimationFrame(loop);
+}
+
+/* Champions. In an ordinary stage fight (not a boss, not the first areas) one monster is sometimes a champion with a random affix: more health, a bit more damage, and one extra trick.
+   Defeating it pays +50% gold and lumber and rolls one more drop. swift: acts 1.2x faster. ironbound: armor x1.8. vampiric: heals 20% of the damage it deals. volatile: bursts on death and hurts the whole party.
+   warded: starts with a shield worth 30% of its health. A stage with rec 6 or more can have one; the chance depends on how far ahead the party is (champChance): none while the party is below 95% of the
+   recommended level, 10% at that level, 20% at 115%, up to 40%. A party that is behind never meets them, a party that is far ahead meets one in every third fight.
+   Not every monster can be one: bosses and heavy tanks (armor 4 or more, or a silence) are left out. A champion has x1.4-1.6 health and its own trick, the same damage as before. */
+const CHAMP_MIN_REC = 6;
+const champChance = s => { const r = partyPower() / s.rec; return r < 0.95 ? 0 : Math.min(0.4, 0.1 + (r - 0.95) * 0.5); };
+const AFFIXES = {
+  swift: { name: 'Swift', hp: 1.4, dmg: 1, color: '#7fe3ff' },
+  ironbound: { name: 'Ironbound', hp: 1.6, dmg: 1, arm: 1.8, color: '#cfd6df' },
+  vampiric: { name: 'Vampiric', hp: 1.3, dmg: 1, color: '#ff7a8a' },
+  volatile: { name: 'Volatile', hp: 1.5, dmg: 1, color: '#ffb347' },
+  warded: { name: 'Warded', hp: 1.4, dmg: 1, color: '#d9b3ff' },
+};
+const champPool = () => B.enemies.filter(e => { const md = MON[e.type]; return !md.boss && !md.ghost && md.armor < 4 && !/tank/i.test(md.role) && !md.silence; });          // heavy tanks never become champions (more armor or speed on top of theirs wipes a party)
+function rollChampion() {
+  const sp = B.spec; if (!sp.eliteChance || sp.duel || Math.random() >= sp.eliteChance) return;
+  const pool = champPool(); if (!pool.length) return;
+  const e = pool[Math.floor(Math.random() * pool.length)], md = MON[e.type];
+  const keys = Object.keys(AFFIXES).filter(k => !(k === 'warded' && md.shield) && !(k === 'ironbound' && md.plate));
+  const key = keys[Math.floor(Math.random() * keys.length)], a = AFFIXES[key];
+  e.champ = { key, name: a.name, color: a.color };
+  e.maxHp = e.hp = Math.round(e.hp * a.hp); e.dmgMult *= a.dmg; if (a.arm) e.armMult *= a.arm;
+  if (key === 'warded') { e.shieldMax = Math.round(e.maxHp * 0.3); e.shield = e.shieldMax; }
+  later(0.5, () => { if (!e.dead) { floater(e.x, e.y - unitTop(e.type, 62 * md.scale) - 24, 'Champion: ' + a.name + '!', a.color, true); snd('warn'); } });
 }
 
 /* One monster of a fight. i is its place in the pack (later ones act a little later). The tricks of the newer regions (MON[].poison, burrow, drench, rise, summon, shield, plate, breath, silence, hush, blink) start here. */
@@ -2158,7 +2218,7 @@ function step(dt) {
     if (d.rage && !e.raged && e.hp / e.maxHp < d.rage) { e.raged = true; floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 10, 'Enraged!', '#ff7a5a', true); snd('mwind', { c: monCat(e.type), s: d.scale * 1.3 }); }
     while (d.cry && e.cryN < d.cry.at.length && e.hp / e.maxHp <= d.cry.at[e.cryN]) { e.cryN++; warCry(e, d); }
     if (e.haste > 0) e.haste -= dt;
-    sp *= (e.raged ? 1.6 : 1) * (e.haste > 0 ? e.hasteMul : 1);                                 // the berserker's rage and a war cry make a monster act faster
+    sp *= (e.raged ? 1.6 : 1) * (e.haste > 0 ? e.hasteMul : 1) * (e.champ && e.champ.key === 'swift' ? 1.2 : 1);                                 // the berserker's rage and a war cry make a monster act faster
     if (d.ghost && d.heal) { e.healT -= dt * sp; if (e.healT <= 0) e.healT = healAlly(e, d) ? d.heal.every : 0.5; }          // a friend's healer heals on its own clock, also while it attacks (like the hero)
     if (e.state === 'idle') {
       if (d.heal && !d.ghost) { e.healT -= dt * sp; if (e.healT <= 0) e.healT = healAlly(e, d) ? d.heal.every : 1; }
@@ -2313,7 +2373,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
   let through = d;
   if (e.shield > 0) {                                                // a crystal shield soaks the damage first and throws a share of it back at the front hero
     const ab = Math.min(e.shield, d); e.shield -= ab; through = d - ab;
-    const back = Math.round(ab * (md.shield.reflect || 0)), fh = frontHero(); if (back > 0 && fh) hurt(fh, back);
+    const back = Math.round(ab * ((md.shield || {}).reflect || 0)), fh = frontHero(); if (back > 0 && fh) hurt(fh, back);
     if (e.shield <= 0) { floater(e.x, e.y - unitTop(e.type, 62 * md.scale) - 10, 'Shield broken!', '#d9b3ff', true); B.fx.push({ k: 'burst', x: e.x, y: e.y - 24, kind: 'spark', n: 10, life: 0.5, c: '#e0c8ff' }); }
   }
   e.hp -= through; e.flash = 0.15;
@@ -2326,7 +2386,9 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
   }
   floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) - 4, '-' + d, through < d ? '#c79cff' : crit ? '#ffd24a' : '#fff', crit, crit);
   if (e.hp <= 0 && md.rise && !e.rose) { e.rose = true; e.hp = 1; e.under = md.rise.delay; e.state = 'idle'; e.kind = null; return; }       // a bone walker falls and gets up once more
-  if (e.hp <= 0) { if (!e.dead && window.ach) { ach.count('kills'); if (MON[e.type].boss) ach.count('bosses'); } e.hp = 0; e.dead = true; snd('mdie', { c: monCat(e.type), s: MON[e.type].scale }); }
+  if (e.hp <= 0) { if (!e.dead && window.ach) { ach.count('kills'); if (MON[e.type].boss) ach.count('bosses'); } e.hp = 0; e.dead = true; snd('mdie', { c: monCat(e.type), s: MON[e.type].scale });
+    if (e.champ && e.champ.key === 'volatile' && !e.burst) { e.burst = true; later(0.15, () => { floater(e.x, e.y - 30, 'Bursts!', '#ffb347', true); B.fx.push({ k: 'ring', x: e.x, y: e.y - 20, t: 0, life: 0.6, c: '#ffb347' }); B.fx.push({ k: 'burst', x: e.x, y: e.y - 24, kind: 'ember', n: 12, life: 0.7 }); for (const h of aliveH()) hurt(h, md.dmg * e.dmgMult * 0.8); }); }          // a volatile champion's last act: a hit on everybody
+  }
 }
 
 function startWind(e, kind) {
@@ -2356,7 +2418,9 @@ function hurt(h, dmg, crit, ignoreDr) {                                      // 
 function monHit(t, e, d) {
   const crit = sr() < (d.crit || 0);
   snd('mhit', { c: monCat(e.type), s: d.scale });                 // the strike itself, in the monster's own way (the hero's reaction follows in hurt())
-  hurt(t, d.dmg * e.dmgMult * (crit ? (d.ghost ? CRIT.hero : CRIT.mon) : 1), crit, d.pierceArmor || 0);          // a ghost crits like the hero it copies
+  const hitDmg = d.dmg * e.dmgMult * (crit ? (d.ghost ? CRIT.hero : CRIT.mon) : 1);
+  hurt(t, hitDmg, crit, d.pierceArmor || 0);          // a ghost crits like the hero it copies
+  if (e.champ && e.champ.key === 'vampiric' && e.hp > 0) { const heal = Math.round(hitDmg * 0.2); e.hp = Math.min(e.maxHp, e.hp + heal); floater(e.x, e.y - unitTop(e.type, 62 * d.scale) - 6, '+' + heal, '#9fe8a0', false); }          // a vampiric champion heals
   if (t.dead) return;
   if (d.poison) { const n = Math.min(d.poison.max, ((t.poison && t.poison.n) || 0) + 1); t.poison = { n, t: d.poison.dur, tick: 1, dmg: d.dmg * e.dmgMult * (d.poison.share || 0.06) }; }
   if (d.drench) { t.drench = d.drench.dur; t.drenchSlow = d.drench.slow; }
@@ -2634,6 +2698,7 @@ function winHtml(r) {
       ${heroesRow()}
       ${tiles ? `<div class="rtiles">${tiles}</div>` : ''}
       ${r.drop ? dropCardHtml(r.drop, r.dropGrade) : ''}
+      ${r.champ ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>${r.champ} champion defeated:</b> +50% gold and lumber, and one more drop roll.</span></div>` : ''}
       ${r.tower ? `<div class="unlockbar"><i class="ico m flame"></i><span><b>The ${r.regionName} watchtower is relit!</b> ${r.unlock ? '' : "That's every watchtower: your journey is complete!"}</span></div>` : ''}
       ${r.unlock ? `<div class="unlockbar"><i class="ico m unlock"></i><span><b>New area open:</b> ${r.unlock}</span></div>` : ''}
       ${runSumHtml()}
@@ -2868,7 +2933,7 @@ function hpBar(c, x, y, w, frac, kind) {
 const heroStatus = h => { const r = []; if (h.poison) r.push({ k: 'poison', n: h.poison.n }); if (h.drench > 0) r.push({ k: 'drench' }); if (h.silence > 0) r.push({ k: 'silence' }); return r; };
 const enemyStatus = e => {
   const d = MON[e.type], r = [];
-  if (e.shield > 0) r.push({ k: 'shield', f: Math.min(1, e.shield / (e.maxHp * ((d.shield || {}).share || 0.25))) });          // the part of the shield that is left
+  if (e.shield > 0) r.push({ k: 'shield', f: Math.min(1, e.shield / (e.shieldMax || e.maxHp * ((d.shield || {}).share || 0.25))) });          // the part of the shield that is left
   if (d.plate) { if (e.vented > 0) r.push({ k: 'vent', f: Math.min(1, e.vented / d.plate.vent) }); else if (e.plated > 0) r.push({ k: 'plate', f: Math.min(1, e.plated / d.plate.dur) }); }
   return r;
 };
@@ -2923,12 +2988,15 @@ function draw() {
       c.strokeStyle = `rgba(255,90,60,${0.25 + 0.25 * Math.sin(B.t * 18)})`; c.lineWidth = 3;
       c.beginPath(); c.moveTo(e.x - 60, e.y + 4); c.lineTo(150, e.y + 4); c.stroke();
     }
+    if (e.champ) { c.save(); c.translate(e.x, e.y); c.scale(1.12, 1.12); c.translate(-e.x, -e.y); }          // a champion is a little bigger
     if (MON[e.type].ghost) {                                                // a friend's hero (duel): the hero picture, mirrored to face left
       const g = MON[e.type].ghost;
       c.save(); c.translate(e.x - off, 0); c.scale(-1, 1); c.translate(-(e.x - off), 0);
       drawHero(c, g.id, e.x - off, e.y, { weapon: g.weapon, armor: g.armor, t: B.t, swing: e.lunge > 0 ? 1 - lf * 0.9 : 0, lean: 0, dead: e.dead, hit: e.flash > 0.06 ? 0.2 : 0, dash: 0 });
       c.restore();
     } else drawMon(c, e.type, e.x, e.y, { t: B.t, wind: e.kind === 'charge' || e.kind === 'breath' || e.kind === 'nova' ? 0 : wf, scrape, lunge: off, flash: e.flash, dead: e.dead || e.under > 0, fade: e.under > 0 ? 0.25 : e.fade });          // lying down (rise again) looks like a fallen monster
+    if (e.champ) c.restore();
+    if (!e.dead && e.champ) { const sc = MON[e.type].scale, hh = unitTop(e.type, 56 * sc); c.save(); c.globalAlpha = 0.15 + 0.07 * Math.sin(B.t * 6); c.fillStyle = e.champ.color; ell(c, e.x, e.y - hh * 0.5, 25 * sc * 1.12, hh * 0.6); c.fill(); c.restore(); }          // a glow in the champion's colour
     if (e.chill > 0 && !e.dead) {                                           // frozen: a pale blue glow and a few ice crystals
       const sc = MON[e.type].scale, hh = unitTop(e.type, 56 * sc);
       c.save(); c.globalAlpha = Math.min(0.5, e.chill * 0.4); c.fillStyle = '#9fd8ff'; ell(c, e.x, e.y - hh * 0.5, 22 * sc, hh * 0.55); c.fill(); c.restore();
@@ -2946,7 +3014,8 @@ function draw() {
     if (!e.dead) {
       const sc = MON[e.type].scale;
       hpBar(c, e.x, e.y - unitTop(e.type, 62 * sc) - 6, 36 * Math.min(1.6, sc), e.hp / e.maxHp, 'enemy');
-      if (e.shield > 0) { c.fillStyle = '#c79cff'; c.fillRect(e.x - 18 * Math.min(1.6, sc), e.y - unitTop(e.type, 62 * sc) - 10, 36 * Math.min(1.6, sc) * Math.min(1, e.shield / (e.maxHp * ((MON[e.type].shield || {}).share || 0.25))), 2); }          // the shield, a thin bar over the health bar
+      if (e.shield > 0) { c.fillStyle = '#c79cff'; c.fillRect(e.x - 18 * Math.min(1.6, sc), e.y - unitTop(e.type, 62 * sc) - 10, 36 * Math.min(1.6, sc) * Math.min(1, e.shield / (e.shieldMax || e.maxHp * ((MON[e.type].shield || {}).share || 0.25))), 2); }          // the shield, a thin bar over the health bar
+      if (e.champ) { c.save(); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText('★ ' + e.champ.name, e.x, e.y + 13); c.fillStyle = e.champ.color; c.fillText('★ ' + e.champ.name, e.x, e.y + 13); c.restore(); }          // the champion's name under its feet
       const est = enemyStatus(e);
       if (est.length) statusIcons(c, e.x, e.y - unitTop(e.type, 62 * sc) - 17, est);                       // shield / plating / venting badges over the health bar
       if (e.state === 'wind') {

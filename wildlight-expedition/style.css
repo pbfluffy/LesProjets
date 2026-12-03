@@ -1091,3 +1091,6 @@ body.sheet-open{overflow:hidden}
 .ending .endscroll .endthanks{margin-top:26px;color:#f8e7b4}
 .ending .endshade.light{background:linear-gradient(180deg,#04070d33,transparent 18%,transparent 62%,#04070dd9 100%)}
 .ending .endpage.panel{background:#04070d8c}
+.trbtns{display:flex;flex-direction:column-reverse;gap:6px;align-items:stretch}
+.trow .trbtns .btn.small{min-width:112px}
+.trow .trbtns .btn{flex:0 0 auto;height:auto}
