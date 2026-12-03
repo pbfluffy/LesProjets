@@ -1186,7 +1186,7 @@
   // on for their own device with ?nimbus=svg (off again with ?nimbus=png); the choice is remembered.
   // To turn it on for everyone, set NIMBUS_ANIM_DEFAULT to true. Rollback: set it back to false;
   // hero.webp is kept, so nothing else changes.
-  const NIMBUS_ANIM_DEFAULT = false;
+  const NIMBUS_ANIM_DEFAULT = true;
   const NIMBUS_ANIM = (() => {
     try {
       const q = new URLSearchParams(location.search).get('nimbus');
