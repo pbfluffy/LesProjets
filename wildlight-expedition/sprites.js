@@ -44,7 +44,7 @@
     elric: ['tome', 'grimoire', 'spark', 'frosttome', 'missile', 'tempest', 'solar'],
     maren: ['spear', 'halberd', 'banner', 'pike', 'trident', 'glaive', 'lance'],
     tobin: ['wraps', 'gauntlets', 'knuckles', 'beads', 'claws', 'thunder', 'sunfist'],
-    kaia: ['kartar'],
+    kaia: ['kartar', 'hookkartar', 'splitkartar', 'serratedkartar', 'venomkartar', 'moonkartar', 'shadowkartar'],
   };
   const PHASE = { bren: 0, tavi: 1.3, iona: 2.6, milo: 3.9, rook: 5.2, elric: 6.5, maren: 7.8, tobin: 9.1, kaia: 10.4 };
   const HERO_PNG = [];                 // every hero picture is a WebP now (the first three heroes used PNG before the simple-outfit redraw)
@@ -59,6 +59,8 @@
   /* Standing pictures that need their own layers (the generic idle layers do not fit), and layers still to be made (the armor is left out of that picture until they exist; no file is requested).
      ARMOR_GAPS lists layers that do not exist yet (none now): add "hero:armor:weapon:pose" there when a weapon is added before its layers are made. */
   const ARMOR_IDLE_FIT = { bren: ['rapier', 'saber', 'great', 'twin', 'falchion', 'buckler'], tavi: ['repeater', 'crossbow'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar', 'grimoire'], tobin: ['beads', 'claws', 'thunder', 'sunfist', 'gauntlets'] };       // saber, great, twin, falchion, buckler, crossbow, grimoire and gauntlets were missing: their standing pictures were drawn with the first weapon's generic layer (a floating bracer, armor off the arm); their own layers existed
+  /* Weapons whose pictures show the hero's body exactly like the first weapon's (only the weapon is different): they use the generic attack layers too (Kaia's six other Kartars). */
+  const BODY_SAME = { kaia: ['hookkartar', 'splitkartar', 'serratedkartar', 'venomkartar', 'moonkartar', 'shadowkartar'] };
   const ARMOR_GAPS = new Set([]);
   const armorFitPaths = () => {
     const out = [];
@@ -266,7 +268,7 @@
     if (ARMOR_TIERS.includes(o.armor)) {
       const poseKey = hand && get(heroPath(id, pw, 'attack' + hand)) ? 'attack' + hand : kind;     // the right-hand / left-hand picture has its own layers
       layer = get(armorPath(id, o.armor, poseKey, pw));                                            // made for this weapon's picture
-      if (!layer && poseKey === kind && (kind === 'idle' || pw === files[0])) layer = get(armorPath(id, o.armor, kind)) || get(armorPath(id, o.armor, 'idle'));       // the generic layer (first weapon; standing pictures)
+      if (!layer && poseKey === kind && (kind === 'idle' || pw === files[0] || (BODY_SAME[id] || []).includes(pw))) layer = get(armorPath(id, o.armor, kind)) || get(armorPath(id, o.armor, 'idle'));       // the generic layer (first weapon; standing pictures)
     }
     if (!layer && ARMOR_TIERS.includes(o.armor)) needHero(id, o.weapon, o.armor);              // the armor layer may not have arrived yet
     const putLayer = flash => {                                       // the armor, placed exactly like the hero picture
