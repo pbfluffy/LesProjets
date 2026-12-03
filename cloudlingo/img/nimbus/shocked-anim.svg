@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-labelledby="shocked-title">
+  <title id="shocked-title">Nimbus startled with both hands on his cheeks</title>
+  <style>
+    .outline { stroke: #181823; stroke-width: 6.75; stroke-linecap: round; stroke-linejoin: round; }
+    .detail { stroke: #181823; stroke-width: 5.2; stroke-linecap: round; stroke-linejoin: round; }
+    .seam { stroke-width: 5.7; }
+    .paper { fill: #fffdfd; }
+    .shade { fill: #d9d8e8; }
+    .ink { fill: #181823; }
+    .line { fill: none; }
+
+    #pose { animation: nimbus-shocked-tremble 2s linear infinite; }
+    #marks { transform-origin: 269px 58px; animation: nimbus-shocked-pulse 2s ease-in-out infinite; }
+    #eye-opening { transform-box: fill-box; transform-origin: center 50%; animation: nimbus-shocked-blink 4s linear infinite; }
+    #eye-closed { opacity: 0; animation: nimbus-shocked-lid 4s linear infinite; }
+    @keyframes nimbus-shocked-tremble {
+      0%, 78%, 92%, 100% { transform: translateX(0); }
+      81%, 87% { transform: translateX(.52px); }
+      84%, 90% { transform: translateX(-.52px); }
+    }
+    @keyframes nimbus-shocked-pulse { 48% { transform: scale(1.045); opacity: .77; } }
+    @keyframes nimbus-shocked-blink {
+      0%, 89%, 95%, 100% { transform: scaleY(1); opacity: 1; }
+      91%, 92.5% { transform: scaleY(.05); opacity: 0; }
+    }
+    @keyframes nimbus-shocked-lid {
+      0%, 90.5%, 93%, 100% { opacity: 0; }
+      91%, 92.5% { opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #pose, #marks, #eye-opening, #eye-closed { animation: none; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="scarf-color" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ff9e19"/><stop offset="1" stop-color="#ff801c"/>
+    </linearGradient>
+    <path id="cloud-shape" d="M57 76 C63 50 84 33 111 30 C133 26 152 35 164 52
+      C192 41 217 56 226 87 C246 94 260 110 263 131
+      C267 155 251 174 227 184 C209 193 182 196 160 198
+      C127 201 103 208 82 212 C54 218 31 211 18 193
+      C1 173 5 143 26 129 C17 106 30 83 50 77 Q54 76 57 76Z"/>
+    <clipPath id="cloud-clip"><use href="#cloud-shape"/></clipPath>
+    <path id="left-hand-shape" d="M69 207 C66 198 65 189 70 180 C76 169 86 167 96 172
+      Q104 171 107 178 C114 181 119 189 118 200 C122 207 117 215 114 221
+      C111 237 99 252 86 256 C73 260 60 250 56 238 C52 225 61 213 69 207Z"/>
+    <path id="right-hand-shape" d="M189 195 C183 190 181 184 184 175 Q185 166 194 162
+      C199 154 210 151 218 155 C228 157 232 166 228 174 C227 180 232 184 237 190
+      C250 197 256 212 251 225 C247 237 234 243 220 239 C205 235 195 224 193 210Z"/>
+    <clipPath id="left-hand-clip"><use href="#left-hand-shape"/></clipPath>
+    <clipPath id="right-hand-clip"><use href="#right-hand-shape"/></clipPath>
+  </defs>
+
+  <g transform="translate(6 6) scale(1.92)">
+    <g id="marks" fill="#ff9916">
+      <path d="M245 46 L253 12 Q255 3 264 5 Q273 7 271 16 L262 50 Q260 58 252 57 Q243 55 245 46Z
+        M249 61 C254 61 257 65 257 70 C257 76 253 79 248 79 C243 79 239 75 239 70 C239 65 243 61 249 61Z"/>
+      <path d="M274 55 L284 21 Q286 12 294 15 Q303 17 300 26 L290 60 Q288 67 280 65 Q272 63 274 55Z
+        M275 70 C280 70 284 74 284 79 C283 84 280 88 275 88 C269 88 265 84 266 79 C266 74 270 70 275 70Z"/>
+    </g>
+    <g id="pose">
+      <g id="legs">
+        <path class="paper" d="M106 239 C100 247 106 254 99 263 Q95 268 95 273
+          C89 279 86 286 94 289 Q121 294 144 289 L150 272 L172 272
+          Q181 278 182 288 Q205 294 234 287 C234 277 230 268 225 262 Q225 250 217 239Z"/>
+        <path class="shade" d="M101 260 Q111 269 124 272 Q134 276 135 288 Q118 291 91 286 Q91 279 97 274Z
+          M173 273 Q189 279 200 280 Q215 283 233 279 L233 287 Q203 293 182 287Z"/>
+        <path class="outline line" d="M106 239 C100 247 106 254 99 263 Q95 268 95 273
+          C89 279 86 286 94 289 Q121 294 144 289 L150 272 L172 272
+          Q181 278 182 288 Q205 294 234 287 C234 277 230 268 225 262 Q225 250 217 239"/>
+        <path class="detail line" d="M95 273 L101 275"/>
+      </g>
+      <g id="body">
+        <path class="paper" d="M109 201 C140 182 183 181 210 197 C221 216 224 242 217 253
+          C201 270 175 268 153 268 C134 268 113 264 101 254 C96 238 98 217 109 201Z"/>
+        <path class="shade" d="M103 228 Q127 236 148 242 C165 246 187 228 214 222 L220 240
+          Q200 251 181 249 C156 261 129 248 103 247Z"/>
+        <path class="outline line" d="M101 254 C96 238 98 217 109 201 C140 182 183 181 210 197 C221 216 224 242 217 253"/>
+      </g>
+      <g id="scarf">
+        <g id="scarf-tail">
+          <path class="outline seam" fill="url(#scarf-color)" d="M218 168 C232 162 244 169 256 177
+            C267 185 278 182 286 180 Q292 178 293 185 C297 198 290 217 285 225
+            C268 229 253 215 242 207 C231 200 221 194 215 184Z"/>
+          <path fill="#e95f14" d="M225 172 Q239 168 253 178 Q261 183 271 184 Q263 194 249 193 L265 211
+            C249 208 231 196 222 185Z"/>
+        </g>
+        <path class="outline seam" fill="url(#scarf-color)" d="M103 192 C132 183 172 186 199 179
+          Q210 192 202 207 C188 216 172 232 155 237 C138 235 119 228 108 219 Q101 207 103 192Z"/>
+        <path fill="#ed6615" d="M110 205 Q127 196 145 199 Q128 202 121 212 L111 212Z
+          M165 211 Q183 202 193 191 L194 205 L171 219Z"/>
+      </g>
+      <g id="head">
+        <use href="#cloud-shape" class="paper"/>
+        <path class="shade" clip-path="url(#cloud-clip)" d="M5 165 C19 185 43 194 69 184
+          C92 201 121 199 156 190 C191 183 223 165 244 145 Q257 129 259 111
+          L277 135 L261 193 L194 213 L77 228 L7 207Z"/>
+        <use href="#cloud-shape" class="outline line"/>
+        <g id="face">
+          <g id="eyes">
+            <g id="eye-opening">
+              <path class="detail line" d="M115 132 C106 141 91 140 81 133 C67 123 65 104 75 91
+                C85 77 104 77 116 88 Q124 95 125 107 M123 119 Q121 124 119 127
+                M162 124 C151 118 147 106 150 91 C153 77 164 69 177 70
+                C193 71 204 85 203 101 C202 115 192 124 180 126"/>
+              <ellipse class="ink" cx="107.5" cy="110" rx="5.3" ry="7.7"/>
+              <ellipse class="ink" cx="168" cy="101" rx="5.3" ry="7.7"/>
+            </g>
+            <path id="eye-closed" class="detail line" d="M75 109 Q98 125 119 109 M152 100 Q176 116 198 99"/>
+          </g>
+          <path fill="#a92722" d="M133 178 C128 169 129 150 134 139 C139 128 149 128 155 136
+            C162 145 168 163 165 172 Q164 176 158 175 Q148 174 137 179Z"/>
+          <path fill="#ff6652" d="M133 158 C138 147 149 145 160 151 Q166 161 165 172
+            Q164 176 158 175 Q148 174 137 179 Q131 174 133 158Z"/>
+          <path class="detail line" d="M133 175 C129 166 130 150 134 139 C139 128 149 128 155 136
+            C162 145 167 161 165 172"/>
+        </g>
+      </g>
+      <g id="arms">
+        <use href="#left-hand-shape" class="paper"/>
+        <path class="shade" clip-path="url(#left-hand-clip)" d="M56 232 C65 247 77 248 91 236 Q108 220 112 198
+          L124 203 L117 254 L75 268 L53 247Z"/>
+        <use href="#left-hand-shape" class="outline line seam"/>
+        <use href="#right-hand-shape" class="paper"/>
+        <path class="shade" clip-path="url(#right-hand-clip)" d="M188 190 C200 211 217 234 240 229 Q249 224 254 215
+          L253 242 L211 249 L192 224Z"/>
+        <use href="#right-hand-shape" class="outline line seam"/>
+      </g>
+    </g>
+  </g>
+</svg>
