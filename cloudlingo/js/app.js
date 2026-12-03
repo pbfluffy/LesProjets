@@ -1187,7 +1187,8 @@
   // (browsers don't reliably pass that setting into an SVG shown as an image).
   // To animate a pose for everyone, add it to NIMBUS_ANIM_DEFAULT. Rollback: remove it again (or revert);
   // the .webp images are kept, so nothing else changes.
-  const NIMBUS_ANIM_FILES = { hero: 'hero-anim.svg', laugh: 'laugh-anim.svg', think: 'think-anim.svg', shocked: 'shocked-anim.svg' };
+  // Every pose now has an animated version: <pose>-anim.svg.
+  const NIMBUS_ANIM_FILES = Object.fromEntries(POSES.map(p => [p, p + '-anim.svg']));
   const NIMBUS_ANIM_DEFAULT = ['hero', 'laugh', 'think', 'shocked'];
   const NIMBUS_ANIM = (() => {
     try {

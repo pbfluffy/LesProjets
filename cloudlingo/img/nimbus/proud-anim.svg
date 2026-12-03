@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-labelledby="proud-title">
+  <title id="proud-title">Nimbus smiling with his chin up and one fist raised</title>
+  <style>
+    .outline { stroke: #181823; stroke-width: 6.4; stroke-linecap: round; stroke-linejoin: round; }
+    .detail { stroke: #181823; stroke-width: 4.9; stroke-linecap: round; stroke-linejoin: round; }
+    .seam { stroke-width: 5.4; }
+    .paper { fill: #fffdfd; }
+    .shade { fill: #d9d8e8; }
+    .line { fill: none; }
+
+    #pose { animation: nimbus-proud-breathe 4s ease-in-out infinite; }
+    #raised-arm { transform-origin: 199px 163px; animation: nimbus-proud-pump 3s ease-in-out infinite; }
+    #sparkle-left, #sparkle-right { animation: nimbus-proud-twinkle 2.6s ease-in-out infinite; }
+    #sparkle-left { transform-origin: 203px 22px; }
+    #sparkle-right { transform-origin: 232px 47px; animation-delay: -1.3s; }
+    @keyframes nimbus-proud-breathe { 50% { transform: translateY(-.85px); } }
+    @keyframes nimbus-proud-pump {
+      28% { transform: rotate(2.3deg) translateY(-1.4px); }
+      46% { transform: rotate(-.65deg); }
+      62% { transform: rotate(0deg); }
+    }
+    @keyframes nimbus-proud-twinkle {
+      0%, 100% { transform: scale(.89); opacity: .72; }
+      48% { transform: scale(1.07); opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #pose, #raised-arm, #sparkle-left, #sparkle-right { animation: none; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="proud-scarf-color" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ff9e19"/><stop offset="1" stop-color="#ff801c"/>
+    </linearGradient>
+    <path id="proud-cloud" d="M15 106 C9 88 21 74 41 66 C48 39 68 24 93 22
+      C112 21 130 28 141 42 C160 35 180 39 195 54 Q205 64 205 80
+      C220 96 221 113 208 130 C195 148 173 156 148 160
+      C115 163 89 172 60 177 C37 181 14 173 7 155 C0 139 4 119 15 106Z"/>
+    <path id="proud-raised-arm" d="M174 151 C183 138 195 124 200 112
+      Q195 103 199 92 C203 82 214 77 224 79 C240 79 252 90 252 104
+      C250 122 230 149 214 165 C204 176 191 180 182 175 Q172 168 174 151Z"/>
+    <path id="proud-hip-arm" d="M128 170 C107 158 85 163 75 178 C64 192 69 215 83 224
+      C96 232 110 226 113 216 Q116 208 109 202 L117 201"/>
+    <clipPath id="proud-cloud-clip"><use href="#proud-cloud"/></clipPath>
+    <clipPath id="proud-raised-clip"><use href="#proud-raised-arm"/></clipPath>
+    <clipPath id="proud-hip-clip"><use href="#proud-hip-arm"/></clipPath>
+    <path id="proud-scarf-front" d="M74 168 C102 151 151 134 183 143
+      Q191 145 187 153 Q193 156 186 168 L173 188 C153 187 140 179 122 177 Q105 169 84 176Z"/>
+    <mask id="proud-shoulder-mask" maskUnits="userSpaceOnUse" x="160" y="64" width="105" height="128">
+      <path fill="white" d="M160 64 H265 V192 H160Z"/>
+      <use href="#proud-scarf-front" fill="black" stroke="black" stroke-width="3" stroke-linejoin="round"/>
+    </mask>
+    <path id="proud-sparkle" d="M0 -16 Q2 -16 3 -10 Q5 -3 12 -2 Q17 0 12 2
+      Q5 4 3 12 Q1 20 -2 12 Q-3 5 -11 3 Q-17 0 -11 -2 Q-4 -4 -2 -11 Q-2 -16 0 -16Z"/>
+  </defs>
+
+  <g transform="translate(36 10) scale(2.08)">
+    <g id="marks" fill="#ff9916" stroke="#ffc04b" stroke-width="1.8" stroke-linejoin="round">
+      <g id="sparkle-left"><use href="#proud-sparkle" transform="translate(203 22)"/></g>
+      <g id="sparkle-right"><use href="#proud-sparkle" transform="translate(232 47) scale(.88)"/></g>
+    </g>
+    <g id="pose">
+      <g id="legs">
+        <path class="paper outline seam" d="M99 224 C95 238 98 247 91 257 Q83 263 87 270
+          Q107 278 141 273 Q149 272 147 263 L157 252 Q161 263 160 269
+          Q178 275 207 272 Q209 267 200 260 C202 245 197 239 192 230Z"/>
+        <path class="shade" d="M94 256 Q106 260 117 252 L143 246 Q141 259 145 266
+          L142 270 Q112 276 89 269 Q89 263 94 256Z
+          M163 252 Q182 252 199 242 L198 260 L205 269 Q182 273 163 268Z"/>
+      </g>
+      <g id="body">
+        <path class="paper" d="M90 164 C111 146 169 143 187 155 C202 165 210 188 211 205
+          C212 234 195 245 173 248 Q151 251 135 262 C118 264 102 260 96 253
+          C100 240 88 230 83 218 C76 197 77 178 90 164Z"/>
+        <path class="shade" d="M82 188 C103 186 126 197 133 213 Q140 229 125 248
+          Q117 256 113 260 L98 252 Q101 241 88 223Z
+          M146 252 Q160 243 179 241 Q198 237 207 225 Q203 241 173 247 Q157 250 146 252Z"/>
+        <path class="outline line" d="M96 253 C100 240 88 230 83 218 C76 197 77 178 90 164
+          C111 146 169 143 187 155 C202 165 210 188 211 205
+          C212 234 195 245 173 248 Q151 251 146 263"/>
+      </g>
+      <g id="head">
+        <use href="#proud-cloud" class="paper"/>
+        <path class="shade" clip-path="url(#proud-cloud-clip)" d="M1 139 Q24 162 52 147
+          Q78 163 113 151 C150 140 186 127 207 104 L226 121 L205 153 L113 178 L30 184 L2 171Z"/>
+        <use href="#proud-cloud" class="outline line"/>
+        <path class="detail line" d="M40 66 Q49 63 57 65 M15 106 Q19 103 23 103"/>
+        <g id="face" class="line">
+          <g id="eyes" class="outline">
+            <path d="M69 95 C82 106 103 103 108 83 M140 77 C151 86 169 80 171 66"/>
+          </g>
+          <path class="detail" d="M117 108 Q135 115 150 98"/>
+        </g>
+      </g>
+      <g id="scarf">
+        <path class="outline seam" fill="url(#proud-scarf-color)" d="M83 164 C68 169 57 181 46 192
+          Q35 205 19 212 Q32 226 57 225 L41 252 C56 263 76 254 89 243
+          C91 226 96 205 108 188Z"/>
+        <path fill="#e95f14" d="M83 174 Q69 192 65 212 Q62 218 57 224 L43 250
+          Q63 247 73 230 Q80 201 95 185Z"/>
+        <path class="detail line" d="M57 225 Q62 219 68 215"/>
+        <use href="#proud-scarf-front" class="outline seam" fill="url(#proud-scarf-color)"/>
+        <path fill="#ed6615" d="M135 151 Q163 140 181 146 L167 151Z
+          M165 176 Q178 167 185 158 Q183 173 172 184Z"/>
+      </g>
+      <g id="arms">
+        <g mask="url(#proud-shoulder-mask)">
+          <g id="raised-arm">
+            <use href="#proud-raised-arm" class="paper"/>
+            <path class="shade" clip-path="url(#proud-raised-clip)" d="M191 161 Q231 133 247 97
+              Q256 101 257 112 L231 156 L190 183 L184 169Z"/>
+            <use href="#proud-raised-arm" class="outline line seam"/>
+            <path class="detail line" d="M220 97 Q216 109 230 115"/>
+          </g>
+        </g>
+        <g id="hip-arm">
+          <use href="#proud-hip-arm" class="paper"/>
+          <path class="shade" clip-path="url(#proud-hip-clip)" d="M70 194 Q82 216 100 212
+            Q107 210 109 202 L124 218 L106 235 L78 234Z"/>
+          <use href="#proud-hip-arm" class="outline line seam"/>
+          <path class="detail line" d="M109 202 Q110 199 113 198"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
