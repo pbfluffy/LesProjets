@@ -630,6 +630,7 @@ function newSave() {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
     stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0 }, ach: {}, stages7: true,
+    raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'tyrant', tier: 0, hero: '' },                // Raid Boss (raid.js)
     arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null, hist: [] },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
   };
 }
@@ -697,6 +698,12 @@ function hydrate(rawIn) {
     hist: (Array.isArray(ar0.hist) ? ar0.hist : []).filter(h => h && typeof h === 'object').slice(0, 5)                                   // my last 5 duels: { foe, w: 'w' | 'l', hp, fh, at, p, seed, mine, ft, v }
       .map(h => ({ foe: String(h.foe || 'Friend').slice(0, 20), w: h.w === 'w' ? 'w' : 'l', hp: Math.max(0, Math.min(100, Math.round(Number(h.hp)) || 0)), fh: Math.max(0, Math.min(100, Math.round(Number(h.fh)) || 0)), at: Number(h.at) || 0, p: h.p ? 1 : 0,
         seed: Number.isInteger(h.seed) && h.seed >= 0 && h.seed < 4294967296 ? h.seed : null, mine: cleanSnapTeam(h.mine), ft: cleanSnapTeam(h.ft), v: String(h.v || '').slice(0, 12) })) };       // seed + both teams + build = the replay
+  const rd0 = base.raid && typeof base.raid === 'object' && !Array.isArray(base.raid) ? base.raid : {}, rdObj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), rdKeys = o => { const out = {}; for (const [k, v] of Object.entries(rdObj(o))) if (/^[a-z0-9_]{1,20}:\d$/.test(k)) out[k] = v; return out; };
+  base.raid = { tokens: Math.max(0, Math.floor(Number(rd0.tokens)) || 0), week: typeof rd0.week === 'string' ? rd0.week.slice(0, 10) : '', tries: Math.max(0, Math.floor(Number(rd0.tries)) || 0),
+    boss: typeof rd0.boss === 'string' ? rd0.boss.slice(0, 20) : 'tyrant', tier: Math.max(0, Math.min(9, Math.floor(Number(rd0.tier)) || 0)), hero: typeof rd0.hero === 'string' && HERO[rd0.hero] ? rd0.hero : '',
+    best: Object.fromEntries(Object.entries(rdKeys(rd0.best)).map(([k, v]) => [k, { dmg: Math.max(0, Math.min(1, Number(rdObj(v).dmg) || 0)), time: Math.max(0, Math.min(999, Number(rdObj(v).time) || 0)) }])),
+    claimed: Object.fromEntries(Object.entries(rdKeys(rd0.claimed)).map(([k, v]) => [k, Object.fromEntries(Object.entries(rdObj(v)).filter(([m, x]) => /^[ds]\d{1,3}$/.test(m) && x).map(([m]) => [m, 1]))])),
+    kills: Object.fromEntries(Object.entries(rdKeys(rd0.kills)).map(([k, v]) => [k, Math.max(0, Math.floor(Number(v)) || 0)])) };
   if (base.farm && typeof base.farm === 'object' && !STAGE[base.farm.stage]) {         // farming a stage that was dropped: carry on at the nearest one that is left
     const al = STAGE_ALIAS[base.farm.stage];
     base.farm = al && STAGE[al] ? Object.assign({}, base.farm, { stage: al }) : null;
@@ -946,10 +953,13 @@ function render() {
   if (save.stageGift) { const g = save.stageGift; delete save.stageGift; toast(`New adventures were added to the regions you finished (${g.n}). Their first-clear rewards: ${fmt(g.gold)} gold and ${fmt(g.lumber)} lumber.`); persist(true); }
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.arg === save.tab));
   const sheet = $('.fsheet'), sheetTop = sheet ? sheet.scrollTop : 0;                          // an open sheet keeps its scroll position when it is redrawn
+  const raidOk = !!(window.wlRaid && window.wlRaid.unlocked()), tabRaid = $('#tab-raid');
+  if (tabRaid) tabRaid.hidden = !raidOk;
+  if (save.tab === 'raid' && !raidOk) save.tab = 'map';
   const arenaOk = !!(window.wlArena && window.wlArena.unlocked()), tabArena = $('#tab-arena');
   if (tabArena) tabArena.hidden = !arenaOk;
   if (save.tab === 'arena' && !arenaOk) save.tab = 'map';
-  $('#view').innerHTML = ({ map: renderMap, party: renderParty, forge: renderForge, arena: () => window.wlArena.view() })[save.tab]();
+  $('#view').innerHTML = ({ map: renderMap, party: renderParty, forge: renderForge, arena: () => window.wlArena.view(), raid: () => window.wlRaid.view() })[save.tab]();
   document.body.classList.toggle('sheet-open', (save.tab === 'forge' && !!uiForge.open) || (save.tab === 'party' && !!uiHero.open));        // a detail sheet is open: do not scroll the page behind it
   const sheet2 = $('.fsheet'); if (sheet2 && sheetTop) sheet2.scrollTop = sheetTop;
   paintPortraits();
@@ -1834,7 +1844,7 @@ function showResInfo(kind) {
 
 /* ----------------------------- actions ------------------------------ */
 const actions = {
-  tab(t) { save.tab = t; uiForge.open = null; uiHero.open = null; uiHero.slot = null; persist(true); render(); if (t === 'arena' && window.wlArena) window.wlArena.enter(); },
+  tab(t) { save.tab = t; uiForge.open = null; uiHero.open = null; uiHero.slot = null; persist(true); render(); if (t === 'arena' && window.wlArena) window.wlArena.enter(); if (t === 'raid' && window.wlRaid) window.wlRaid.enter(); },
   pickstage(id) { if (STAGE[id]) { uiStage = id; render(); const c = document.querySelector('.stagecard.adv'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
   heroopen(id) { if (isHired(id)) { uiHero = { open: id, slot: null }; render(); } },
   heroclose() { uiHero.open = null; uiHero.slot = null; render(); },
@@ -2042,8 +2052,8 @@ document.addEventListener('keydown', e => {
     if (dlg || document.getElementById('res-info') || document.getElementById('farm-report')) { closeResInfo(); closeResetDialog(); closeFarmReport(); }
     else if (B && res && res.hidden) actions.retreat();           // Esc leaves a fight (keyboard players)
   }
-  else if (!B && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') && ['1', '2', '3', '4'].includes(e.key) && !document.getElementById('reset-dialog')) {
-    actions.tab(['map', 'party', 'forge', 'arena'][Number(e.key) - 1] || save.tab);       // 1 / 2 / 3 / 4 switch tabs
+  else if (!B && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName || '') && ['1', '2', '3', '4', '5'].includes(e.key) && !document.getElementById('reset-dialog')) {
+    actions.tab(['map', 'party', 'forge', 'arena', 'raid'][Number(e.key) - 1] || save.tab);       // 1 to 5 switch tabs
   }
 });
 
@@ -2118,11 +2128,12 @@ const mulberry32 = a => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ 
 const sr = () => (B && B.rng ? B.rng() : Math.random());
 const FIXED_STEP = 1 / 60;
 function startBattle(spec) {
-  ensureArtFor(party());
+  const fighters = spec.only && HERO[spec.only] && isHired(spec.only) ? [spec.only] : party();          // a raid sends one hero (raid.js)
+  ensureArtFor(fighters);
   const cam = makeCam(spec), mp = p => (cam ? camPt(p[0], p[1]) : p), mpf = p => (cam ? camPt(p[0], p[1], true) : p);
   const slots = (LAYOUT[spec.enemies.length] || LAYOUT[4]).map(mpf);
   B = { spec, cam, t: 0, over: false, result: null, endT: 0, heroes: [], enemies: [], fx: [], later: [], last: 0, raf: 0, acc: 0, rng: spec.seed != null ? mulberry32(spec.seed >>> 0) : null };
-  party().forEach((id, i, all) => {
+  fighters.forEach((id, i, all) => {
     const st = heroStats(id), spot = mp(all.length === 1 ? [108, 184] : SLOTS[i]);
     B.heroes.push({ id, hp: st.maxHp, maxHp: st.maxHp, cd: 0.4 + sr() * 0.4, draw: 0, swing: 0, heal: 2.5, dead: false, hit: 0, x: spot[0], y: spot[1] });
   });
@@ -2176,7 +2187,7 @@ function rollChampion() {
 
 /* One monster of a fight. i is its place in the pack (later ones act a little later). The tricks of the newer regions (MON[].poison, burrow, drench, rise, summon, shield, plate, breath, silence, hush, blink) start here. */
 function mkEnemy(type, x, y, i) {
-  const spec = B.spec, d = MON[type], pw = spec.power || { hp: 1, dmg: 1 }, hp = Math.round(d.hp * (spec.hpMult || 1) * pw.hp * (typeof skillHp === 'function' && !spec.duel ? skillHp(spec.rec) : 1));
+  const spec = B.spec, d = MON[type], pw = spec.power || { hp: 1, dmg: 1 }, hp = Math.round(d.hp * (spec.hpMult || 1) * pw.hp * (typeof skillHp === 'function' && !spec.duel && !spec.raid ? skillHp(spec.rec) : 1));
   return { type, hp, maxHp: hp, x, y, cd: d.ghost ? Math.max(0.05, 0.4 + d.lead + 0.4 * sr() - d.wind) : d.cd * (0.35 + 0.5 * sr() + i * 0.08),   // a ghost's first strike comes as early as a hero's
     state: 'idle', kind: null, wt: 0, wd: 0, lunge: 0, lungeDur: 0.35, lungeDist: 0, flash: 0, dead: false, fade: 0,
     chargeT: d.charge ? d.charge.first : 0, dmgMult: pw.dmg, armMult: pw.arm || pw.dmg,
@@ -2212,6 +2223,8 @@ const targetE = () => B.enemies.filter(e => !e.dead && !(e.under > 0));         
 const heroById = id => B.heroes.find(h => h.id === id);
 
 function step(dt) {
+  if (B.spec.raid && window.wlRaid) window.wlRaid.tick(dt);                  // the raid clock and its enrage (raid.js)
+  if (B.over) return;
   if (typeof skillsStep === 'function') skillsStep(dt);                  // skill cooldowns, auto-casting (skills.js)
 
   for (const h of B.heroes) {
@@ -2529,7 +2542,8 @@ function strike(e) {
 
 function endBattle(result) {
   if (!B || B.over) return;
-  if (B.spec.duel && result === 'retreat') result = 'lose';                       // leaving a duel counts as giving up
+  if (B.spec.raid && result === 'retreat') B.raidRetreat = true;
+  if ((B.spec.duel || B.spec.raid) && result === 'retreat') result = 'lose';          // leaving a duel or a raid counts as giving up (a raid still counts the damage)
   B.over = true; B.result = result;
   if (result === 'win' && window.ach) ach.count('wins');
   B.endT = B.t + (result === 'retreat' ? 0 : 0.9);
@@ -2802,6 +2816,7 @@ function showResult() {
   if (!r.hidden || !B || B.resolved) return;
   B.resolved = true; B.resolvedAt = Date.now();
   if (B.spec.duel) { if (window.wlArena) window.wlArena.duelResult(r); r.hidden = false; return; }          // arena.js draws the duel result
+  if (B.spec.raid) { if (window.wlRaid) window.wlRaid.result(r); r.hidden = false; return; }                // raid.js draws the raid result
   if (B.result === 'win') {
     const w = B.spec.onWin();
     B.lastR = w;
