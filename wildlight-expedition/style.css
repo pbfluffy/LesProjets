@@ -1155,3 +1155,11 @@ body.sheet-open{overflow:hidden}
 #battle-title.late{color:#ff8a7a}
 .raidview .btn.rdfight{flex:none;height:auto}
 .rdgem{display:inline-block;width:11px;height:11px;transform:rotate(45deg);background:linear-gradient(135deg,#fff0a0,#e8a923);border:1px solid #fff2b8;border-radius:2px;box-shadow:0 0 6px #ffd24a99}
+.rdhero:disabled{opacity:.45}
+.rdhero.off:not(:disabled){opacity:.8}
+.rdpick.helper{display:block}
+.rdpick.helper .fine{margin:0 0 8px}
+.rdhrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-bottom:8px}
+.rdfriend{margin-top:6px}
+.rdfriend > b{display:block;margin:0 0 4px;font:700 12.5px system-ui,sans-serif;color:#c4ae72}
+.face.off{opacity:.5}

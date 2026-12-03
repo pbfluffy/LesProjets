@@ -630,7 +630,7 @@ function newSave() {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
     stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0 }, ach: {}, stages7: true,
-    raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'tyrant', tier: 0, hero: '' },                // Raid Boss (raid.js)
+    raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'tyrant', tier: 0, hero: '', helper: '', borrowed: {} },                // Raid Boss (raid.js)
     arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null, hist: [] },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
   };
 }
@@ -703,7 +703,8 @@ function hydrate(rawIn) {
     boss: typeof rd0.boss === 'string' ? rd0.boss.slice(0, 20) : 'tyrant', tier: Math.max(0, Math.min(9, Math.floor(Number(rd0.tier)) || 0)), hero: typeof rd0.hero === 'string' && HERO[rd0.hero] ? rd0.hero : '',
     best: Object.fromEntries(Object.entries(rdKeys(rd0.best)).map(([k, v]) => [k, { dmg: Math.max(0, Math.min(1, Number(rdObj(v).dmg) || 0)), time: Math.max(0, Math.min(999, Number(rdObj(v).time) || 0)) }])),
     claimed: Object.fromEntries(Object.entries(rdKeys(rd0.claimed)).map(([k, v]) => [k, Object.fromEntries(Object.entries(rdObj(v)).filter(([m, x]) => /^[ds]\d{1,3}$/.test(m) && x).map(([m]) => [m, 1]))])),
-    kills: Object.fromEntries(Object.entries(rdKeys(rd0.kills)).map(([k, v]) => [k, Math.max(0, Math.floor(Number(v)) || 0)])) };
+    kills: Object.fromEntries(Object.entries(rdKeys(rd0.kills)).map(([k, v]) => [k, Math.max(0, Math.floor(Number(v)) || 0)])),
+    helper: typeof rd0.helper === 'string' && /^[A-Za-z0-9_|-]{1,60}$/.test(rd0.helper) ? rd0.helper : '', borrowed: Object.fromEntries(Object.entries(rdObj(rd0.borrowed)).filter(([k, v]) => /^[A-Za-z0-9_|-]{1,60}$/.test(k) && typeof v === 'string' && /^[0-9-]{10}$/.test(v)).slice(0, 200)) };          // helper: '' (alone), 'merc' or friend|hero; borrowed: day each friend's hero last helped
   if (base.farm && typeof base.farm === 'object' && !STAGE[base.farm.stage]) {         // farming a stage that was dropped: carry on at the nearest one that is left
     const al = STAGE_ALIAS[base.farm.stage];
     base.farm = al && STAGE[al] ? Object.assign({}, base.farm, { stage: al }) : null;
@@ -2205,7 +2206,7 @@ function loop(ts) {
   if (!B.over) {
     if (B.t < B.intro) introStep(dt);
     else {
-      if (!B.introDone) { B.introDone = true; for (const en of B.enemies) en.x = en.hx; for (const h of B.heroes) h.x = h.hx; }
+      if (!B.introDone) { B.introDone = true; for (const en of B.enemies) en.x = en.hx; for (const h of B.heroes.concat(B.allies || [])) h.x = h.hx; }
       if (B.spec.duel) { B.acc += dt; while (B.acc >= FIXED_STEP && !B.over) { step(FIXED_STEP); B.acc -= FIXED_STEP; } }          // a duel runs in fixed steps: the frame rate cannot change the fight
       else step(dt);
     }
@@ -2582,7 +2583,7 @@ function introUi() {
 function introStep(dt) {
   const k = Math.min(1, B.t / B.intro), e = 1 - Math.pow(1 - k, 3);
   for (const en of B.enemies) en.x = en.hx + 150 * (1 - e);
-  for (const h of B.heroes) h.x = h.hx - 70 * (1 - e);
+  for (const h of B.heroes.concat(B.allies || [])) h.x = h.hx - 70 * (1 - e);
   fxStep(dt);
 }
 /* The moment a fight is won or lost. */
@@ -3032,6 +3033,7 @@ function draw() {
     drawHero(c, h.id, h.x, h.y, { weapon: w, armor: save.heroes[h.id].armor, t: B.t, swing: h.swing, lean: h.draw > 0 ? 1 - h.draw / 0.25 : 0, dead: h.dead, hit: h.hit, dash: WEAPONS[w].dash ? dashDist(h) : 0 });
     if (!h.dead) { hpBar(c, h.x, h.y - unitTop(h.id, 70) - 8, 34, h.hp / h.maxHp, 'hero'); statusIcons(c, h.x, h.y - unitTop(h.id, 70) - 18, heroStatus(h)); }
   } });
+  if (B.allies && window.wlRaid) for (const a of B.allies) items.push({ y: a.y, f: () => window.wlRaid.drawAlly(c, a) });          // the raid helper (raid.js)
   for (const e of B.enemies) items.push({ y: e.y, f: () => {
     if (e.dead && e.fade > 0.7) return;
     if (e.under > 0 && e.burrowing) {                                        // under the sand: a mound of dust moving about
