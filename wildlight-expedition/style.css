@@ -1080,3 +1080,14 @@ body.sheet-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.ending,.ending .endbg,.ending .endpage,.endflames .ico{animation:none}.endflames .ico{opacity:1}}
 .ending .endnav .btn.primary{flex:0 1 260px}
 .ending .endnav .btn.alt{flex:0 0 auto}
+.ending .endpage.panel{background:#04070d99;border-radius:20px;padding:22px 22px 24px;margin-bottom:96px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.ending .endpage.panel{padding-bottom:24px}
+.ending .endscroll{max-height:42vh;overflow-y:auto;margin:6px -6px 0;padding:0 6px;text-align:center;-webkit-mask:linear-gradient(transparent,#000 10%,#000 90%,transparent);mask:linear-gradient(transparent,#000 10%,#000 90%,transparent);scrollbar-width:none}
+.ending .endscroll::-webkit-scrollbar{display:none}
+.ending .endscrollin{padding:12vh 0}
+.ending .endscroll h3{margin:22px 0 8px;font:700 13px system-ui,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#f3d786}
+.ending .endscroll p{margin:0 0 8px;font:14.5px/1.45 Georgia,serif;color:#eef0ea}
+.ending .endscroll p small{display:block;font:12px system-ui,sans-serif;color:#a9d6e6}
+.ending .endscroll .endthanks{margin-top:26px;color:#f8e7b4}
+.ending .endshade.light{background:linear-gradient(180deg,#04070d33,transparent 18%,transparent 62%,#04070dd9 100%)}
+.ending .endpage.panel{background:#04070d8c}

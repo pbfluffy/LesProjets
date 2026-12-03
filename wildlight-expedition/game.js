@@ -2740,20 +2740,44 @@ function endingPages() {
       body: `<div class="vheroes endparty">${heroes.map(id => `<div class="vhero"><canvas class="vport" data-hero="${id}" data-scale="1.05" width="112" height="122"></canvas><small>${HERO[id].name}</small></div>`).join('')}</div>
         <div class="rtiles endstats">${tile('Fights won', st.wins)}${tile('Monsters defeated', st.kills)}${tile('Bosses defeated', st.bosses)}</div>
         <p>Every road, every boss, and every hard-earned weapon: you did it together.</p>` },
-    { bg: 'assets/bg/starheart.jpg', tag: 'Wildlight Expedition', title: 'The End',
+    { bg: 'assets/ending.jpg', bgOp: 1, light: true, panel: true, tag: 'Wildlight Expedition', title: 'The End', more: 'Credits',
       body: '<p>Thank you for playing.</p><p>The roads stay open: farm for treasure, merge your gear into something stronger, and test your party against friends in the Arena.</p>' },
+    { bg: 'assets/ending.jpg', bgOp: 0.8, light: true, panel: true, tag: 'With thanks', title: 'Credits', credits: true, body: creditsHtml() },
   ];
 }
-function closeEnding() { const d = document.getElementById('ending'); if (d) d.remove(); ending = null; }
+function creditsHtml() {
+  const C = window.wlCredits || { MUSIC: [], SFX: [] }, esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return `<div class="endscroll" id="endscroll"><div class="endscrollin">
+    <h3>Wildlight Expedition</h3><p>An independent game.</p>
+    <h3>Pictures</h3><p>The painted pictures (heroes, monsters, maps, items and this ending) were made with AI image generation tools, then checked and edited by the developer.</p>
+    <h3>Music</h3>${C.MUSIC.map(m => `<p>${esc(m[0])}<small>by ${esc(m[1])}</small></p>`).join('')}
+    <h3>Sound effects</h3>${C.SFX.map(m => `<p>${esc(m[0])}</p>`).join('')}
+    <p class="endthanks">The music and sound effects are free CC0 recordings from OpenGameArt.org.<br>Thank you to everyone who made them, and to you for playing.</p>
+  </div></div>`;
+}
+let endingScrollRaf = 0;
+function startEndingScroll() {                                        // the credits move up by themselves; a touch, wheel or key takes over
+  cancelAnimationFrame(endingScrollRaf);
+  const el = document.getElementById('endscroll'); if (!el) return;
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; if (still) return;
+  let stop = false; ['pointerdown', 'wheel', 'touchstart', 'keydown'].forEach(ev => el.addEventListener(ev, () => { stop = true; }, { passive: true }));
+  let last = performance.now(), pos = 0;
+  const tick = now => { if (stop || !el.isConnected) return; pos += (now - last) * 0.032; last = now; el.scrollTop = pos; if (el.scrollTop + el.clientHeight < el.scrollHeight - 1) endingScrollRaf = requestAnimationFrame(tick); };
+  setTimeout(() => { last = performance.now(); endingScrollRaf = requestAnimationFrame(tick); }, 1200);
+}
+function closeEnding() { cancelAnimationFrame(endingScrollRaf); const d = document.getElementById('ending'); if (d) d.remove(); ending = null; }
 function drawEnding() {
   const d = document.getElementById('ending');
   if (!d || !ending) return;
   const p = ending.pages[ending.i], last = ending.i === ending.pages.length - 1;
-  d.innerHTML = `<div class="endbg" style="background-image:url('${p.bg}')"></div><div class="endshade"></div>
-    <div class="endpage" role="document"><small class="endtag">${p.tag}</small><h2 class="endtitle">${p.title}</h2><div class="endbody">${p.body}</div></div>
-    <div class="endnav"><span class="enddots" aria-hidden="true">${ending.pages.map((_, k) => `<i class="${k === ending.i ? 'on' : ''}"></i>`).join('')}</span>
-      ${last ? '' : '<button class="btn alt small" data-act="endclose">Skip</button>'}<button class="btn primary" data-act="${last ? 'endclose' : 'endnext'}">${last ? 'Back to the game' : 'Next'}</button></div>`;
+  const btns = p.more ? `<button class="btn alt small" data-act="endnext">${p.more}</button><button class="btn primary" data-act="endclose">Back to the game</button>`
+    : last ? '<button class="btn primary" data-act="endclose">Back to the game</button>'
+    : '<button class="btn alt small" data-act="endclose">Skip</button><button class="btn primary" data-act="endnext">Next</button>';
+  d.innerHTML = `<div class="endbg" style="background-image:url('${p.bg}');opacity:${p.bgOp || 0.6}"></div><div class="endshade ${p.light ? 'light' : ''}"></div>
+    <div class="endpage ${p.panel ? 'panel' : ''}" role="document"><small class="endtag">${p.tag}</small><h2 class="endtitle">${p.title}</h2><div class="endbody">${p.body}</div></div>
+    <div class="endnav"><span class="enddots" aria-hidden="true">${ending.pages.map((_, k) => `<i class="${k === ending.i ? 'on' : ''}"></i>`).join('')}</span>${btns}</div>`;
   if (typeof paintPortraits === 'function') paintPortraits();
+  if (p.credits) startEndingScroll();
 }
 function showEnding() {
   if (document.getElementById('ending')) return;

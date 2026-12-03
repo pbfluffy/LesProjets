@@ -23,6 +23,7 @@
     ['Teleport Spell', 'https://opengameart.org/content/teleport-spell'],
     ['Fantasy Magic Spell', 'https://opengameart.org/content/fantasy-magic-spell'],
   ];
+  window.wlCredits = { MUSIC, SFX };                               // the ending's credits roll (game.js) reads the same lists
   const ROWS = [['music', 'Music'], ['fx', 'Battle sounds'], ['ui', 'Menu sounds']];
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   let dlg = null;
