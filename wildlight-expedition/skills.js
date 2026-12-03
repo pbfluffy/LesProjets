@@ -26,6 +26,38 @@
     deathmark: { hero: 'kaia', name: 'Death Mark', lvl: 3, cd: 16, mult: 1, desc: 'Strikes the toughest monster for 100% damage and marks it for 10 seconds: every hit on it does 35% more.' },
     execute: { hero: 'kaia', name: 'Execute', lvl: 10, cd: 22, mult: 4.5, desc: 'A killing blow at the weakest monster: 450% damage, always critical, ignores half its armor (twice as hard under 35% health), and the other monsters freeze in fear for 3 seconds.' },
   };
+  /* Skill ranks: every skill (and the hero's passive) can be trained 5 times with gold and lumber. A rank adds 6% power (damage, healing, how long a guard, haste, stun or mark lasts)
+     and takes 2% off the cooldown; the 5th rank is a Mastery with an extra effect (MASTERY). The hero level has to be 6 above the skill's own level for each next rank. Stored in save.heroes[id].sk. */
+  const SK_MAX = 5, SK_PER = 0.06, SK_CD = 0.02, SK_STEP = 6;
+  const SK_COST = [{ gold: 1500, lumber: 100 }, { gold: 4000, lumber: 250 }, { gold: 10000, lumber: 600 }, { gold: 25000, lumber: 1500 }, { gold: 60000, lumber: 3500 }];
+  const MASTERY = {
+    whirlwind: 'The spin also stuns every monster for 1.5 seconds.', ironguard: 'The guard lasts 3 seconds longer.', arrowrain: 'Eight arrows instead of six.',
+    snipe: 'The arrow also hits the second toughest monster for 40%, ignoring armor.', bloom: 'The bloom also puts a 3 second guard on the party.', storm: 'A second, weaker strike (50%) follows 1.4 seconds later.',
+    hardswing: 'The blow also stuns the monster for 1.5 seconds.', rally: 'The cry lasts 4 seconds longer.', backstab: 'A fourth stab.', smoke: 'The monsters stay stunned 1.5 seconds longer.',
+    fireball: 'The blast hits the other monsters for 80% instead of 50%.', meteor: 'Seven meteors instead of five.', lance: 'The sweep also stuns every monster for 1 second.',
+    bulwark: 'The barrier lasts 3 seconds longer.', ironpalm: 'The stun lasts 1.5 seconds longer.', innerpeace: 'Heals 10% more and cleans poison.',
+    deathmark: 'The mark lasts 5 seconds longer and every hit on it does 50% more.', execute: 'Counts as a finisher under 50% health instead of 35%.' };
+  /* One passive per hero (always on once the hero is level 6 and in the party; not in friend duels). value = base + per * rank. */
+  const PASSIVE_LVL = 6;
+  const pc = v => Math.round(v * 1000) / 10;
+  const PASSIVES = {
+    bren: { name: 'Second Wind', base: 0.20, per: 0.04, desc: v => `Once per fight, when Bren falls below 30% health, he recovers ${pc(v)}% of his health.` },
+    tavi: { name: 'Steady Aim', base: 0.06, per: 0.01, desc: v => `Tavi's critical chance is ${pc(v)}% higher.` },
+    iona: { name: 'Gentle Light', base: 0.002, per: 0.0007, desc: v => `The whole party recovers ${pc(v)}% of its health every second while Iona fights.` },
+    milo: { name: 'Hard Worker', base: 0.08, per: 0.03, desc: v => `Won stages pay ${pc(v)}% more gold while Milo is in the party.` },
+    rook: { name: 'Cheap Shot', base: 0.20, per: 0.05, desc: v => `Rook hits stunned, chilled or marked monsters for ${pc(v)}% more damage.` },
+    elric: { name: 'Arcane Flow', base: 0.04, per: 0.012, desc: v => `Every skill of the party is ready ${pc(v)}% sooner while Elric fights.` },
+    maren: { name: 'Commander', base: 0.04, per: 0.01, desc: v => `The whole party deals ${pc(v)}% more damage while Maren fights.` },
+    tobin: { name: 'Pressure Point', base: 0.06, per: 0.015, desc: v => `Every attack of Tobin has a ${pc(v)}% chance to stun the monster for 1.5 seconds.` },
+    kaia: { name: 'Cold Blood', base: 0.25, per: 0.06, desc: v => `Kaia hits monsters under half health for ${pc(v)}% more damage.` },
+  };
+  const rankOf = (hero, key) => Math.max(0, Math.min(SK_MAX, Math.floor(Number((((save.heroes[hero] || {}).sk) || {})[key]) || 0)));
+  const duelNow = () => !!(B && B.spec && B.spec.duel);
+  const passiveOn = hero => !!PASSIVES[hero] && !duelNow() && !!save.heroes[hero] && save.heroes[hero].lvl >= PASSIVE_LVL;
+  const pval = hero => PASSIVES[hero].base + PASSIVES[hero].per * rankOf(hero, 'passive');
+  const fighting = hero => (B ? !!B.heroes.find(h => h.id === hero && !h.dead) : inParty(hero));          // in the party and (in a fight) still standing
+  const reqLevel = (key, hero, r) => (key === 'passive' ? PASSIVE_LVL : SKILLS[key].lvl) + SK_STEP * (r + 1);
+  const effCd = id => SKILLS[id].cd * (1 - SK_CD * rankOf(SKILLS[id].hero, id));
   /* the short line on a button: what the skill does */
   const TAG = { whirlwind: 'Hits all', ironguard: 'Defend', arrowrain: 'Hits all', snipe: 'Big hit', bloom: 'Heals all', storm: 'Hits all', hardswing: 'Big hit', rally: 'Faster', backstab: 'Weakest foe',
     smoke: 'Stuns all', fireball: 'Fire', meteor: 'Hits all', lance: 'Hits all', bulwark: 'Defend all', ironpalm: 'Stun', innerpeace: 'Heals all', deathmark: 'Mark', execute: 'Finisher + stun' };
@@ -86,8 +118,10 @@
 
   /* ------------------------------ casting ------------------------------ */
   function cast(id, byAuto) {
-    const S = SKILLS[id];
-    if (!S || !B || B.over || B.t < B.intro || !unlocked(id) || (B.skillCd[id] || 0) > 0) return false;
+    const S0 = SKILLS[id];
+    if (!S0 || !B || B.over || B.t < B.intro || !unlocked(id) || (B.skillCd[id] || 0) > 0) return false;
+    const rk = rankOf(S0.hero, id), pm = 1 + SK_PER * rk, mast = rk >= SK_MAX;          // rank: +6% power each, 2% shorter cooldown each, Mastery at rank 5
+    const S = Object.assign({}, S0, { cd: S0.cd * (1 - SK_CD * rk) }); if (S0.mult) S.mult = S0.mult * pm;
     const h = heroOf(id);
     if (!h || h.dead) return false;
     if (h.silence > 0) { if (!byAuto) floater(h.x, h.y - unitTop(h.id, 70) - 18, 'Silenced!', '#c9b8ff'); return false; }          // a silenced hero cannot cast (Auto waits too)
@@ -103,14 +137,14 @@
     if (id === 'whirlwind') {
       if (ok) { pic('whirlwind-swirl', { x: h.x, y: h.y - 22, life: 0.8, anim: 'spin', spin: 5 }); pic('common-ring', { x: h.x, y: h.y - 6, life: 0.5, w: 140, anim: 'pop' }); }
       else { fx({ k: 'whirl', x: h.x, y: h.y - 30, life: 0.7 }); fx({ k: 'nova', x: h.x, y: h.y - 24, r0: 8, r1: 70, c: '255,226,150', life: 0.45 }); }
-      foes.forEach((e, i) => later(0.2 + i * 0.05, () => { dmg(e, S.mult, i, 0, st.crit, 'great'); if (i === foes.length - 1) winCheck(); }));
+      foes.forEach((e, i) => later(0.2 + i * 0.05, () => { dmg(e, S.mult, i, 0, st.crit, 'great'); if (mast && !e.dead) e.stun = Math.max(e.stun || 0, 1.5); if (i === foes.length - 1) winCheck(); }));
     } else if (id === 'ironguard') {
-      h.guard = 6; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.15));
-      if (ok) { pic('ironguard-dome', { hid: h.id, life: 6, anim: 'hold' }); pic('common-ring', { x: h.x, y: h.y - 4, life: 0.5, w: 110, anim: 'pop' }); pic('common-heal', { x: h.x, y: h.y - 28, life: 0.9, anim: 'rise' }); }
-      else { fx({ k: 'dome', hid: h.id, life: 6 }); fx({ k: 'nova', x: h.x, y: h.y - 26, r0: 10, r1: 60, c: '255,214,110', life: 0.5 });
+      const gd = 6 * pm + (mast ? 3 : 0); h.guard = gd; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.15 * pm));
+      if (ok) { pic('ironguard-dome', { hid: h.id, life: gd, anim: 'hold' }); pic('common-ring', { x: h.x, y: h.y - 4, life: 0.5, w: 110, anim: 'pop' }); pic('common-heal', { x: h.x, y: h.y - 28, life: 0.9, anim: 'rise' }); }
+      else { fx({ k: 'dome', hid: h.id, life: gd }); fx({ k: 'nova', x: h.x, y: h.y - 26, r0: 10, r1: 60, c: '255,214,110', life: 0.5 });
         fx({ k: 'burst', x: h.x, y: h.y - 30, kind: 'spark', n: 10, life: 0.6 }); }
     } else if (id === 'arrowrain') {
-      const n = 6, targets = Array.from({ length: n }, () => pick(foes));
+      const n = 6 + (mast ? 2 : 0), targets = Array.from({ length: n }, () => pick(foes));
       targets.forEach((tg, i) => {
         const at = 0.1 + i * 0.12;
         later(at, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e); if (ok) pic('arrowrain-arrow', { x: p.x + rnd(-8, 8), y: p.y, life: 0.28, anim: 'fall', drop: 170, dx: 26, rot: 0.12 }); else fx({ k: 'rain', x: p.x + rnd(-8, 8), y: p.y, life: 0.28 }); });
@@ -119,11 +153,11 @@
     } else if (id === 'snipe') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
       if (ok) pic('snipe-arrow', { x0: h.x + 22, y0: h.y - 32, x1: p.x, y1: p.y, life: 0.4, anim: 'fly' }); else fx({ k: 'beam', x0: h.x + 22, y0: h.y - 32, x1: p.x, y1: p.y, life: 0.4 });
-      later(0.3, () => { dmg(tg, S.mult, 0, 1, 1, 'longbow'); if (ok) { pic('snipe-hit', { x: p.x, y: p.y, life: 0.4, anim: 'pop' }); pic('common-crit', { x: p.x, y: p.y, life: 0.3, anim: 'pop' }); } else fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 48, c: '255,240,200', life: 0.35 }); winCheck(); });
+      later(0.3, () => { dmg(tg, S.mult, 0, 1, 1, 'longbow'); if (mast) { const o2 = aliveE().filter(x => x !== tg).reduce((a, b) => (!a || b.hp > a.hp ? b : a), null); if (o2) dmg(o2, S.mult * 0.4, 1, 1, 0, 'longbow'); } if (ok) { pic('snipe-hit', { x: p.x, y: p.y, life: 0.4, anim: 'pop' }); pic('common-crit', { x: p.x, y: p.y, life: 0.3, anim: 'pop' }); } else fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 48, c: '255,240,200', life: 0.35 }); winCheck(); });
     } else if (id === 'bloom') {
       const amt = Math.round(st.heal * S.mult * ((WEAPONS[save.heroes[h.id].weapon] || {}).healMult || 1));
       for (const a of aliveH()) {
-        a.hp = Math.min(a.maxHp, a.hp + amt);
+        a.hp = Math.min(a.maxHp, a.hp + amt); if (mast) a.guard = Math.max(a.guard || 0, 3);
         floater(a.x, a.y - unitTop(a.id, 70) - 4, '+' + amt, '#8ff0a4');
         if (ok) { pic('bloom-burst', { x: a.x, y: a.y - 20, life: 0.9, w: 84, anim: 'pop' }); pic('common-heal', { x: a.x, y: a.y - 26, life: 0.9, anim: 'rise' }); }
         else { fx({ k: 'nova', x: a.x, y: a.y - 22, r0: 8, r1: 46, c: '143,240,164', life: 0.55 }); fx({ k: 'burst', x: a.x, y: a.y - 26, kind: 'leaf', n: 9, life: 0.8 }); }
@@ -132,28 +166,29 @@
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
       if (ok) { pic('hardswing-slash', { x: p.x, y: p.y, life: 0.32, rot: -0.3, anim: 'pop' }); later(0.18, () => pic('hardswing-hit', { x: p.x, y: p.y + 18, life: 0.45, anim: 'pop' })); }
       else { fx({ k: 'slash', x: p.x, y: p.y, a: -0.3, r: 30, w: 6, life: 0.3 }); fx({ k: 'burst', x: p.x, y: p.y + 12, kind: 'dust', n: 9, life: 0.5 }); }
-      later(0.2, () => { dmg(tg, S.mult, 0, 0, st.crit, 'woodaxe'); winCheck(); });
+      later(0.2, () => { dmg(tg, S.mult, 0, 0, st.crit, 'woodaxe'); if (mast && !tg.dead) tg.stun = Math.max(tg.stun || 0, 1.5); winCheck(); });
     } else if (id === 'rally') {
-      B.haste = 8;
+      B.haste = 8 * pm + (mast ? 4 : 0);
       for (const a of aliveH()) { if (ok) pic('rally-wave', { x: a.x, y: a.y - 26, life: 0.6, w: 92, anim: 'pop' }); else { fx({ k: 'nova', x: a.x, y: a.y - 24, r0: 8, r1: 44, c: '255,226,150', life: 0.5 }); fx({ k: 'burst', x: a.x, y: a.y - 30, kind: 'spark', n: 6, life: 0.5 }); } }
     } else if (id === 'backstab') {
       const tg = foes.reduce((a, b) => (b.hp < a.hp ? b : a));
-      for (let i = 0; i < 3; i++) later(0.1 + i * 0.12, () => {
+      const nb = 3 + (mast ? 1 : 0);
+      for (let i = 0; i < nb; i++) later(0.1 + i * 0.12, () => {
         if (tg.dead) { winCheck(); return; }
         const p = centerOf(tg);
         if (ok) { pic('backstab-slash', { x: p.x, y: p.y + rnd(-6, 6), life: 0.22, rot: rnd(-0.9, 0.9), anim: 'pop' }); pic('common-spark', { x: p.x, y: p.y, life: 0.2, anim: 'pop' }); }
         else { fx({ k: 'thrust', x: p.x, y: p.y + rnd(-6, 6), life: 0.18 }); fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.8, 0.8), r: 15, w: 2.4, life: 0.16 }); }
-        dmg(tg, S.mult, i, 0, 1, 'twindaggers'); if (i === 2) winCheck();
+        dmg(tg, S.mult, i, 0, 1, 'twindaggers'); if (i === nb - 1) winCheck();
       });
     } else if (id === 'deathmark') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);                // the toughest monster
-      tg.mark = 10;
+      tg.mark = 10 * pm + (mast ? 5 : 0); tg.markMul = mast ? 1.5 : 1.35;
       if (ok) { pic('backstab-slash', { x: p.x, y: p.y, life: 0.25, rot: -0.5, anim: 'pop' }); pic('common-spark', { x: p.x, y: p.y, life: 0.3, anim: 'pop' }); }
       else { fx({ k: 'slash', x: p.x, y: p.y, a: -0.5, r: 22, w: 3.5, life: 0.25 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 8, life: 0.45 }); }
       floater(tg.x, tg.y - unitTop(tg.type, 62 * MON[tg.type].scale) - 14, 'Marked!', '#ff7a6a', true);
       later(0.15, () => { dmg(tg, S.mult, 0, 0, 1, 'dagger'); winCheck(); });
     } else if (id === 'execute') {
-      const tg = foes.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a)), low = tg.hp / tg.maxHp < 0.35, mult = S.mult * (low ? 2 : 1);          // the weakest monster, twice as hard under 35% health
+      const tg = foes.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a)), low = tg.hp / tg.maxHp < (mast ? 0.5 : 0.35), mult = S.mult * (low ? 2 : 1);          // the weakest monster, twice as hard under 35% health
       for (let i = 0; i < 2; i++) later(0.08 + i * 0.12, () => {
         if (tg.dead) return;
         const p = centerOf(tg);
@@ -166,14 +201,14 @@
         if (ok) pic('common-crit', { x: p.x, y: p.y, life: 0.4, anim: 'pop' }); else fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 12, life: 0.5 });
         if (low) floater(tg.x, tg.y - unitTop(tg.type, 62 * MON[tg.type].scale) - 14, 'Execute!', '#ff7a6a', true);
         dmg(tg, mult, 0, 0.5, 1, 'dagger');
-        for (const o of aliveE()) if (o !== tg) { o.stun = Math.max(o.stun || 0, 3); if (ok) pic('smoke-puff', { x: o.x, y: o.y + 2, life: 0.9, w: 56, anim: 'puff' }); else fx({ k: 'burst', x: o.x, y: o.y - 30, kind: 'dust', n: 4, life: 0.5 }); }          // the rest of the pack freezes for a moment
+        for (const o of aliveE()) if (o !== tg) { o.stun = Math.max(o.stun || 0, 3 * pm); if (ok) pic('smoke-puff', { x: o.x, y: o.y + 2, life: 0.9, w: 56, anim: 'puff' }); else fx({ k: 'burst', x: o.x, y: o.y - 30, kind: 'dust', n: 4, life: 0.5 }); }          // the rest of the pack freezes for a moment
         winCheck();
       });
     } else if (id === 'smoke') {
       const sp = B.cam ? camPt(270, 190, true) : [270, 190];
       if (ok) { pic('smoke-puff', { x: sp[0], y: sp[1] + 24, life: 1.5, w: 150, anim: 'puff' }); pic('smoke-puff', { x: h.x, y: h.y + 4, life: 1.0, w: 84, anim: 'puff' }); }
       else { fx({ k: 'smoke', x: sp[0], y: sp[1], life: 1.4 }); fx({ k: 'burst', x: h.x, y: h.y - 24, kind: 'dust', n: 10, life: 0.6 }); }
-      for (const e of foes) { e.stun = 3; if (ok) pic('smoke-puff', { x: e.x, y: e.y + 2, life: 1.2, w: 70, anim: 'puff' }); else fx({ k: 'burst', x: e.x, y: e.y - 34, kind: 'dust', n: 6, life: 0.7 }); }
+      for (const e of foes) { e.stun = 3 * pm + (mast ? 1.5 : 0); if (ok) pic('smoke-puff', { x: e.x, y: e.y + 2, life: 1.2, w: 70, anim: 'puff' }); else fx({ k: 'burst', x: e.x, y: e.y - 34, kind: 'dust', n: 6, life: 0.7 }); }
     } else if (id === 'fireball') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
       if (ok) pic('fireball-ball', { x0: h.x + 22, y0: h.y - 34, x1: p.x, y1: p.y, life: 0.4, anim: 'fly', arc: 16 }); else fx({ k: 'fireball', x0: h.x + 22, y0: h.y - 34, x1: p.x, y1: p.y, life: 0.4 });
@@ -181,11 +216,11 @@
         if (ok) pic('fireball-boom', { x: p.x, y: p.y, life: 0.6, anim: 'pop' }); else { fx({ k: 'nova', x: p.x, y: p.y, r0: 6, r1: 56, c: '255,150,70', life: 0.45 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'ember', n: 12, life: 0.6 }); }
         fx({ k: 'flash', life: 0.12, a: 0.25 });
         dmg(tg, S.mult, 0, 0, st.crit, 'grimoire');
-        aliveE().filter(o => o !== tg).forEach((o, i) => dmg(o, S.mult * 0.5, i + 1, 0, st.crit, 'grimoire'));
+        aliveE().filter(o => o !== tg).forEach((o, i) => dmg(o, S.mult * (mast ? 0.8 : 0.5), i + 1, 0, st.crit, 'grimoire'));
         winCheck();
       });
     } else if (id === 'meteor') {
-      const n = 5;
+      const n = 5 + (mast ? 2 : 0);
       for (let i = 0; i < n; i++) {
         const tg = pick(foes);
         // the damage lands the moment each meteor is called (no wait for the fall): the rock drops in a blink and the blast follows it
@@ -199,16 +234,16 @@
     } else if (id === 'lance') {
       if (ok) { pic('lance-sweep', { x: (h.x + 395) / 2 + 10, y: h.y - 32, w: Math.max(150, 395 - h.x), life: 0.45, anim: 'pop', s0: 0.7, s1: 1.04 }); pic('common-ring', { x: h.x + 36, y: h.y - 8, life: 0.45, w: 96, anim: 'pop' }); }
       else { fx({ k: 'beam', x0: h.x + 20, y0: h.y - 34, x1: 395, y1: h.y - 34, life: 0.35 }); fx({ k: 'nova', x: h.x + 40, y: h.y - 30, r0: 8, r1: 64, c: '255,236,190', life: 0.4 }); }
-      foes.forEach((e, i) => later(0.18 + i * 0.05, () => { dmg(e, S.mult, i, 1, st.crit, 'halberd'); if (i === foes.length - 1) winCheck(); }));
+      foes.forEach((e, i) => later(0.18 + i * 0.05, () => { dmg(e, S.mult, i, 1, st.crit, 'halberd'); if (mast && !e.dead) e.stun = Math.max(e.stun || 0, 1); if (i === foes.length - 1) winCheck(); }));
     } else if (id === 'bulwark') {
-      for (const a of aliveH()) { a.guard = 6; if (ok) { pic('bulwark-dome', { hid: a.id, life: 6, anim: 'hold' }); pic('common-ring', { x: a.x, y: a.y - 4, life: 0.5, w: 100, anim: 'pop' }); } else { fx({ k: 'dome', hid: a.id, life: 6 }); fx({ k: 'nova', x: a.x, y: a.y - 26, r0: 10, r1: 52, c: '255,214,110', life: 0.5 }); } }
+      const gd = 6 * pm + (mast ? 3 : 0); for (const a of aliveH()) { a.guard = gd; if (ok) { pic('bulwark-dome', { hid: a.id, life: gd, anim: 'hold' }); pic('common-ring', { x: a.x, y: a.y - 4, life: 0.5, w: 100, anim: 'pop' }); } else { fx({ k: 'dome', hid: a.id, life: gd }); fx({ k: 'nova', x: a.x, y: a.y - 26, r0: 10, r1: 52, c: '255,214,110', life: 0.5 }); } }
     } else if (id === 'ironpalm') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
       if (ok) pic('ironpalm-impact', { x: p.x, y: p.y, life: 0.5, anim: 'pop' }); else { fx({ k: 'nova', x: p.x, y: p.y, r0: 4, r1: 34, c: '255,226,150', life: 0.3 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'dust', n: 9, life: 0.5 }); }
-      later(0.18, () => { dmg(tg, S.mult, 0, 0, st.crit, 'gauntlets'); if (!tg.dead) tg.stun = 2; winCheck(); });
+      later(0.18, () => { dmg(tg, S.mult, 0, 0, st.crit, 'gauntlets'); if (!tg.dead) tg.stun = 2 * pm + (mast ? 1.5 : 0); winCheck(); });
     } else if (id === 'innerpeace') {
       for (const a of aliveH()) {
-        const amt = Math.round(a.maxHp * 0.3); a.hp = Math.min(a.maxHp, a.hp + amt);
+        const amt = Math.round(a.maxHp * (0.3 * pm + (mast ? 0.1 : 0))); a.hp = Math.min(a.maxHp, a.hp + amt); if (mast) a.poison = null;
         floater(a.x, a.y - unitTop(a.id, 70) - 4, '+' + amt, '#8ff0a4');
         if (ok) { pic('innerpeace-aura', { x: a.x, y: a.y - 14, life: 1.0, w: 78, anim: 'pop' }); pic('common-heal', { x: a.x, y: a.y - 26, life: 0.9, anim: 'rise' }); }
         else { fx({ k: 'nova', x: a.x, y: a.y - 22, r0: 8, r1: 46, c: '255,226,150', life: 0.6 }); fx({ k: 'burst', x: a.x, y: a.y - 26, kind: 'spark', n: 7, life: 0.7, c: '#fff0b8' }); }
@@ -218,6 +253,7 @@
         const p = centerOf(e);
         later(i * 0.1, () => { if (ok) { pic('storm-bolt', { x: p.x + rnd(-8, 8), y: p.y, life: 0.34, anim: 'flash', flip: Math.random() < 0.5 }); pic('storm-hit', { x: p.x, y: p.y + 6, life: 0.36, anim: 'pop' }); } else fx({ k: 'strike', x: p.x, y: p.y, pts: jag(p.x + rnd(-14, 14), -10, p.x, p.y, 8, 11), life: 0.34 }); });
         later(i * 0.1 + 0.08, () => { dmg(e, S.mult, i, 0, st.crit, 'stormstaff'); if (i === foes.length - 1) winCheck(); });
+        if (mast) later(1.4 + i * 0.1, () => { if (e.dead) return; const q = centerOf(e); if (ok) pic('storm-hit', { x: q.x, y: q.y + 6, life: 0.36, anim: 'pop' }); dmg(e, S.mult * 0.5, i, 0, st.crit, 'stormstaff'); if (i === foes.length - 1) winCheck(); });
       });
     }
     return true;
@@ -244,7 +280,42 @@
     return false;
   }
 
-  window.SKILLS = SKILLS; window.skillHp = skillHp;
+  /* Passive hooks (game.js calls these only when they exist). */
+  window.passiveStat = id => {                                                  // stat changes: Tavi's crit, Maren's damage for everybody
+    let atk = 1, crit = 0;
+    if (passiveOn('maren') && fighting('maren')) atk += pval('maren');
+    if (id === 'tavi' && passiveOn('tavi')) crit += pval('tavi');
+    return { atk, crit };
+  };
+  window.passiveAtk = (h, t) => {                                               // a multiplier on one attack: Rook (stunned, chilled or marked foe), Kaia (a foe under half health)
+    if (h.id === 'rook' && passiveOn('rook') && (t.stun > 0 || t.chill > 0 || t.mark > 0)) return 1 + pval('rook');
+    if (h.id === 'kaia' && passiveOn('kaia') && t.hp < t.maxHp * 0.5) return 1 + pval('kaia');
+    return 1;
+  };
+  window.passiveFire = (h, t, lag) => {                                         // Tobin's Pressure Point
+    if (h.id !== 'tobin' || !passiveOn('tobin') || sr() >= pval('tobin')) return;
+    later(lag, () => { if (t.dead) return; t.stun = Math.max(t.stun || 0, 1.5); floater(t.x, t.y - unitTop(t.type, 62 * MON[t.type].scale) - 14, 'Stunned!', '#ffe9a8', true); fx({ k: 'burst', x: t.x, y: t.y - 28, kind: 'spark', n: 6, life: 0.4 }); });
+  };
+  window.passiveHurt = h => {                                                   // Bren's Second Wind: once a fight
+    if (h.id !== 'bren' || h.wind || h.dead || !passiveOn('bren') || h.hp >= h.maxHp * 0.3) return;
+    h.wind = true; const amt = Math.round(h.maxHp * pval('bren')); h.hp = Math.min(h.maxHp, h.hp + amt);
+    floater(h.x, h.y - unitTop(h.id, 70) - 18, 'Second Wind!', '#ffe9a8', true); floater(h.x, h.y - unitTop(h.id, 70) - 4, '+' + amt, '#8ff0a4');
+    fx({ k: 'nova', x: h.x, y: h.y - 26, r0: 10, r1: 56, c: '255,226,150', life: 0.5 }); snd('skill_ironguard');
+  };
+  window.passiveGold = () => (passiveOn('milo') && inParty('milo') ? 1 + pval('milo') : 1);       // Milo's Hard Worker
+  window.skillRank = (hero, key) => rankOf(hero, key);
+  /* Train one rank of a skill (key = the skill id, or 'passive'): { ok } or { why }. */
+  window.skillTrain = (hero, key) => {
+    const S = key === 'passive' ? PASSIVES[hero] : SKILLS[key];
+    if (!S || !save.heroes[hero] || (key !== 'passive' && S.hero !== hero)) return { why: 'unknown' };
+    const r = rankOf(hero, key);
+    if (r >= SK_MAX) return { why: 'max' };
+    if (save.heroes[hero].lvl < reqLevel(key, hero, r)) return { why: 'level', need: reqLevel(key, hero, r) };
+    if (!canAfford(SK_COST[r])) return { why: 'gold' };
+    pay(SK_COST[r]); save.heroes[hero].sk = Object.assign({}, save.heroes[hero].sk || {}, { [key]: r + 1 });
+    return { ok: true };
+  };
+  window.SKILLS = SKILLS; window.skillHp = skillHp; window.PASSIVES = PASSIVES; window.SK_MAX = SK_MAX;
   window.skillSlots = slots;
   window.castSkill = id => cast(id, false);
   window.castSkillSlot = n => { const id = slots()[n]; return id ? cast(id, false) : false; };
@@ -259,7 +330,13 @@
   };
   window.skillsStep = function (dt) {
     if (B && B.spec && B.spec.duel) return;                        // friend duels: no skills in version 1 (both sides fight with basic attacks)
-    for (const id in B.skillCd) if (B.skillCd[id] > 0) B.skillCd[id] = Math.max(0, B.skillCd[id] - dt);
+    const cdDt = dt * (passiveOn('elric') && fighting('elric') ? 1 + pval('elric') : 1);          // Elric's Arcane Flow
+    for (const id in B.skillCd) if (B.skillCd[id] > 0) B.skillCd[id] = Math.max(0, B.skillCd[id] - cdDt);
+    if (passiveOn('iona') && fighting('iona')) {                                                       // Iona's Gentle Light: a slow regeneration for the whole party
+      B.regenT = (B.regenT || 0) + dt;
+      for (const a of aliveH()) { const g = a.maxHp * pval('iona') * dt; a.hp = Math.min(a.maxHp, a.hp + g); a.rg = (a.rg || 0) + (a.hp < a.maxHp ? g : 0); }
+      if (B.regenT >= 3) { B.regenT -= 3; for (const a of aliveH()) { if (a.rg >= 1) floater(a.x, a.y - unitTop(a.id, 70) - 2, '+' + Math.round(a.rg), '#9be8a8'); a.rg = 0; } }
+    }
     for (const h of B.heroes) if (h.guard > 0) h.guard = Math.max(0, h.guard - dt);
     if (B.haste > 0) B.haste = Math.max(0, B.haste - dt);
     for (const e of B.enemies) if (e.stun > 0) e.stun = Math.max(0, e.stun - dt);
@@ -301,7 +378,7 @@
       const id = b.dataset.id, S = SKILLS[id], cd = B.skillCd[id] || 0, h = heroOf(id), ok = unlocked(id), dead = !h || h.dead;
       b.classList.toggle('locked', !ok); b.classList.toggle('dead', ok && dead);
       b.classList.toggle('ready', ok && !dead && cd <= 0 && !B.over && !(h && h.silence > 0));
-      b.style.setProperty('--cd', ok ? (cd / S.cd).toFixed(3) : '1');
+      b.style.setProperty('--cd', ok ? Math.min(1, cd / effCd(id)).toFixed(3) : '1');
       const cool = ok && !dead && cd > 0;
       b.classList.toggle('cooling', cool);
       const hush = ok && !dead && h.silence > 0;
@@ -321,12 +398,24 @@
   }
 
   /* the skill list on a hero card (folded) */
+  /* the training line under a skill or passive: rank pips, what the next rank needs, the train button */
+  const rankHtml = (hero, key, on) => {
+    const r = rankOf(hero, key), pips = Array.from({ length: SK_MAX }, (_, i) => `<i class="${i < r ? 'on' : ''}"></i>`).join('');
+    if (!on) return '';
+    if (r >= SK_MAX) return `<div class="skrank"><span class="pips" aria-label="Rank ${r} of ${SK_MAX}">${pips}</span><em>Mastered</em></div>`;
+    const need = reqLevel(key, hero, r), lvOk = save.heroes[hero].lvl >= need, c = SK_COST[r];
+    return `<div class="skrank"><span class="pips" aria-label="Rank ${r} of ${SK_MAX}">${pips}</span>
+      <button class="btn ${lvOk ? 'alt' : 'alt'} small" data-act="skillup" data-arg="${hero}:${key}" ${lvOk && canAfford(c) ? '' : 'disabled'}>${lvOk ? `Rank ${r + 1} <span class="cost">${costHtml(c)}</span>` : `Needs hero Lv ${need}`}</button></div>`;
+  };
   window.skillsCardHtml = function (hero) {
-    const ids = ORDER.filter(id => SKILLS[id].hero === hero), lv = save.heroes[hero].lvl, key = 'skills-' + hero;
-    return `<details class="drops" data-key="${key}" ${uiOpen.has(key) ? 'open' : ''}><summary><span>Skills</span><em>${ids.filter(id => lv >= SKILLS[id].lvl).length} of ${ids.length}</em></summary>
-      <div class="skilllist">${ids.map(id => { const S = SKILLS[id], on = lv >= S.lvl;
-        return `<div class="skillrow ${on ? '' : 'off'}">${iconHtml(id, 22)}<div><b>${S.name}</b>${on ? '' : `<span class="tag lock">Level ${S.lvl}</span>`}<p>${S.desc} Ready again after ${S.cd} seconds.</p></div></div>`; }).join('')}</div>
-      <p class="fine">In a fight your skills sit under the scene (keys 1 to 8): each button shows the skill name, what it does and when it is ready. "Auto" casts them for you.</p></details>`;
+    const ids = ORDER.filter(id => SKILLS[id].hero === hero), lv = save.heroes[hero].lvl, key = 'skills-' + hero, P = PASSIVES[hero], pOn = lv >= PASSIVE_LVL;
+    return `<details class="drops" data-key="${key}" ${uiOpen.has(key) ? 'open' : ''}><summary><span>Skills</span><em>${ids.filter(id => lv >= SKILLS[id].lvl).length} of ${ids.length} + passive</em></summary>
+      <div class="skilllist">${ids.map(id => { const S = SKILLS[id], on = lv >= S.lvl, r = rankOf(hero, id);
+        return `<div class="skillrow ${on ? '' : 'off'}">${iconHtml(id, 22)}<div><b>${S.name}</b>${on ? '' : `<span class="tag lock">Level ${S.lvl}</span>`}<p>${S.desc} Ready again after ${Math.round(S.cd * (1 - SK_CD * r) * 10) / 10} seconds${r ? ` (rank ${r}: +${Math.round(SK_PER * r * 100)}% power)` : ''}.</p>
+          <p class="mast ${r >= SK_MAX ? 'got' : ''}">Mastery (rank ${SK_MAX}): ${MASTERY[id]}</p>${rankHtml(hero, id, on)}</div></div>`; }).join('')}
+        <div class="skillrow passive ${pOn ? '' : 'off'}"><span class="pass-ico" aria-hidden="true">✦</span><div><b>${P.name}</b> <span class="tag">Passive</span>${pOn ? '' : `<span class="tag lock">Level ${PASSIVE_LVL}</span>`}
+          <p>${P.desc(pOn ? pval(hero) : P.base)}</p>${rankHtml(hero, 'passive', pOn)}</div></div></div>
+      <p class="fine">In a fight your skills sit under the scene (keys 1 to 8): each button shows the skill name, what it does and when it is ready. "Auto" casts them for you. Every rank costs gold and lumber and adds 6% power and a 2% shorter wait; the fifth rank is a Mastery. A passive is always on while the hero is in the party.</p></details>`;
   };
 
   /* ------------------------------ effects of weapon hits ------------------------------ */
