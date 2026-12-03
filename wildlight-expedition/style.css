@@ -630,6 +630,17 @@ details.farmlog .sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px
 .skillrow b{color:#f3deb0;font-size:13.5px;margin-right:6px}
 .skillrow p{margin:2px 0 0;font-size:12.5px;color:var(--dim)}
 .skillrow svg{flex:none;margin-top:1px}
+.skillrow > div{flex:1;min-width:0}
+.skillrow .mast{font-size:11.5px;color:#9a8f72;font-style:italic}
+.skillrow .mast.got{color:#ffd24a}
+.skillrow.passive{background:#1c2620;border-style:dashed}
+.skillrow .pass-ico{flex:none;width:26px;text-align:center;font-size:20px;line-height:26px;color:var(--hc,#f3deb0);text-shadow:0 0 8px var(--hc,#f3deb0)}
+.skillrow .tag{font-size:10.5px;padding:1px 6px;border-radius:8px;background:#2c3d33;color:#cfe3d0;margin-right:4px}
+.skrank{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.skrank .pips{display:flex;gap:4px}
+.skrank .pips i{width:11px;height:11px;border-radius:50%;border:1.5px solid #5d725f;background:#10181300}
+.skrank .pips i.on{background:var(--hc,#ffd24a);border-color:var(--hc,#ffd24a);box-shadow:0 0 6px var(--hc,#ffd24a)}
+.skrank em{font-style:normal;font-size:12px;color:#ffd24a;font-weight:700}
 /* ---- where a weapon drops ---- */
 .wdlist{padding:0 12px 4px;display:flex;flex-direction:column;gap:3px}
 .wdregion{margin-top:6px;font:700 10.5px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#c4ae72}

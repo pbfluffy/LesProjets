@@ -621,7 +621,7 @@ const SAVE_KEY = 'wildlight-expedition-v1';
 const gradeRow = (from = []) => Array.from({ length: GRADES.length }, (_, g) => Math.max(0, Math.floor(Number(from[g])) || 0));          // a row of copies per grade; an older save has fewer grades, the new ones start at 0
 function newSave() {
   const heroes = {}, items = {};
-  for (const id of HERO_ORDER) heroes[id] = { lvl: 1, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, weapon: HERO[id].start, armor: 'garb', armorG: 0 };
+  for (const id of HERO_ORDER) heroes[id] = { lvl: 1, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, weapon: HERO[id].start, armor: 'garb', armorG: 0, sk: {} };
   for (const w of Object.keys(WEAPONS)) items[w] = gradeRow();       // items[weapon][grade] = how many copies you own
   const armors = {};
   for (const a of ARMOR_IDS) armors[a] = gradeRow();                  // armors[armor][grade] = how many copies you own (worn ones included)
@@ -666,6 +666,8 @@ function hydrate(rawIn) {
       const hh = base.heroes[id], t0 = hh.tr && typeof hh.tr === 'object' ? hh.tr : {}, ci = v => Math.max(0, Math.min(TRAIN_CLAMP, Math.floor(Number(v)) || 0));
       hh.tr = { hp: ci(t0.hp), crit: ci(t0.crit), spd: ci(t0.spd) };                                       // trained levels are whole numbers 0..10
       hh.up = Math.max(0, Math.floor(Number(hh.up)) || 0);
+      const sk0 = hh.sk && typeof hh.sk === 'object' && !Array.isArray(hh.sk) ? hh.sk : {}, S0 = window.SKILLS || {}; hh.sk = {};                  // skill ranks 0..5 (skills.js): only this hero's skills and the passive
+      for (const k of Object.keys(sk0)) if (k === 'passive' || (S0[k] && S0[k].hero === id)) { const r = Math.max(0, Math.min(5, Math.floor(Number(sk0[k])) || 0)); if (r) hh.sk[k] = r; }
     }
     base.items = Object.assign(newSave().items, raw.items || {});
     base.armors = Object.assign(newSave().armors, raw.armors || {});
@@ -829,9 +831,9 @@ const freeArmor = (a, g) => ((save.armors[a] || [])[g] || 0) - wearers(a, g).len
 const armorTotal = a => (save.armors[a] || []).reduce((x, y) => x + y, 0);
 function heroStats(id) {
   const s = save.heroes[id], d = HERO[id];
-  const lm = 1 + 0.12 * (s.lvl - 1), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult;
-  return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um, heal: 14 * lm * um,
-    crit: Math.min(0.8, WEAPONS[s.weapon].crit + CRIT.perGrade * heroGrade(id) + trBonus(id, 'crit')), spd: 1 + trBonus(id, 'spd') };
+  const lm = 1 + 0.12 * (s.lvl - 1), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult, ps = typeof passiveStat === 'function' ? passiveStat(id) : { atk: 1, crit: 0 };          // ps: hero passives (skills.js)
+  return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um * ps.atk, heal: 14 * lm * um,
+    crit: Math.min(0.8, WEAPONS[s.weapon].crit + CRIT.perGrade * heroGrade(id) + trBonus(id, 'crit') + ps.crit), spd: 1 + trBonus(id, 'spd') };
 }
 
 /* ---------------------------- farming ------------------------------- */
@@ -1940,6 +1942,13 @@ const actions = {
     if (k === 'atk') save.heroes[id].up++; else { save.heroes[id].tr = save.heroes[id].tr || {}; save.heroes[id].tr[k] = lv + 1; }
     uiHero.rt = null; snd('upgrade'); persist(); render();
   },
+  skillup(arg) {                                                                   // train one rank of a skill or of the passive (skills.js: skillTrain)
+    const [id, key] = String(arg).split(':');
+    if (!isHired(id) || typeof skillTrain !== 'function') return;
+    const r = skillTrain(id, key);
+    if (!r.ok) { if (r.why === 'level') toast('Raise the hero level first: this rank needs hero level ' + r.need + '.'); snd('nope'); return; }
+    snd('upgrade'); persist(); render();
+  },
   specinfo(id) { if (HERO[id]) showSpecInfo(id); },
   specclose() { closeSpecInfo(); },
   trainreset(id) {
@@ -2046,6 +2055,7 @@ function stageWin(s) {
   if (nx && isUnlocked(nx)) r.next = nx.id;
   const ch = B && B.enemies && B.enemies.find(e => e.champ && e.dead);                     // a champion fell: +50% gold and lumber and one more drop roll
   if (ch) { r.gold += Math.round(r.gold * 0.5); r.lumber += Math.round(r.lumber * 0.5); r.champ = ch.champ.name; }
+  const pg = typeof passiveGold === 'function' ? passiveGold() : 1; if (pg > 1) { r.gold = Math.round(r.gold * pg); r.hard = Math.round((pg - 1) * 100); }          // Milo's Hard Worker
   save.gold += r.gold; save.lumber += r.lumber;
   r.drop = rollManualDrop(s); r.dropGrade = s.dropGrade || 0;
   if (ch && !r.drop) r.drop = rollManualDrop(s);                           // random weapon drop, on every win (see DROP)
@@ -2357,7 +2367,9 @@ function fireHero(h, st, w) {
   if (!t) return;
   h.swing = 1;
   const wid = save.heroes[h.id].weapon;
-  const lag = hitLag(wid), gap = HANDS_W[wid] ? HANDS_GAP : 0.12;                                                          // a short weapon first steps in twice, then strikes
+  const pa = typeof passiveAtk === 'function' ? passiveAtk(h, t) : 1; if (pa !== 1) st = Object.assign({}, st, { atk: st.atk * pa });          // Rook's Cheap Shot, Kaia's Cold Blood
+  const lag = hitLag(wid), gap = HANDS_W[wid] ? HANDS_GAP : 0.12;
+  if (typeof passiveFire === 'function') passiveFire(h, t, lag + 0.05);                                                                    // Tobin's Pressure Point                                                          // a short weapon first steps in twice, then strikes
   if (lag) later(lag - 0.05, () => snd('swing', wid)); else snd(w.ranged ? (w.fam === 'bow' ? 'release' : 'cast') : 'swing', wid);                      // every weapon has its own swing, shot or cast
   if (!w.ranged) {
     w.hits.forEach((m, i) => {
@@ -2386,7 +2398,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
   if (e.under > 0) return;                                          // under the sand or lying down: nothing to hit
   const md = MON[e.type], crit = critChance > 0 && sr() < critChance;
   if (crit) raw *= CRIT.hero;
-  if (e.mark > 0) raw *= 1.35;                                      // marked for death (Kaia): every hit on it does 35% more
+  if (e.mark > 0) raw *= e.markMul || 1.35;                          // marked for death (Kaia): every hit on it does 35% more (50% with the Mastery)
   const armor = md.armor * (e.armMult || 1) * (1 - (pierce || 0)) * (e.plated > 0 ? md.plate.mult : 1);         // plating doubles the armor
   let d = Math.max(1, Math.round(Math.max(raw * 0.25, raw - armor)));       // armor can take at most 3/4 of a hit
   if (e.vented > 0) d = Math.round(d * (1 + md.plate.bonus));          // venting: it is open and takes more
@@ -2432,6 +2444,7 @@ function hurt(h, dmg, crit, ignoreDr) {                                      // 
   floater(h.x, h.y - unitTop(h.id, 70) - 4, '-' + d, crit ? '#ff5a3c' : '#ff8a7a', crit, crit);
   if (crit) h.hit = 0.4;
   if (h.hp <= 0) { h.hp = 0; h.dead = true; snd('herodown'); }
+  else if (typeof passiveHurt === 'function') passiveHurt(h);               // Bren's Second Wind
 }
 
 /* A normal monster hit: it may crit (the boss charge below never does). */
@@ -2719,6 +2732,7 @@ function winHtml(r) {
       ${tiles ? `<div class="rtiles">${tiles}</div>` : ''}
       ${r.drop ? dropCardHtml(r.drop, r.dropGrade) : ''}
       ${r.champ ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>${r.champ} champion defeated:</b> +50% gold and lumber, and one more drop roll.</span></div>` : ''}
+      ${r.hard ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Hard Worker:</b> Milo's passive paid +${r.hard}% gold.</span></div>` : ''}
       ${r.tower ? `<div class="unlockbar"><i class="ico m flame"></i><span><b>The ${r.regionName} watchtower is relit!</b> ${r.unlock ? '' : "That's every watchtower: your journey is complete!"}</span></div>` : ''}
       ${r.unlock ? `<div class="unlockbar"><i class="ico m unlock"></i><span><b>New area open:</b> ${r.unlock}</span></div>` : ''}
       ${runSumHtml()}
