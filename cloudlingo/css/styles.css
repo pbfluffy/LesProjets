@@ -794,3 +794,81 @@ h1.ic-title, h2.ic-title, h3.ic-title { display: flex; }
   }
 }
 @media (max-width: 640px) { .flashcard { height: 280px; } .flashcard .term { font-size: 28px; } .flashcard .def { font-size: 17px; } }
+
+/* Expand the tap targets without changing their visual boxes. */
+.lesson-top .x,
+button.reportbtn { position: relative; }
+.lesson-top .x::after,
+button.reportbtn::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  min-height: 44px;
+  transform: translateY(-50%);
+}
+.lesson-top .x::after {
+  left: 50%;
+  right: auto;
+  width: 44px;
+  transform: translate(-50%, -50%);
+}
+/* Keep the expanded area clear of the preceding feedback controls. */
+button.reportbtn::after { top: calc(50% + 2px); }
+
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 950px) {
+  :where(.lesson:has(> .lesson-top > [data-act="quit"])) .lesson-top {
+    padding: 8px 16px 4px;
+    gap: 10px;
+  }
+  :where(.lesson:has(> .lesson-top > [data-act="quit"])) .qwrap {
+    max-width: 840px;
+    padding: 8px 16px 220px;
+  }
+  :where(.lesson:has(> .lesson-top > [data-act="quit"])) .qwrap .kicker2,
+  .exambody .kicker2 { margin-bottom: 4px; }
+  .qwrap .qtitle, .exambody .qtitle {
+    font-size: 18px;
+    line-height: 1.25;
+    margin-bottom: 8px;
+  }
+  .qwrap .qhead { gap: 10px; margin-bottom: 8px; }
+  .qwrap .qhead .qtitle { margin-bottom: 0; }
+  .qwrap .qhead .mascot { width: 40px; height: 40px; margin-top: 0; }
+  .qwrap .hint-tip { margin: 0 0 6px; }
+  .qwrap :is(.opts, .tfgrid), .exambody .opts { gap: 6px; }
+  .qwrap .opt, .exambody .opt {
+    min-height: 40px;
+    padding: 5px 12px;
+    gap: 10px;
+    font-size: 15px;
+  }
+
+  :where(.lesson:has(> .lesson-top > [data-act="quit"])) .foot-inner,
+  .examtop ~ .fixed-foot {
+    padding: 8px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    gap: 12px;
+  }
+  :where(.lesson:has(> .lesson-top > [data-act="quit"])) .foot-inner {
+    flex-direction: row;
+    align-items: center;
+    min-height: 0;
+  }
+  :where(.lesson:has(> .lesson-top > [data-act="quit"])) .foot-inner .btn,
+  .examtop ~ .fixed-foot .btn {
+    width: auto;
+    min-width: 120px;
+    min-height: 44px;
+    padding: 6px 16px;
+  }
+  .lesson-foot .feedback { gap: 10px; }
+  .lesson-foot .feedback .badge { width: 40px; height: 40px; font-size: 24px; }
+  .lesson-foot .feedback h3 { font-size: 18px; }
+  .lesson-foot .feedback .diagram { margin-left: 0; }
+
+  .examtop .inner, .examtop + .exambody { max-width: 840px; }
+  .examtop .inner { padding: 4px 16px; }
+  .examtop .linkbtn { min-height: 40px; }
+  .examtop + .exambody { padding: 8px 16px 84px; }
+  .exambody .palette { gap: 5px; margin-bottom: 8px; }
+  .exambody .palette button { width: 34px; height: 40px; padding: 0 2px; }
+}
