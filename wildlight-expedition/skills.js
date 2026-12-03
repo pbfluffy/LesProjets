@@ -28,7 +28,7 @@
   };
   /* Skill ranks: every skill (and the hero's passive) can be trained 5 times with gold and lumber. A rank adds 6% power (damage, healing, how long a guard, haste, stun or mark lasts)
      and takes 2% off the cooldown; the 5th rank is a Mastery with an extra effect (MASTERY). The hero level has to be 6 above the skill's own level for each next rank. Stored in save.heroes[id].sk. */
-  const SK_MAX = 5, SK_PER = 0.06, SK_CD = 0.02, SK_STEP = 8;
+  const SK_MAX = 5, SK_PER = 0.06, SK_CD = 0.02, SK_STEP = 20;
   const SK_COST = [{ gold: 3000, lumber: 200 }, { gold: 8000, lumber: 500 }, { gold: 20000, lumber: 1200 }, { gold: 50000, lumber: 3000 }, { gold: 120000, lumber: 7000 }];
   const MASTERY = {
     whirlwind: 'The spin also stuns every monster for 1.5 seconds.', ironguard: 'The guard lasts 3 seconds longer.', arrowrain: 'Eight arrows instead of six.',
@@ -56,7 +56,7 @@
   const passiveOn = hero => !!PASSIVES[hero] && !duelNow() && !!save.heroes[hero] && save.heroes[hero].lvl >= PASSIVE_LVL;
   const pval = hero => PASSIVES[hero].base + PASSIVES[hero].per * rankOf(hero, 'passive');
   const fighting = hero => (B ? !!B.heroes.find(h => h.id === hero && !h.dead) : inParty(hero));          // in the party and (in a fight) still standing
-  const reqLevel = (key, hero, r) => (key === 'passive' ? PASSIVE_LVL : SKILLS[key].lvl) + SK_STEP * (r + 1);
+  const reqLevel = (key, hero, r) => SK_STEP * (r + 1);                    // the same for every skill and passive: hero level 20, 40, 60, 80, 100
   const effCd = id => SKILLS[id].cd * (1 - SK_CD * rankOf(SKILLS[id].hero, id));
   /* the short line on a button: what the skill does */
   const TAG = { whirlwind: 'Hits all', ironguard: 'Defend', arrowrain: 'Hits all', snipe: 'Big hit', bloom: 'Heals all', storm: 'Hits all', hardswing: 'Big hit', rally: 'Faster', backstab: 'Weakest foe',
