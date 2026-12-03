@@ -710,17 +710,27 @@
     const m = /(\d+)%/.exec(u.domain);
     return (m ? +m[1] : 100 / c.units.length) / c.units.filter(x => x.domain === u.domain).length;
   }
-  function readiness(c) {
-    let sum = 0, wsum = 0, weakest = null;
-    for (const u of c.units) {
+  // Per unit: accuracy, coverage (needs half the unit's questions answered to count fully), score, and
+  // `held`: how many points of the overall readiness this unit holds back.
+  function readinessUnits(c) {
+    const rows = c.units.map(u => {
       const w = unitWeight(c, u);
       let seen = 0, correct = 0, distinct = 0;
       u.questions.forEach(q => { const s = S.stats[q.id]; if (s && s.seen) { seen += s.seen; correct += s.correct; distinct++; } });
-      const acc = seen ? correct / seen : 0;
-      const score = acc * Math.min(1, distinct / (u.questions.length * 0.5));
-      sum += w * score; wsum += w;
-      if (!weakest || score < weakest.score) weakest = { u, score };
-    }
+      const need = u.questions.length * 0.5;
+      const acc = seen ? correct / seen : 0, cover = Math.min(1, distinct / need);
+      return { u, w, acc, cover, score: acc * cover, toCount: Math.max(0, Math.ceil(need) - distinct), seen };
+    });
+    const wsum = rows.reduce((s, r) => s + r.w, 0);
+    rows.forEach(r => { r.held = 100 * r.w * (1 - r.score) / wsum; });
+    return { rows, wsum };
+  }
+  function readiness(c) {
+    const { rows, wsum } = readinessUnits(c);
+    // "Weakest" = the unit holding back the most readiness points (score gap times exam weight), so the
+    // focus hints and the breakdown's Practice button always point at the same, most useful, domain.
+    let sum = 0, weakest = null;
+    for (const r of rows) { sum += r.w * r.score; if (!weakest || r.held > weakest.held) weakest = r; }
     const value = Math.round(100 * sum / wsum);
     const tier = value >= 75 ? 'ready' : value >= 60 ? 'close' : value >= 35 ? 'building' : 'start';
     return { value, tier, weakest: weakest && weakest.u };
@@ -728,10 +738,34 @@
   function readinessCard(c, compact) {
     const r = readiness(c);
     const color = r.tier === 'ready' ? 'green' : r.tier === 'close' ? 'blue' : '';
+    // Below "ready" suggest the weakest domain; when ready, still say where the most room is (until 100%).
+    const hint = compact || !r.weakest || r.value >= 100 ? '' : ' ' + t(r.tier === 'ready' ? 'ready_room' : 'ready_focus', { unit: esc(r.weakest.title) });
     return `<div class="card readiness"><div class="row" style="justify-content:space-between;margin-bottom:8px">
         <strong class="ic-title">${ICON('trend')} ${t('ready_for', { code: c.code })}</strong><span class="rpct ${r.tier}">${r.value}%</span></div>
       <div class="progress ${color}" style="height:12px"><div style="width:${r.value}%"></div></div>
-      <p class="muted small" style="margin-top:8px">${t('ready_' + r.tier)}${!compact && r.weakest && r.tier !== 'ready' ? ' ' + t('ready_focus', { unit: esc(r.weakest.title) }) : ''}</p></div>`;
+      <p class="muted small" style="margin-top:8px">${t('ready_' + r.tier)}${hint}</p>
+      ${compact ? '' : `<button class="linkbtn readylink" data-act="readyinfo" data-c="${c.id}">${ICON('help')} ${t('ready_details')}</button>`}</div>`;
+  }
+  // What's behind the readiness number: how it is worked out, then each domain, the ones holding back the most first.
+  function readinessModal(c) {
+    const r = readiness(c), { rows } = readinessUnits(c);
+    const any = rows.some(x => x.seen);
+    const sorted = rows.slice().sort((a, b) => b.held - a.held);
+    const pct = x => Math.round(100 * x);
+    const list = any ? sorted.map(x => `<div class="rrow">
+        <div class="row" style="justify-content:space-between;gap:8px"><strong>${esc(x.u.title)}</strong><span class="rscore">${pct(x.score)}%</span></div>
+        <div class="progress ${x.score >= 0.75 ? 'green' : 'blue'}" style="height:8px;margin:6px 0"><div style="width:${pct(x.score)}%"></div></div>
+        <div class="row" style="justify-content:space-between;gap:8px"><span class="muted small">${esc(domainLabel(x.u.domain))} · ${t('ready_row', { a: pct(x.acc), c: pct(x.cover) })}</span>${Math.round(x.held) > 0 ? `<span class="rgain">${t('ready_gain', { n: Math.round(x.held) })}</span>` : ''}</div>
+        ${x.toCount ? `<p class="muted small">${t('ready_more', { n: x.toCount })}</p>` : ''}</div>`).join('')
+      : `<p class="muted">${t('ready_none')}</p>`;
+    const top = any && sorted[0].held >= 1 ? sorted[0] : null;
+    modal(`<h2>${t('ready_for', { code: c.code })}: ${r.value}%</h2>
+      <p class="muted small" style="margin:6px 0 14px">${t('ready_explain')}</p>
+      <h3 style="margin-bottom:8px">${t('by_domain')}</h3><div class="rlist">${list}</div>
+      <div class="stack" style="margin-top:16px">${top ? `<button class="btn" data-act="readypractice" data-c="${c.id}" data-us="${top.u.id}">${t('ready_practice', { unit: esc(top.u.title) })}</button>` : ''}
+        <button class="btn ghost" data-act="closemodal">${t('done')}</button></div>`, 'readymodal');
+    // modal() focuses the first button (at the bottom here); start at the top so the explanation is seen first.
+    const sheet = modalRoot.querySelector('.readymodal'); if (sheet) sheet.scrollTop = 0;
   }
 
   // ---------- Exam date + study plan ----------
@@ -1346,7 +1380,7 @@
       <div class="grow"><h3>${c.name}</h3><div class="pathtags">${tags}</div>
         <div class="pathmeta"><span>${t('path_lessons', { d: done, t: total })}</span><span>${t('path_ready', { n: readiness(c).value })}</span></div>
         <div class="progress blue" style="height:8px;margin-top:6px"><div style="width:${Math.round(100 * done / total)}%"></div></div></div></button>
-      <div class="pathacts">${mine
+      <div class="pathacts">${mine && readinessUnits(c).rows.some(x => x.seen) ? `<button class="linkbtn readylink" data-act="readyinfo" data-c="${c.id}">${t('ready_why', { n: readiness(c).value })}</button>` : ''}${mine
         ? `<button class="linkbtn" data-act="leavecert" data-c="${c.id}">${t('path_leave')}</button>`
         : `<button class="btn small" data-act="enrollcert" data-c="${c.id}">${t('path_enroll')}</button>`}</div></div>`;
   }
@@ -2982,6 +3016,9 @@
     obplace: () => { if (!OB.cert) return; S.cert = OB.cert; enroll(OB.cert); S.dailyGoal = OB.goal; save(); track('cert'); startPlacement(); },
     placement: () => startPlacement(),
     domainpractice: d => { const us = String(d.us || '').split(',').filter(u => UNITS[u]); if (us.length) startSession('practice', pickQuestions(us.flatMap(u => UNITS[u].questions), 10), us.length === 1 ? us[0] : null); },
+    readyinfo: d => { const c = COURSES.find(x => x.id === d.c); if (c) readinessModal(c); },
+    // Practice the domain holding readiness back the most; switch to that certification first if needed.
+    readypractice: d => { closeModal(); if (d.c && d.c !== S.cert && COURSES.some(x => x.id === d.c)) { S.cert = d.c; enroll(d.c); save(); } actions.domainpractice({ us: d.us }); },
   };
 
   function toggleMulti(oi) {
