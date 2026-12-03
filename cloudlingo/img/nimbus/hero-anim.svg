@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 620" class="face-hero" role="img" aria-labelledby="nimbus-title">
+  <title id="nimbus-title">Nimbus, the cloud mascot</title>
+  <style>
+    .outline { stroke: #181823; stroke-width: 13; stroke-linecap: round; stroke-linejoin: round; }
+    .detail { stroke: #181823; stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; }
+    .paper { fill: #fffdfd; }
+    .shade { fill: #d9d8e8; }
+    .ink { fill: #181823; }
+    .line { fill: none; }
+    .expression, .mouth { display: none; }
+    .face-hero .hero, .face-happy .happy, .face-think .think, .face-shock .shock { display: inline; }
+
+    #pose { transform-origin: 300px 590px; animation: breathe 3.6s ease-in-out infinite; }
+    #scarf-tail { transform-origin: 423px 391px; animation: sway 4.8s ease-in-out infinite; }
+    .eye-opening { transform-box: fill-box; transform-origin: center 35%; animation: blink 5.2s linear infinite; }
+    .hero .eye-opening { --closed-opacity: 0; }
+    .eye-closed { opacity: 0; animation: closed-lid 5.2s linear infinite; }
+    @keyframes breathe {
+      0%, 100% { transform: scaleY(1); }
+      50% { transform: scaleY(1.0032); }
+    }
+    @keyframes sway {
+      0%, 100% { transform: rotate(0deg); }
+      35% { transform: rotate(2deg); }
+      72% { transform: rotate(-1.2deg); }
+    }
+    @keyframes blink {
+      0%, 89%, 95%, 100% { transform: scaleY(1); opacity: 1; }
+      91%, 93.3% { transform: scaleY(.03); opacity: var(--closed-opacity, 1); }
+    }
+    @keyframes closed-lid {
+      0%, 90.6%, 93.7%, 100% { opacity: 0; }
+      91%, 93.3% { opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #pose, #scarf-tail, .eye-opening, .eye-closed { animation: none; }
+    }
+  </style>
+
+  <defs>
+    <linearGradient id="sun-color" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ffb13c"/>
+      <stop offset="1" stop-color="#ff801c"/>
+    </linearGradient>
+    <linearGradient id="scarf-color" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ff9e19"/>
+      <stop offset="1" stop-color="#ff801c"/>
+    </linearGradient>
+    <path id="cloud-shape" d="M100 184
+      C103 122 144 78 200 86
+      C225 44 271 22 319 31
+      C357 37 386 59 400 92
+      C459 86 509 123 524 176
+      C545 248 501 309 434 315
+      C421 333 395 343 366 346
+      C298 350 240 359 193 371
+      C175 372 158 368 147 364
+      C95 380 47 362 27 319
+      C4 269 34 196 100 184Z"/>
+    <clipPath id="cloud-clip"><use href="#cloud-shape"/></clipPath>
+    <path id="near-arm-shape" d="M194 369
+      C224 364 251 378 271 394
+      C247 402 230 423 211 443
+      C191 465 156 474 139 449
+      C118 419 144 380 176 372
+      C182 370 188 370 194 369Z"/>
+    <clipPath id="near-arm-clip"><use href="#near-arm-shape"/></clipPath>
+    <path id="far-arm-shape" d="M218 437
+      C239 410 264 378 303 371
+      C338 363 363 371 377 395
+      C398 434 349 465 303 467
+      C271 469 236 456 218 437Z"/>
+    <clipPath id="far-arm-clip"><use href="#far-arm-shape"/></clipPath>
+  </defs>
+
+  <g transform="translate(8 7)">
+    <g id="bg">
+      <circle cx="293" cy="281" r="275" fill="url(#sun-color)"/>
+      <g fill="#ff9916">
+        <path d="M10 107 Q13 101 19 104 L47 119 Q53 122 50 128 L47 135 Q44 141 38 138 L8 125 Q2 123 5 116Z"/>
+        <path d="M24 59 L33 50 Q38 45 43 51 L73 87 Q78 93 73 98 L68 103 Q63 107 58 102 L24 70 Q19 65 24 59Z"/>
+        <path d="M78 29 L87 25 Q94 23 96 30 L105 64 Q107 70 101 73 L95 75 Q89 77 87 71 L74 39 Q71 32 78 29Z"/>
+      </g>
+      <ellipse cx="281" cy="588" rx="237" ry="16" fill="#1d1d32" opacity=".14"/>
+    </g>
+
+    <g id="pose">
+      <g id="legs">
+        <path class="paper" d="M188 481 C180 504 177 529 176 546
+          C159 554 145 571 145 584 C175 592 233 592 275 585
+          C271 570 275 547 279 525 L293 527
+          C306 549 318 563 327 571 Q326 582 333 589
+          C364 597 427 595 453 588 Q451 566 421 548
+          C415 523 408 500 398 476Z"/>
+        <path class="shade" d="M188 481 L398 476 L407 504
+          Q373 516 342 507 Q310 525 293 527 L279 525
+          Q272 554 274 584 Q257 589 239 589
+          C246 561 231 532 184 507Z
+          M327 571 Q334 567 344 561 Q338 577 344 591 L332 588Z"/>
+        <path class="outline line" d="M188 481 C180 504 177 529 176 546
+          C159 554 145 571 145 584 C175 592 233 592 275 585
+          C271 570 275 547 279 525 L293 527
+          C306 549 318 563 327 571 Q326 582 333 589
+          C364 597 427 595 453 588 Q451 566 421 548
+          C415 523 408 500 398 476"/>
+        <path class="detail line" d="M174 548 Q180 545 184 545 M327 571 Q332 568 342 563"/>
+      </g>
+
+      <g id="body">
+        <path class="paper" d="M194 497 C168 470 174 434 205 408
+          C248 371 350 367 384 407 C408 434 419 476 411 512
+          C400 515 389 530 361 537 C330 544 312 535 293 526
+          C273 525 250 522 229 513 C211 511 202 504 194 497Z"/>
+        <path class="shade" d="M190 443 C228 420 344 400 385 415
+          L399 452 C372 480 341 489 303 486
+          C276 484 253 475 230 464 Q200 477 184 470Z"/>
+        <path class="outline line" d="M194 495 C170 469 176 434 205 408
+          C248 371 350 367 384 407 C408 434 418 480 411 511"/>
+        <path class="detail line" d="M232 512 Q253 522 293 525"/>
+      </g>
+
+      <g id="scarf">
+        <g id="scarf-tail">
+          <path class="outline" style="stroke-width:11" fill="#f98219"
+            d="M422 395 C455 408 471 449 526 474 Q534 478 529 485
+              C515 505 490 521 469 525 C455 526 436 490 422 466
+              C409 443 402 417 405 401Z"/>
+          <path fill="#e95f14" d="M416 404 C437 422 453 454 476 475
+            Q464 486 463 511 C445 490 423 449 416 427Z"/>
+          <path class="outline" style="stroke-width:11" fill="url(#scarf-color)"
+            d="M414 375 Q442 385 464 377 C495 347 528 327 563 335
+              Q575 336 572 346 C566 373 550 407 530 426
+              C507 448 464 430 439 416 Q423 407 410 398Z"/>
+          <path fill="#e96413" d="M425 382 Q450 394 469 383 Q483 385 499 388
+            C487 401 466 402 448 397 Q463 410 481 419 C459 417 435 406 422 395Z"/>
+        </g>
+        <path class="outline" style="stroke-width:11" fill="url(#scarf-color)"
+          d="M157 373 C221 346 299 331 373 333 C417 333 445 347 432 375
+            Q441 390 426 410 C401 443 344 461 264 439
+            C208 424 175 399 157 373Z"/>
+        <path fill="#ed6615" d="M379 361 Q403 357 429 366 L427 378
+          Q408 373 379 361Z M413 380 Q423 381 432 385 Q433 395 426 404
+          L397 397Z"/>
+      </g>
+
+      <g id="arms">
+        <path class="outline" style="stroke-width:12" fill="#292938"
+          d="M371 389 C401 392 424 421 438 457 C450 483 438 499 418 505
+            C404 507 398 487 392 464 Q383 432 364 415Z"/>
+        <path fill="#353545" d="M398 429 Q410 426 421 445 C436 469 437 491 417 497
+          C408 496 403 474 399 459 Q394 445 390 438Z"/>
+        <use href="#near-arm-shape" class="paper"/>
+        <path class="shade" clip-path="url(#near-arm-clip)"
+          d="M128 423 C146 447 186 440 226 411 L254 410 L225 464 L139 474Z"/>
+        <use href="#near-arm-shape" class="outline line" style="stroke-width:11"/>
+        <use href="#far-arm-shape" class="paper"/>
+        <path class="shade" clip-path="url(#far-arm-clip)"
+          d="M222 428 C265 457 337 437 354 410 Q370 389 344 370
+            L372 374 L392 406 L386 461 L268 482Z"/>
+        <use href="#far-arm-shape" class="outline line" style="stroke-width:11"/>
+      </g>
+
+      <g id="head">
+        <use href="#cloud-shape" class="paper"/>
+        <path class="shade" clip-path="url(#cloud-clip)"
+          d="M12 274 C25 319 71 341 133 325
+            C173 344 222 346 273 338 C331 331 392 307 425 270
+            C465 264 502 225 511 168 Q513 146 500 127
+            L544 159 L550 271 L500 325 L431 359 L185 393 L66 380 L16 341Z"/>
+        <use href="#cloud-shape" class="outline line"/>
+        <path class="ink" d="M144 366 Q138 360 137 355 Q155 365 173 366 L157 372Z
+          M427 318 Q430 306 438 306 Q437 312 446 314 L434 322Z"/>
+
+        <g id="face">
+          <g id="brows" class="line">
+            <path class="expression hero" d="M118 227 L234 213 M273 200 L394 147"
+              stroke="#181823" stroke-width="12" stroke-linecap="round"/>
+            <path class="expression think detail" transform="translate(87 8)" d="M89 164 Q123 149 148 162 M186 161 Q204 133 239 131"/>
+            <path class="expression shock detail" transform="translate(89 7)" d="M86 159 Q105 140 129 141 M180 138 Q204 119 230 125"/>
+          </g>
+
+          <g id="eyes">
+            <g class="expression hero">
+              <g class="eye-opening">
+                <path class="ink" d="M121 226 L232 213 C244 259 222 282 193 287
+                  Q190 288 189 284 Q189 280 200 278 C181 275 174 249 176 222 L129 228
+                  C136 253 152 273 176 281 Q182 283 180 288
+                  C179 291 172 289 169 288 C144 281 126 257 121 226Z"/>
+              </g>
+              <g class="eye-opening">
+                <path class="ink" d="M325 178 L394 148 C406 191 394 228 356 239
+                  Q348 242 342 240 Q340 237 350 233 C334 225 325 205 325 178Z"/>
+              </g>
+            </g>
+            <g class="expression happy detail line" transform="translate(86 5)">
+              <path d="M86 189 Q107 157 130 181 M181 172 Q208 139 233 164"/>
+            </g>
+            <g class="expression think" transform="translate(87 8)">
+              <g class="eye-opening">
+                <path class="ink" d="M99 201 L163 187 C166 210 151 227 129 226
+                  C116 225 105 218 99 201Z"/>
+                <path class="paper" d="M108 202 L128 198 Q127 213 137 220 Q118 222 108 202Z"/>
+                <path class="detail line" d="M95 201 L163 187 Q170 185 166 177"/>
+              </g>
+              <g class="eye-opening">
+                <path class="ink" d="M193 184 L246 165 C250 186 235 205 216 203
+                  Q215 200 222 198 Q208 196 204 181Z"/>
+                <path class="detail line" d="M192 184 L246 165"/>
+              </g>
+              <path class="eye-closed detail line" d="M99 202 L162 189 M196 185 L245 168"/>
+            </g>
+            <g class="expression shock" transform="translate(89 7)">
+              <g class="eye-opening">
+                <ellipse class="detail paper" cx="111" cy="200" rx="30" ry="34"/>
+                <ellipse class="ink" cx="118" cy="201" rx="8" ry="11"/>
+              </g>
+              <g class="eye-opening">
+                <ellipse class="detail paper" cx="202" cy="180" rx="31" ry="35"/>
+                <ellipse class="ink" cx="196" cy="181" rx="8" ry="11"/>
+              </g>
+              <path class="eye-closed detail line" d="M84 194 Q111 209 138 194 M174 173 Q202 189 230 173"/>
+            </g>
+          </g>
+
+          <path id="mouth-smirk" class="mouth hero detail line" d="M255 275 C275 284 303 274 315 253"
+            style="stroke-width:11"/>
+          <g id="mouth-laugh" class="mouth happy" transform="translate(97 1)">
+            <path fill="#ab2722" d="M128 230 Q168 228 214 210 C217 247 202 274 180 279
+              C158 284 137 264 128 230Z"/>
+            <path fill="#ff6553" d="M139 255 C151 239 183 236 205 249
+              C200 266 191 277 177 279 C162 280 149 271 139 255Z"/>
+            <path class="detail line" d="M128 230 Q168 228 214 210 C217 247 202 274 180 279
+              C158 284 137 264 128 230Z"/>
+          </g>
+          <g id="mouth-shock" class="mouth shock" transform="translate(94 8)">
+            <path fill="#a92722" d="M132 277 C128 259 132 237 143 232
+              C157 226 172 248 172 267 C171 279 139 286 132 277Z"/>
+            <path fill="#ff6652" d="M132 267 Q141 246 164 253 Q172 258 172 267
+              C171 279 139 286 132 277Z"/>
+            <path class="detail line" d="M132 277 C128 259 132 237 143 232
+              C157 226 172 248 172 267 C171 279 139 286 132 277Z"/>
+          </g>
+          <path id="mouth-think" class="mouth think detail line" d="M307 252 Q315 242 327 241"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
