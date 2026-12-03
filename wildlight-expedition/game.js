@@ -1949,6 +1949,13 @@ const actions = {
     if (!r.ok) { if (r.why === 'level') toast('Raise the hero level first: this rank needs hero level ' + r.need + '.'); snd('nope'); return; }
     snd('upgrade'); persist(); render();
   },
+  skillmax(arg) {                                                                  // train as many ranks of a skill or passive as the gold, lumber and hero level allow
+    const [id, key] = String(arg).split(':');
+    if (!isHired(id) || typeof skillTrainMax !== 'function') return;
+    const n = skillTrainMax(id, key);
+    if (!n) { snd('nope'); return; }
+    snd('upgrade'); persist(); toast('Rank +' + n + '.'); render();
+  },
   specinfo(id) { if (HERO[id]) showSpecInfo(id); },
   specclose() { closeSpecInfo(); },
   trainreset(id) {

@@ -315,6 +315,13 @@
     pay(SK_COST[r]); save.heroes[hero].sk = Object.assign({}, save.heroes[hero].sk || {}, { [key]: r + 1 });
     return { ok: true };
   };
+  /* Max: train that skill (or passive) as far as the gold, the lumber and the hero level allow. skillMaxCount tries it on a copy and puts everything back. */
+  window.skillTrainMax = (hero, key) => { let n = 0; while (n < SK_MAX && skillTrain(hero, key).ok) n++; return n; };
+  window.skillMaxCount = (hero, key) => {
+    const snap = JSON.stringify([save.gold, save.lumber, save.heroes[hero].sk || {}]); let n = 0;
+    try { n = skillTrainMax(hero, key); } finally { const [g, l, sk] = JSON.parse(snap); save.gold = g; save.lumber = l; save.heroes[hero].sk = sk; }
+    return n;
+  };
   window.SKILLS = SKILLS; window.skillHp = skillHp; window.PASSIVES = PASSIVES; window.SK_MAX = SK_MAX;
   window.skillSlots = slots;
   window.castSkill = id => cast(id, false);
@@ -404,8 +411,9 @@
     if (!on) return '';
     if (r >= SK_MAX) return `<div class="skrank"><span class="pips" aria-label="Rank ${r} of ${SK_MAX}">${pips}</span><em>Mastered</em></div>`;
     const need = reqLevel(key, hero, r), lvOk = save.heroes[hero].lvl >= need, c = SK_COST[r];
-    return `<div class="skrank"><span class="pips" aria-label="Rank ${r} of ${SK_MAX}">${pips}</span>
-      <button class="btn ${lvOk ? 'alt' : 'alt'} small" data-act="skillup" data-arg="${hero}:${key}" ${lvOk && canAfford(c) ? '' : 'disabled'}>${lvOk ? `Rank ${r + 1} <span class="cost">${costHtml(c)}</span>` : `Needs hero Lv ${need}`}</button></div>`;
+    const mx = lvOk ? skillMaxCount(hero, key) : 0;
+    return `<div class="skrank"><span class="pips" aria-label="Rank ${r} of ${SK_MAX}">${pips}</span><span class="skbtns">${mx >= 2 ? `<button class="btn good small" data-act="skillmax" data-arg="${hero}:${key}" title="Train as many ranks as your gold, lumber and hero level allow">Max +${mx}</button>` : ''}
+      <button class="btn alt small" data-act="skillup" data-arg="${hero}:${key}" ${lvOk && canAfford(c) ? '' : 'disabled'}>${lvOk ? `Rank ${r + 1} <span class="cost">${costHtml(c)}</span>` : `Needs hero Lv ${need}`}</button></span></div>`;
   };
   window.skillsCardHtml = function (hero) {
     const ids = ORDER.filter(id => SKILLS[id].hero === hero), lv = save.heroes[hero].lvl, key = 'skills-' + hero, P = PASSIVES[hero], pOn = lv >= PASSIVE_LVL;

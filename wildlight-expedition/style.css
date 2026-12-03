@@ -637,7 +637,8 @@ details.farmlog .sub{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px
 .skillrow .pass-ico{flex:none;width:26px;text-align:center;font-size:20px;line-height:26px;color:var(--hc,#f3deb0);text-shadow:0 0 8px var(--hc,#f3deb0)}
 .skillrow .tag{font-size:10.5px;padding:1px 6px;border-radius:8px;background:#2c3d33;color:#cfe3d0;margin-right:4px}
 .skrank{display:flex;align-items:center;justify-content:space-between;gap:6px 8px;margin-top:6px;flex-wrap:wrap}
-.skrank .btn{flex:0 1 auto;min-width:0;padding-left:10px;padding-right:10px;margin-left:auto}
+.skrank .btn{flex:0 1 auto;min-width:0;padding-left:10px;padding-right:10px}
+.skrank .skbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
 .skrank .pips{display:flex;gap:4px}
 .skrank .pips i{width:11px;height:11px;border-radius:50%;border:1.5px solid #5d725f;background:#10181300}
 .skrank .pips i.on{background:var(--hc,#ffd24a);border-color:var(--hc,#ffd24a);box-shadow:0 0 6px var(--hc,#ffd24a)}
