@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-labelledby="angry-title">
+  <title id="angry-title">Nimbus shouting with clenched fists and a puff of steam</title>
+  <style>
+    .outline { stroke: #181823; stroke-width: 6.75; stroke-linecap: round; stroke-linejoin: round; }
+    .detail { stroke: #181823; stroke-width: 5.2; stroke-linecap: round; stroke-linejoin: round; }
+    .seam { stroke-width: 5.7; }
+    .paper { fill: #fffdfd; }
+    .shade { fill: #d9d8e8; }
+    .ink { fill: #181823; }
+    .line { fill: none; }
+
+    #pose { animation: nimbus-angry-shake 1.45s linear infinite; }
+    #vein { transform-origin: 194px 64px; animation: nimbus-angry-throb 1.45s ease-in-out infinite; }
+    #steam { transform-origin: 264px 43px; animation: nimbus-angry-steam 2.25s ease-out infinite; }
+    @keyframes nimbus-angry-shake {
+      0%, 30%, 54%, 100% { transform: translateX(0); }
+      34%, 42%, 50% { transform: translateX(.85px); }
+      38%, 46% { transform: translateX(-.85px); }
+    }
+    @keyframes nimbus-angry-throb {
+      36% { transform: scale(1.12); }
+      59% { transform: scale(.95); opacity: .84; }
+    }
+    @keyframes nimbus-angry-steam {
+      0% { transform: translateY(6px) scale(.95); opacity: 0; }
+      18% { opacity: 1; }
+      64% { opacity: .9; }
+      100% { transform: translateY(-13px) scale(1.08); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #pose, #vein, #steam { animation: none; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="angry-scarf-color" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ff9e19"/><stop offset="1" stop-color="#ff801c"/>
+    </linearGradient>
+    <path id="angry-cloud" d="M29 94 C22 80 31 58 45 47 Q57 37 75 37
+      C86 15 111 5 133 9 C149 11 162 18 171 30 C184 25 197 29 206 35
+      C215 42 219 55 219 66 C239 72 251 90 250 113
+      C250 143 232 161 202 167 C166 171 130 177 101 179
+      C65 183 34 184 18 164 C1 143 5 112 29 94Z"/>
+    <path id="angry-left-fist" d="M51 183 C39 183 28 195 28 208 C27 223 37 234 51 235
+      C67 239 83 229 84 214 Q85 202 77 197 Q79 188 72 185 Q66 182 62 188 Q57 181 51 183Z"/>
+    <path id="angry-right-fist" d="M168 173 C175 163 187 158 198 160 Q210 163 214 175
+      C225 179 230 190 226 201 C221 214 207 220 194 216
+      C183 213 179 207 176 201 C166 197 161 184 168 173Z"/>
+    <clipPath id="angry-cloud-clip"><use href="#angry-cloud"/></clipPath>
+    <clipPath id="angry-left-clip"><use href="#angry-left-fist"/></clipPath>
+    <clipPath id="angry-right-clip"><use href="#angry-right-fist"/></clipPath>
+  </defs>
+
+  <g transform="translate(10 22) scale(2.04)">
+    <g id="pose">
+      <g id="legs">
+        <path class="paper outline" d="M87 221 C82 234 75 240 73 252 Q69 260 81 261
+          Q98 265 112 260 Q121 256 127 243 L149 242 Q156 250 162 261
+          Q190 270 220 261 C219 249 211 232 205 222Z"/>
+        <path class="shade" d="M78 250 Q96 256 106 248 L119 243 Q115 255 110 257
+          Q93 263 76 257Z M154 243 Q176 253 195 249 L210 242 Q215 251 216 259
+          Q190 266 164 259Z"/>
+      </g>
+      <g id="body">
+        <path class="paper" d="M89 177 C117 161 169 156 194 176 C198 190 203 209 205 222
+          C200 236 176 242 148 241 Q124 245 103 239 Q88 238 81 229 Q79 199 89 177Z"/>
+        <path class="shade" d="M85 203 Q113 215 137 212 Q166 209 192 192 L202 210
+          Q175 221 153 220 Q136 232 93 225 L83 231Z"/>
+        <path class="outline line" d="M81 229 Q79 199 89 177 C117 161 169 156 194 176
+          C198 190 203 209 205 222"/>
+      </g>
+      <g id="scarf">
+        <path class="outline seam" fill="url(#angry-scarf-color)" d="M188 158 C204 149 225 136 247 139
+          Q262 140 273 151 Q264 162 250 170 L255 182 Q236 192 212 177 L191 178Z"/>
+        <path fill="#e95f14" d="M203 153 Q222 148 240 157 Q245 160 250 167
+          L247 171 Q232 159 207 162Z M227 174 Q242 176 252 181 Q240 186 226 179Z"/>
+        <path class="outline seam" fill="url(#angry-scarf-color)" d="M76 181 C111 171 164 164 197 153
+          Q200 165 188 175 Q169 189 133 210 Q124 215 112 208 C96 202 85 195 76 181Z"/>
+        <path fill="#ed6615" d="M91 184 Q105 179 125 179 Q112 187 100 190Z
+          M135 194 Q152 188 167 178 L161 187 L137 203Z"/>
+      </g>
+      <g id="head">
+        <use href="#angry-cloud" class="paper"/>
+        <path class="shade" clip-path="url(#angry-cloud-clip)" d="M5 144 C24 167 57 175 89 167
+          C121 166 156 158 184 153 Q235 137 249 100 L262 141 L230 173 L104 191 L24 187Z"/>
+        <use href="#angry-cloud" class="outline line"/>
+        <path class="detail line" d="M168 25 Q171 31 170 40"/>
+        <g id="face">
+          <g id="eyes">
+            <path class="ink" d="M65 112 L98 114 C99 128 92 141 82 141 C71 141 65 129 65 112Z
+              M125 104 L159 91 C166 104 166 116 158 122 C144 134 132 124 125 104Z"/>
+            <path class="outline line" d="M52 110 Q75 115 99 112 L99 107
+              M121 99 Q122 107 128 106 L173 86"/>
+          </g>
+          <path fill="#ab2722" d="M108 171 C102 164 101 150 108 142 C115 132 128 133 136 142
+            Q146 150 145 161 Q134 168 108 171Z"/>
+          <path fill="#ff6553" d="M105 159 Q113 146 126 148 Q137 149 145 159
+            Q135 168 109 171 Q106 167 105 159Z"/>
+          <path class="detail line" d="M108 171 C102 164 101 150 108 142 C115 132 128 133 136 142
+            Q146 150 145 161"/>
+        </g>
+      </g>
+      <g id="marks">
+        <path id="vein" fill="none" stroke="#db3e27" stroke-width="6.5" stroke-linecap="round"
+          d="M182 47 Q189 61 174 62 M196 43 Q195 57 210 57
+          M176 72 Q189 67 191 84 M212 70 Q198 69 201 84"/>
+        <g transform="translate(-7 0)">
+          <g id="steam">
+            <path class="outline seam" fill="#f2f1f7" d="M239 56 Q241 43 251 35
+              C242 28 244 17 252 12 C260 6 271 10 274 19 C285 16 294 24 292 33
+              Q291 41 282 44 C286 52 281 59 274 61 Q265 63 260 53 Q251 58 239 56Z"/>
+            <path class="shade" d="M244 52 Q253 49 260 45 Q265 57 274 55 Q279 53 280 48
+              Q281 56 274 58 Q266 61 260 50 Q252 55 244 54Z"/>
+          </g>
+        </g>
+      </g>
+      <g id="arms">
+        <use href="#angry-left-fist" class="paper"/>
+        <path class="shade" clip-path="url(#angry-left-clip)" d="M29 208 Q37 230 56 227
+          Q73 222 80 201 L91 214 L77 239 L40 240Z"/>
+        <use href="#angry-left-fist" class="outline line seam"/>
+        <path class="detail line" d="M52 184 Q59 187 60 193 M64 188 Q70 190 70 195 M77 197 Q72 204 73 222"/>
+        <use href="#angry-right-fist" class="paper"/>
+        <path class="shade" clip-path="url(#angry-right-clip)" d="M174 194 Q186 206 201 205
+          Q215 202 219 185 L231 184 L231 215 L194 225Z"/>
+        <use href="#angry-right-fist" class="outline line seam"/>
+        <path class="detail line" d="M176 200 Q186 204 194 199 M213 174 Q212 180 217 185"/>
+      </g>
+    </g>
+  </g>
+</svg>

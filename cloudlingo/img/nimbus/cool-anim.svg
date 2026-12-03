@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-labelledby="cool-title">
+  <title id="cool-title">Nimbus in sunglasses, touching the frame with a confident smile</title>
+  <style>
+    .outline { stroke: #181823; stroke-width: 6.4; stroke-linecap: round; stroke-linejoin: round; }
+    .detail { stroke: #181823; stroke-width: 4.9; stroke-linecap: round; stroke-linejoin: round; }
+    .seam { stroke-width: 5.4; }
+    .paper { fill: #fffdfd; }
+    .shade { fill: #d9d8e8; }
+    .ink { fill: #181823; }
+    .line { fill: none; }
+
+    #head, #raised-arm { transform-origin: 151px 167px; animation: nimbus-cool-nod 4.2s ease-in-out infinite; }
+    #marks { transform-origin: 252px 37px; animation: nimbus-cool-twinkle 2.2s ease-in-out infinite; }
+    #glint { opacity: 0; animation: nimbus-cool-glint 3s ease-in-out infinite; }
+    @keyframes nimbus-cool-nod {
+      22% { transform: rotate(1.2deg) translateY(1px); }
+      44% { transform: rotate(-.6deg); }
+      65% { transform: rotate(0deg); }
+    }
+    @keyframes nimbus-cool-twinkle {
+      40% { transform: scale(.9); opacity: .73; }
+      65% { transform: scale(1.09); opacity: 1; }
+    }
+    @keyframes nimbus-cool-glint {
+      0%, 65% { transform: translateX(-38px); opacity: 0; }
+      71% { opacity: .75; }
+      88% { opacity: .75; }
+      95%, 100% { transform: translateX(148px); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #head, #raised-arm, #marks, #glint { animation: none; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="cool-scarf-color" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ff9e19"/><stop offset="1" stop-color="#ff801c"/>
+    </linearGradient>
+    <path id="cool-cloud" d="M28 104 C19 82 36 53 56 42 Q69 35 85 39
+      C98 13 124 4 147 10 Q168 15 178 34 C200 28 219 44 223 66
+      C247 69 261 87 262 109 C269 145 250 178 222 190
+      C202 200 171 195 145 193 C119 191 101 185 82 187
+      C50 193 23 185 13 162 C2 141 9 118 28 104Z"/>
+    <path id="cool-lenses" d="M82 108 Q110 97 146 89 C147 110 134 128 117 132
+      C99 137 88 128 82 108Z M156 88 Q187 76 217 70 C218 88 207 106 190 109
+      C173 114 163 106 156 88Z"/>
+    <path id="cool-hand" d="M215 96 C203 99 207 87 213 81 C222 72 237 74 247 83
+      C263 97 265 120 258 141 C251 162 236 181 216 191
+      Q209 194 202 194 Q201 185 197 176 C208 160 215 145 220 129
+      C211 122 210 108 220 100Z"/>
+    <clipPath id="cool-cloud-clip"><use href="#cool-cloud"/></clipPath>
+    <clipPath id="cool-lens-clip"><use href="#cool-lenses"/></clipPath>
+    <clipPath id="cool-hand-clip"><use href="#cool-hand"/></clipPath>
+  </defs>
+
+  <g transform="translate(5 20) scale(2.14)">
+    <g id="marks">
+      <path fill="#ff9916" stroke="#ffc04b" stroke-width="1.8" stroke-linejoin="round"
+        d="M252 17 Q255 17 256 24 Q258 32 267 35 Q273 37 266 40 Q257 44 255 54
+        Q252 63 249 54 Q247 45 238 42 Q231 39 238 36 Q247 31 249 23 Q249 18 252 17Z"/>
+    </g>
+    <g id="legs">
+      <path class="paper outline seam" d="M94 215 C86 224 83 241 90 248 Q103 254 129 250
+        Q137 247 135 240 L168 235 Q172 243 180 246 Q198 251 214 245 C219 234 210 221 204 214Z"/>
+      <path class="shade" d="M90 238 Q109 247 131 242 Q135 248 125 248 Q103 252 91 246Z
+        M175 234 Q195 240 214 234 L213 243 Q194 248 181 244Z"/>
+    </g>
+    <g id="body">
+      <path class="paper" d="M102 175 C130 162 184 157 200 167 C203 186 207 207 215 225
+        Q216 237 202 236 Q184 232 171 233 Q145 247 117 232 Q104 227 91 230 C91 212 94 192 102 175Z"/>
+      <path class="shade" d="M99 203 Q131 214 159 210 Q180 208 194 189 L204 192 L210 213
+        Q193 214 184 225 Q172 231 151 229 Q130 222 96 226Z"/>
+      <path class="outline line" d="M91 230 C91 212 94 192 102 175 C130 162 184 157 200 167
+        C203 186 207 207 215 225 Q217 236 213 243 M131 241 Q152 240 171 233"/>
+    </g>
+    <g id="head">
+      <use href="#cool-cloud" class="paper"/>
+      <path class="shade" clip-path="url(#cool-cloud-clip)" d="M6 140 C19 160 43 169 70 160
+        Q86 157 99 167 C141 174 182 165 210 145 Q242 127 255 103
+        L275 137 L250 192 L211 204 L67 200 L18 181Z"/>
+      <use href="#cool-cloud" class="outline line"/>
+      <path class="detail line" d="M174 28 Q180 36 179 45"/>
+      <g id="face">
+        <g id="eyes">
+          <g id="props">
+            <path class="outline line" d="M69 112 L86 107 M145 95 Q150 90 159 92 M214 76 L229 72"/>
+            <use href="#cool-lenses" class="outline ink seam"/>
+            <g clip-path="url(#cool-lens-clip)" fill="#fffdfd">
+              <path opacity=".62" d="M96 104 L114 99 L99 126 L92 117Z M169 84 L186 79 L173 103 L166 95Z"/>
+              <path id="glint" d="M74 140 L111 75 L121 75 L84 140Z M90 140 L127 75 L131 75 L94 140Z"/>
+            </g>
+          </g>
+        </g>
+        <path class="detail line" d="M152 131 Q163 133 171 124"/>
+      </g>
+    </g>
+    <g id="scarf">
+      <path class="outline seam" fill="url(#cool-scarf-color)" d="M96 177 C82 180 70 185 56 184
+        Q44 191 45 203 Q48 211 61 212 L42 233 C57 242 76 229 85 218 Q96 203 107 195Z"/>
+      <path fill="#e95f14" d="M59 211 Q77 198 92 193 L101 195 Q84 206 76 221 Q65 231 48 234Z"/>
+      <path class="detail line" d="M60 212 Q74 199 85 196"/>
+      <path class="outline seam" fill="url(#cool-scarf-color)" d="M85 180 C118 168 171 160 201 160
+        Q200 175 184 192 Q175 203 164 207 C137 207 104 198 85 187Z"/>
+      <path fill="#ed6615" d="M98 180 Q115 175 132 177 L111 184Z M173 180 Q188 172 197 164 L191 177Z"/>
+    </g>
+    <g id="arms">
+      <g id="raised-arm">
+        <use href="#cool-hand" class="paper"/>
+        <path class="shade" clip-path="url(#cool-hand-clip)" d="M220 128 Q225 134 232 133
+          Q235 149 247 159 L248 190 L206 200 L192 182Z"/>
+        <use href="#cool-hand" class="outline line seam"/>
+        <path class="detail line" d="M220 100 L224 101 M220 129 Q226 133 231 133"/>
+      </g>
+      <g id="resting-arm">
+        <path class="paper outline seam" d="M97 195 C89 204 85 218 85 235 Q84 245 94 249
+          C106 253 122 253 130 249 Q142 242 133 230 Q129 224 124 222 L123 211"/>
+        <path class="shade" d="M89 232 Q97 242 112 243 Q125 245 133 239 Q135 246 125 248 Q102 253 90 245Z"/>
+      </g>
+    </g>
+  </g>
+</svg>

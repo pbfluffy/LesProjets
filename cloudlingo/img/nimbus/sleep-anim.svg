@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-labelledby="sleep-title">
+  <title id="sleep-title">Nimbus sleeping with his cheek on his folded arms</title>
+  <style>
+    .outline { stroke: #181823; stroke-width: 6.75; stroke-linecap: round; stroke-linejoin: round; }
+    .detail { stroke: #181823; stroke-width: 5.2; stroke-linecap: round; stroke-linejoin: round; }
+    .seam { stroke-width: 5.7; }
+    .paper { fill: #fffdfd; }
+    .shade { fill: #d9d8e8; }
+    .ink { fill: #181823; }
+    .line { fill: none; }
+
+    #pose { animation: nimbus-sleep-breathe 4.6s ease-in-out infinite; }
+    #marks > path { animation: nimbus-sleep-float 4.8s ease-in-out infinite; }
+    #marks > path:nth-child(2) { animation-delay: -1.6s; }
+    #marks > path:nth-child(3) { animation-delay: -3.2s; }
+    @keyframes nimbus-sleep-breathe { 50% { transform: translateY(-.9px); } }
+    @keyframes nimbus-sleep-float {
+      0% { opacity: 0; transform: translateY(3px); }
+      22% { opacity: 1; }
+      58% { opacity: 1; }
+      95%, 100% { opacity: 0; transform: translateY(-6px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #pose, #marks > path { animation: none; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="scarf-color" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ff9e19"/><stop offset="1" stop-color="#ff801c"/>
+    </linearGradient>
+    <path id="cloud-shape" d="M72 45 C86 18 107 4 133 4 C161 4 181 19 190 45
+      C211 41 229 54 234 74 C253 79 267 97 263 115 C260 137 241 151 218 161
+      C181 172 156 169 125 184 C92 199 55 193 37 175 C17 162 17 141 26 124
+      Q34 111 43 105 C36 81 50 56 72 45Z"/>
+    <clipPath id="cloud-clip"><use href="#cloud-shape"/></clipPath>
+    <path id="lower-arm-shape" d="M52 183 C65 172 82 168 97 171 Q108 173 116 180
+      C132 172 147 174 163 182 C179 188 191 190 205 190 C230 190 251 209 251 226
+      C253 242 239 252 221 252 Q205 253 193 247 C180 258 157 257 143 249
+      C118 256 89 253 66 243 C44 252 19 244 9 230 C-1 215 9 197 25 190 Q36 182 52 183Z"/>
+    <path id="upper-arm-shape" d="M226 240 C230 224 229 209 215 201 C204 194 191 191 175 191
+      C155 197 143 190 142 177 C141 163 154 151 172 149 C196 146 218 157 234 173
+      C251 189 261 211 259 228 Q257 249 238 249 Q230 248 226 240Z"/>
+    <clipPath id="lower-arm-clip"><use href="#lower-arm-shape"/></clipPath>
+    <clipPath id="upper-arm-clip"><use href="#upper-arm-shape"/></clipPath>
+  </defs>
+
+  <g transform="translate(13 67) scale(1.8)">
+    <g id="pose">
+      <g id="legs">
+        <path class="paper outline seam" d="M51 183 C41 171 29 174 22 186 Q14 196 26 208
+          C36 218 53 216 66 208Z M221 200 C234 185 251 186 261 196 C274 208 274 230 262 240
+          C249 249 228 245 215 234Z"/>
+        <path class="shade" d="M23 193 Q39 199 58 193 L62 207 Q42 216 28 205Z
+          M225 223 Q248 234 267 221 Q267 242 248 241 Q232 242 221 233Z"/>
+      </g>
+      <g id="body">
+        <path class="paper" d="M137 172 C162 146 212 141 235 156 C258 171 268 198 265 219
+          C239 246 181 245 147 225Z"/>
+        <path class="shade" d="M193 175 C224 180 252 197 257 223 L264 218 Q262 192 246 175Z"/>
+        <path class="outline line" d="M137 172 C162 146 212 141 235 156 C258 171 268 198 265 219"/>
+      </g>
+      <g id="scarf">
+        <path class="outline seam" fill="url(#scarf-color)" d="M219 158 C247 146 275 137 295 143
+          Q299 157 284 180 C298 179 309 188 313 195 C306 208 287 218 272 216
+          C253 209 241 196 230 186 Q221 178 219 158Z"/>
+        <path fill="#e95f14" d="M227 159 C247 156 261 162 275 171 Q273 175 264 177
+          L293 191 C277 196 259 184 243 180Z"/>
+        <path class="detail line" d="M241 164 Q261 169 273 181"/>
+        <path class="outline seam" fill="url(#scarf-color)" d="M114 180 C140 163 190 157 221 151
+          Q233 150 238 164 C229 174 216 182 202 187 L135 190Z"/>
+        <path class="outline seam" fill="#ff9e19" d="M217 156 Q222 149 232 152 Q240 157 238 166
+          Q228 171 222 166Z"/>
+      </g>
+      <g id="head">
+        <use href="#cloud-shape" class="paper"/>
+        <path class="shade" clip-path="url(#cloud-clip)" d="M22 130 C31 153 52 165 79 158
+          C111 176 147 160 180 152 C222 142 250 121 262 101 L279 123 L247 168 L186 184 L47 201 L17 179Z"/>
+        <use href="#cloud-shape" class="outline line"/>
+        <path class="detail line" d="M71 45 Q79 43 83 45 M189 43 Q193 51 193 57 M233 74 Q226 71 218 74 M42 105 Q52 101 59 104"/>
+        <g id="face">
+          <g id="eyes" class="outline line">
+            <path d="M92 138 C102 150 125 147 132 125 M165 114 C175 128 197 125 203 106"/>
+          </g>
+          <path class="detail line" d="M146 145 Q154 147 163 140"/>
+        </g>
+      </g>
+      <g id="arms">
+        <use href="#lower-arm-shape" class="paper"/>
+        <path class="shade" clip-path="url(#lower-arm-clip)" d="M4 212 C14 230 39 233 59 228
+          C87 243 117 240 144 237 C159 244 179 241 194 233 C214 241 238 235 246 220
+          L261 245 L229 262 L42 261 L4 238Z"/>
+        <use href="#lower-arm-shape" class="outline seam line"/>
+        <path class="detail line" d="M52 183 Q48 186 45 191"/>
+        <use href="#upper-arm-shape" class="paper"/>
+        <path class="shade" clip-path="url(#upper-arm-clip)" d="M152 184 Q164 190 176 183
+          C209 178 242 202 249 230 Q253 241 246 247 L259 251 L271 220 L238 179 L183 176Z"/>
+        <use href="#upper-arm-shape" class="outline seam line"/>
+        <path class="detail line" d="M175 191 Q171 195 173 199 M176 191 Q184 190 189 185"/>
+      </g>
+    </g>
+    <g id="marks" fill="#383b52" stroke="#a6a5b8" stroke-width="1.6" stroke-linejoin="round">
+      <path d="M239 53 Q238 50 241 49 L256 45 Q261 44 261 49 L253 62 L261 60 Q265 60 265 64
+        Q265 66 262 67 L247 71 Q242 72 241 68 L250 54 L243 56 Q240 56 239 53Z"/>
+      <path d="M261 35 Q261 31 265 31 L280 31 Q285 31 285 36 L273 50 L283 49 Q287 49 287 53
+        Q287 56 283 57 L266 57 Q261 57 262 52 L274 38 L265 39 Q261 39 261 35Z"/>
+      <path d="M281 23 Q281 19 285 19 L304 19 Q310 19 309 24 L296 38 L306 38 Q311 38 311 42
+        Q311 46 307 46 L287 46 Q282 46 282 41 L296 27 L285 27 Q281 27 281 23Z"/>
+    </g>
+  </g>
+</svg>

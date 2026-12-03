@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-labelledby="tired-title">
+  <title id="tired-title">Nimbus lying flat with drooping eyes and a dizzy spiral above</title>
+  <style>
+    .outline { stroke: #181823; stroke-width: 6.25; stroke-linecap: round; stroke-linejoin: round; }
+    .detail { stroke: #181823; stroke-width: 4.8; stroke-linecap: round; stroke-linejoin: round; }
+    .seam { stroke-width: 5.3; }
+    .paper { fill: #fffdfd; }
+    .shade { fill: #d9d8e8; }
+    .ink { fill: #181823; }
+    .line { fill: none; }
+
+    #pose { animation: nimbus-tired-breathe 4.8s ease-in-out infinite; }
+    #marks { transform-origin: 251px 37px; animation: nimbus-tired-spin 14s linear infinite; }
+    #eye-opening > path { transform-box: fill-box; transform-origin: center top; animation: nimbus-tired-blink 5.6s ease-in-out infinite; }
+    #eye-closed { opacity: 0; animation: nimbus-tired-lids 5.6s ease-in-out infinite; }
+    @keyframes nimbus-tired-breathe { 50% { transform: translateY(-1px); } }
+    @keyframes nimbus-tired-spin { to { transform: rotate(360deg); } }
+    @keyframes nimbus-tired-blink {
+      0%, 68%, 88%, 100% { transform: scaleY(1); }
+      76%, 82% { transform: scaleY(.02); }
+    }
+    @keyframes nimbus-tired-lids {
+      0%, 73%, 85%, 100% { opacity: 0; }
+      76%, 82% { opacity: 1; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #pose, #marks, #eye-opening > path, #eye-closed { animation: none; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="tired-scarf-color" x1="0" y1="1" x2="1" y2="0" gradientUnits="objectBoundingBox">
+      <stop stop-color="#ff9e19"/><stop offset="1" stop-color="#ff801c"/>
+    </linearGradient>
+    <path id="tired-cloud" d="M31 140 C27 122 37 104 52 94 Q65 85 82 88
+      C91 62 112 48 135 48 C157 46 175 58 185 74 C205 67 223 76 231 92
+      Q237 103 235 114 C253 119 264 134 263 153 C263 176 245 193 224 199
+      C197 208 171 203 142 205 C110 207 67 209 44 200 C22 192 10 178 19 157 Q23 149 31 140Z"/>
+    <path id="tired-left-arm" d="M8 185 C12 174 26 170 38 175 C50 177 61 184 65 194
+      Q71 207 57 209 Q38 213 17 208 C6 205 3 195 8 185Z"/>
+    <path id="tired-right-arm" d="M154 194 C162 181 176 175 191 175 C208 174 223 182 231 193
+      C239 206 231 212 216 212 Q201 213 188 211 Q179 215 168 211 C155 210 149 205 154 194Z"/>
+    <path id="tired-spiral" d="M279 18 C275 9 253 3 239 7 C224 11 232 20 249 22
+      C263 24 285 24 278 17 C272 12 258 9 247 10
+      M270 35 C264 28 249 24 237 25 C223 27 230 34 244 38 C257 41 272 41 271 36
+      M259 48 C252 42 239 40 234 44 C227 49 240 54 251 55 Q261 56 259 49
+      M245 58 Q250 61 243 64 Q244 69 239 73"/>
+    <clipPath id="tired-cloud-clip"><use href="#tired-cloud"/></clipPath>
+    <clipPath id="tired-left-clip"><use href="#tired-left-arm"/></clipPath>
+    <clipPath id="tired-right-clip"><use href="#tired-right-arm"/></clipPath>
+  </defs>
+
+  <g transform="translate(10 100) scale(1.82)">
+    <g id="marks" class="line" stroke-linecap="round" stroke-linejoin="round">
+      <use href="#tired-spiral" stroke="#a6a5b8" stroke-width="8.3"/>
+      <use href="#tired-spiral" class="outline"/>
+      <path stroke="#d9d8e8" stroke-width="1.8" d="M240 12 Q254 12 270 18 M237 29 Q248 31 258 35"/>
+    </g>
+    <g id="pose">
+      <g id="legs">
+        <path class="paper outline seam" d="M241 176 Q267 160 281 174 Q287 183 276 190
+          Q299 193 297 203 Q294 210 273 210 L229 208Z"/>
+        <path class="shade" d="M244 191 Q258 199 289 197 Q298 203 288 206 Q270 210 238 205Z"/>
+      </g>
+      <g id="body">
+        <path class="paper outline" d="M196 128 C219 112 249 114 265 135 C280 153 271 178 259 191
+          Q251 207 228 209 L176 205Z"/>
+        <path class="shade" d="M245 183 Q261 169 268 148 Q276 169 257 190 Q250 206 228 206 L211 200Z"/>
+      </g>
+      <g id="scarf">
+        <path class="outline seam" fill="url(#tired-scarf-color)" d="M248 117 C274 122 285 152 273 172
+          Q270 179 265 184 C280 174 291 173 302 181 C311 187 316 199 310 204
+          Q296 213 268 207 Q252 204 246 192 Q237 186 229 179Z"/>
+        <path fill="#e95f14" d="M258 129 Q276 150 266 174 Q258 184 259 191 Q273 193 286 183
+          Q274 196 281 205 Q259 205 250 191Z"/>
+        <path class="detail line" d="M265 185 Q278 177 287 177"/>
+      </g>
+      <g id="head">
+        <use href="#tired-cloud" class="paper"/>
+        <path class="shade" clip-path="url(#tired-cloud-clip)" d="M15 159 Q32 187 69 186
+          Q115 207 168 194 Q197 186 220 182 Q249 170 262 145 L271 175 L241 211 L69 217 L10 201Z"/>
+        <use href="#tired-cloud" class="outline line"/>
+        <path class="detail line" d="M30 135 Q34 143 42 147 M235 112 Q235 120 231 124"/>
+        <g id="face">
+          <g id="eyes">
+            <g id="eye-opening" class="ink">
+              <path d="M76 157 Q93 155 109 148 C110 164 106 177 95 178 C85 179 79 169 76 157Z"/>
+              <path d="M137 146 Q156 150 175 146 C176 158 171 171 159 171 C147 172 140 162 137 146Z"/>
+            </g>
+            <path class="outline line" d="M62 158 Q80 163 108 150 L108 146
+              M136 143 Q138 151 158 150 L191 145"/>
+            <path id="eye-closed" class="detail line" d="M77 161 Q95 164 105 154 M140 151 Q152 159 173 152"/>
+          </g>
+          <path class="detail line" d="M119 185 Q124 179 133 184"/>
+        </g>
+      </g>
+    </g>
+    <g id="arms">
+      <use href="#tired-left-arm" class="paper"/>
+      <path class="shade" clip-path="url(#tired-left-clip)" d="M4 193 Q18 207 38 201 Q48 200 57 190
+        L72 202 L65 216 L8 215Z"/>
+      <use href="#tired-left-arm" class="outline line seam"/>
+      <use href="#tired-right-arm" class="paper"/>
+      <path class="shade" clip-path="url(#tired-right-clip)" d="M151 203 Q177 210 193 203 Q211 198 217 184
+        L237 198 L239 218 L150 219Z"/>
+      <use href="#tired-right-arm" class="outline line seam"/>
+      <path class="detail line" d="M187 211 Q191 210 194 207"/>
+    </g>
+  </g>
+</svg>
