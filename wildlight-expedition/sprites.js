@@ -60,6 +60,8 @@
      ARMOR_GAPS lists layers that do not exist yet (none now): add "hero:armor:weapon:pose" there when a weapon is added before its layers are made. */
   const ARMOR_IDLE_FIT = { bren: ['rapier', 'saber', 'great', 'twin', 'falchion', 'buckler'], tavi: ['repeater', 'crossbow'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar', 'grimoire'], tobin: ['beads', 'claws', 'thunder', 'sunfist', 'gauntlets'] };       // saber, great, twin, falchion, buckler, crossbow, grimoire and gauntlets were missing: their standing pictures were drawn with the first weapon's generic layer (a floating bracer, armor off the arm); their own layers existed
   /* Weapons whose pictures show the hero's body exactly like the first weapon's (only the weapon is different): they use the generic attack layers too (Kaia's six other Kartars). */
+  /* the armor layers of a weapon whose picture shows the body like the hero's first weapon are the first weapon's layers (also the right / left hand ones) */
+  const armW = (id, w) => ((BODY_SAME[id] || []).includes(w) && (HERO_FILES[id] || [])[0]) || w;
   const BODY_SAME = { kaia: ['hookkartar', 'splitkartar', 'serratedkartar', 'venomkartar', 'moonkartar', 'shadowkartar'] };
   const ARMOR_GAPS = new Set([]);
   const armorFitPaths = () => {
@@ -102,7 +104,7 @@
         else out.push(armorPath(id, armor, 'idle'));                                       // the generic standing layer
         if ((ARMOR_FIT[id] || []).includes(w) && !gapped(id, armor, w, 'attack')) out.push(armorPath(id, armor, 'attack', w));
         if ((ARMOR_IDLE_FIT[id] || []).includes(w) && !gapped(id, armor, w, 'idle')) out.push(armorPath(id, armor, 'idle', w));
-        if (hands) { out.push(armorPath(id, armor, 'attackR', w), armorPath(id, armor, 'attackL', w)); for (const x of HAND_EXTRA[id + ':' + w] || []) out.push(armorPath(id, armor, 'attack' + x, w)); }
+        if (hands && armW(id, w) === w) { out.push(armorPath(id, armor, 'attackR', w), armorPath(id, armor, 'attackL', w)); for (const x of HAND_EXTRA[id + ':' + w] || []) out.push(armorPath(id, armor, 'attack' + x, w)); }          // (a weapon with the first weapon's body uses the first weapon's layers, which are loaded with it)
         for (const x of SEQ[id + ':' + w] || []) out.push(armorPath(id, armor, 'attack' + x, w));
       }
     }
@@ -168,16 +170,16 @@
   /* Short weapons (dash: true in WEAPONS) are used up close: the hero steps in twice (how far, in picture units), strikes on the second step, then slides back. */
   const DASH = { dagger: 56, twindaggers: 64, twin: 60, wraps: 50 };
   /* Twin weapons strike with the right hand first, then the left: pictures <hero>-<weapon>-attackR / attackL (the plain attack picture is the fallback). */
-  const HANDS = { twin: 1, twindaggers: 1, wraps: 1 };
-  const HAND_PICS = [['bren', 'twin'], ['rook', 'twindaggers'], ['tobin', 'wraps']];                       // [hero, weapon] pairs that have right-hand / left-hand attack pictures (heroes/<hero>-<weapon>-attackR|attackL.webp) and armor layers (armor/<hero>-<armor>-<weapon>-attackR|attackL.webp)
+  const HANDS = { twin: 1, twindaggers: 1, wraps: 1, kartar: 1, hookkartar: 1, splitkartar: 1, serratedkartar: 1, venomkartar: 1, moonkartar: 1, shadowkartar: 1 };
+  const HAND_PICS = [['bren', 'twin'], ['rook', 'twindaggers'], ['tobin', 'wraps'], ['kaia', 'kartar'], ['kaia', 'hookkartar'], ['kaia', 'splitkartar'], ['kaia', 'serratedkartar'], ['kaia', 'venomkartar'], ['kaia', 'moonkartar'], ['kaia', 'shadowkartar']];                       // [hero, weapon] pairs that have right-hand / left-hand attack pictures (heroes/<hero>-<weapon>-attackR|attackL.webp) and armor layers (armor/<hero>-<armor>-<weapon>-attackR|attackL.webp)
   /* In-between pictures of a twin attack (heroes/<hero>-<weapon>-attack<X>.webp and armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up, MR = middle of the right slash, ML = middle of the left slash. A weapon listed here plays the whole swing W, MR, R, ML, L; without them (or until they are loaded) only R and L. */
-  const HAND_EXTRA = { 'bren:twin': ['W', 'MR', 'ML'], 'rook:twindaggers': ['W', 'MR', 'ML'], 'tobin:wraps': ['W', 'MR', 'ML'] };
+  const HAND_EXTRA = { 'bren:twin': ['W', 'MR', 'ML'], 'rook:twindaggers': ['W', 'MR', 'ML'], 'tobin:wraps': ['W', 'MR', 'ML'], 'kaia:kartar': ['W', 'MR', 'ML'], 'kaia:hookkartar': ['W', 'MR', 'ML'], 'kaia:splitkartar': ['W', 'MR', 'ML'], 'kaia:serratedkartar': ['W', 'MR', 'ML'], 'kaia:venomkartar': ['W', 'MR', 'ML'], 'kaia:moonkartar': ['W', 'MR', 'ML'], 'kaia:shadowkartar': ['W', 'MR', 'ML'] };
   /* A heavy weapon with its own swing pictures (heroes/<hero>-<weapon>-attack<X>.webp, armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up (blade up and back), U = the sword straight up overhead, M = middle of the swing (blade up and forward), D = the sword coming down, I = impact; the plain attack picture is the follow-through. The swing lasts 1/GREAT_RATE seconds (game.js): W 0-0.18, U 0.18-0.24, M 0.24-0.31, D 0.31-0.37, I 0.37-0.52 (the hit lands at 0.40), attack 0.52-0.72, then standing. SEQ_SCALE: a picture that was drawn smaller than its neighbours is drawn bigger by that factor (around the feet). Drawn only when all of them (and the armor layers) are loaded. */
   const SEQ = { 'bren:great': ['W', 'U', 'M', 'D', 'I'] };
   const SEQ_SCALE = { 'bren:great': { U: 1.13 } };
   const seqFrame = ph => (ph < 0.18 ? 'W' : ph < 0.24 ? 'U' : ph < 0.31 ? 'M' : ph < 0.37 ? 'D' : ph < 0.52 ? 'I' : '');
   const seqPaths = () => Object.entries(SEQ).flatMap(([k, xs]) => { const [id, w] = k.split(':'); return xs.flatMap(x => [heroPath(id, w, 'attack' + x), ...ARMOR_TIERS.map(a => armorPath(id, a, 'attack' + x, w))]); });
-  const handPaths = () => HAND_PICS.flatMap(([id, w]) => ['attackR', 'attackL', ...(HAND_EXTRA[id + ':' + w] || []).map(x => 'attack' + x)].flatMap(p => [heroPath(id, w, p), ...ARMOR_TIERS.map(a => armorPath(id, a, p, w))]));
+  const handPaths = () => HAND_PICS.flatMap(([id, w]) => ['attackR', 'attackL', ...(HAND_EXTRA[id + ':' + w] || []).map(x => 'attack' + x)].flatMap(p => [heroPath(id, w, p), ...ARMOR_TIERS.map(a => armorPath(id, a, p, armW(id, w)))]));
   const ease = x => x * x * (3 - 2 * x);
   const seg = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a)));
   /* a newer weapon moves like the older one it is modelled on (WEAPONS[w].like) */
@@ -233,7 +235,7 @@
     const m = meta.data && meta.data[id];
     if (!m) return false;
     const sw = o.swing || 0, ph = 1 - sw, extra = HAND_EXTRA[id + ':' + o.weapon];
-    const fullHands = !!extra && extra.every(x => get(heroPath(id, o.weapon, 'attack' + x)) && (!ARMOR_TIERS.includes(o.armor) || get(armorPath(id, o.armor, 'attack' + x, o.weapon))));       // the in-between pictures (and their armor layers) are loaded: draw the whole swing
+    const fullHands = !!extra && extra.every(x => get(heroPath(id, o.weapon, 'attack' + x)) && (!ARMOR_TIERS.includes(o.armor) || get(armorPath(id, o.armor, 'attack' + x, armW(id, o.weapon)))));       // the in-between pictures (and their armor layers) are loaded: draw the whole swing
     const seq = SEQ[id + ':' + o.weapon];
     const fullSeq = !!seq && seq.every(x => get(heroPath(id, o.weapon, 'attack' + x)) && (!ARMOR_TIERS.includes(o.armor) || get(armorPath(id, o.armor, 'attack' + x, o.weapon))));       // the swing pictures (and their armor layers) are loaded
     const attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : fullSeq ? (sw > 0.28 && sw <= 1) : HANDS[o.weapon] ? (fullHands ? (sw > 0.02 && sw < 0.6) : (sw > 0.03 && sw < 0.5)) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
@@ -267,7 +269,7 @@
     let layer = null;
     if (ARMOR_TIERS.includes(o.armor)) {
       const poseKey = hand && get(heroPath(id, pw, 'attack' + hand)) ? 'attack' + hand : kind;     // the right-hand / left-hand picture has its own layers
-      layer = get(armorPath(id, o.armor, poseKey, pw));                                            // made for this weapon's picture
+      layer = get(armorPath(id, o.armor, poseKey, armW(id, pw)));                                            // made for this weapon's picture
       if (!layer && poseKey === kind && (kind === 'idle' || pw === files[0] || (BODY_SAME[id] || []).includes(pw))) layer = get(armorPath(id, o.armor, kind)) || get(armorPath(id, o.armor, 'idle'));       // the generic layer (first weapon; standing pictures)
     }
     if (!layer && ARMOR_TIERS.includes(o.armor)) needHero(id, o.weapon, o.armor);              // the armor layer may not have arrived yet
