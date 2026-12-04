@@ -718,3 +718,6 @@ Plan and decisions: `design/raid-boss.md` (owner's choices: a full-health boss o
 
 ## Friend duels switch on by themselves
 - The Arena tab no longer starts with a "Turn on friend duels" gate: `enter()` in arena.js calls `turnOn()` as soon as a backend exists (signed in with Google, or the dev mock), which creates the code and name, publishes the card and loads friends (an invite link's pending code is added too). Signed out, the card still shows "Sign in to duel friends" and the Practice duel button; while the switch-on runs the button reads "Setting up friend duels…". `save.arena.on` and `turnOff()` are unchanged (nothing in the UI turns it off). Checked in the browser with the dev mock: opening the tab goes straight to name, code, defense team and friends.
+
+## Raid: a greyed-out Invite button
+- The Invite button of the co-op card is disabled when an invite to that friend is already out (`busy`) or when the chosen tier is not open. After the boss changed to the hydra, a saved `raid.tier` of Hard or Nightmare (earned against the old boss) stayed selected while `kills` for `hydra:*` were empty, so the tier was locked and Invite (and Fight) did nothing. `fresh()` now lowers `r.tier` until it is open, and the friend row says why it is disabled ("invite sent, waiting…" or "<tier> is not open for you yet").
