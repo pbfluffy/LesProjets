@@ -13,8 +13,11 @@
   const DMG_TOK = [2, 3, 5, 10], SPD_TOK = [5, 8, 12];                      // Raid Tokens each milestone pays, times the tier's `tok`
   /* The bosses (step 1: one). `mon` is the monster, `stage` gives the sky, background and region art. */
   const BOSSES = [
-    { id: 'tyrant', name: 'Sand Tyrant', mon: 'sandtyrant', stage: 'tyrantpit', blurb: 'It digs under the dunes and erupts beneath you. Keep your hero alive and hit it whenever it surfaces.', weak: 'Weak to quick, heavy hits while it is above ground' },
+    { id: 'hydra', name: 'Crownfang Hydra', mon: 'hydra', region: 'raid', bg: 'hydralair', sky: ['#2f5a48', '#12281f'], rec: 43, repeat: { gold: 12500, lumber: 390 },
+      blurb: 'The three-headed guardian of the sunken temple. Every bite poisons your hero (up to three stacks) and its stomp hurts a lot.', weak: 'Poison builds up: finish it fast, and a healer cleans it' },
   ];
+  /* what a boss needs from a stage: the region art to load, the sky, the background, the stage level and the pay base (a boss may borrow a stage with b.stage or bring its own fields) */
+  const stOf = b => (b.stage ? STAGE[b.stage] : { region: b.region, sky: b.sky, art: b.bg, id: b.bg, rec: b.rec, repeat: b.repeat });
   /* Tiers: the boss's health, damage and armor multiplier (on top of the monster's own numbers), the pay multipliers, and what opens it (the previous tier killed once).
      `rec` is the hero power (`powerLevel`) it is made for. The numbers come from stepped simulations (wildlight-balance): see CLAUDE.md. */
   const TIERS = [
@@ -25,7 +28,7 @@
   const unlocked = () => { try { return devMode() || !!save.cleared.crossing; } catch (e) { return false; } };
   const weekKey = () => { const d = new Date(), t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), wd = (new Date(t).getUTCDay() + 6) % 7, th = new Date(t + (3 - wd) * 864e5), y = th.getUTCFullYear(); return y + '-W' + String(1 + Math.floor((th - Date.UTC(y, 0, 1)) / 864e5 / 7)).padStart(2, '0'); };
   const key = (b, t) => b + ':' + t;
-  function fresh() { const r = R(); if (r.week !== weekKey()) { r.week = weekKey(); r.best = {}; r.claimed = {}; } return r; }          // a new week: bests and milestones start again (tokens and kills stay)
+  function fresh() { const r = R(); if (!BOSSES.some(b => b.id === r.boss)) r.boss = BOSSES[0].id; if (r.week !== weekKey()) { r.week = weekKey(); r.best = {}; r.claimed = {}; } return r; }          // a new week: bests and milestones start again (tokens and kills stay)
   const bossOf = id => BOSSES.find(b => b.id === id) || BOSSES[0];
   const tierOpen = (b, t) => t === 0 || !!(R().kills || {})[key(b, t - 1)];
   const heroOk = id => !!id && HERO[id] && isHired(id);
@@ -159,7 +162,7 @@
   /* Both phones run this with the same room: the two heroes (front line first) and the seed make the whole fight. */
   function startCoop(room) {
     if (B || !arena()) return;
-    const b = bossOf(room.boss), t = room.tier, T = TIERS[t], st = STAGE[b.stage], snaps = [room.hs[0], room.gs[0]];
+    const b = bossOf(room.boss), t = room.tier, T = TIERS[t], st = stOf(b), snaps = [room.hs[0], room.gs[0]];
     if (!st || !snaps[0] || !snaps[1] || snaps[0].id === snaps[1].id || room.rv !== roomVer()) { toast('That fight cannot start (different game version?).'); return; }
     const mine = room.role === 'host' ? snaps[0] : snaps[1], order = snaps.slice().sort((x, y) => (x.row === 'back' ? 1 : 0) - (y.row === 'back' ? 1 : 0)).map(s => s.id);          // front line first, the host first among equals
     Promise.all(snaps.map(s => (window.ensureHeroArt ? window.ensureHeroArt(s.id, s.weapon, s.armor) : null))).catch(() => {}).then(() => withRegionArt(st.region, () => {
@@ -229,7 +232,7 @@
   /* ---------------------------------- the fight ---------------------------------- */
   function start() {
     if (B) return;
-    const r = fresh(), b = bossOf(r.boss), t = Math.min(r.tier || 0, TIERS.length - 1), T = TIERS[t], hero = chosenHero(), st = STAGE[b.stage];
+    const r = fresh(), b = bossOf(r.boss), t = Math.min(r.tier || 0, TIERS.length - 1), T = TIERS[t], hero = chosenHero(), st = stOf(b);
     if (!tierOpen(b.id, t) || !heroOk(hero) || !st) return;
     withRegionArt(st.region, () => {
       if (B) return;
@@ -263,7 +266,7 @@
     const got = []; let tokens = 0;
     DMG_MS.forEach((m, i) => { if (!done['d' + m] && (won || frac >= m / 100)) { done['d' + m] = 1; tokens += DMG_TOK[i] * T.tok; got.push(m === 100 ? 'Boss defeated' : m + '% damage'); } });
     if (won) SPD_MS.forEach((s, i) => { if (!done['s' + s] && time <= s) { done['s' + s] = 1; tokens += SPD_TOK[i] * T.tok; got.push('Defeated in ' + s + ' s'); } });
-    const st = STAGE[b.stage], gold = Math.round((st.repeat.gold || 0) * 0.3 * T.pay * frac), lumber = Math.round((st.repeat.lumber || 0) * 0.3 * T.pay * frac);
+    const st = stOf(b), gold = Math.round((st.repeat.gold || 0) * 0.3 * T.pay * frac), lumber = Math.round((st.repeat.lumber || 0) * 0.3 * T.pay * frac);
     save.gold += gold; save.lumber += lumber; r.tokens = (r.tokens || 0) + tokens;
     if (won) { r.kills = r.kills || {}; r.kills[k] = (r.kills[k] || 0) + 1; }
     const unlock = won && t + 1 < TIERS.length && r.kills[k] === 1 ? TIERS[t + 1].name : '';
@@ -320,5 +323,5 @@
     raidagain() { if (B && B.spec.raid) { closeBattle(); setTimeout(start, 60); } },
     raidback() { closeBattle(); actions.tab('raid'); },
   });
-  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, DMG_MS, SPD_MS, DMG_TOK, SPD_TOK, weekKey, bossHp };
+  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); if (window.ensureRegion) window.ensureRegion('raid'); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, DMG_MS, SPD_MS, DMG_TOK, SPD_TOK, weekKey, bossHp };
 })();

@@ -26,7 +26,7 @@
     bogtoad: 44, reedwisp: 58, mossturtle: 46, bogking: 130, frostwolf: 48, icegolem: 78, frostgiant: 150, emberimp: 54, magmacrab: 38, stormdrake: 96,
     hornet: 40, barkbear: 62, mireadder: 36, mistheg: 60, rimesprite: 50, snowyeti: 82, cinderbat: 44, sentinel: 80,
     gscrapper: 48, garcher: 52, gshaman: 56, gking: 120, ogrunt: 106, oberserker: 108, obrute: 134, owarlord: 156,
-    sandjackal: 44, dunescorpion: 70, dustwraith: 82, sandtyrant: 150,
+    sandjackal: 44, dunescorpion: 70, dustwraith: 82, sandtyrant: 150, hydra: 128,
     brinecrab: 56, gullraider: 64, siren: 90, tidalkraken: 145,
     bonewalker: 98, wailingghost: 100, graveknight: 124, hollowlich: 150,
     geodebeetle: 84, glowbat: 66, crystalgolem: 130, prismcolossus: 152,
@@ -492,6 +492,7 @@
     foundry: { mon: ['cogdrone', 'steamarcher', 'boltcrusher', 'ironwarden'], bg: ['scrapgate', 'boilerhall', 'gearwalk', 'assemblyline', 'wardensforge'] },
     wyrmspire: { mon: ['ashwhelp', 'drakeguard', 'emberseer', 'elderwyrm'], bg: ['scorchedstair', 'nestledge', 'bonebridge', 'hoardcavern', 'wyrmroost'] },
     starfall: { mon: ['voidwisp', 'riftstalker', 'starwarden', 'hollowstar'], bg: ['shatteredlanding', 'fallinggarden', 'mirrorbridge', 'eventedge', 'starheart'] },
+    raid: { mon: ['hydra'], bg: ['hydralair'] },          // the Raid boss and its arena (no region map)
   };
   /* the skill buttons' painted icons and the hero portraits next to them (skills.js) */
   const SKILL_ART = [...['whirlwind', 'ironguard', 'arrowrain', 'snipe', 'bloom', 'storm', 'hardswing', 'rally', 'backstab', 'smoke', 'fireball', 'meteor', 'lance', 'bulwark', 'ironpalm', 'innerpeace', 'deathmark', 'execute'].map(id => `skills/${id}.webp`),
@@ -499,7 +500,7 @@
   const REGION_MAP = { vale: 'map/map.jpg', mire: 'map/mire.jpg', frost: 'map/frost.jpg', ember: 'map/ember.jpg', warrens: 'map/warrens.jpg', highlands: 'map/highlands.jpg', dunes: 'map/dunes.jpg', storm: 'map/storm.jpg', grave: 'map/gravewood.jpg', amethyst: 'map/amethyst.jpg', foundry: 'map/foundry.jpg', wyrmspire: 'map/wyrmspire.jpg', starfall: 'map/starfall.jpg' };
   const MAP_PIECES = ['map/tower-unlit.png', 'map/tower-lit.png', 'map/marker-locked.png', 'map/marker-open.png', 'map/marker-cleared.png', 'map/camp.png'];
   const MAP_PATHS = [...Object.values(REGION_MAP), ...MAP_PIECES];                  // everything (the offline cache); the first screen loads only map/map.jpg and the pieces
-  window.regionArt = { vale: 'loading', mire: 'idle', frost: 'idle', ember: 'idle', warrens: 'idle', highlands: 'idle', dunes: 'idle', storm: 'idle', grave: 'idle', amethyst: 'idle', foundry: 'idle', wyrmspire: 'idle', starfall: 'idle' };       // idle | loading | ready
+  window.regionArt = { vale: 'loading', mire: 'idle', frost: 'idle', ember: 'idle', warrens: 'idle', highlands: 'idle', dunes: 'idle', storm: 'idle', grave: 'idle', amethyst: 'idle', foundry: 'idle', wyrmspire: 'idle', starfall: 'idle', raid: 'idle' };       // idle | loading | ready
   const regionLoads = {};
 
   // Only the first four monsters are PNG; every newer one is WebP (meta.json says so too, but it may not have loaded yet on the first screen).
@@ -520,7 +521,7 @@
     if (regionLoads[id]) return regionLoads[id];
     window.regionArt[id] = 'loading';
     const a = REGION_ART[id];
-    regionLoads[id] = Promise.all([...a.mon.flatMap(monPaths), ...a.bg.map(b => `bg/${b}.jpg`), REGION_MAP[id]].map(p => (counted ? track([load(p)])[0] : load(p)))).then(() => {
+    regionLoads[id] = Promise.all([...a.mon.flatMap(monPaths), ...a.bg.map(b => `bg/${b}.jpg`), REGION_MAP[id]].filter(Boolean).map(p => (counted ? track([load(p)])[0] : load(p)))).then(() => {
       window.regionArt[id] = 'ready';
       refresh();                                   // the home cards can show this region's pictures now
       return true;
