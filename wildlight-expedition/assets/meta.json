@@ -543,7 +543,7 @@
   "hydra": {
     "frameW": 1040,
     "frameH": 640,
-    "feetX": 0.73,
+    "feetX": 0.8,
     "feetY": 0.975,
     "figureH": 0.77969,
     "ext": "webp"

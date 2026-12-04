@@ -268,7 +268,7 @@ const MON = {
   starwarden: { name: 'Star Warden', role: 'Heavy tank', hp: 250, armor: 5, cd: 3.2, wind: 0.7, dmg: 19, tgt: 'front', scale: 1.4, silence: { dur: 4 } },
   hollowstar: { name: 'The Hollow Star', role: 'Stage boss', hp: 2600, armor: 3, cd: 2.4, wind: 0.5, dmg: 22, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, hush: { at: [0.5], dur: 4 }, nova: { at: [0.25], wind: 1.6, dmg: 300 } },
   /* The Raid boss (raid.js only, in no stage): three heads whose bites poison (up to 3 stacks) and a stomp. Pictures: assets/monsters/hydra-*, region art 'raid' in sprites.js. */
-  hydra: { name: 'Crownfang Hydra', role: 'Raid boss', hp: 1500, armor: 2, cd: 2.5, wind: 0.5, dmg: 16, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, poison: { max: 3, dur: 4, share: 0.06 } },
+  hydra: { name: 'Crownfang Hydra', role: 'Raid boss', hp: 1500, armor: 2, cd: 2.5, wind: 0.5, dmg: 16, tgt: 'front', scale: 1.9, zoom: { phone: 3.4, desk: 3.8, hero: 1.6 }, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, poison: { max: 3, dur: 4, share: 0.06 } },
 };
 
 /* Critical hits. A weapon's crit chance (plus 1% per grade of the best copy) and the monsters' crit chance are rolled on every hit;
@@ -2119,10 +2119,17 @@ function makeCam(spec) {
   const sw = Math.min(480, iw - 20), rows = Math.ceil(Math.max(1, partySize()) / 2), avail = ih - (150 + extra + 104 * rows + 8 * (rows - 1)), ratio = Math.max(0.86, Math.min(1.35, avail / sw)), h = Math.round(CAM_W * ratio);          // the skill cards (two heroes per row) take the space under the scene
   return { x: 0, y: CAM_BOTTOM - h, w: CAM_W, h };
 }
-const camPt = (x, y, foe) => [foe ? 236 + (x - 250) * 0.8 : 44 + (x - 58), 208 + (y - 195) * 1.8];      // heroes keep their spacing, monsters are packed a little closer
+/* A zoomed fight (a raid boss drawn huge: MON[x].zoom): the background and the screen layout stay as they are, everything else (units, effects) is drawn in a world that is ZM.z times bigger
+   and then shrunk about the boss's feet (ZM.ax, ZM.ay), so a figure 4x the usual size still fits. zp() turns a screen position into that world; names, health bars and floating numbers are
+   drawn counter-scaled so they stay readable; the heroes are drawn ZM.hs times bigger (they would be tiny otherwise). Only the picture changes, no fight rule reads these numbers. */
+let ZM = null, CAMFLAT = false;
+const zp = (x, y) => (ZM ? [ZM.ax + (x - ZM.ax) * ZM.z, ZM.ay + (y - ZM.ay) * ZM.z] : [x, y]);
+const zoomSpot = i => { const sx = ZM.ax * [0.30, 0.15, 0.2][i % 3], sy = ZM.ay + 6 + 11 * (i % 3); return zp(sx, sy); };      // where the heroes (0, 1) and the raid helper (2) stand in a zoomed fight
+const camPt = (x, y, foe) => zp(...(CAMFLAT ? [x, y] : [foe ? 236 + (x - 250) * 0.8 : 44 + (x - 58), 208 + (y - 195) * 1.8]));      // heroes keep their spacing, monsters are packed a little closer
+const zoomBy = (c, x, y, k, f) => { if (!ZM || k === 1) return f(); c.save(); c.translate(x, y); c.scale(k, k); c.translate(-x, -y); f(); c.restore(); };      // draw f() bigger about (x, y)
 const viewRect = () => (B && B.cam ? [B.cam.x, B.cam.y, B.cam.w, B.cam.h] : [0, 0, 400, 260]);
 function camSet(c) {
-  const m = B && B.cam, sx = (B && B.shakeX) || 0, sy = (B && B.shakeY) || 0;                       // sx, sy: a short shake after a critical hit (in world units)
+  const m = B && B.cam && !B.cam.flat ? B.cam : null, sx = (B && B.shakeX) || 0, sy = (B && B.shakeY) || 0;                       // sx, sy: a short shake after a critical hit (in world units)
   if (m) { const k = cv.width / m.w; c.setTransform(k, 0, 0, k, (-m.x + sx) * k, (-m.y + sy) * k); }
   else c.setTransform(cv.width / 400, 0, 0, cv.height / 260, sx * cv.width / 400, sy * cv.width / 400);
 }
@@ -2137,11 +2144,19 @@ const FIXED_STEP = 1 / 60;
 function startBattle(spec) {
   const fighters = spec.fighters && spec.fighters.length ? spec.fighters.filter(id => HERO[id] && isHired(id)) : spec.only && HERO[spec.only] && isHired(spec.only) ? [spec.only] : party();          // a raid sends one hero (raid.js), a co-op raid two (spec.fighters)
   ensureArtFor(fighters);
-  const cam = makeCam(spec), mp = p => (cam ? camPt(p[0], p[1]) : p), mpf = p => (cam ? camPt(p[0], p[1], true) : p);
+  let cam = makeCam(spec);
+  const zd = spec.raid && MON[spec.enemies[0]] && MON[spec.enemies[0]].zoom;                        // a raid boss that is drawn huge (zoom out)
+  CAMFLAT = false; ZM = null;
+  if (zd) {
+    CAMFLAT = !cam; if (!cam) cam = { x: 0, y: 0, w: 400, h: 260, flat: true };
+    const bp = (LAYOUT[1] || LAYOUT[4])[0], sp0 = CAMFLAT ? bp : camPt(bp[0], bp[1], true);
+    ZM = { z: CAMFLAT ? zd.desk : zd.phone, hs: zd.hero || 1.5, ax: sp0[0], ay: sp0[1] };
+  }
+  const mp = p => (cam ? camPt(p[0], p[1]) : p), mpf = p => (cam ? camPt(p[0], p[1], true) : p);
   const slots = (LAYOUT[spec.enemies.length] || LAYOUT[4]).map(mpf);
-  B = { spec, cam, t: 0, over: false, result: null, endT: 0, heroes: [], enemies: [], fx: [], later: [], last: 0, raf: 0, acc: 0, rng: spec.seed != null ? mulberry32(spec.seed >>> 0) : null };
+  B = { spec, cam, zm: ZM, t: 0, over: false, result: null, endT: 0, heroes: [], enemies: [], fx: [], later: [], last: 0, raf: 0, acc: 0, rng: spec.seed != null ? mulberry32(spec.seed >>> 0) : null };
   fighters.forEach((id, i, all) => {
-    const st = heroStats(id), spot = mp(all.length === 1 ? [108, 184] : SLOTS[i]);
+    const st = heroStats(id), spot = ZM ? zoomSpot(i) : mp(all.length === 1 ? [108, 184] : SLOTS[i]);
     B.heroes.push({ id, hp: st.maxHp, maxHp: st.maxHp, cd: 0.4 + sr() * 0.4, draw: 0, swing: 0, heal: 2.5, dead: false, hit: 0, x: spot[0], y: spot[1] });
   });
   B.spots = LAYOUT[4].map(mpf);                                                                // where a summoned monster can stand
@@ -2151,9 +2166,10 @@ function startBattle(spec) {
   B.heroes.forEach(h => { h.hx = h.x; });
   B.enemies.forEach(e => { e.hx = e.x; });
   $('#battle-title').textContent = spec.title;
-  cv.width = cam ? Math.round(cam.w * CAM_SCALE) : 800; cv.height = cam ? Math.round(cam.h * CAM_SCALE) : 520;
-  cv.style.aspectRatio = cam ? cam.w + ' / ' + cam.h : '';
-  $('#battle').classList.toggle('cam', !!cam);
+  const phoneCam = cam && !cam.flat;
+  cv.width = phoneCam ? Math.round(cam.w * CAM_SCALE) : 800; cv.height = phoneCam ? Math.round(cam.h * CAM_SCALE) : 520;
+  cv.style.aspectRatio = phoneCam ? cam.w + ' / ' + cam.h : '';
+  $('#battle').classList.toggle('cam', !!phoneCam);
   $('#result').hidden = true;
   $('#battle').hidden = false;
   document.body.style.overflow = 'hidden';
@@ -2357,7 +2373,7 @@ function hush(e, d) {
 function poisonTick(h) {
   const p = h.poison, d = Math.max(1, Math.round(p.dmg * p.n));
   h.hp -= d; h.hit = Math.max(h.hit, 0.12);
-  floater(h.x + 8, h.y - unitTop(h.id, 70) - 4, '-' + d, '#8fe04a');
+  floater(h.x + 8, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 4 * (B.zm ? B.zm.z : 1), '-' + d, '#8fe04a');
   if (h.hp <= 0) { h.hp = 0; h.dead = true; snd('herodown'); }
 }
 
@@ -2379,7 +2395,7 @@ function doHeal(h, st) {
   const amt = Math.round(st.heal * ((WEAPONS[save.heroes[h.id].weapon] || {}).healMult || 1));
   cand.hp = Math.min(cand.maxHp, cand.hp + amt); cand.poison = null;                 // a heal also cleans poison
   snd('healfx', save.heroes[h.id].weapon);
-  floater(cand.x, cand.y - unitTop(cand.id, 70), '+' + amt, '#8ff0a4');
+  floater(cand.x, cand.y - unitTop(cand.id, 70) * (B.zm ? B.zm.hs : 1), '+' + amt, '#8ff0a4');
   B.fx.push({ k: 'petals', x: cand.x, y: cand.y - 24, t: 0, life: 0.9 });
   h.swing = 1;
   return true;
@@ -2447,7 +2463,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
     snd('wimpact', { w: wid || 'sword', m: monMat(e.type), g: crit ? 0.84 : 1 });
     if (crit) snd('crit', fam === 'staff' ? 'magic' : HEAVY_WEAPONS.includes((WEAPONS[wid] && WEAPONS[wid].like) || wid) ? 'heavy' : 'light');
   }
-  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) - 4, '-' + d, through < d ? '#c79cff' : crit ? '#ffd24a' : '#fff', crit, crit);
+  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) * (B.zm ? 0.62 : 1) - 4, '-' + d, through < d ? '#c79cff' : crit ? '#ffd24a' : '#fff', crit, crit);
   if (e.hp <= 0 && md.rise && !e.rose) { e.rose = true; e.hp = 1; e.under = md.rise.delay; e.state = 'idle'; e.kind = null; return; }       // a bone walker falls and gets up once more
   if (e.hp <= 0) { if (!e.dead && window.ach) { ach.count('kills'); if (MON[e.type].boss) ach.count('bosses'); } e.hp = 0; e.dead = true; snd('mdie', { c: monCat(e.type), s: MON[e.type].scale });
     if (e.champ && e.champ.key === 'volatile' && !e.burst) { e.burst = true; later(0.15, () => { floater(e.x, e.y - 30, 'Bursts!', '#ffb347', true); B.fx.push({ k: 'ring', x: e.x, y: e.y - 20, t: 0, life: 0.6, c: '#ffb347' }); B.fx.push({ k: 'burst', x: e.x, y: e.y - 24, kind: 'ember', n: 12, life: 0.7 }); for (const h of aliveH()) hurt(h, md.dmg * e.dmgMult * 0.8); }); }          // a volatile champion's last act: a hit on everybody
@@ -2463,6 +2479,7 @@ function startWind(e, kind) {
 }
 
 /* how far a monster's centre stops from the hero it attacks: the bigger the monster, the further away (its body reaches towards the hero) */
+const lungeCap = d => (B.zm ? Math.min(d, 24 * B.zm.z) : d);                 // a zoomed boss steps forward about as far on the screen as any other boss
 const lungeGap = type => { const hw = typeof window.spriteHalfWidth === 'function' ? window.spriteHalfWidth(type) : 0; return Math.max(36, Math.min(120, hw ? 0.9 * hw : 36 + 42 * (MON[type].scale - 1))); };
 function frontHero() { return aliveH()[0]; }
 
@@ -2472,7 +2489,7 @@ function hurt(h, dmg, crit, ignoreDr) {                                      // 
   const d = Math.round(dmg * (1 - sh) * (1 - armorBonus(h.id).dr * (1 - (ignoreDr || 0))) * (h.guard > 0 ? 0.6 : 1));          // armor takes its share off every hit          // Iron Guard: 40% less damage
   h.hp -= d; h.hit = 0.25;
   snd(crit ? 'hurtcrit' : 'hurt');
-  floater(h.x, h.y - unitTop(h.id, 70) - 4, '-' + d, crit ? '#ff5a3c' : '#ff8a7a', crit, crit);
+  floater(h.x, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 4 * (B.zm ? B.zm.z : 1), '-' + d, crit ? '#ff5a3c' : '#ff8a7a', crit, crit);
   if (crit) h.hit = 0.4;
   if (h.hp <= 0) { h.hp = 0; h.dead = true; snd('herodown'); }
   else if (typeof passiveHurt === 'function') passiveHurt(h);               // Bren's Second Wind
@@ -2497,7 +2514,7 @@ function strike(e) {
   e.state = 'idle'; e.kind = null;
   if (kind === 'charge') {
     const tc = frontHero();
-    e.lungeDur = 0.55; e.lunge = 0.55; e.lungeDist = tc ? Math.max(10, e.x - tc.x - lungeGap(e.type)) : e.x - 150;      // a big boss stops short of the party, not on top of it
+    e.lungeDur = 0.55; e.lunge = 0.55; e.lungeDist = lungeCap(tc ? Math.max(10, e.x - tc.x - lungeGap(e.type)) : e.x - 150);      // a big boss stops short of the party, not on top of it
     later(0.2, () => {
       snd('mhit', { c: monCat(e.type), s: d.scale * 1.4 }); for (const h of aliveH()) hurt(h, d.charge.dmg * e.dmgMult * CHARGE_SOFT);
     });
@@ -2527,7 +2544,7 @@ function strike(e) {
     if (d.blink && bk.length) e.blinked = true;
     const t = bk.length ? bk[Math.floor(sr() * bk.length)] : frontHero();
     if (!t) return;
-    e.lungeDur = 0.35; e.lunge = 0.35; e.lungeDist = Math.max(10, e.x - t.x - lungeGap(e.type));
+    e.lungeDur = 0.35; e.lunge = 0.35; e.lungeDist = lungeCap(Math.max(10, e.x - t.x - lungeGap(e.type)));
     later(d.ghost ? hitLag(d.ghost.weapon) : 0.15, () => {   // a ghost's wind-up already took the time a hero's swing takes (a short weapon still steps in first, like the hero's)
       monHit(t, e, d);
       if (d.cleave) { const os = aliveH().filter(x => x !== t); if (os.length) { B.fx.push({ k: 'ring', x: e.x - 30, y: e.y - 14, t: 0, life: 0.5, c: '#ffd9a0' }); for (const o of os) hurt(o, d.dmg * e.dmgMult * d.cleave); } }          // a sweeping blow: everybody else takes a share too
@@ -2590,8 +2607,9 @@ function introUi() {
 }
 function introStep(dt) {
   const k = Math.min(1, B.t / B.intro), e = 1 - Math.pow(1 - k, 3);
-  for (const en of B.enemies) en.x = en.hx + 150 * (1 - e);
-  for (const h of B.heroes.concat(B.allies || [])) h.x = h.hx - 70 * (1 - e);
+  const zk = B.zm ? B.zm.z : 1;
+  for (const en of B.enemies) en.x = en.hx + 150 * zk * (1 - e);
+  for (const h of B.heroes.concat(B.allies || [])) h.x = h.hx - 70 * zk * (1 - e);
   fxStep(dt);
 }
 /* The moment a fight is won or lost. */
@@ -3033,15 +3051,17 @@ function draw() {
   camSet(c);
   c.filter = 'none'; c.globalAlpha = 1;
   drawBackground(c);
+  const zm = B.zm, zk = zm ? zm.z : 1, hs = zm ? zm.hs : 1;                                           // zoomed fight (see zp): units and effects live in a bigger world shrunk about the boss's feet
+  if (zm) { c.save(); c.translate(zm.ax, zm.ay); c.scale(1 / zm.z, 1 / zm.z); c.translate(-zm.ax, -zm.ay); }
 
   const warn = B.enemies.some(e => !e.dead && e.state === 'wind' && (e.kind === 'charge' || e.kind === 'breath' || e.kind === 'nova'));
   const items = [];
   for (const h of B.heroes) items.push({ y: h.y, f: () => {
     const w = save.heroes[h.id].weapon;
-    drawHero(c, h.id, h.x, h.y, { weapon: w, armor: save.heroes[h.id].armor, t: B.t, swing: h.swing, lean: h.draw > 0 ? 1 - h.draw / 0.25 : 0, dead: h.dead, hit: h.hit, dash: WEAPONS[w].dash ? dashDist(h) : 0 });
-    if (!h.dead) { hpBar(c, h.x, h.y - unitTop(h.id, 70) - 8, 34, h.hp / h.maxHp, 'hero'); statusIcons(c, h.x, h.y - unitTop(h.id, 70) - 18, heroStatus(h)); }
+    zoomBy(c, h.x, h.y, hs, () => drawHero(c, h.id, h.x, h.y, { weapon: w, armor: save.heroes[h.id].armor, t: B.t, swing: h.swing, lean: h.draw > 0 ? 1 - h.draw / 0.25 : 0, dead: h.dead, hit: h.hit, dash: WEAPONS[w].dash ? dashDist(h) : 0 }));
+    if (!h.dead) { const by = h.y - unitTop(h.id, 70) * hs - 8 * zk; zoomBy(c, h.x, by, zk, () => { hpBar(c, h.x, by, 34, h.hp / h.maxHp, 'hero'); statusIcons(c, h.x, by - 10, heroStatus(h)); }); }
   } });
-  if (B.allies && window.wlRaid) for (const a of B.allies) items.push({ y: a.y, f: () => window.wlRaid.drawAlly(c, a) });          // the raid helper (raid.js)
+  if (B.allies && window.wlRaid) for (const a of B.allies) items.push({ y: a.y, f: () => zoomBy(c, a.x, a.y, hs, () => window.wlRaid.drawAlly(c, a)) });          // the raid helper (raid.js)
   for (const e of B.enemies) items.push({ y: e.y, f: () => {
     if (e.dead && e.fade > 0.7) return;
     if (e.under > 0 && e.burrowing) {                                        // under the sand: a mound of dust moving about
@@ -3082,7 +3102,7 @@ function draw() {
       c.save(); c.globalAlpha = 0.16 + 0.07 * Math.sin(B.t * 8); c.fillStyle = `rgb(${col})`; ell(c, e.x, e.y - hh * 0.5, 27 * sc, hh * 0.62); c.fill();
       c.globalAlpha = 0.75; c.strokeStyle = `rgb(${col})`; c.lineWidth = 1.6; ell(c, e.x, e.y - hh * 0.5, 27 * sc, hh * 0.62); c.stroke(); c.restore();
     }
-    if (!e.dead) {
+    if (!e.dead) zoomBy(c, e.x, e.y - unitTop(e.type, 62 * MON[e.type].scale) - 6, zk, () => {
       const sc = MON[e.type].scale;
       hpBar(c, e.x, e.y - unitTop(e.type, 62 * sc) - 6, 36 * Math.min(1.6, sc), e.hp / e.maxHp, 'enemy');
       if (e.shield > 0) { c.fillStyle = '#c79cff'; c.fillRect(e.x - 18 * Math.min(1.6, sc), e.y - unitTop(e.type, 62 * sc) - 10, 36 * Math.min(1.6, sc) * Math.min(1, e.shield / (e.shieldMax || e.maxHp * ((MON[e.type].shield || {}).share || 0.25))), 2); }          // the shield, a thin bar over the health bar
@@ -3095,7 +3115,7 @@ function draw() {
         c.font = `bold ${big ? 26 : 16}px sans-serif`; c.textAlign = 'center';
         c.fillText('!', e.x, e.y - unitTop(e.type, 62 * sc) - 14 - (est.length ? 13 : 0));          // above the badges when there are any
       }
-    }
+    });
   } });
   items.sort((a, b) => a.y - b.y).forEach(i => i.f());
   if (B.spec.raid && window.wlRaid) window.wlRaid.drawNames(c);          // the players' names over everything (a big boss can stand in front of a hero)
@@ -3107,7 +3127,7 @@ function draw() {
     if (f.k === 'txt' && f.crit) {                                   // a critical hit, Ragnarok style: yellow digits on a brown spiky bubble that pops in, bounces to one side, shrinks and fades (red bubble for the monsters' crits)
       const pop = 1 + 0.9 * Math.pow(Math.max(0, 1 - f.t / 0.18), 2), yel = f.c === '#ffd24a', al = k < 0.7 ? 1 : Math.max(0, (1 - k) / 0.3), sc = pop * (1 - k * 0.22);
       const bx = f.dir * k * 22, by = -Math.sin(Math.min(1, k * 1.3) * Math.PI) * 11 - k * 14;                                  // a small bounce, then it sinks a little
-      c.save(); c.globalAlpha = al; c.translate(f.x + bx, f.y - 8 + by); c.scale(sc, sc);
+      c.save(); c.globalAlpha = al; c.translate(f.x + bx * zk, f.y - 8 * zk + by * zk); c.scale(sc * zk, sc * zk);
       c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
       const rx = c.measureText(f.text).width / 2 + 13, ry = 17, n = 11;
       c.beginPath();
@@ -3117,7 +3137,7 @@ function draw() {
     } else if (f.k === 'txt') {
       c.globalAlpha = 1 - k * k; c.fillStyle = f.c; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 3;
       c.font = (f.big ? 'bold 21px' : 'bold 15px') + ' sans-serif'; c.textAlign = 'center';
-      c.strokeText(f.text, f.x, f.y - k * 24); c.fillText(f.text, f.x, f.y - k * 24); c.globalAlpha = 1;
+      zoomBy(c, f.x, f.y, zk, () => { c.strokeText(f.text, f.x, f.y - k * 24); c.fillText(f.text, f.x, f.y - k * 24); }); c.globalAlpha = 1;
     } else if (f.k === 'proj') {
       const q = Math.min(1, f.t / f.dur), x = f.x0 + (f.x1 - f.x0) * q, y = f.y0 + (f.y1 - f.y0) * q - Math.sin(q * Math.PI) * 14;
       if (f.kind === 'arrow') {
@@ -3140,6 +3160,7 @@ function draw() {
       c.globalAlpha = 1;
     }
   }
+  if (zm) c.restore();
   if (warn) { c.fillStyle = `rgba(255,60,40,${0.06 + 0.05 * Math.sin(B.t * 16)})`; c.fillRect(...viewRect()); }
 }
 
