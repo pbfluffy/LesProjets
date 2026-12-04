@@ -32,3 +32,8 @@ codex exec -m gpt-6.2-sol -s workspace-write --skip-git-repo-check "Read C:\Temp
 3. Back up the old pictures (`.heroes-v1-backup/`) outside the repo, copy the new WebP over, `git rm` pictures that are no longer used (the first three heroes used PNG before the outfit redraw; `HERO_PNG` in sprites.js is now empty).
 4. Run the game (phone size), open the Party tab, a fight and the Forge; confirm no 404 (`artUrls()` HEAD check, see the `wildlight-expedition` skill).
 5. Mention in the PR what was generated and how it was checked; art is judged by looking, say what you looked at.
+
+## Raid boss art (the hydra, brief v57)
+- Template: `wildlight-expedition/tools/art-briefs/codex-art-brief-v57-raid-boss-hydra.md` (section A the two monster poses, section B the arena; they run as two parallel Codex processes). A raid boss must be a **new creature, never a re-colour** of an existing monster; say what it is NOT (dragon, worm, kraken) and name its palette so it differs from other bosses.
+- Boss canvas: 640 high, as wide as the body needs (hydra 1040 x 640), feet at x 50% / y 97.5% in the file; the measurement file goes in a separate `monsters-meta-raid-A.json` that you merge into `meta.json` yourself. Because the body is far wider than tall, check both poses at phone and desktop size in the game and tune `HEIGHT`, `feetX` and the zoom (see `wildlight-add-content`, "Raid boss") rather than regenerating the picture.
+- The arena image is a normal 1200 x 800 `assets/bg/<id>.jpg` with an open lower 40%; it loads through the pseudo-region `raid` in `REGION_ART`.
