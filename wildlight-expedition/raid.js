@@ -18,9 +18,9 @@
   /* Tiers: the boss's health, damage and armor multiplier (on top of the monster's own numbers), the pay multipliers, and what opens it (the previous tier killed once).
      `rec` is the hero power (`powerLevel`) it is made for. The numbers come from stepped simulations (wildlight-balance): see CLAUDE.md. */
   const TIERS = [
-    { name: 'Normal', hp: 8, dmg: 2, arm: 3, tok: 1, pay: 1, rec: 45 },
-    { name: 'Hard', hp: 14, dmg: 3.3, arm: 5.5, tok: 2, pay: 2, rec: 85 },
-    { name: 'Nightmare', hp: 20, dmg: 4.5, arm: 9, tok: 4, pay: 4, rec: 115 },
+    { name: 'Normal', hp: 20, dmg: 2, arm: 3, tok: 1, pay: 1, rec: 100 },
+    { name: 'Hard', hp: 55, dmg: 3.3, arm: 5.5, tok: 2, pay: 2, rec: 280 },
+    { name: 'Nightmare', hp: 170, dmg: 4.5, arm: 9, tok: 4, pay: 4, rec: 600 },
   ];
   const unlocked = () => { try { return devMode() || !!save.cleared.crossing; } catch (e) { return false; } };
   const weekKey = () => { const d = new Date(), t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), wd = (new Date(t).getUTCDay() + 6) % 7, th = new Date(t + (3 - wd) * 864e5), y = th.getUTCFullYear(); return y + '-W' + String(1 + Math.floor((th - Date.UTC(y, 0, 1)) / 864e5 / 7)).padStart(2, '0'); };
@@ -119,9 +119,9 @@
   /* Two players fight one boss with their own heroes at the same time. No game server and nothing is streamed during the fight: the host writes a room document (Firestore
      wildlightRaidRooms/host_guest, or the mock) with the boss, the tier, a seed and a snapshot of the host's hero; the guest joins with a snapshot of theirs; then BOTH phones play
      the same fixed-step, seeded fight from those two snapshots (like a duel replay, the save is swapped for a copy where both heroes are as the snapshots say), so both see the
-     same boss and the same partner. Skills and passives are off in a co-op fight (they read the player's own save, which would differ), the boss has less health (COOP_HP, because the skills are off). The two heroes must
+     same boss and the same partner. Skills and passives are off in a co-op fight (they read the player's own save, which would differ), the boss has COOP_HP x the solo health (two heroes without skills do about 1.25x the damage of one hero with skills). The two heroes must
      be different heroes. Bump RAID_VER whenever something that changes the outcome of a raid fight changes (boss numbers, rules); a room with another version cannot be joined. */
-  const COOP_HP = 0.7, COOP_DMG = 1, RAID_VER = 1, INVITE_MIN = 15;
+  const COOP_HP = 1, COOP_DMG = 1, RAID_VER = 2, INVITE_MIN = 15;
   const roomVer = () => (arena() ? arena().REPLAY_VER : 0) + '.' + RAID_VER;
   const co = { rooms: [], timer: 0, started: {}, note: '', sig: '' };
   const myBackend = () => { const A = arena(); return A && A.backend && save.arena && save.arena.on ? A.backend() : null; };
@@ -184,7 +184,7 @@
     const be = myBackend(), r0 = fresh(), t = Math.min(r0.tier || 0, TIERS.length - 1);
     let h = '<div class="card rdco"><h3>Fight together <small class="muted">live, with a friend</small></h3>';
     if (!be) return h + '<p class="fine">Switch on friend duels in the Arena tab (and add a friend) to fight the raid boss together.</p></div>';
-    h += `<p class="fine">You both watch the same fight, each with your own hero (not the same one), skills off, so the boss has less health than alone (${fmt(Math.round(bossHp(bossOf(r0.boss), t) * COOP_HP))}). Your friend has to have the Raid tab open.</p>`;
+    h += `<p class="fine">You both watch the same fight, each with your own hero (not the same one), skills off, so the boss has the same health as alone (${fmt(Math.round(bossHp(bossOf(r0.boss), t) * COOP_HP))}). Your friend has to have the Raid tab open.</p>`;
     const inc = co.rooms.filter(r => r.role === 'guest' && r.state === 'invited'), out = co.rooms.filter(r => r.role === 'host'), wait = co.rooms.filter(r => r.role === 'guest' && r.state !== 'invited');
     h += inc.map(r => { const ok = hero !== r.hs[0].id && tierOpen(r.boss, r.tier) && r.rv === roomVer(), why = r.rv !== roomVer() ? 'a different game version' : !tierOpen(r.boss, r.tier) ? TIERS[r.tier].name + ' is not open for you' : hero === r.hs[0].id ? 'pick another hero than ' + esc(HERO[r.hs[0].id].name.split(' ')[0]) + ' first' : '';
       return `<div class="frow"><div class="afinfo"><b>${esc(r.hostName)}</b><small>invites you: ${esc(bossOf(r.boss).name)} ${TIERS[r.tier].name}, with ${esc(HERO[r.hs[0].id].name.split(' ')[0])} Lv ${r.hs[0].lvl}${why ? ' · ' + why : ''}</small></div><div class="rbtn"><button class="btn primary small" data-act="raidjoin" data-arg="${esc(r.id)}" ${ok ? '' : 'disabled'}>Join with ${esc(HERO[hero].name.split(' ')[0])}</button><button class="btn alt small" data-act="raidleave" data-arg="${esc(r.id)}" aria-label="Decline">✕</button></div></div>`; }).join('');
