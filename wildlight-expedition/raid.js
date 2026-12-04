@@ -60,7 +60,7 @@
   }
   const helperLine = hp => hp ? `${esc(hp.merc ? 'Mercenary' : hp.name)}'s ${esc(HERO[hp.snap.id].name.split(' ')[0])} · Lv ${hp.snap.lvl}` : '';
   function makeAlly(hp) {
-    const A = arena(), s = hp.snap, st = A.statsOf(s), w = st.w, p = B.cam ? camPt(70, 152) : [70, 152];
+    const A = arena(), s = hp.snap, st = A.statsOf(s), w = st.w, p = B.zm ? zoomSpot(1) : B.cam ? camPt(70, 152) : [70, 152];
     if (window.ensureHeroArt) window.ensureHeroArt(s.id, s.weapon, s.armor);
     return { id: s.id, weapon: WEAPONS[s.weapon] ? s.weapon : HERO[s.id].start, armor: s.armor, name: hp.name, merc: hp.merc, uid: hp.uid, snap: s, st, w, x: p[0], y: p[1], hx: p[0], swing: 0, draw: 0, cd: 0.9 + sr() * 0.4, heal: 2.5, hits: 0, lvl: s.lvl };
   }
@@ -107,8 +107,8 @@
      hero's first name before you have one; a friend's helper has its owner's name, a mercenary the hero's first name). Your own is gold, the others green. */
   function drawNames(c) {
     const cp = B.spec.coop, label = (id, x, y, nm, own, off) => {
-      const yy = y - unitTop(id, 70) - off;
-      c.save(); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(nm, x, yy); c.fillStyle = own ? '#ffe9a8' : '#8ff0a4'; c.fillText(nm, x, yy); c.restore();
+      const zk = B.zm ? B.zm.z : 1, yy = y - unitTop(id, 70) * (B.zm ? B.zm.hs : 1) - off * zk;
+      c.save(); c.translate(x, yy); c.scale(zk, zk); c.translate(-x, -yy); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(nm, x, yy); c.fillStyle = own ? '#ffe9a8' : '#8ff0a4'; c.fillText(nm, x, yy); c.restore();
     };
     for (const h of B.heroes) {
       if (h.dead) continue;

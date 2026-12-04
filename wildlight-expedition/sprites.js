@@ -26,7 +26,7 @@
     bogtoad: 44, reedwisp: 58, mossturtle: 46, bogking: 130, frostwolf: 48, icegolem: 78, frostgiant: 150, emberimp: 54, magmacrab: 38, stormdrake: 96,
     hornet: 40, barkbear: 62, mireadder: 36, mistheg: 60, rimesprite: 50, snowyeti: 82, cinderbat: 44, sentinel: 80,
     gscrapper: 48, garcher: 52, gshaman: 56, gking: 120, ogrunt: 106, oberserker: 108, obrute: 134, owarlord: 156,
-    sandjackal: 44, dunescorpion: 70, dustwraith: 82, sandtyrant: 150, hydra: 128,
+    sandjackal: 44, dunescorpion: 70, dustwraith: 82, sandtyrant: 150, hydra: 660,
     brinecrab: 56, gullraider: 64, siren: 90, tidalkraken: 145,
     bonewalker: 98, wailingghost: 100, graveknight: 124, hollowlich: 150,
     geodebeetle: 84, glowbat: 66, crystalgolem: 130, prismcolossus: 152,
