@@ -1,6 +1,5 @@
 /* Raid Boss: send ONE hero against a huge boss. Every try starts against a full-health boss and lasts at most 90 seconds, tries are unlimited.
-   Raid Tokens (for legendary equipment later) are paid for milestones of your best try per boss and tier each week: damage (25, 50, 75, 100% of the boss health) and speed
-   (a kill in under 60, 40, 25 seconds); each milestone pays once a week. Every try also pays a little gold and lumber.
+   Raid Tokens (for legendary equipment later) are paid only for a WIN: a lost try gets nothing. A win pays tokens, gold and lumber, and how much depends on the time left on the clock (WIN_TOK / payMult below).
    Design: design-raid-boss.md (step 1: the hero slot; step 2: the friend's helper, a borrowed hero from a friend's Arena card or a mercenary; step 2b: live co-op, two players, two heroes, the same fight on both phones). game.js calls this file through window.wlRaid (tab, battle start,
    timer tick, result card) and the spec flag `raid` of a battle. */
 (function () {
@@ -8,9 +7,11 @@
   const R = () => save.raid;
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const RAID_TIME = 90;                                                     // seconds of fighting before the boss enrages and the try ends
-  const DMG_MS = [25, 50, 75, 100];                                         // milestones: share of the boss health taken in one try (100 = a kill)
-  const SPD_MS = [60, 40, 25];                                              // milestones: a kill in at most this many seconds
-  const DMG_TOK = [2, 3, 5, 10], SPD_TOK = [5, 8, 12];                      // Raid Tokens each milestone pays, times the tier's `tok`
+  /* Rewards: only a WIN pays (a lost try gets nothing: no tokens, gold or lumber). The reward of a win depends on the time left on the clock: x1 for a kill with all 90 s left down to
+     x0.2 for a kill at the last second (payMult). A win pays WIN_TOK Raid Tokens times the tier's `tok`, and 30% of the boss's repeat gold and lumber times the tier's `pay`, all times payMult. */
+  const WIN_TOK = 12, MULT_MIN = 0.2;
+  const payMult = left => MULT_MIN + (1 - MULT_MIN) * Math.max(0, Math.min(1, left / RAID_TIME));
+  const SHOW_LEFT = [80, 60, 40, 20, 5];                                    // the "time left" steps shown on the Raid tab
   /* The bosses (step 1: one). `mon` is the monster, `stage` gives the sky, background and region art. */
   const BOSSES = [
     { id: 'hydra', name: 'Crownfang Hydra', mon: 'hydra', region: 'raid', bg: 'hydralair', sky: ['#2f5a48', '#12281f'], rec: 43, repeat: { gold: 12500, lumber: 390 },
@@ -177,10 +178,10 @@
 
   /* ---------------------------------- the tab ---------------------------------- */
   const ui = { pick: false, pickHelper: false };
-  function milestoneRows(b, t) {
-    const r = fresh(), k = key(b.id, t), best = (r.best || {})[k] || { dmg: 0, time: 0 }, done = (r.claimed || {})[k] || {}, tk = TIERS[t].tok;
-    const row = (id, label, tokens, ok) => `<div class="rdms ${done[id] ? 'got' : ''}"><span class="rdchk">${done[id] ? '✓' : ''}</span><span>${label}</span><b>${tokens * tk}</b></div>`;
-    return `<div class="rdlist">${DMG_MS.map((m, i) => row('d' + m, m === 100 ? 'Defeat the boss' : 'Deal ' + m + '% damage', DMG_TOK[i], best.dmg >= m / 100)).join('')}${SPD_MS.map((s, i) => row('s' + s, 'Defeat it in ' + s + ' seconds', SPD_TOK[i], best.time > 0 && best.time <= s)).join('')}</div>`;
+  function rewardRows(b, t) {
+    const T = TIERS[t], st = stOf(b), best = ((fresh().best || {})[key(b.id, t)]) || { time: 0 };
+    const row = left => { const m = payMult(left); return `<div class="rdms"><span>Win with ${left} s left <small class="muted">${Math.round(m * 100)}%</small></span><b>${Math.max(1, Math.round(WIN_TOK * T.tok * m))}</b><span class="muted">${fmt(Math.round((st.repeat.gold || 0) * 0.3 * T.pay * m))} gold</span></div>`; };
+    return `<div class="rdlist">${SHOW_LEFT.map(row).join('')}</div>`;
   }
   /* The "Fight together" card: invites you got, the room you started, and your friends with an Invite button. */
   function coopCard(hero) {
@@ -224,8 +225,8 @@
         ${heroes}${ui.pickHelper ? helperPicker(hero) : ''}</div>
       <button class="btn primary rdfight" data-act="raidfight">Fight ${esc(b.name)}</button>
       ${coopCard(hero)}
-      <div class="card"><h3>Milestones this week <small class="muted">tokens, once per week</small></h3>${milestoneRows(b, t)}
-        <p class="fine">Only one hero fights. Skills and passives work as usual. When the time is up, or your hero falls, the try ends and the damage you did counts.</p></div>
+      <div class="card"><h3>Reward for a win <small class="muted">more time left, more reward</small></h3>${rewardRows(b, t)}
+        <p class="fine">Only one hero fights. Skills and passives work as usual. A lost try (time up, your hero falls or you retreat) pays nothing.</p></div>
     </div>`;
   }
 
@@ -260,13 +261,11 @@
     const sp = B.spec.raid, b = bossOf(sp.boss), t = sp.tier, T = TIERS[t], k = key(b.id, t), r = fresh(), won = B.result === 'win', boss = B.enemies[0];
     const frac = boss ? Math.max(0, Math.min(1, 1 - (!won && B.raidHp != null ? B.raidHp : boss.hp) / boss.maxHp)) : 0, time = won ? Math.max(1, Math.round(Math.min(RAID_TIME, B.raidT || (B.t - B.intro)) * 10) / 10) : 0;
     r.tries = (r.tries || 0) + 1;
-    const best = r.best[k] = r.best[k] || { dmg: 0, time: 0 }, done = r.claimed[k] = r.claimed[k] || {};
+    const best = r.best[k] = r.best[k] || { dmg: 0, time: 0 };
     best.dmg = Math.max(best.dmg, won ? 1 : frac);
     if (won) best.time = best.time ? Math.min(best.time, time) : time;
-    const got = []; let tokens = 0;
-    DMG_MS.forEach((m, i) => { if (!done['d' + m] && (won || frac >= m / 100)) { done['d' + m] = 1; tokens += DMG_TOK[i] * T.tok; got.push(m === 100 ? 'Boss defeated' : m + '% damage'); } });
-    if (won) SPD_MS.forEach((s, i) => { if (!done['s' + s] && time <= s) { done['s' + s] = 1; tokens += SPD_TOK[i] * T.tok; got.push('Defeated in ' + s + ' s'); } });
-    const st = stOf(b), gold = Math.round((st.repeat.gold || 0) * 0.3 * T.pay * frac), lumber = Math.round((st.repeat.lumber || 0) * 0.3 * T.pay * frac);
+    const left = won ? Math.max(0, Math.round((RAID_TIME - time) * 10) / 10) : 0, mult = won ? payMult(left) : 0, st = stOf(b);
+    const tokens = won ? Math.max(1, Math.round(WIN_TOK * T.tok * mult)) : 0, gold = won ? Math.round((st.repeat.gold || 0) * 0.3 * T.pay * mult) : 0, lumber = won ? Math.round((st.repeat.lumber || 0) * 0.3 * T.pay * mult) : 0;
     save.gold += gold; save.lumber += lumber; r.tokens = (r.tokens || 0) + tokens;
     if (won) { r.kills = r.kills || {}; r.kills[k] = (r.kills[k] || 0) + 1; }
     const unlock = won && t + 1 < TIERS.length && r.kills[k] === 1 ? TIERS[t + 1].name : '';
@@ -276,9 +275,9 @@
     if (cp) { const be = myBackend(); if (be && be.roomPatch) be.roomPatch(cp.room, { state: 'done', ['r' + (cp.role === 'host' ? 'h' : 'g')]: { w: won ? 1 : 0, p: pct, t: Math.round(time * 10) } }).catch(() => {}); }          // the room remembers how it ended for this phone
     rc.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${why}</h2><p class="rsub2">${esc(b.name)} · ${T.name}</p></div>
       <div class="rbody"><div class="rdres"><div class="rtile"><b>${pct}%</b><small>of its health</small></div><div class="rtile"><b>${won ? fmtT(time) : '-'}</b><small>${won ? 'kill time' : 'no kill'}</small></div><div class="rtile"><b>+${tokens}</b><small>Raid Tokens</small></div></div>
-      ${got.length ? `<p class="note">New milestones: ${got.join(', ')}.</p>` : '<p class="note">No new milestone this time. Beat your best to earn more tokens.</p>'}
+      ${won ? `<p class="note">${fmtT(left)} left on the clock: ${Math.round(mult * 100)}% of the full reward. Win faster to earn more.</p>` : '<p class="note">No reward for a lost try. Beat the boss before the time is up.</p>'}
       ${cp ? `<p class="note">Fought together: ${esc(cp.host)} (${esc(HERO[cp.snaps[0].id].name.split(' ')[0])}) and ${esc(cp.guest)} (${esc(HERO[cp.snaps[1].id].name.split(' ')[0])}).</p>` : ''}${hpl ? `<p class="note">${hpl} fought beside you.${B.helperInfo.merc ? '' : ' That friend\'s hero has helped once today: pick another helper for the next try.'}</p>` : ''}
-      <p class="fine">+${fmt(gold)} gold, +${fmt(lumber)} lumber${unlock ? ` · <b>${unlock}</b> is open now` : ''}</p>
+      <p class="fine">${won ? `+${fmt(gold)} gold, +${fmt(lumber)} lumber` : 'No gold or lumber'}${unlock ? ` · <b>${unlock}</b> is open now` : ''}</p>
       <div class="rbtns">${cp ? '' : `<button class="btn primary" data-act="${spent ? 'raidback' : 'raidagain'}">${spent ? 'Choose a helper' : 'Try again'}</button>`}<button class="btn ${cp ? 'primary' : 'alt'}" data-act="raidback">Back to the Raid</button></div></div></div>`;
     if (window.music) window.music.set('village');
     if (tokens) snd('coins');
@@ -323,5 +322,5 @@
     raidagain() { if (B && B.spec.raid) { closeBattle(); setTimeout(start, 60); } },
     raidback() { closeBattle(); actions.tab('raid'); },
   });
-  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); if (window.ensureRegion) window.ensureRegion('raid'); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, DMG_MS, SPD_MS, DMG_TOK, SPD_TOK, weekKey, bossHp };
+  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); if (window.ensureRegion) window.ensureRegion('raid'); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, WIN_TOK, payMult, weekKey, bossHp };
 })();
