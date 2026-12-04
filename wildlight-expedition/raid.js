@@ -99,14 +99,20 @@
   }
   function drawAlly(c, a) {
     drawHero(c, a.id, a.x, a.y, { weapon: a.weapon, armor: a.armor, t: B.t, swing: a.swing, lean: a.draw > 0 ? 1 - a.draw / 0.25 : 0, dead: false, hit: 0, dash: WEAPONS[a.weapon].dash ? dashDist(a) : 0 });
-    const y = a.y - unitTop(a.id, 70) - 6;
-    c.save(); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; const nm = a.merc ? HERO[a.id].name.split(' ')[0] : a.name; c.strokeText(nm, a.x, y); c.fillStyle = a.merc ? '#d6d0c0' : '#8ff0a4'; c.fillText(nm, a.x, y); c.restore();
   }
-  /* The player's name over each hero of a raid fight (a co-op fight names both players; alone it is your Arena name, or the hero's first name before you have one). */
-  function drawName(c, h) {
-    const cp = B.spec.coop, first = HERO[h.id].name.split(' ')[0], mine = !cp || h.id === B.spec.raid.hero;
-    const nm = cp ? (h.id === cp.snaps[0].id ? cp.host : cp.guest) : (save.arena && save.arena.name) || first, y = h.y - unitTop(h.id, 70) - 22;
-    c.save(); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(nm, h.x, y); c.fillStyle = mine ? '#ffe9a8' : '#8ff0a4'; c.fillText(nm, h.x, y); c.restore();
+  /* The players' names over every hero of a raid fight, drawn after everything else so a boss never hides one (a co-op fight names both players; alone it is your Arena name, or the
+     hero's first name before you have one; a friend's helper has its owner's name, a mercenary the hero's first name). Your own is gold, the others green. */
+  function drawNames(c) {
+    const cp = B.spec.coop, label = (id, x, y, nm, own, off) => {
+      const yy = y - unitTop(id, 70) - off;
+      c.save(); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(nm, x, yy); c.fillStyle = own ? '#ffe9a8' : '#8ff0a4'; c.fillText(nm, x, yy); c.restore();
+    };
+    for (const h of B.heroes) {
+      if (h.dead) continue;
+      const first = HERO[h.id].name.split(' ')[0], own = !cp || h.id === B.spec.raid.hero;
+      label(h.id, h.x, h.y, cp ? (h.id === cp.snaps[0].id ? cp.host : cp.guest) : (save.arena && save.arena.name) || first, own, 22);
+    }
+    for (const a of B.allies || []) label(a.id, a.x, a.y, a.merc ? HERO[a.id].name.split(' ')[0] : a.name, a.merc, 8);
   }
 
   /* ---------------------------------- fighting together (live co-op) ---------------------------------- */
@@ -314,5 +320,5 @@
     raidagain() { if (B && B.spec.raid) { closeBattle(); setTimeout(start, 60); } },
     raidback() { closeBattle(); actions.tab('raid'); },
   });
-  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawName, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, DMG_MS, SPD_MS, DMG_TOK, SPD_TOK, weekKey, bossHp };
+  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, DMG_MS, SPD_MS, DMG_TOK, SPD_TOK, weekKey, bossHp };
 })();
