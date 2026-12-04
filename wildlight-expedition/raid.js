@@ -18,9 +18,9 @@
   /* Tiers: the boss's health, damage and armor multiplier (on top of the monster's own numbers), the pay multipliers, and what opens it (the previous tier killed once).
      `rec` is the hero power (`powerLevel`) it is made for. The numbers come from stepped simulations (wildlight-balance): see CLAUDE.md. */
   const TIERS = [
-    { name: 'Normal', hp: 20, dmg: 2, arm: 3, tok: 1, pay: 1, rec: 100 },
-    { name: 'Hard', hp: 55, dmg: 3.3, arm: 5.5, tok: 2, pay: 2, rec: 280 },
-    { name: 'Nightmare', hp: 170, dmg: 4.5, arm: 9, tok: 4, pay: 4, rec: 600 },
+    { name: 'Normal', hp: 200, dmg: 20, arm: 3, tok: 1, pay: 1, rec: 800 },
+    { name: 'Hard', hp: 550, dmg: 33, arm: 5.5, tok: 2, pay: 2, rec: 1400 },
+    { name: 'Nightmare', hp: 1700, dmg: 45, arm: 9, tok: 4, pay: 4, rec: 2500 },
   ];
   const unlocked = () => { try { return devMode() || !!save.cleared.crossing; } catch (e) { return false; } };
   const weekKey = () => { const d = new Date(), t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), wd = (new Date(t).getUTCDay() + 6) % 7, th = new Date(t + (3 - wd) * 864e5), y = th.getUTCFullYear(); return y + '-W' + String(1 + Math.floor((th - Date.UTC(y, 0, 1)) / 864e5 / 7)).padStart(2, '0'); };
