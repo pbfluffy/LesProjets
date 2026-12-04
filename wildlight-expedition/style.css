@@ -539,6 +539,9 @@ html,body{overscroll-behavior-y:none}
 .rl-tot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
 .rl-tot b{color:#fff1cf}
 .fl-find{color:#f0d68a;font-weight:600}
+.dropbit{display:inline;margin:2px 8px 2px 0;color:#f0d68a;font-weight:600;white-space:normal}
+.dropbit .itemicon{display:inline-block;vertical-align:middle;margin:0 4px 0 0}
+.itemicon.xs{width:26px;height:26px;flex:0 0 26px;filter:drop-shadow(0 2px 3px #000a)}
 .runsum{padding:10px 12px;border-radius:12px;background:#1b2c23;border:1px solid #44604b;text-align:left;font-size:13px}
 .runsum small{display:block;font:700 10.5px system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#c4ae72;margin-bottom:4px}
 details.farmlog{padding:0}

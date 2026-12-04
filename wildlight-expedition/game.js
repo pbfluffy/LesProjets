@@ -2649,11 +2649,13 @@ function addRun(r) {
   run.wins++; run.gold += r.gold; run.lumber += r.lumber;
   if (r.drop) run.drops.push([r.drop, r.dropGrade]);
 }
+/* The loot of a run or a trip as small chips: the item's picture and its name (with the grade and a count). list = [[id, grade], ...]; HTML, not text. */
 function dropsText(list) {
   const m = {};
   for (const [w, g] of list) m[g + ':' + w] = (m[g + ':' + w] || 0) + 1;
-  return Object.entries(m).map(([k, n]) => { const [g, w] = k.split(':'); return (Number(g) ? GRADES[g].name + ' ' : '') + itemInfo(w).name + (n > 1 ? ` ×${n}` : ''); }).join(', ');
+  return Object.entries(m).map(([k, n]) => { const [g, w] = k.split(':'); return `<span class="dropbit">${itemIcon(w, 'xs')}${(Number(g) ? GRADES[g].name + ' ' : '') + itemInfo(w).name}${n > 1 ? ` ×${n}` : ''}</span>`; }).join('');
 }
+const dropsChips = (found, grade = 0) => dropsText(found.map(w => [w, grade]));
 function runLogHtml(now) {
   const t = run;
   return `${now ? `<div class="rl-now">${now}</div>` : ''}<div class="rl-tot"><b>${t.wins}</b> win${t.wins > 1 ? 's' : ''} so far ${resChip('gold', t.gold)}${resChip('lumber', t.lumber)}${t.drops.length ? `<span class="fl-find">Found: ${dropsText(t.drops)}</span>` : ''}</div>`;
@@ -2701,7 +2703,7 @@ function farmLogCard() {
     const s = STAGE[e.stage] || { name: e.stage };
     const when = new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     return `<li><div class="fl-top"><b>${s.name}</b><small>${when} · out ${fmtDur(e.mins)}</small></div>
-      <div class="fl-got">${resChip('gold', e.gold)}${resChip('lumber', e.lumber)}${e.found.length ? `<span class="fl-find">Found: ${dropNames(e.found, e.grade)}</span>` : ''}</div></li>`;
+      <div class="fl-got">${resChip('gold', e.gold)}${resChip('lumber', e.lumber)}${e.found.length ? `<span class="fl-find">Found: ${dropsChips(e.found, e.grade)}</span>` : ''}</div></li>`;
   }).join('');
   return `<details class="card farmlog" data-key="farmlog" ${uiOpen.has('farmlog') ? 'open' : ''}><summary><span>Farm log</span><em>${L.length} trip${L.length > 1 ? 's' : ''}</em></summary>
     <p class="sub">All trips in this log: ${resChip('gold', tot.gold)}${resChip('lumber', tot.lumber)}${tot.n ? `<span class="fl-find">${tot.n} weapon${tot.n > 1 ? 's' : ''}</span>` : ''}</p><ul class="fl-list">${rows}</ul></details>`;
@@ -2740,7 +2742,7 @@ function showFarmReport(e) {
   d.className = 'result dialog'; d.id = 'farm-report';
   d.innerHTML = `<div class="box"><h2>Farm report</h2><p class="note">${STAGE[e.stage].name} · out for ${fmtDur(e.mins)}</p>
     <div class="rtiles"><div class="rtile"><i class="ico gold"></i><b>+${fmt(e.gold)}</b><small>Gold</small></div><div class="rtile"><i class="ico lumber"></i><b>+${fmt(e.lumber)}</b><small>Lumber</small></div></div>
-    ${e.found.length ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Weapons found:</b> ${dropNames(e.found, e.grade)}</span></div>` : `<p class="note">No weapons or armor this time. You get one roll per full hour away (${pctText(DROP.autoPerHour)} each), so long trips pay best, and fighting by hand has the best chance.</p>`}
+    ${e.found.length ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Weapons found:</b> ${dropsChips(e.found, e.grade)}</span></div>` : `<p class="note">No weapons or armor this time. You get one roll per full hour away (${pctText(DROP.autoPerHour)} each), so long trips pay best, and fighting by hand has the best chance.</p>`}
     <div class="stack"><button class="btn primary" data-act="farmreportok">Nice!</button></div></div>`;
   d.addEventListener('click', ev => { if (ev.target === d) closeFarmReport(); });
   document.body.appendChild(d);
