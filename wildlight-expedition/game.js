@@ -2187,11 +2187,12 @@ function rollChampion() {
 }
 
 /* One monster of a fight. i is its place in the pack (later ones act a little later). The tricks of the newer regions (MON[].poison, burrow, drench, rise, summon, shield, plate, breath, silence, hush, blink) start here. */
+const STAGE_DMG = 1.2;          // every monster of a stage fight hits 20% harder (not duels and raids, which have their own numbers)
 function mkEnemy(type, x, y, i) {
   const spec = B.spec, d = MON[type], pw = spec.power || { hp: 1, dmg: 1 }, hp = Math.round(d.hp * (spec.hpMult || 1) * pw.hp * (typeof skillHp === 'function' && !spec.duel && !spec.raid ? skillHp(spec.rec) : 1));
   return { type, hp, maxHp: hp, x, y, cd: d.ghost ? Math.max(0.05, 0.4 + d.lead + 0.4 * sr() - d.wind) : d.cd * (0.35 + 0.5 * sr() + i * 0.08),   // a ghost's first strike comes as early as a hero's
     state: 'idle', kind: null, wt: 0, wd: 0, lunge: 0, lungeDur: 0.35, lungeDist: 0, flash: 0, dead: false, fade: 0,
-    chargeT: d.charge ? d.charge.first : 0, dmgMult: pw.dmg, armMult: pw.arm || pw.dmg,
+    chargeT: d.charge ? d.charge.first : 0, dmgMult: pw.dmg * (spec.duel || spec.raid ? 1 : STAGE_DMG), armMult: pw.arm || pw.dmg,
     healT: d.heal ? (d.ghost ? 2.5 : d.heal.every * 0.7) : 0, haste: 0, hasteMul: 1, cryN: 0, raged: false,
     under: 0, burrowing: false, burrowT: d.burrow ? d.burrow.first : 0, rose: false, sumN: 0, hushN: 0, novaN: 0, shieldN: 0, blinked: false,
     shield: d.shield && d.shield.start !== false ? Math.round(hp * d.shield.share) : 0,
