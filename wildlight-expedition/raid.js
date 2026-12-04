@@ -246,7 +246,7 @@
   function tick(dt) {
     if (!B || !B.spec.raid || B.over) return;
     B.raidT = (B.raidT || 0) + dt;
-    if (B.spec.coop && B.enemies[0]) B.raidHp = B.enemies[0].hp;          // co-op: the damage that counts is what was done when the fight ended (a shot still in the air after that lands at a frame-rate dependent moment)
+    if (B.enemies[0]) B.raidHp = B.enemies[0].hp;          // the damage that counts is what was done when the fight ended (a shot still in the air after that lands at a frame-rate dependent moment; in co-op both phones must agree)
     if (B.allies && B.introDone) allyStep(dt);
     const left = Math.max(0, RAID_TIME - B.raidT), el = document.getElementById('battle-title');
     if (el && Math.floor(left * 4) !== B.raidShown) { B.raidShown = Math.floor(left * 4); el.textContent = `Raid: ${bossOf(B.spec.raid.boss).name} · ${fmtT(Math.ceil(left))}`; el.classList.toggle('late', left <= 15); }
@@ -255,7 +255,7 @@
   function result(rc) {
     if (B.spec.restore) { B.spec.restore(); B.spec.restore = null; }          // a co-op fight ran on a copy of the save: the real one is back before anything is paid
     const sp = B.spec.raid, b = bossOf(sp.boss), t = sp.tier, T = TIERS[t], k = key(b.id, t), r = fresh(), won = B.result === 'win', boss = B.enemies[0];
-    const frac = boss ? Math.max(0, Math.min(1, 1 - (B.spec.coop && !won && B.raidHp != null ? B.raidHp : boss.hp) / boss.maxHp)) : 0, time = won ? Math.max(1, Math.round(Math.min(RAID_TIME, B.raidT || (B.t - B.intro)) * 10) / 10) : 0;
+    const frac = boss ? Math.max(0, Math.min(1, 1 - (!won && B.raidHp != null ? B.raidHp : boss.hp) / boss.maxHp)) : 0, time = won ? Math.max(1, Math.round(Math.min(RAID_TIME, B.raidT || (B.t - B.intro)) * 10) / 10) : 0;
     r.tries = (r.tries || 0) + 1;
     const best = r.best[k] = r.best[k] || { dmg: 0, time: 0 }, done = r.claimed[k] = r.claimed[k] || {};
     best.dmg = Math.max(best.dmg, won ? 1 : frac);

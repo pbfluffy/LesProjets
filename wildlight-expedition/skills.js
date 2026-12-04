@@ -52,6 +52,7 @@
     kaia: { name: 'Cold Blood', base: 0.25, per: 0.06, desc: v => `Kaia hits monsters under half health for ${pc(v)}% more damage.` },
   };
   const rankOf = (hero, key) => Math.max(0, Math.min(SK_MAX, Math.floor(Number((((save.heroes[hero] || {}).sk) || {})[key]) || 0)));
+  const barOn = () => !!(B && B.spec && (B.spec.repeatable || (B.spec.raid && !B.spec.coop)));          // the skill row and the Auto button: stage fights and solo raids (not duels or co-op raids)
   const duelNow = () => !!(B && B.spec && (B.spec.duel || B.spec.coop));          // duels and co-op raids: no skills and no passives (both phones must play the same fight)
   const passiveOn = hero => !!PASSIVES[hero] && !duelNow() && !!save.heroes[hero] && save.heroes[hero].lvl >= PASSIVE_LVL;
   const pval = hero => PASSIVES[hero].base + PASSIVES[hero].per * rankOf(hero, 'passive');
@@ -106,8 +107,9 @@
     bulwark: ['bulwark-dome', 'common-ring'], ironpalm: ['ironpalm-impact'], innerpeace: ['innerpeace-aura', 'common-heal'], deathmark: ['backstab-slash', 'common-spark'], execute: ['backstab-slash', 'common-crit', 'smoke-puff'] };
   const picsOf = id => (SKILL_PICS[id] || []).map(n => !!(window.fxImage && window.fxImage(n))).every(Boolean);          // (map, not every: ask for all pictures at once)
   const pic = (img, o) => fx(Object.assign({ k: 'pic', img }, o));
-  const unlocked = id => inParty(SKILLS[id].hero) && save.heroes[SKILLS[id].hero].lvl >= SKILLS[id].lvl;
-  const slots = () => ORDER.filter(id => inParty(SKILLS[id].hero));
+  const inFight = hero => (B && B.spec && B.spec.raid ? B.heroes.some(h => h.id === hero) : inParty(hero));          // a raid sends one hero (or two), who need not be in the stage party: their skills work and show anyway
+  const unlocked = id => inFight(SKILLS[id].hero) && save.heroes[SKILLS[id].hero].lvl >= SKILLS[id].lvl;
+  const slots = () => ORDER.filter(id => inFight(SKILLS[id].hero));
   function winCheck() { if (B && !B.over && aliveE().length === 0) endBattle('win'); }
   function jag(x0, y0, x1, y1, n, amp) {
     const pts = [[x0, y0]];
@@ -368,7 +370,7 @@
       <div class="sghead"><span class="sgport"><canvas data-hero="${hid}" data-scale="0.4" width="38" height="42"></canvas><img src="${au('ui/hero-' + hid + '.webp')}" alt="" onload="this.parentNode.classList.add('img')" onerror="this.remove()"></span>
         <span class="sgname"><b>${firstName(hid)}</b><i class="sghp"><u></u></i></span><em class="sgst"></em></div>
       <div class="sgbtns">${ids.filter(id => SKILLS[id].hero === hid).map(id => skillBtn(id, ids.indexOf(id))).join('')}</div></div>`).join('');
-    bar.hidden = !bar.children.length || !B.spec.repeatable;
+    bar.hidden = !bar.children.length || !barOn();
     if (typeof paintPortraits === 'function') paintPortraits();                   // the drawn portraits (until the painted ones have loaded)
   }
   window.clearSkillBar = () => { const bar = document.getElementById('skills'); if (bar) { bar.innerHTML = ''; bar.hidden = true; } };
@@ -397,7 +399,7 @@
   function paintAuto() {
     const b = document.getElementById('auto-skill');
     if (!b) return;
-    b.hidden = !(B && B.spec && B.spec.repeatable);
+    b.hidden = !barOn();
     b.classList.toggle('on', auto);
     b.setAttribute('aria-pressed', String(auto));
     b.textContent = auto ? 'Auto on' : 'Auto';
