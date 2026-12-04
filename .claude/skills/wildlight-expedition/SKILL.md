@@ -22,6 +22,12 @@ Related skills: `wildlight-art` (pictures from Codex), `wildlight-audio` (sound 
 - Clear test state when done: `localStorage.clear(); sessionStorage.clear()`; reset the viewport with `resize_window` preset `desktop`.
 - Audio can only start after a tap; click the page in the pane first. Levels can be measured with an `AnalyserNode` on `sfx.audio().out`; nobody can listen from here, so say that sound was measured, not heard.
 
+- **Fresh test saves** (after `localStorage.clear()` or a new browser profile) open the **How to play** dialog, which covers the page and blocks clicks: press its Skip button first. A battle also fades in through a dark curtain (`#curtain`, `.ibanner`): when you step a fight by hand, remove those elements before a screenshot or the picture looks dimmed.
+- **Raid tests** (stepped, no real-time wait): set a strong hero (`save.heroes.milo.lvl = 100; .up = 60`), `save.raid.hero = 'milo'; save.raid.tier = 0`, `window.wlRaid.enter(); window.wlRaid.start()`, wait for `__wl.B`, `cancelAnimationFrame(B.raf); B.t = B.intro; B.introDone = true`, step with `B.t += 0.05; step(0.05)`, draw with `draw()`. To test a result card, set `B.result = 'win'`/`'lose'`, `B.over = true` and call `window.wlRaid.result(document.createElement('div'))` (a mercenary helper: `save.raid.helper = 'merc'`; a made-up friend invite: `await wlRaid.devInvite()` with the dev mock Arena, `?dev=1`).
+- **Zoomed fights**: a raid boss with `MON[x].zoom` is drawn in a bigger world shrunk about its feet (`ZM`, `zp`, `zoomSpot`, `zoomBy` in game.js; see CLAUDE.md "The Hydra four times bigger"). Any new code that puts something on the battle canvas must use `camPt`/unit positions and, for text or bars, `zoomBy(c, x, y, ZM ? ZM.z : 1, ...)`; look at a raid fight at phone size and on desktop after touching `draw()`.
+- **No Python on this Windows box**: do multi-line edits of big files with a small `node` script that replaces an exact string and throws when it is found 0 or more than 1 time (write the script to a file; bash/PowerShell quoting of backslashes and `${}` in inline `node -e` breaks easily), then `node --check` the file.
+- The pane's size emulation is cleared when a turn ends: set `resize_window` mobile again each turn and reset to desktop when done; the screenshot of a phone-sized pane is scaled, so positions in it are not CSS pixels.
+
 ## Gotchas
 - Saves: `hydrate()` must upgrade every older save (new fields get defaults, unknown values are repaired: see `sanitizeArmor`). Test with an existing save, not only a fresh one.
 - `later()` callbacks must not call `later()`. Never schedule audio or timers recursively without a delay.
@@ -37,4 +43,5 @@ Related skills: `wildlight-art` (pictures from Codex), `wildlight-audio` (sound 
 3. Commit (message ends with the `Co-Authored-By` line the session gives) and push; `gh pr create --head <branch>`; the PR body explains what changed and what was tested, and says honestly what was not (for example "sound measured, not heard"); end it with the 🤖 Generated with Claude Code line.
 4. Bind the PR (`ccd_pr bind_pr`), then **ask "Merge PR N?"**. Merge only after an explicit yes: `gh pr merge N --squash --delete-branch`.
 5. Report the version label: **`v <first 8 characters of the merge commit SHA>`** (bottom-left of the game once GitHub Pages has redeployed; `deploy.yml` writes the commit into `sw.js` and the label).
+   (PR bodies: use the exact footer `🤖 Generated with [Claude Code](https://claude.com/claude-code)`; `gh pr create` needs `--head <branch>` when the push did not set a remote tracking branch in the same command.)
 6. Never download files without the user's OK (name, source, size), never work around a site that blocks automated downloads.

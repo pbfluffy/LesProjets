@@ -31,5 +31,11 @@ Always copy the closest existing entry and follow it; read the matching CLAUDE.m
 - Monster: `MON` (`hp`, `armor`, `cd`, `wind`, `dmg`, `tgt` front/back, `scale`, `boss`, `charge`; tricks `heal`, `rage`, `cry` (see CLAUDE.md, Goblin Warrens), also `MON_CAT` / `MON_MAT` for sounds and `HEIGHT` in sprites.js), pictures `assets/monsters/<id>-idle|attack.webp`, `assets/meta.json`, `REGION_ART` in `sprites.js` (so it loads with its region), sounds for its voice and attack in `sfx.js`.
 - Stage: `STAGES` entry (`req`, `enemies` + `waves` for 1-2 heroes, `drops`, `dropGrade`, `farm`, `first` rewards, `power`, `rec`, `sky`), background `assets/bg/<id>.jpg`, `LAYOUT` for new enemy counts, `REGIONS` if it opens a region; run `wildlight-balance`.
 
+## Raid boss
+1. `MON` entry like the hydra (`boss: true`, `scale`, `charge`, tricks) in game.js; its optional `zoom: { phone, desk, hero }` makes a very large boss fit (see CLAUDE.md "The Hydra four times bigger": `phone` and `desk` are how many times the world is shrunk, `hero` is how much bigger the heroes are drawn); `MON_CAT` / `MON_MAT` for sounds.
+2. `BOSSES` in raid.js: `{ id, name, mon, region: 'raid' (or `stage` to borrow a stage's arena), bg, sky, rec, repeat: { gold, lumber }, blurb, weak }`; `stOf(b)` builds the stage fields; `fresh()` moves a saved `raid.boss` that no longer exists to the first boss and lowers a locked saved tier.
+3. Pictures: `assets/monsters/<id>-idle|attack.webp` (boss canvas about 1040 x 640, a very wide body: give the HEIGHT of its tallest head), the arena `assets/bg/<bg>.jpg` (1200 x 800, open lower 40%), `assets/meta.json` entry, `HEIGHT` in sprites.js and `REGION_ART.raid = { mon: [...], bg: [...] }`; look at it in a raid fight on a phone and on desktop and tune `HEIGHT`, meta `feetX` (a larger `feetX` moves the picture left) and `zoom` until the whole boss fits in both poses.
+4. Run `wildlight-balance` ("Raid boss"), then update CLAUDE.md.
+
 ## Always
 Update `wildlight-expedition/CLAUDE.md` (the tables above are described there), the PR body, and `artUrls()` coverage for new files (sprites.js builds it from the tables, so new pictures normally appear automatically).
