@@ -1163,6 +1163,7 @@ body.sheet-open{overflow:hidden}
 .rdpick.helper .fine{margin:0 0 8px}
 .rdhrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-bottom:8px}
 .rdfriend{margin-top:6px}
-.rdfriend > b{display:block;margin:0 0 4px;font:700 12.5px system-ui,sans-serif;color:#c4ae72}
+.rdfhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px}
+.rdfhead > b{font:700 12.5px system-ui,sans-serif;color:#c4ae72}
 .face.off{opacity:.5}
 .rdco .frow{margin-top:8px}

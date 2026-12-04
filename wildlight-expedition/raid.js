@@ -184,26 +184,24 @@
     return `<div class="rdlist">${SHOW_LEFT.map(row).join('')}</div>`;
   }
   /* The "Fight together" card: invites you got, the room you started, and your friends with an Invite button. */
-  function coopCard(hero) {
-    const be = myBackend(), r0 = fresh(), t = Math.min(r0.tier || 0, TIERS.length - 1);
-    let h = '<div class="card rdco"><h3>Fight together <small class="muted">live, with a friend</small></h3>';
-    if (!be) return h + '<p class="fine">Switch on friend duels in the Arena tab (and add a friend) to fight the raid boss together.</p></div>';
-    h += `<p class="fine">You both watch the same fight, each with your own hero (not the same one), skills off, so the boss has the same health as alone (${fmt(Math.round(bossHp(bossOf(r0.boss), t) * COOP_HP))}). Your friend has to have the Raid tab open.</p>`;
+  function liveInvites(hero) {
+    if (!myBackend()) return '';
+    let h = '<div class="card rdco"><h3>Live invites <small class="muted">fight together with a friend</small></h3>';
     const inc = co.rooms.filter(r => r.role === 'guest' && r.state === 'invited'), out = co.rooms.filter(r => r.role === 'host'), wait = co.rooms.filter(r => r.role === 'guest' && r.state !== 'invited');
     h += inc.map(r => { const ok = hero !== r.hs[0].id && tierOpen(r.boss, r.tier) && r.rv === roomVer(), why = r.rv !== roomVer() ? 'a different game version' : !tierOpen(r.boss, r.tier) ? TIERS[r.tier].name + ' is not open for you' : hero === r.hs[0].id ? 'pick another hero than ' + esc(HERO[r.hs[0].id].name.split(' ')[0]) + ' first' : '';
       return `<div class="frow"><div class="afinfo"><b>${esc(r.hostName)}</b><small>invites you: ${esc(bossOf(r.boss).name)} ${TIERS[r.tier].name}, with ${esc(HERO[r.hs[0].id].name.split(' ')[0])} Lv ${r.hs[0].lvl}${why ? ' · ' + why : ''}</small></div><div class="rbtn"><button class="btn primary small" data-act="raidjoin" data-arg="${esc(r.id)}" ${ok ? '' : 'disabled'}>Join with ${esc(HERO[hero].name.split(' ')[0])}</button><button class="btn alt small" data-act="raidleave" data-arg="${esc(r.id)}" aria-label="Decline">✕</button></div></div>`; }).join('');
     h += wait.map(r => `<div class="frow"><div class="afinfo"><b>${esc(r.hostName)}</b><small>you joined, starting…</small></div><div class="rbtn"><button class="btn alt small" data-act="raidleave" data-arg="${esc(r.id)}">Cancel</button></div></div>`).join('');
     h += out.map(r => `<div class="frow"><div class="afinfo"><b>${esc(r.guestName)}</b><small>${r.state === 'invited' ? 'invited, waiting for them to join…' : 'joined with ' + esc(HERO[(r.gs[0] || r.hs[0]).id].name.split(' ')[0]) + ', starting…'}</small></div><div class="rbtn"><button class="btn alt small" data-act="raidleave" data-arg="${esc(r.id)}">Cancel</button></div></div>`).join('');
-    h += friendList().map(f => { const busy = out.some(r => r.guest === f.uid); return `<div class="frow"><div class="afinfo"><b>${esc(f.name)}</b><small>${busy ? 'invite sent, waiting…' : !tierOpen(r0.boss, t) ? TIERS[t].name + ' is not open for you yet' : 'fight ' + esc(bossOf(r0.boss).name) + ' ' + TIERS[t].name + ' with ' + esc(HERO[hero].name.split(' ')[0])}</small></div><div class="rbtn"><button class="btn primary small" data-act="raidinvite" data-arg="${esc(f.uid)}" ${busy || !tierOpen(r0.boss, t) ? 'disabled' : ''}>Invite</button></div></div>`; }).join('');
-    if (!friendList().length) h += '<p class="fine">No friends to invite yet. Add some in the Arena tab.</p>';
+    if (!inc.length && !wait.length && !out.length && !co.note) return '';
     return h + (co.note ? `<p class="note">${esc(co.note)}</p>` : '') + '</div>';
   }
   function helperPicker(hero) {
     const A = arena(), r = R(), fl = friendList(), cur = r.helper || '';
     const opt = (arg, face, label, sub, on, off) => `<button class="rdhero ${on ? 'on' : ''}" data-act="raidhelper" data-arg="${esc(arg)}" ${off ? 'disabled' : ''}>${face}<span>${label}<small>${sub}</small></span></button>`;
-    let h = `<div class="rdpick helper"><p class="fine">Pick who fights beside your hero. A helper cannot be hurt, has no skills and its damage counts for the try. Each friend's hero can help once a day.</p>`;
+    const r0 = fresh(), t = Math.min(r0.tier || 0, TIERS.length - 1), out = co.rooms.filter(x => x.role === 'host'), live = !!myBackend();
+    let h = `<div class="rdpick helper"><p class="fine">Pick who fights beside your hero. A <b>helper</b> cannot be hurt, has no skills and its damage counts for the try; a friend's hero can be borrowed once a day and the friend does not need to be online. Or press <b>Play live</b> to fight together on both phones, each with your own hero (skills off, the boss then has ${fmt(Math.round(bossHp(bossOf(r0.boss), t) * COOP_HP))} health; your friend needs the Raid tab open).</p>`;
     h += `<div class="rdhrow">${opt('', '<span class="face off"><b>–</b></span>', 'Alone', 'no helper', !cur, false)}${opt('merc', heroFace(mercSnap(hero).id), 'Mercenary', 'Lv ' + mercSnap(hero).lvl + ' · any time', cur === 'merc', false)}</div>`;
-    h += fl.map(f => `<div class="rdfriend"><b>${esc(f.name)}</b><div class="rdhrow">${teamOf(f).map(s => { const used = usedToday(f.uid, s.id); return opt(f.uid + '|' + s.id, heroFace(s.id), esc(HERO[s.id].name.split(' ')[0]), used ? 'helped today' : 'Lv ' + s.lvl, cur === f.uid + '|' + s.id, used); }).join('')}</div></div>`).join('');
+    h += fl.map(f => { const busy = out.some(x => x.guest === f.uid), shut = !tierOpen(r0.boss, t); return `<div class="rdfriend"><div class="rdfhead"><b>${esc(f.name)}</b>${live ? `<button class="btn primary small" data-act="raidinvite" data-arg="${esc(f.uid)}" ${busy || shut ? 'disabled' : ''} title="${busy ? 'Invite sent' : shut ? esc(TIERS[t].name) + ' is not open for you yet' : 'Fight together live'}">${busy ? 'Invite sent…' : shut ? 'Tier locked' : 'Play live'}</button>` : ''}</div><div class="rdhrow">${teamOf(f).map(s => { const used = usedToday(f.uid, s.id); return opt(f.uid + '|' + s.id, heroFace(s.id), esc(HERO[s.id].name.split(' ')[0]), used ? 'helped today' : 'Lv ' + s.lvl, cur === f.uid + '|' + s.id, used); }).join('')}</div></div>`; }).join('');
     if (!fl.length) h += `<p class="fine">${!A ? '' : A.ui.status === 'loading' ? 'Loading your friends…' : !save.arena.on ? 'Switch on friend duels in the Arena tab to borrow a friend\'s hero.' : A.ui.status === 'error' || A.ui.status === 'guest' ? 'Friends are not available right now.' : 'You have no friends yet. Add some in the Arena tab.'}</p>`;
     return h + '</div>';
   }
@@ -221,10 +219,10 @@
         <div class="rdtiers">${tiers}</div>
         <p class="fine">${best ? `Your best this week: ${best.time > 0 ? 'defeated in ' + fmtT(best.time) : Math.round(best.dmg * 100) + '% of its health'}.` : 'You have not fought it this week.'} Every try starts against a full-health boss, and you can try as often as you like.</p></div>
       <div class="card rdslots"><div class="rdslot"><small>Your hero</small><button class="rdhero big" data-act="raidpick">${heroFace(hero)}<span>${esc((save.arena && save.arena.name) || HERO[hero].name)}<small>${esc((save.arena && save.arena.name) ? HERO[hero].name.split(' ')[0] + ' · ' : '')}Lv ${save.heroes[hero].lvl} · tap to change</small></span></button></div>
-        <div class="rdslot"><small>Friend's helper</small>${helperSlot}</div>
+        <div class="rdslot"><small>Helper or friend</small>${helperSlot}</div>
         ${heroes}${ui.pickHelper ? helperPicker(hero) : ''}</div>
       <button class="btn primary rdfight" data-act="raidfight">Fight ${esc(b.name)}</button>
-      ${coopCard(hero)}
+      ${liveInvites(hero)}
       <div class="card"><h3>Reward for a win <small class="muted">more time left, more reward</small></h3>${rewardRows(b, t)}
         <p class="fine">Only one hero fights. Skills and passives work as usual. A lost try (time up, your hero falls or you retreat) pays nothing.</p></div>
     </div>`;
