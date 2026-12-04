@@ -708,3 +708,6 @@ Plan and decisions: `design/raid-boss.md` (owner's choices: a full-health boss o
 - Stats: the same base numbers as the Tyrant (hp 1500, armor 2, dmg 16, charge) with poison bites instead of the burrow (up to 3 stacks, a heal cleans it); the tiers keep the x10 numbers. Stepped simulations (plate armor): heavy heroes win Normal in 55-60 s (before 62-64 s), reach 37-41% of Hard and 9% of Nightmare; trained Bren reaches 33% of Normal.
 - A raid boss may bring its own `region`, `bg`, `sky`, `rec` and `repeat` instead of `stage` (`stOf(b)`). A save whose `raid.boss` is no longer a boss (the old `tyrant`) is moved to the first boss in `fresh()`; the old `tyrant:*` bests and tier kills are not carried over, so Hard and Nightmare lock again until the hydra is killed.
 - The Sand Tyrant stays a stage boss (Tyrant's Pit) and its code is untouched.
+
+## The Hydra drawn bigger
+- `HEIGHT.hydra` 128 to 165 (a Sand Tyrant is 150, a stage boss 140-156; the hydra's height is its tallest head, so its body is far wider than any other boss) and the meta `feetX` 0.6 to 0.73 (the body sits to the right of the feet point, so the picture is pulled left to keep the tail inside the phone's battle view; on a phone it steps to melee range at the first attack, on a PC the whole boss fits). Checked at phone size and on a desktop window.
