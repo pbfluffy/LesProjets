@@ -3091,6 +3091,7 @@ function draw() {
     }
   } });
   items.sort((a, b) => a.y - b.y).forEach(i => i.f());
+  if (B.spec.raid && window.wlRaid) window.wlRaid.drawNames(c);          // the players' names over everything (a big boss can stand in front of a hero)
 
   for (const f of B.fx) {
     if (typeof drawMagicFx === 'function' && drawMagicFx(c, f)) continue;     // skills.js: slash arcs, lightning, ice, leaves, novas...
