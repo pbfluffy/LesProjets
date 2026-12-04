@@ -677,5 +677,6 @@ Plan and decisions: `design/raid-boss.md` (owner's choices: a full-health boss o
 - **Not done**: skills / manual casts (needs lockstep casts with a tick delay), a disconnect rule (a phone that is in the background pauses its own fight only), comparing `rh` and `rg` to warn about a mismatch, real Firestore with two accounts, Arena Marks for the lender, the friends board.
 
 ## Raid: player names and a calmer helper slot
+- The **Your hero** slot shows your player name (Arena name) with the hero and level below; before you have an Arena name it shows the hero name as before.
 - The helper slot shows the friend's **player name** as its title (the hero and level below); a mercenary shows the hero's first name with "Mercenary" below. The empty slot is a person silhouette (`.rdwho`) and "Choose a helper" instead of the dashed "+".
 - Every hero of a raid fight has a name over its health bar (`wlRaid.drawName`, called from `draw` in game.js): alone it is your Arena name (the hero's first name until you have one), in a co-op fight the host's and the guest's names (from `spec.coop`, not from `save`, which is a copy on both phones), a friend's helper its owner's name, a mercenary the hero's first name. Your own is gold, the others green.

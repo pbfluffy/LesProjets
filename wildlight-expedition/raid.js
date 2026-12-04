@@ -210,7 +210,7 @@
           <p class="fine">Health ${fmt(bossHp(b, t))} · you have ${RAID_TIME} seconds · made for a hero around power ${T.rec} (yours: ${Math.round(powerLevel(hero))}).</p><p class="fine">${esc(b.weak)}.</p></div></div>
         <div class="rdtiers">${tiers}</div>
         <p class="fine">${best ? `Your best this week: ${best.time > 0 ? 'defeated in ' + fmtT(best.time) : Math.round(best.dmg * 100) + '% of its health'}.` : 'You have not fought it this week.'} Every try starts against a full-health boss, and you can try as often as you like.</p></div>
-      <div class="card rdslots"><div class="rdslot"><small>Your hero</small><button class="rdhero big" data-act="raidpick">${heroFace(hero)}<span>${esc(HERO[hero].name)}<small>Lv ${save.heroes[hero].lvl} · tap to change</small></span></button></div>
+      <div class="card rdslots"><div class="rdslot"><small>Your hero</small><button class="rdhero big" data-act="raidpick">${heroFace(hero)}<span>${esc((save.arena && save.arena.name) || HERO[hero].name)}<small>${esc((save.arena && save.arena.name) ? HERO[hero].name.split(' ')[0] + ' · ' : '')}Lv ${save.heroes[hero].lvl} · tap to change</small></span></button></div>
         <div class="rdslot"><small>Friend's helper</small>${helperSlot}</div>
         ${heroes}${ui.pickHelper ? helperPicker(hero) : ''}</div>
       <button class="btn primary rdfight" data-act="raidfight">Fight ${esc(b.name)}</button>
