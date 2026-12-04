@@ -3032,7 +3032,7 @@ function draw() {
   for (const h of B.heroes) items.push({ y: h.y, f: () => {
     const w = save.heroes[h.id].weapon;
     drawHero(c, h.id, h.x, h.y, { weapon: w, armor: save.heroes[h.id].armor, t: B.t, swing: h.swing, lean: h.draw > 0 ? 1 - h.draw / 0.25 : 0, dead: h.dead, hit: h.hit, dash: WEAPONS[w].dash ? dashDist(h) : 0 });
-    if (!h.dead) { hpBar(c, h.x, h.y - unitTop(h.id, 70) - 8, 34, h.hp / h.maxHp, 'hero'); statusIcons(c, h.x, h.y - unitTop(h.id, 70) - 18, heroStatus(h)); }
+    if (!h.dead) { if (B.spec.raid && window.wlRaid) window.wlRaid.drawName(c, h); hpBar(c, h.x, h.y - unitTop(h.id, 70) - 8, 34, h.hp / h.maxHp, 'hero'); statusIcons(c, h.x, h.y - unitTop(h.id, 70) - 18, heroStatus(h)); }
   } });
   if (B.allies && window.wlRaid) for (const a of B.allies) items.push({ y: a.y, f: () => window.wlRaid.drawAlly(c, a) });          // the raid helper (raid.js)
   for (const e of B.enemies) items.push({ y: e.y, f: () => {

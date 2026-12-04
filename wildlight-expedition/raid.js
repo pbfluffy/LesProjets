@@ -100,7 +100,13 @@
   function drawAlly(c, a) {
     drawHero(c, a.id, a.x, a.y, { weapon: a.weapon, armor: a.armor, t: B.t, swing: a.swing, lean: a.draw > 0 ? 1 - a.draw / 0.25 : 0, dead: false, hit: 0, dash: WEAPONS[a.weapon].dash ? dashDist(a) : 0 });
     const y = a.y - unitTop(a.id, 70) - 6;
-    c.save(); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(a.merc ? 'Mercenary' : a.name, a.x, y); c.fillStyle = a.merc ? '#d6d0c0' : '#8ff0a4'; c.fillText(a.merc ? 'Mercenary' : a.name, a.x, y); c.restore();
+    c.save(); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; const nm = a.merc ? HERO[a.id].name.split(' ')[0] : a.name; c.strokeText(nm, a.x, y); c.fillStyle = a.merc ? '#d6d0c0' : '#8ff0a4'; c.fillText(nm, a.x, y); c.restore();
+  }
+  /* The player's name over each hero of a raid fight (a co-op fight names both players; alone it is your Arena name, or the hero's first name before you have one). */
+  function drawName(c, h) {
+    const cp = B.spec.coop, first = HERO[h.id].name.split(' ')[0], mine = !cp || h.id === B.spec.raid.hero;
+    const nm = cp ? (h.id === cp.snaps[0].id ? cp.host : cp.guest) : (save.arena && save.arena.name) || first, y = h.y - unitTop(h.id, 70) - 22;
+    c.save(); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(nm, h.x, y); c.fillStyle = mine ? '#ffe9a8' : '#8ff0a4'; c.fillText(nm, h.x, y); c.restore();
   }
 
   /* ---------------------------------- fighting together (live co-op) ---------------------------------- */
@@ -196,8 +202,8 @@
     const tiers = TIERS.map((x, i) => { const open = tierOpen(b.id, i); return `<button class="rdtier ${i === t ? 'on' : ''}" data-act="raidtier" data-arg="${i}" ${open ? '' : 'disabled'}>${x.name}${open ? '' : ' 🔒'}</button>`; }).join('');
     const heroes = ui.pick ? `<div class="rdpick">${hired().map(id => `<button class="rdhero ${id === hero ? 'on' : ''}" data-act="raidhero" data-arg="${id}">${heroFace(id)}<span>${esc(HERO[id].name.split(' ')[0])}<small>Lv ${save.heroes[id].lvl}</small></span></button>`).join('')}</div>` : '';
     const hp = helperOf(hero);
-    const helperSlot = hp ? `<button class="rdhero big" data-act="raidhelperpick">${heroFace(hp.snap.id)}<span>${esc(HERO[hp.snap.id].name)}<small>${hp.merc ? 'Mercenary' : esc(hp.name)} · Lv ${hp.snap.lvl} · tap to change</small></span></button>`
-      : `<button class="rdhero big off" data-act="raidhelperpick"><span class="rdplus">+</span><span>Bring a helper<small>Fight alone · tap to choose</small></span></button>`;
+    const helperSlot = hp ? `<button class="rdhero big" data-act="raidhelperpick">${heroFace(hp.snap.id)}<span>${esc(hp.merc ? HERO[hp.snap.id].name.split(' ')[0] : hp.name)}<small>${hp.merc ? 'Mercenary' : esc(HERO[hp.snap.id].name.split(' ')[0])} · Lv ${hp.snap.lvl} · tap to change</small></span></button>`
+      : `<button class="rdhero big" data-act="raidhelperpick"><span class="rdwho"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c0-4.6 3.6-7.4 8-7.4s8 2.8 8 7.4z"/></svg></span><span>Choose a helper<small>Fighting alone · tap to choose</small></span></button>`;
     return `<div class="raidview">
       <div class="card rdboss"><div class="row between"><h2>Raid boss</h2><span class="rdtok" title="Raid Tokens: for legendary equipment later"><span class="rdgem"></span>${fmt(r.tokens || 0)} Raid Tokens</span></div>
         <div class="rdart"><img src="${window.monIdleUrl ? window.monIdleUrl(b.mon) : ''}" alt="${esc(b.name)}"><div><h3>${esc(b.name)} <small>${T.name}</small></h3><p class="sub">${esc(b.blurb)}</p>
@@ -308,5 +314,5 @@
     raidagain() { if (B && B.spec.raid) { closeBattle(); setTimeout(start, 60); } },
     raidback() { closeBattle(); actions.tab('raid'); },
   });
-  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, DMG_MS, SPD_MS, DMG_TOK, SPD_TOK, weekKey, bossHp };
+  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawName, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, DMG_MS, SPD_MS, DMG_TOK, SPD_TOK, weekKey, bossHp };
 })();

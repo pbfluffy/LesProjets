@@ -1140,7 +1140,8 @@ body.sheet-open{overflow:hidden}
 .rdhero.on{border-color:#ffd24a}
 .rdhero.big{min-height:62px}
 .rdhero.off{opacity:.55;border-style:dashed}
-.rdplus{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;border:2px dashed #5d725f;font-size:22px;color:#8fa08f}
+.rdwho{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:50%;border:1px solid #4b5d4d;background:#142019}
+.rdwho svg{width:24px;height:24px;fill:#7f9480}
 .rdpick{grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
 .rdfight{width:100%;padding:14px;font-size:17px}
 .rdlist{display:flex;flex-direction:column;gap:4px}
