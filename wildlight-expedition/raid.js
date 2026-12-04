@@ -1,7 +1,7 @@
 /* Raid Boss: send ONE hero against a huge boss. Every try starts against a full-health boss and lasts at most 90 seconds, tries are unlimited.
    Raid Tokens (for legendary equipment later) are paid for milestones of your best try per boss and tier each week: damage (25, 50, 75, 100% of the boss health) and speed
    (a kill in under 60, 40, 25 seconds); each milestone pays once a week. Every try also pays a little gold and lumber.
-   Design: design-raid-boss.md (step 1: the hero slot; step 2: the friend's helper, a borrowed hero from a friend's Arena card or a mercenary). game.js calls this file through window.wlRaid (tab, battle start,
+   Design: design-raid-boss.md (step 1: the hero slot; step 2: the friend's helper, a borrowed hero from a friend's Arena card or a mercenary; step 2b: live co-op, two players, two heroes, the same fight on both phones). game.js calls this file through window.wlRaid (tab, battle start,
    timer tick, result card) and the spec flag `raid` of a battle. */
 (function () {
   'use strict';
@@ -103,12 +103,84 @@
     c.save(); c.font = 'bold 10px sans-serif'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(a.merc ? 'Mercenary' : a.name, a.x, y); c.fillStyle = a.merc ? '#d6d0c0' : '#8ff0a4'; c.fillText(a.merc ? 'Mercenary' : a.name, a.x, y); c.restore();
   }
 
+  /* ---------------------------------- fighting together (live co-op) ---------------------------------- */
+  /* Two players fight one boss with their own heroes at the same time. No game server and nothing is streamed during the fight: the host writes a room document (Firestore
+     wildlightRaidRooms/host_guest, or the mock) with the boss, the tier, a seed and a snapshot of the host's hero; the guest joins with a snapshot of theirs; then BOTH phones play
+     the same fixed-step, seeded fight from those two snapshots (like a duel replay, the save is swapped for a copy where both heroes are as the snapshots say), so both see the
+     same boss and the same partner. Skills and passives are off in a co-op fight (they read the player's own save, which would differ), the boss has less health (COOP_HP, because the skills are off). The two heroes must
+     be different heroes. Bump RAID_VER whenever something that changes the outcome of a raid fight changes (boss numbers, rules); a room with another version cannot be joined. */
+  const COOP_HP = 0.7, COOP_DMG = 1, RAID_VER = 1, INVITE_MIN = 15;
+  const roomVer = () => (arena() ? arena().REPLAY_VER : 0) + '.' + RAID_VER;
+  const co = { rooms: [], timer: 0, started: {}, note: '', sig: '' };
+  const myBackend = () => { const A = arena(); return A && A.backend && save.arena && save.arena.on ? A.backend() : null; };
+  const snapOf = id => { const h = save.heroes[id]; return { id, lvl: h.lvl, up: h.up, tr: Object.assign({ hp: 0, crit: 0, spd: 0 }, h.tr), weapon: h.weapon, grade: Math.max(0, heroGrade(id)), armor: h.armor, armorG: h.armorG || 0, row: rowOf(id) }; };
+  /* A room document comes from another player: only what is plausible is used (like a friend's team in a duel). */
+  function cleanRoom(r, me) {
+    if (!r || typeof r !== 'object' || !me) return null;
+    const b = BOSSES.find(x => x.id === r.boss), hs = cleanSnapTeam(r.hs).slice(0, 1), gs = cleanSnapTeam(r.gs).slice(0, 1), tier = Number(r.tier), host = String(r.host || ''), guest = String(r.guest || ''), idOk = /^[A-Za-z0-9_-]{1,40}$/;
+    if (!b || !Number.isInteger(tier) || tier < 0 || tier >= TIERS.length || !Number.isInteger(r.seed) || r.seed < 0 || r.seed >= 4294967296 || !hs.length) return null;
+    if (!idOk.test(host) || !idOk.test(guest) || (host !== me && guest !== me) || host === guest) return null;
+    const state = ['invited', 'joined', 'go', 'done'].includes(r.state) ? r.state : '', nm = s => (arena().cleanName(s) || 'Friend');
+    return { id: host + '_' + guest, host, guest, hostName: nm(r.hostName), guestName: nm(r.guestName), boss: b.id, tier, seed: r.seed, rv: String(r.rv || '').slice(0, 12), hs, gs, state, at: Number(r.at) || 0, go: Number(r.go) || 0, role: host === me ? 'host' : 'guest' };
+  }
+  const roomLive = r => (r.state === 'invited' || r.state === 'joined') ? Date.now() - r.at < INVITE_MIN * 60000 : r.state === 'go' ? Date.now() - r.go < 90000 : false;
+  async function pollRooms() {
+    const be = myBackend(); if (!be || B || !be.roomsMine) return;
+    let list = [];
+    try { list = (await be.roomsMine()).map(r => cleanRoom(r, be.uid)).filter(r => r && r.state); co.note = ''; }
+    catch (e) { co.note = (e && e.code === 'permission-denied') ? 'Fighting together is not switched on on the server yet (permission denied).' : ''; }
+    co.rooms = list.filter(roomLive);
+    for (const r of co.rooms) {
+      if (r.role === 'host' && r.state === 'joined' && r.gs.length && r.gs[0].id !== r.hs[0].id && !co.started['go' + r.id + r.seed]) {          // your friend joined: start
+        co.started['go' + r.id + r.seed] = 1; try { await be.roomPatch(r.id, { state: 'go', go: Date.now() + 3000 }); } catch (e) { co.note = 'Could not start the fight.'; }
+      }
+      if (r.state === 'go' && r.gs.length && !co.started[r.id + r.seed] && !B) {
+        co.started[r.id + r.seed] = 1; const wait = Math.max(500, Math.min(6000, r.go - Date.now()));
+        co.note = 'Starting the fight with ' + (r.role === 'host' ? r.guestName : r.hostName) + '…'; setTimeout(() => { co.note = ''; startCoop(r); }, wait);
+      }
+    }
+    const sig = JSON.stringify(co.rooms.map(r => [r.id, r.state])) + co.note;
+    if (sig !== co.sig) { co.sig = sig; if (save.tab === 'raid' && !B) render(); }
+  }
+  /* While a room is open the rooms are read every 2 s (the invite, the join and the start should feel quick), otherwise every 5 s, and only while the Raid tab is open. */
+  function startPolling() { if (!myBackend()) return; if (!co.timer) { const loop = async () => { await pollRooms(); if (save.tab !== 'raid' && !B) { co.timer = 0; return; } co.timer = setTimeout(loop, co.rooms.length ? 2000 : 5000); }; co.timer = 1; loop(); } }
+  /* Both phones run this with the same room: the two heroes (front line first) and the seed make the whole fight. */
+  function startCoop(room) {
+    if (B || !arena()) return;
+    const b = bossOf(room.boss), t = room.tier, T = TIERS[t], st = STAGE[b.stage], snaps = [room.hs[0], room.gs[0]];
+    if (!st || !snaps[0] || !snaps[1] || snaps[0].id === snaps[1].id || room.rv !== roomVer()) { toast('That fight cannot start (different game version?).'); return; }
+    const mine = room.role === 'host' ? snaps[0] : snaps[1], order = snaps.slice().sort((x, y) => (x.row === 'back' ? 1 : 0) - (y.row === 'back' ? 1 : 0)).map(s => s.id);          // front line first, the host first among equals
+    Promise.all(snaps.map(s => (window.ensureHeroArt ? window.ensureHeroArt(s.id, s.weapon, s.armor) : null))).catch(() => {}).then(() => withRegionArt(st.region, () => {
+      if (B) return;
+      const restore = arena().enterReplay(snaps);
+      try {
+        startBattle({ title: `Raid: ${b.name}`, sky: st.sky, enemies: [b.mon], hpMult: 1, power: { hp: T.hp * COOP_HP, dmg: T.dmg * COOP_DMG, arm: T.arm }, bg: st.art || st.id, rec: st.rec, repeatable: false,
+          seed: room.seed, restore, fighters: order, coop: { room: room.id, role: room.role, host: room.hostName, guest: room.guestName, snaps }, raid: { boss: b.id, tier: t, hero: mine.id, coop: true } });
+      } catch (e) { restore(); throw e; }
+    }));
+  }
+
   /* ---------------------------------- the tab ---------------------------------- */
   const ui = { pick: false, pickHelper: false };
   function milestoneRows(b, t) {
     const r = fresh(), k = key(b.id, t), best = (r.best || {})[k] || { dmg: 0, time: 0 }, done = (r.claimed || {})[k] || {}, tk = TIERS[t].tok;
     const row = (id, label, tokens, ok) => `<div class="rdms ${done[id] ? 'got' : ''}"><span class="rdchk">${done[id] ? '✓' : ''}</span><span>${label}</span><b>${tokens * tk}</b></div>`;
     return `<div class="rdlist">${DMG_MS.map((m, i) => row('d' + m, m === 100 ? 'Defeat the boss' : 'Deal ' + m + '% damage', DMG_TOK[i], best.dmg >= m / 100)).join('')}${SPD_MS.map((s, i) => row('s' + s, 'Defeat it in ' + s + ' seconds', SPD_TOK[i], best.time > 0 && best.time <= s)).join('')}</div>`;
+  }
+  /* The "Fight together" card: invites you got, the room you started, and your friends with an Invite button. */
+  function coopCard(hero) {
+    const be = myBackend(), r0 = fresh(), t = Math.min(r0.tier || 0, TIERS.length - 1);
+    let h = '<div class="card rdco"><h3>Fight together <small class="muted">live, with a friend</small></h3>';
+    if (!be) return h + '<p class="fine">Switch on friend duels in the Arena tab (and add a friend) to fight the raid boss together.</p></div>';
+    h += `<p class="fine">You both watch the same fight, each with your own hero (not the same one), skills off, so the boss has less health than alone (${fmt(Math.round(bossHp(bossOf(r0.boss), t) * COOP_HP))}). Your friend has to have the Raid tab open.</p>`;
+    const inc = co.rooms.filter(r => r.role === 'guest' && r.state === 'invited'), out = co.rooms.filter(r => r.role === 'host'), wait = co.rooms.filter(r => r.role === 'guest' && r.state !== 'invited');
+    h += inc.map(r => { const ok = hero !== r.hs[0].id && tierOpen(r.boss, r.tier) && r.rv === roomVer(), why = r.rv !== roomVer() ? 'a different game version' : !tierOpen(r.boss, r.tier) ? TIERS[r.tier].name + ' is not open for you' : hero === r.hs[0].id ? 'pick another hero than ' + esc(HERO[r.hs[0].id].name.split(' ')[0]) + ' first' : '';
+      return `<div class="frow"><div class="afinfo"><b>${esc(r.hostName)}</b><small>invites you: ${esc(bossOf(r.boss).name)} ${TIERS[r.tier].name}, with ${esc(HERO[r.hs[0].id].name.split(' ')[0])} Lv ${r.hs[0].lvl}${why ? ' · ' + why : ''}</small></div><div class="rbtn"><button class="btn primary small" data-act="raidjoin" data-arg="${esc(r.id)}" ${ok ? '' : 'disabled'}>Join with ${esc(HERO[hero].name.split(' ')[0])}</button><button class="btn alt small" data-act="raidleave" data-arg="${esc(r.id)}" aria-label="Decline">✕</button></div></div>`; }).join('');
+    h += wait.map(r => `<div class="frow"><div class="afinfo"><b>${esc(r.hostName)}</b><small>you joined, starting…</small></div><div class="rbtn"><button class="btn alt small" data-act="raidleave" data-arg="${esc(r.id)}">Cancel</button></div></div>`).join('');
+    h += out.map(r => `<div class="frow"><div class="afinfo"><b>${esc(r.guestName)}</b><small>${r.state === 'invited' ? 'invited, waiting for them to join…' : 'joined with ' + esc(HERO[(r.gs[0] || r.hs[0]).id].name.split(' ')[0]) + ', starting…'}</small></div><div class="rbtn"><button class="btn alt small" data-act="raidleave" data-arg="${esc(r.id)}">Cancel</button></div></div>`).join('');
+    h += friendList().map(f => { const busy = out.some(r => r.guest === f.uid); return `<div class="frow"><div class="afinfo"><b>${esc(f.name)}</b><small>fight ${esc(bossOf(r0.boss).name)} ${TIERS[t].name} with ${esc(HERO[hero].name.split(' ')[0])}</small></div><div class="rbtn"><button class="btn primary small" data-act="raidinvite" data-arg="${esc(f.uid)}" ${busy || !tierOpen(r0.boss, t) ? 'disabled' : ''}>Invite</button></div></div>`; }).join('');
+    if (!friendList().length) h += '<p class="fine">No friends to invite yet. Add some in the Arena tab.</p>';
+    return h + (co.note ? `<p class="note">${esc(co.note)}</p>` : '') + '</div>';
   }
   function helperPicker(hero) {
     const A = arena(), r = R(), fl = friendList(), cur = r.helper || '';
@@ -136,6 +208,7 @@
         <div class="rdslot"><small>Friend's helper</small>${helperSlot}</div>
         ${heroes}${ui.pickHelper ? helperPicker(hero) : ''}</div>
       <button class="btn primary rdfight" data-act="raidfight">Fight ${esc(b.name)}</button>
+      ${coopCard(hero)}
       <div class="card"><h3>Milestones this week <small class="muted">tokens, once per week</small></h3>${milestoneRows(b, t)}
         <p class="fine">Only one hero fights. Skills and passives work as usual. When the time is up, or your hero falls, the try ends and the damage you did counts.</p></div>
     </div>`;
@@ -161,14 +234,16 @@
   function tick(dt) {
     if (!B || !B.spec.raid || B.over) return;
     B.raidT = (B.raidT || 0) + dt;
+    if (B.spec.coop && B.enemies[0]) B.raidHp = B.enemies[0].hp;          // co-op: the damage that counts is what was done when the fight ended (a shot still in the air after that lands at a frame-rate dependent moment)
     if (B.allies && B.introDone) allyStep(dt);
     const left = Math.max(0, RAID_TIME - B.raidT), el = document.getElementById('battle-title');
     if (el && Math.floor(left * 4) !== B.raidShown) { B.raidShown = Math.floor(left * 4); el.textContent = `Raid: ${bossOf(B.spec.raid.boss).name} · ${fmtT(Math.ceil(left))}`; el.classList.toggle('late', left <= 15); }
     if (B.raidT >= RAID_TIME) { B.raidTimeout = true; endBattle('lose'); }
   }
   function result(rc) {
+    if (B.spec.restore) { B.spec.restore(); B.spec.restore = null; }          // a co-op fight ran on a copy of the save: the real one is back before anything is paid
     const sp = B.spec.raid, b = bossOf(sp.boss), t = sp.tier, T = TIERS[t], k = key(b.id, t), r = fresh(), won = B.result === 'win', boss = B.enemies[0];
-    const frac = boss ? Math.max(0, Math.min(1, 1 - boss.hp / boss.maxHp)) : 0, time = won ? Math.max(1, Math.round(Math.min(RAID_TIME, B.raidT || (B.t - B.intro)) * 10) / 10) : 0;
+    const frac = boss ? Math.max(0, Math.min(1, 1 - (B.spec.coop && !won && B.raidHp != null ? B.raidHp : boss.hp) / boss.maxHp)) : 0, time = won ? Math.max(1, Math.round(Math.min(RAID_TIME, B.raidT || (B.t - B.intro)) * 10) / 10) : 0;
     r.tries = (r.tries || 0) + 1;
     const best = r.best[k] = r.best[k] || { dmg: 0, time: 0 }, done = r.claimed[k] = r.claimed[k] || {};
     best.dmg = Math.max(best.dmg, won ? 1 : frac);
@@ -182,19 +257,27 @@
     const unlock = won && t + 1 < TIERS.length && r.kills[k] === 1 ? TIERS[t + 1].name : '';
     persist(true);
     const why = won ? 'Boss defeated!' : B.raidTimeout ? 'Time is up' : B.raidRetreat ? 'You retreated' : 'Your hero fell';
-    const pct = Math.round((won ? 1 : frac) * 100), hpl = B.helperInfo ? helperLine(B.helperInfo) : '', spent = !!(B.helperInfo && !B.helperInfo.merc);
+    const pct = Math.round((won ? 1 : frac) * 100), hpl = B.helperInfo ? helperLine(B.helperInfo) : '', spent = !!(B.helperInfo && !B.helperInfo.merc), cp = B.spec.coop;
+    if (cp) { const be = myBackend(); if (be && be.roomPatch) be.roomPatch(cp.room, { state: 'done', ['r' + (cp.role === 'host' ? 'h' : 'g')]: { w: won ? 1 : 0, p: pct, t: Math.round(time * 10) } }).catch(() => {}); }          // the room remembers how it ended for this phone
     rc.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${why}</h2><p class="rsub2">${esc(b.name)} · ${T.name}</p></div>
       <div class="rbody"><div class="rdres"><div class="rtile"><b>${pct}%</b><small>of its health</small></div><div class="rtile"><b>${won ? fmtT(time) : '-'}</b><small>${won ? 'kill time' : 'no kill'}</small></div><div class="rtile"><b>+${tokens}</b><small>Raid Tokens</small></div></div>
       ${got.length ? `<p class="note">New milestones: ${got.join(', ')}.</p>` : '<p class="note">No new milestone this time. Beat your best to earn more tokens.</p>'}
-      ${hpl ? `<p class="note">${hpl} fought beside you.${B.helperInfo.merc ? '' : ' That friend\'s hero has helped once today: pick another helper for the next try.'}</p>` : ''}
+      ${cp ? `<p class="note">Fought together: ${esc(cp.host)} (${esc(HERO[cp.snaps[0].id].name.split(' ')[0])}) and ${esc(cp.guest)} (${esc(HERO[cp.snaps[1].id].name.split(' ')[0])}).</p>` : ''}${hpl ? `<p class="note">${hpl} fought beside you.${B.helperInfo.merc ? '' : ' That friend\'s hero has helped once today: pick another helper for the next try.'}</p>` : ''}
       <p class="fine">+${fmt(gold)} gold, +${fmt(lumber)} lumber${unlock ? ` · <b>${unlock}</b> is open now` : ''}</p>
-      <div class="rbtns"><button class="btn primary" data-act="${spent ? 'raidback' : 'raidagain'}">${spent ? 'Choose a helper' : 'Try again'}</button><button class="btn alt" data-act="raidback">Back to the Raid</button></div></div></div>`;
+      <div class="rbtns">${cp ? '' : `<button class="btn primary" data-act="${spent ? 'raidback' : 'raidagain'}">${spent ? 'Choose a helper' : 'Try again'}</button>`}<button class="btn ${cp ? 'primary' : 'alt'}" data-act="raidback">Back to the Raid</button></div></div></div>`;
     if (window.music) window.music.set('village');
     if (tokens) snd('coins');
   }
 
   /* The friends list comes from the Arena (only when friend duels are on); it is loaded when the Raid tab opens and then at most once a minute. */
   function refreshFriends() { const A = arena(); if (!A || !save.arena || !save.arena.on) return; if (A.ui.status === 'ready' && Date.now() - (A.ui.loadedAt || 0) < 60000) return; const p = A.refresh(); if (p && p.then) p.then(() => { if (save.tab === 'raid' && !B) render(); }); }
+  /* Developer helper (mock backend only): a made-up friend invites you. */
+  async function devInvite(botId = 'bot-mossy', heroId = 'tavi') {
+    const be = myBackend(); if (!be || be.kind !== 'mock') return 'mock backend only';
+    const card = await be.card(botId); if (!card) return 'no such bot'; const s = card.defense.find(x => x.id === heroId) || card.defense[0], r = fresh();
+    await be.roomPut({ id: botId + '_' + be.uid, host: botId, guest: be.uid, hostName: card.name, guestName: save.arena.name || 'You', boss: r.boss, tier: Math.min(r.tier || 0, TIERS.length - 1), seed: (Math.random() * 4294967296) >>> 0, rv: roomVer(), hs: [s], gs: [], state: 'invited', at: Date.now() });
+    return pollRooms();
+  }
   Object.assign(actions, {
     raidpick() { snd('tap'); ui.pick = !ui.pick; ui.pickHelper = false; render(); },
     raidhero(id) { if (!heroOk(id)) return; R().hero = id; ui.pick = false; snd('tap'); persist(); render(); },
@@ -206,8 +289,24 @@
       R().helper = arg; ui.pickHelper = false; snd('tap'); persist(); render();
     },
     raidfight() { snd('tap'); ui.pickHelper = false; start(); },
+    async raidinvite(uid) {
+      const be = myBackend(), f = friendList().find(x => x.uid === uid); if (!be || !f || !be.roomPut) return;
+      const r = fresh(), b = bossOf(r.boss), t = Math.min(r.tier || 0, TIERS.length - 1), hero = chosenHero(); if (!tierOpen(b.id, t)) return;
+      const room = { id: be.uid + '_' + uid, host: be.uid, guest: uid, hostName: save.arena.name || 'Friend', guestName: f.name, boss: b.id, tier: t, seed: (Math.random() * 4294967296) >>> 0, rv: roomVer(), hs: [snapOf(hero)], gs: [], state: 'invited', at: Date.now() };
+      snd('tap');
+      try { await be.roomPut(room); co.note = ''; toast('Invite sent to ' + f.name + '.'); } catch (e) { co.note = 'Could not send the invite: ' + ((e && (e.code || e.message)) || 'error'); }
+      pollRooms();
+    },
+    async raidjoin(id) {
+      const be = myBackend(), room = co.rooms.find(x => x.id === id && x.role === 'guest' && x.state === 'invited'), hero = chosenHero();
+      if (!be || !room || hero === room.hs[0].id || !tierOpen(room.boss, room.tier) || room.rv !== roomVer()) return;
+      snd('tap');
+      try { await be.roomPatch(id, { gs: [snapOf(hero)], guestName: save.arena.name || 'Friend', state: 'joined' }); co.note = ''; } catch (e) { co.note = 'Could not join: ' + ((e && (e.code || e.message)) || 'error'); }
+      pollRooms();
+    },
+    async raidleave(id) { const be = myBackend(); if (!be || !co.rooms.some(x => x.id === id)) return; snd('tap'); try { await be.roomDelete(id); } catch (e) { /* the other side may have removed it */ } co.rooms = co.rooms.filter(x => x.id !== id); render(); },
     raidagain() { if (B && B.spec.raid) { closeBattle(); setTimeout(start, 60); } },
     raidback() { closeBattle(); actions.tab('raid'); },
   });
-  window.wlRaid = { view, unlocked, start, tick, result, drawAlly, helperOf, mercSnap, enter() { fresh(); ui.pickHelper = false; refreshFriends(); }, TIERS, BOSSES, RAID_TIME, DMG_MS, SPD_MS, DMG_TOK, SPD_TOK, weekKey, bossHp };
+  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, DMG_MS, SPD_MS, DMG_TOK, SPD_TOK, weekKey, bossHp };
 })();

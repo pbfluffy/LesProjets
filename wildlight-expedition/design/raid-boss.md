@@ -57,7 +57,7 @@ The friend does not need new rules to be there, only to be online at the same ti
 ## Build in steps
 1. Step 1, no friends and no new art: Raid tab, one boss (an existing boss picture, tougher numbers), one hero slot, infinite tries, the 90 s fight, milestones and Raid Tokens, result card, tests and simulations.
 2. Step 2: the friend slot, borrowed (offline) hero as an ally unit (new `registerAllies`), mercenary fallback, thank-you marks, mock backend, then the Firestore friends board.
-2b. Step 2b: live co-op room with the deterministic fight (Auto skills first, manual casts with a tick delay after that).
+2b. Step 2b (BUILT, version 1): live co-op room with the deterministic fight, skills and passives off for now (see CLAUDE.md, "Raid co-op"); skills with a tick delay come after that.
 3. Step 3: art for the real raid bosses and the menu (below), then boss mechanics per boss.
 4. Step 4: balance pass, sounds (boss roar, enrage, chest), achievements, tutorial hint.
 

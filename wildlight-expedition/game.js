@@ -2129,7 +2129,7 @@ const mulberry32 = a => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ 
 const sr = () => (B && B.rng ? B.rng() : Math.random());
 const FIXED_STEP = 1 / 60;
 function startBattle(spec) {
-  const fighters = spec.only && HERO[spec.only] && isHired(spec.only) ? [spec.only] : party();          // a raid sends one hero (raid.js)
+  const fighters = spec.fighters && spec.fighters.length ? spec.fighters.filter(id => HERO[id] && isHired(id)) : spec.only && HERO[spec.only] && isHired(spec.only) ? [spec.only] : party();          // a raid sends one hero (raid.js), a co-op raid two (spec.fighters)
   ensureArtFor(fighters);
   const cam = makeCam(spec), mp = p => (cam ? camPt(p[0], p[1]) : p), mpf = p => (cam ? camPt(p[0], p[1], true) : p);
   const slots = (LAYOUT[spec.enemies.length] || LAYOUT[4]).map(mpf);
@@ -2208,7 +2208,7 @@ function loop(ts) {
     if (B.t < B.intro) introStep(dt);
     else {
       if (!B.introDone) { B.introDone = true; for (const en of B.enemies) en.x = en.hx; for (const h of B.heroes.concat(B.allies || [])) h.x = h.hx; }
-      if (B.spec.duel) { B.acc += dt; while (B.acc >= FIXED_STEP && !B.over) { step(FIXED_STEP); B.acc -= FIXED_STEP; } }          // a duel runs in fixed steps: the frame rate cannot change the fight
+      if (B.spec.duel || B.spec.coop) { B.acc += dt; while (B.acc >= FIXED_STEP && !B.over) { step(FIXED_STEP); B.acc -= FIXED_STEP; } }          // a duel runs in fixed steps: the frame rate cannot change the fight
       else step(dt);
     }
   } else fxStep(dt);

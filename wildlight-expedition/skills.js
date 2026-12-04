@@ -52,7 +52,7 @@
     kaia: { name: 'Cold Blood', base: 0.25, per: 0.06, desc: v => `Kaia hits monsters under half health for ${pc(v)}% more damage.` },
   };
   const rankOf = (hero, key) => Math.max(0, Math.min(SK_MAX, Math.floor(Number((((save.heroes[hero] || {}).sk) || {})[key]) || 0)));
-  const duelNow = () => !!(B && B.spec && B.spec.duel);
+  const duelNow = () => !!(B && B.spec && (B.spec.duel || B.spec.coop));          // duels and co-op raids: no skills and no passives (both phones must play the same fight)
   const passiveOn = hero => !!PASSIVES[hero] && !duelNow() && !!save.heroes[hero] && save.heroes[hero].lvl >= PASSIVE_LVL;
   const pval = hero => PASSIVES[hero].base + PASSIVES[hero].per * rankOf(hero, 'passive');
   const fighting = hero => (B ? !!B.heroes.find(h => h.id === hero && !h.dead) : inParty(hero));          // in the party and (in a fight) still standing
@@ -332,11 +332,11 @@
     B.skillCd = {}; B.skillGap = 0;
     for (const id of ORDER) B.skillCd[id] = SKILLS[id].cd * (SKILLS[id].start != null ? SKILLS[id].start : 0.3);            // not at the very first second (SKILLS[id].start: the share of the cooldown still to wait at the start; Storm Call has none)
     if (window.fxImage) { window.fxImage('common-crit'); window.fxImage('common-ring'); window.fxImage('hardswing-hit'); }            // the critical hit starburst
-    if (!(B.spec && B.spec.duel)) for (const id of slots()) picsOf(id);       // start loading the painted effects of this party's skills (picsOf asks for each picture once)
+    if (!(B.spec && (B.spec.duel || B.spec.coop))) for (const id of slots()) picsOf(id);       // start loading the painted effects of this party's skills (picsOf asks for each picture once)
     buildBar(); paintAuto();
   };
   window.skillsStep = function (dt) {
-    if (B && B.spec && B.spec.duel) return;                        // friend duels: no skills in version 1 (both sides fight with basic attacks)
+    if (B && B.spec && (B.spec.duel || B.spec.coop)) return;                        // friend duels and co-op raids: no skills in version 1 (both sides fight with basic attacks)
     const cdDt = dt * (passiveOn('elric') && fighting('elric') ? 1 + pval('elric') : 1);          // Elric's Arcane Flow
     for (const id in B.skillCd) if (B.skillCd[id] > 0) B.skillCd[id] = Math.max(0, B.skillCd[id] - cdDt);
     if (passiveOn('iona') && fighting('iona')) {                                                       // Iona's Gentle Light: a slow regeneration for the whole party
