@@ -292,7 +292,7 @@
     h += `<div class="card arhead"><div class="row between"><h2>Friend duels</h2></div>
       <p class="sub">Add a friend, then press <b>PvP</b> to fight a copy of their team. They don't need to be online.</p>`;
     if (!a.on) {
-      h += `<button class="btn primary" data-act="arenaon">${backend || useMock() || (window.cloud && window.cloud.isSignedIn && window.cloud.isSignedIn()) ? 'Turn on friend duels' : 'Sign in to duel friends'}</button>
+      h += `<button class="btn primary" data-act="arenaon">${backend || useMock() || (window.cloud && window.cloud.isSignedIn && window.cloud.isSignedIn()) ? 'Setting up friend duels…' : 'Sign in to duel friends'}</button>
         <button class="btn alt" data-act="arenapractice">Practice duel (training team)</button>`;
     } else {
       h += `<div class="mycard"><div><small>Your name</small><b>${esc(a.name)}</b></div><button class="btn alt small" data-act="arenaname">Change name</button></div>
@@ -454,7 +454,8 @@
     const m = /[?&]friend=([^&#]+)/.exec(location.search);
     if (m) { ui.pendingCode = decodeURIComponent(m[1]); try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ } setTimeout(() => toast('Friend invite found: open the Arena tab to add ' + ui.pendingCode + '.'), 2500); }
   }
-  function enter() { if (!ui.loadedAt || Date.now() - ui.loadedAt > 4000) refresh(); else draw(); }
+  /* No separate "turn on" step: opening the Arena tab while signed in switches friend duels on (the card with the name and code is published then). Signed out, the card still offers "Sign in". */
+  function enter() { if (!A().on && getBackend()) { turnOn(); return; } if (!ui.loadedAt || Date.now() - ui.loadedAt > 4000) refresh(); else draw(); }
   /* New friend requests and duels against my team arrive while the Arena tab is open or the game is in the background: look again every 20 s while the tab is showing,
      and as soon as the game comes back to the front. */
   const watching = () => save && save.tab === 'arena' && !document.hidden && A() && A().on && !B && !ui.busy;
