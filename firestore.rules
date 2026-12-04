@@ -361,6 +361,37 @@ service cloud.firestore {
                     && request.resource.data.requester == resource.data.requester;
       allow delete: if signedIn() && request.auth.uid in resource.data.users;
     }
+    // Raid co-op rooms (raid.js): one document per host and guest, `host_guest`, readable and writable by those two players only. The host creates it (a friend, state
+    // 'invited', their hero in `hs`), the guest joins by adding their hero to `gs`, either side moves the state on and writes how the fight ended (`rh` / `rg`).
+    match /wildlightRaidRooms/{id} {
+      allow get, list: if signedIn() && (resource.data.host == request.auth.uid || resource.data.guest == request.auth.uid);
+      allow create: if signedIn()
+                    && request.resource.data.keys().hasOnly(['host', 'guest', 'hostName', 'guestName', 'boss', 'tier', 'seed', 'rv', 'hs', 'gs', 'state', 'at', 'go'])
+                    && request.resource.data.host == request.auth.uid
+                    && request.resource.data.guest is string && request.resource.data.guest != request.auth.uid
+                    && id == request.auth.uid + '_' + request.resource.data.guest
+                    && wlFriends(request.auth.uid, request.resource.data.guest)
+                    && request.resource.data.state == 'invited'
+                    && request.resource.data.hs is list && request.resource.data.hs.size() == 1
+                    && request.resource.data.gs is list && request.resource.data.gs.size() == 0
+                    && request.resource.data.hostName is string && request.resource.data.hostName.size() <= 40
+                    && request.resource.data.guestName is string && request.resource.data.guestName.size() <= 40
+                    && request.resource.data.boss is string && request.resource.data.boss.size() <= 20
+                    && request.resource.data.tier is int && request.resource.data.seed is int
+                    && request.resource.data.rv is string && request.resource.data.rv.size() <= 12
+                    && request.resource.data.at is number;
+      allow update: if signedIn() && (resource.data.host == request.auth.uid || resource.data.guest == request.auth.uid)
+                    && request.resource.data.keys().hasOnly(['host', 'guest', 'hostName', 'guestName', 'boss', 'tier', 'seed', 'rv', 'hs', 'gs', 'state', 'at', 'go', 'rh', 'rg'])
+                    && request.resource.data.host == resource.data.host && request.resource.data.guest == resource.data.guest
+                    && request.resource.data.boss == resource.data.boss && request.resource.data.tier == resource.data.tier
+                    && request.resource.data.seed == resource.data.seed && request.resource.data.rv == resource.data.rv
+                    && request.resource.data.hs == resource.data.hs
+                    && request.resource.data.gs is list && request.resource.data.gs.size() <= 1
+                    && request.resource.data.state in ['invited', 'joined', 'go', 'done']
+                    && request.resource.data.guestName is string && request.resource.data.guestName.size() <= 40;
+      allow delete: if signedIn() && (resource.data.host == request.auth.uid || resource.data.guest == request.auth.uid);
+    }
+
     // One document per ordered pair (attacker_defender): the head-to-head counts and the last duel.
     match /wildlightArenaDuels/{id} {
       allow read:   if signedIn() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);

@@ -3,7 +3,7 @@
    that draws a mirrored hero), a backend (Firestore for signed-in players, a local mock for tests and practice), and the Arena tab. */
 (function () {
   'use strict';
-  const COL = { cards: 'wildlightArena', codes: 'wildlightArenaCodes', dir: 'wildlightArenaDir', links: 'wildlightArenaFriends', duels: 'wildlightArenaDuels' };
+  const COL = { cards: 'wildlightArena', codes: 'wildlightArenaCodes', dir: 'wildlightArenaDir', links: 'wildlightArenaFriends', duels: 'wildlightArenaDuels', rooms: 'wildlightRaidRooms' };
   const A = () => save.arena;
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const today = () => new Date().toISOString().slice(0, 10);
@@ -121,6 +121,14 @@
         for (const id of [uid + '_' + other, other + '_' + uid]) { try { await fs.deleteDoc(dref(COL.duels, id)); } catch (e) { /* the other side's document may not be ours to delete */ } }
       },
       async card(other) { const s = await fs.getDoc(dref(COL.cards, other)); return s.exists() ? s.data() : null; },
+      /* Raid co-op rooms (raid.js): one document per host and guest, `host_guest`. */
+      async roomPut(room) { const doc = Object.assign({}, room); delete doc.id; await fs.setDoc(dref(COL.rooms, room.id), doc); },
+      async roomPatch(id, patch) { await fs.updateDoc(dref(COL.rooms, id), patch); },
+      async roomDelete(id) { await fs.deleteDoc(dref(COL.rooms, id)); },
+      async roomsMine() {
+        const [a, b] = await Promise.all([fs.getDocs(fs.query(col(COL.rooms), fs.where('host', '==', uid))), fs.getDocs(fs.query(col(COL.rooms), fs.where('guest', '==', uid)))]);
+        return a.docs.concat(b.docs).map(d => Object.assign({}, d.data(), { id: d.id }));
+      },
       async duelDocs() {
         const [m, t] = await Promise.all([fs.getDocs(fs.query(col(COL.duels), fs.where('a', '==', uid))), fs.getDocs(fs.query(col(COL.duels), fs.where('b', '==', uid)))]);
         return { mine: m.docs.map(d => d.data()), theirs: t.docs.map(d => d.data()) };
@@ -157,8 +165,16 @@
       saveDb(db);
     }
     const commit = () => saveDb(db), mine = () => db.links;
+    db.rooms = db.rooms || {};
+    /* The made-up friends answer a room: a guest joins with a hero of its team, a host starts the fight once you joined. */
+    const botJoin = id => setTimeout(() => { const r = db.rooms[id], p = r && db.players[r.guest]; if (!r || !p || r.state !== 'invited') return; const s = p.defense.find(x => x.id !== r.hs[0].id) || p.defense[0]; r.gs = [s]; r.guestName = p.name; r.state = 'joined'; commit(); }, 2500);
+    const botGo = id => setTimeout(() => { const r = db.rooms[id]; if (r && r.state === 'joined') { r.state = 'go'; r.go = Date.now() + 2000; commit(); } }, 1500);
     return {
       kind: 'mock', uid: me,
+      async roomPut(room) { db.rooms[room.id] = JSON.parse(JSON.stringify(room)); commit(); if (String(room.guest).startsWith('bot-') && room.host === me) botJoin(room.id); },
+      async roomPatch(id, patch) { const r = db.rooms[id]; if (!r) throw new Error('no such room'); Object.assign(r, JSON.parse(JSON.stringify(patch))); commit(); if (patch.state === 'joined' && String(r.host).startsWith('bot-')) botGo(id); },
+      async roomDelete(id) { delete db.rooms[id]; commit(); },
+      async roomsMine() { return Object.entries(db.rooms).filter(([, r]) => r.host === me || r.guest === me).map(([id, r]) => Object.assign(JSON.parse(JSON.stringify(r)), { id })); },
       async publish(card) { db.players[me] = { name: card.name, code: card.code, defense: card.defense }; commit(); },
       async unpublish() { delete db.players[me]; commit(); },
       async lookupCode(code) { return Object.keys(db.players).find(u => db.players[u].code === code && u !== me) || null; },
@@ -444,7 +460,7 @@
   const watching = () => save && save.tab === 'arena' && !document.hidden && A() && A().on && !B && !ui.busy;
   setInterval(() => { if (watching() && Date.now() - ui.loadedAt > 18000) refresh(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (watching() && Date.now() - ui.loadedAt > 4000) refresh(); });
-  window.wlArena = { view, refresh, enter, unlocked, startDuel, duelResult, snapshot, teamPower, statsOf, registerGhosts, ui, init, normCode, requests: () => ui.requests.length, _backends: { mock: mockBackend } };
+  window.wlArena = { view, refresh, enter, unlocked, startDuel, duelResult, snapshot, teamPower, statsOf, registerGhosts, enterReplay, REPLAY_VER, cleanName, backend: () => { backend = getBackend(); return backend; }, ui, init, normCode, requests: () => ui.requests.length, _backends: { mock: mockBackend } };
   document.addEventListener('DOMContentLoaded', init);
   if (document.readyState !== 'loading') init();
 })();
