@@ -191,10 +191,14 @@ const WEAPONS = {
 /* Monster fields (all optional): hp, armor, cd (seconds between attacks), wind (wind-up), dmg, tgt (front / back), scale, boss, crit.
    Tricks: charge {first, every, wind, dmg} (a hit on the whole party, bosses), breath {first, every, wind, dmg} (the same with fire), heal {every, mult}, cry {at, haste, dur}, rage (health share),
    poison {max, dur, share} (stacks on the hit hero, a tick a second, a heal cleans it), drench {dur, slow} (the hit hero attacks slower), silence {dur} (the hit hero cannot cast), hush {at, dur} (the whole party cannot cast),
-   pierceArmor (share of armor reduction a hit ignores), blink (the first strike goes to the back line), burrow {first, every, dur, mult} (untargetable, then erupts under a back-line hero), sweep (a second hero takes that share of the hit and the same drench: tentacles),
+   pierceArmor (share of armor reduction a hit ignores), hunt (a melee monster always strikes the back line), cleave (every normal hit also hits all the other heroes for that share), blink (the first strike goes to the back line), burrow {first, every, dur, mult} (untargetable, then erupts under a back-line hero), sweep (a second hero takes that share of the hit and the same drench: tentacles),
    nova {at, wind, dmg} (at those health shares it winds up for 'wind' seconds, then hits the whole party for dmg x CHARGE_SOFT: a one-off burst, the warning shows like a charge),
    rise {hp, delay} (falls once and gets up again with that health share), summon {at, mon, n, say} (calls helpers at those health shares), shield {share, reflect, at, start} (soaks that share of max health, throws a part back),
    plate {first, every, dur, mult, vent, bonus} (armor x mult for dur, then stands still for vent and takes +bonus damage). See mkEnemy / step / hitEnemy / strike in the battle code. */
+/* The gold of a first clear is only half of the old table (farming and repeat runs are where gold comes from); lumber is unchanged. One place to tune. */
+const FIRST_GOLD = 0.5;
+const firstGold = s => Math.round((s.first.gold || 0) * FIRST_GOLD);
+/* Bosses that hit all (cleave): their normal hit is lower, but every hero takes a share of it, so a full party takes about 10% more than before. */
 const MON = {
   brushfang: { name: 'Brushfang', role: 'Pack melee', hp: 28, armor: 0, cd: 2.2, wind: 0.6, dmg: 6, tgt: 'front', scale: 1 },
   beetle: { name: 'Rustshell Beetle', role: 'Armored melee', hp: 80, armor: 3, cd: 2.4, wind: 0.5, dmg: 9, tgt: 'front', scale: 1 },
@@ -206,18 +210,18 @@ const MON = {
   bogking: { name: 'Bog King', role: 'Stage boss', hp: 800, armor: 1, cd: 2.6, wind: 0.45, dmg: 12, tgt: 'front', scale: 1.6, boss: true, charge: { first: 6, every: 8, wind: 1.4, dmg: 55 } },
   frostwolf: { name: 'Frost Wolf', role: 'Pack melee', hp: 36, armor: 0, cd: 2, wind: 0.55, dmg: 7, tgt: 'front', scale: 1 },
   icegolem: { name: 'Ice Golem', role: 'Armored melee', hp: 160, armor: 4, cd: 3.2, wind: 0.7, dmg: 13, tgt: 'front', scale: 1.3 },
-  frostgiant: { name: 'Frost Giant', role: 'Stage boss', hp: 1000, armor: 2, cd: 2.8, wind: 0.5, dmg: 14, tgt: 'front', scale: 1.75, boss: true, charge: { first: 6, every: 8, wind: 1.3, dmg: 60 } },
+  frostgiant: { name: 'Frost Giant', role: 'Stage boss · hits all', hp: 1000, armor: 2, cd: 2.8, wind: 0.5, dmg: 7, tgt: 'front', scale: 1.75, boss: true, cleave: 0.4, charge: { first: 6, every: 8, wind: 1.3, dmg: 60 } },
   emberimp: { name: 'Ember Imp', role: 'Ranged attacker', hp: 42, armor: 0, cd: 2.8, wind: 0.8, dmg: 10, tgt: 'back', scale: 0.95 },
   magmacrab: { name: 'Magma Crab', role: 'Armored melee', hp: 120, armor: 4, cd: 2.6, wind: 0.6, dmg: 11, tgt: 'front', scale: 1.15 },
-  hornet: { name: 'Thicket Hornet', role: 'Pack melee', hp: 24, armor: 0, cd: 1.8, wind: 0.5, dmg: 6, tgt: 'front', scale: 0.95 },
+  hornet: { name: 'Thicket Hornet', role: 'Flanker', hp: 24, armor: 0, cd: 1.8, wind: 0.5, dmg: 6, tgt: 'front', hunt: true, scale: 0.95 },
   barkbear: { name: 'Barkbear', role: 'Armored melee', hp: 88, armor: 3, cd: 2.6, wind: 0.55, dmg: 9, tgt: 'front', scale: 1.1 },
   mireadder: { name: 'Mire Adder', role: 'Pack melee', hp: 52, armor: 0, cd: 2.0, wind: 0.5, dmg: 8, tgt: 'front', scale: 1 },
   mistheg: { name: 'Mist Hag', role: 'Ranged attacker', hp: 44, armor: 0, cd: 3, wind: 0.8, dmg: 9, tgt: 'back', scale: 1 },
   rimesprite: { name: 'Rime Sprite', role: 'Ranged attacker', hp: 34, armor: 0, cd: 2.8, wind: 0.75, dmg: 8, tgt: 'back', scale: 0.95 },
   snowyeti: { name: 'Snow Yeti', role: 'Armored melee', hp: 150, armor: 3, cd: 3.0, wind: 0.65, dmg: 13, tgt: 'front', scale: 1.25 },
-  cinderbat: { name: 'Cinder Bat', role: 'Pack melee', hp: 36, armor: 0, cd: 1.9, wind: 0.5, dmg: 10, tgt: 'front', scale: 0.95 },
+  cinderbat: { name: 'Cinder Bat', role: 'Flanker', hp: 36, armor: 0, cd: 1.9, wind: 0.5, dmg: 10, tgt: 'front', hunt: true, scale: 0.95 },
   sentinel: { name: 'Obsidian Sentinel', role: 'Armored melee', hp: 130, armor: 4, cd: 2.8, wind: 0.65, dmg: 12, tgt: 'front', scale: 1.25 },
-  stormdrake: { name: 'Storm Drake', role: 'Stage boss', hp: 1200, armor: 1, cd: 2.4, wind: 0.45, dmg: 16, tgt: 'front', scale: 1.8, boss: true, charge: { first: 6, every: 8, wind: 1.3, dmg: 58 } },
+  stormdrake: { name: 'Storm Drake', role: 'Stage boss · hits all', hp: 1200, armor: 1, cd: 2.4, wind: 0.45, dmg: 8.6, tgt: 'front', scale: 1.8, boss: true, cleave: 0.35, charge: { first: 6, every: 8, wind: 1.3, dmg: 58 } },
   /* Goblin series (Goblin Warrens). Tricks: the scrappers come in swarms, the shaman heals the others (heal: every N seconds, mult x its own max HP), the king calls a war cry (cry: at = health shares, everyone acts haste x faster for dur seconds). */
   gscrapper: { name: 'Goblin Scrapper', role: 'Swarm fighter', hp: 30, armor: 0, cd: 1.9, wind: 0.5, dmg: 6, tgt: 'front', scale: 0.95 },
   garcher: { name: 'Goblin Archer', role: 'Ranged attacker', hp: 36, armor: 0, cd: 2.8, wind: 0.75, dmg: 9, tgt: 'back', scale: 0.95 },
@@ -227,15 +231,15 @@ const MON = {
   ogrunt: { name: 'Orc Grunt', role: 'Armored melee', hp: 90, armor: 2, cd: 2.5, wind: 0.55, dmg: 11, tgt: 'front', scale: 1.15 },
   oberserker: { name: 'Orc Berserker', role: 'Frenzied melee', hp: 70, armor: 0, cd: 1.9, wind: 0.5, dmg: 12, tgt: 'front', scale: 1.1, rage: 0.5 },
   obrute: { name: 'Orc Brute', role: 'Heavy tank', hp: 190, armor: 4, cd: 3.2, wind: 0.7, dmg: 14, tgt: 'front', scale: 1.35 },
-  owarlord: { name: 'Orc Warlord', role: 'Stage boss', hp: 1300, armor: 2, cd: 2.6, wind: 0.5, dmg: 15, tgt: 'front', scale: 1.85, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, cry: { at: [0.7, 0.35], haste: 1.4, dur: 7 } },
+  owarlord: { name: 'Orc Warlord', role: 'Stage boss · hits all', hp: 1300, armor: 2, cd: 2.6, wind: 0.5, dmg: 7.5, tgt: 'front', scale: 1.85, boss: true, cleave: 0.4, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, cry: { at: [0.7, 0.35], haste: 1.4, dur: 7 } },
   /* Dune series (Sunscorch Dunes). Tricks: the scorpion's sting poisons (up to 3 stacks, a heal cleans it), the Sand Tyrant digs under the sand (burrow: it cannot be hit, then erupts under a back-line hero). */
-  sandjackal: { name: 'Sand Jackal', role: 'Pack melee', hp: 46, armor: 0, cd: 1.8, wind: 0.5, dmg: 10, tgt: 'front', scale: 1 },
+  sandjackal: { name: 'Sand Jackal', role: 'Flanker', hp: 46, armor: 0, cd: 1.8, wind: 0.5, dmg: 10, tgt: 'front', hunt: true, scale: 1 },
   dunescorpion: { name: 'Dune Scorpion', role: 'Armored melee', hp: 125, armor: 3, cd: 2.7, wind: 0.6, dmg: 11, tgt: 'front', scale: 1.2, poison: { max: 3, dur: 4, share: 0.06 } },
   dustwraith: { name: 'Dust Wraith', role: 'Ranged attacker', hp: 50, armor: 0, cd: 3, wind: 0.8, dmg: 12, tgt: 'back', scale: 1.05 },
   sandtyrant: { name: 'Sand Tyrant', role: 'Stage boss', hp: 1500, armor: 2, cd: 2.5, wind: 0.5, dmg: 16, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, burrow: { first: 8, every: 9, dur: 2, mult: 1.6 } },
   /* Storm series (Stormcoast). Tricks: the siren's song drenches (the hit hero attacks 25% slower for 4 s), the Tidal Kraken's tentacles hit two heroes and drench both. */
   brinecrab: { name: 'Brine Crab', role: 'Armored melee', hp: 135, armor: 3, cd: 2.7, wind: 0.6, dmg: 12, tgt: 'front', scale: 1.15 },
-  gullraider: { name: 'Gull Raider', role: 'Pack melee', hp: 40, armor: 0, cd: 1.6, wind: 0.45, dmg: 10, tgt: 'front', scale: 1 },
+  gullraider: { name: 'Gull Raider', role: 'Flanker', hp: 40, armor: 0, cd: 1.6, wind: 0.45, dmg: 10, tgt: 'front', hunt: true, scale: 1 },
   siren: { name: 'Siren', role: 'Ranged attacker', hp: 52, armor: 0, cd: 3, wind: 0.8, dmg: 12, tgt: 'back', scale: 1.05, drench: { dur: 4, slow: 0.25 } },
   tidalkraken: { name: 'Tidal Kraken', role: 'Stage boss', hp: 1700, armor: 2, cd: 2.4, wind: 0.5, dmg: 17, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, drench: { dur: 4, slow: 0.25 }, sweep: 0.6 },
   /* Grave series (Gravewood). Tricks: the bone walker falls once and gets up again (rise: back at 30% health after 3 s), the ghost's hits ignore half the armor (pierceArmor 0.5), the Hollow Lich raises two bone walkers at 70% and 35% health (summon). */
@@ -245,16 +249,16 @@ const MON = {
   hollowlich: { name: 'Hollow Lich', role: 'Stage boss', hp: 1800, armor: 2, cd: 2.5, wind: 0.5, dmg: 17, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, summon: { at: [0.7, 0.35], mon: 'bonewalker', n: 2, say: 'Arise!' } },
   /* Crystal series (Amethyst Deep). Tricks: the Crystal Golem starts with a crystal shield (soaks 25% of its health and throws 15% of that back at the front hero), the Prism Colossus starts with one and grows two more at 66% and 33% health. */
   geodebeetle: { name: 'Geode Beetle', role: 'Armored melee', hp: 150, armor: 4, cd: 2.7, wind: 0.6, dmg: 13, tgt: 'front', scale: 1.1 },
-  glowbat: { name: 'Glow Bat', role: 'Pack melee', hp: 48, armor: 0, cd: 1.6, wind: 0.45, dmg: 11, tgt: 'front', scale: 1 },
+  glowbat: { name: 'Glow Bat', role: 'Flanker', hp: 48, armor: 0, cd: 1.6, wind: 0.45, dmg: 11, tgt: 'front', hunt: true, scale: 1 },
   crystalgolem: { name: 'Crystal Golem', role: 'Heavy tank', hp: 210, armor: 5, cd: 3.2, wind: 0.7, dmg: 16, tgt: 'front', scale: 1.4, shield: { share: 0.25, reflect: 0.15 } },
-  prismcolossus: { name: 'Prism Colossus', role: 'Stage boss', hp: 2000, armor: 2, cd: 2.5, wind: 0.5, dmg: 18, tgt: 'front', scale: 1.95, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, shield: { share: 0.2, reflect: 0.15, at: [0.66, 0.33] } },
+  prismcolossus: { name: 'Prism Colossus', role: 'Stage boss · hits all', hp: 2000, armor: 2, cd: 2.5, wind: 0.5, dmg: 10.4, tgt: 'front', scale: 1.95, boss: true, cleave: 0.3, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, shield: { share: 0.2, reflect: 0.15, at: [0.66, 0.33] } },
   /* Foundry series (Clockwork Foundry). Tricks: the Bolt Crusher plates up (armor x2 for 5 s), then vents steam (stands still 1.5 s and takes +30% damage): wait for the vent. The Iron Warden plates up the same way and keeps the boss charge (its stomp). */
   cogdrone: { name: 'Cog Drone', role: 'Pack melee', hp: 55, armor: 1, cd: 1.9, wind: 0.5, dmg: 12, tgt: 'front', scale: 1 },
   steamarcher: { name: 'Steam Archer', role: 'Ranged attacker', hp: 58, armor: 0, cd: 3, wind: 0.8, dmg: 14, tgt: 'back', scale: 1.1 },
   boltcrusher: { name: 'Bolt Crusher', role: 'Heavy tank', hp: 230, armor: 4, cd: 3.2, wind: 0.7, dmg: 17, tgt: 'front', scale: 1.4, plate: { first: 3, every: 4, dur: 5, mult: 2, vent: 1.5, bonus: 0.3 } },
   ironwarden: { name: 'Iron Warden', role: 'Stage boss', hp: 2200, armor: 2, cd: 2.5, wind: 0.5, dmg: 19, tgt: 'front', scale: 1.95, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, plate: { first: 6, every: 5, dur: 4, mult: 2, vent: 1.5, bonus: 0.3 } },
   /* Wyrm series (Wyrmspire). Tricks: the Ember Seer heals the dragons around it (heal: every 5 s, 10% of its own max health), the Elder Wyrm breathes fire on the whole party (breath: 1.5 s warning, every 12 s). */
-  ashwhelp: { name: 'Ash Whelp', role: 'Pack melee', hp: 60, armor: 0, cd: 1.7, wind: 0.45, dmg: 13, tgt: 'front', scale: 1 },
+  ashwhelp: { name: 'Ash Whelp', role: 'Flanker', hp: 60, armor: 0, cd: 1.7, wind: 0.45, dmg: 13, tgt: 'front', hunt: true, scale: 1 },
   drakeguard: { name: 'Drake Guard', role: 'Armored melee', hp: 170, armor: 4, cd: 2.7, wind: 0.6, dmg: 15, tgt: 'front', scale: 1.25 },
   emberseer: { name: 'Ember Seer', role: 'Ranged healer', hp: 65, armor: 0, cd: 3, wind: 0.8, dmg: 16, tgt: 'back', scale: 1.1, heal: { every: 5, mult: 0.1 } },
   elderwyrm: { name: 'Elder Wyrm', role: 'Stage boss', hp: 2400, armor: 3, cd: 2.4, wind: 0.5, dmg: 20, tgt: 'front', scale: 2, boss: true, breath: { first: 6, every: 12, wind: 1.5, dmg: 80 } },
@@ -350,7 +354,7 @@ const STAGES = [
     first: { gold: 2684, lumber: 152 }, drops: [['sword', 2], ['bow', 2], ['staff', 2], ['twin', 2.5], ['great', 2], ['rapier', 1.5], ['crossbow', 1.5], ['frostwand', 2], ['stormstaff', 1.5], ['woodaxe', 2], ['twindaggers', 2], ['halberd', 1.5]], dropGrade: 2, repeat: { gold: 304, lumber: 16 }, sky: ['#2c4e86','#101a3a'],
     power: { hp: 6.62, dmg: 3.15, arm: 3.77 }, rec: 14 },
   { id: 'rimecrown', name: 'Rimecrown Summit', region: 'frost', req: 'glimmer', enemies: ['frostgiant'], boss: true,
-    blurb: 'The Frost Giant rules the frozen peak. Defeat him to relight the Frostpeak watchtower.', farm: { gold: 55.8, lumber: 18.8 }, best: 'Gold + lumber',
+    blurb: 'The Frost Giant rules the frozen peak, and every swing of his club hits your whole party. Defeat him to relight the Frostpeak watchtower.', farm: { gold: 55.8, lumber: 18.8 }, best: 'Gold + lumber',
     first: { gold: 8320, lumber: 456, tower: true }, drops: [['sword', 1], ['bow', 1.5], ['staff', 1.5], ['twin', 2], ['great', 3], ['buckler', 2], ['longbow', 2], ['stormstaff', 2], ['heartwood', 1.5], ['grimoire', 2], ['gauntlets', 2], ['halberd', 2], ['twindaggers', 2]], dropGrade: 2, repeat: { gold: 456, lumber: 23 }, sky: ['#4a5f86','#1a2038'],
     power: { hp: 5.07, dmg: 2.8, arm: 4.55 }, rec: 16 },
   { id: 'cinder', name: 'Cinder Fields', region: 'ember', req: 'rimecrown', enemies: ['cinderbat', 'cinderbat', 'emberimp', 'magmacrab'],
@@ -366,7 +370,7 @@ const STAGES = [
     first: { gold: 15492, lumber: 769 }, drops: [['sword', 2], ['bow', 2], ['staff', 2], ['twin', 3], ['great', 3], ['saber', 2], ['crossbow', 2], ['frostwand', 2], ['falchion', 2], ['grimoire', 2], ['halberd', 2], ['gauntlets', 2], ['twindaggers', 2], ['woodaxe', 2]], dropGrade: 3, repeat: { gold: 1538, lumber: 62 }, sky: ['#7a3a22','#26100a'],
     power: { hp: 14.86, dmg: 4.72, arm: 7.76 }, rec: 22 },
   { id: 'skyreach', name: 'Skyreach Spire', region: 'ember', req: 'magmagate', enemies: ['stormdrake'], boss: true,
-    blurb: 'The Storm Drake circles the last spire. Defeat it to light the final watchtower.', farm: { gold: 246.5, lumber: 72.3 }, best: 'Gold + lumber',
+    blurb: 'The Storm Drake circles the last spire, and its lightning tail sweeps the whole party. Defeat it to light the final watchtower.', farm: { gold: 246.5, lumber: 72.3 }, best: 'Gold + lumber',
     first: { gold: 48025, lumber: 2307, tower: true }, drops: [['sword', 1], ['bow', 1.5], ['staff', 1.5], ['twin', 3], ['great', 3.5], ['rapier', 2], ['buckler', 2.5], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3]], dropGrade: 3, repeat: { gold: 2307, lumber: 87 }, sky: ['#3a3f5a','#14162a'],
     power: { hp: 10.22, dmg: 3.88, arm: 9.29 }, rec: 25 },
   /* Sunscorch Dunes (rec 39-43): the same method; they need Legendary weapons and plate (4 heroes with Legendary gear at rec: drywash 100%, obelisk 65%, glass flats 90%, buried gate 67%, Tyrant 87% health left in 230 s; Epic gear only wins Dry Wash). The Tyrant's burrow eruption one-shots a back-line hero above dmg 19, so its dmg stays at 18.
@@ -395,7 +399,7 @@ const STAGES = [
     first: { gold: 54000, lumber: 2500 }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 5800, lumber: 200 }, sky: ['#6a2c22', '#1e0c08'],
     power: { hp: 31, dmg: 5.2, arm: 12.6 }, rec: 35 },
   { id: 'throne', name: "Warlord's Throne", region: 'highlands', req: 'warcamp', enemies: ['owarlord', 'obrute', 'oberserker'], boss: true,
-    blurb: 'The Orc Warlord calls war cry after war cry. Break his warband to light the last watchtower.', farm: { gold: 540, lumber: 159 }, best: 'Gold + lumber',
+    blurb: 'The Orc Warlord calls war cry after war cry, and his axe sweeps everyone. Break his warband to light the last watchtower.', farm: { gold: 540, lumber: 159 }, best: 'Gold + lumber',
     first: { gold: 170000, lumber: 8000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 7000, lumber: 250 }, sky: ['#5a2a2a', '#180a0a'],
     power: { hp: 17.3, dmg: 6.3, arm: 13.32 }, rec: 37 },
   { id: 'tyrantpit', name: "Sand Tyrant's Pit", region: 'dunes', req: 'buriedgate', enemies: ['sandtyrant', 'sandjackal', 'sandjackal'], boss: true,
@@ -411,7 +415,7 @@ const STAGES = [
     first: { gold: 2400000, lumber: 90000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 40000, lumber: 1050 }, sky: ['#3a2a52', '#120c1c'],
     power: { hp: 19, dmg: 12.5, arm: 19.5 }, rec: 55 },
   { id: 'prismheart', name: 'Prism Heart', region: 'amethyst', req: 'geodecathedral', enemies: ['prismcolossus', 'glowbat'], boss: true,
-    blurb: 'The Prism Colossus wears a crystal shield that throws damage back, and grows a new one at two thirds and one third of its health. Break the shield with a big hit, then strike. Defeat it to light the Amethyst Deep watchtower.', farm: { gold: 2500, lumber: 700 }, best: 'Gold + lumber',
+    blurb: 'The Prism Colossus wears a crystal shield that throws damage back, and grows a new one at two thirds and one third of its health. Break the shield with a big hit, then strike; its blows reach the whole party. Defeat it to light the Amethyst Deep watchtower.', farm: { gold: 2500, lumber: 700 }, best: 'Gold + lumber',
     first: { gold: 5700000, lumber: 200000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2.5], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2.5], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 72000, lumber: 1700 }, sky: ['#3a1f5e', '#12081f'],
     power: { hp: 14, dmg: 16, arm: 20.5 }, rec: 61 },
   { id: 'wardensforge', name: "Warden's Forge", region: 'foundry', req: 'assemblyline', enemies: ['ironwarden', 'steamarcher'], boss: true,
@@ -711,7 +715,7 @@ function hydrate(rawIn) {
   }
   if (oldSave) {                          // seven stages per region: new stages in front of a boss that was already beaten count as cleared, and their first-clear rewards are paid once
     let gold = 0, lumber = 0, n = 0;
-    for (const r of REGIONS) if (base.cleared[r.tower]) for (const id of r.stages) if (id !== r.tower && !base.cleared[id]) { base.cleared[id] = true; gold += STAGE[id].first.gold || 0; lumber += STAGE[id].first.lumber || 0; n++; }
+    for (const r of REGIONS) if (base.cleared[r.tower]) for (const id of r.stages) if (id !== r.tower && !base.cleared[id]) { base.cleared[id] = true; gold += firstGold(STAGE[id]); lumber += STAGE[id].first.lumber || 0; n++; }
     base.stages7 = true;
     if (n) { base.gold = (Number(base.gold) || 0) + gold; base.lumber += lumber; base.stageGift = { gold, lumber, n }; }
   }
@@ -1134,7 +1138,7 @@ function adventureCard(s) {
   const open = isUnlocked(s), cleared = !!save.cleared[s.id], farming = save.farm && save.farm.stage === s.id, prev = STAGES[stageNo(s) - 2];
   const reward = cleared
     ? `<div class="advrew"><b>Each win</b>${resChip('gold', s.repeat.gold)}${resChip('lumber', s.repeat.lumber)}</div>`
-    : `<div class="advrew first"><b>First clear</b>${resChip('gold', s.first.gold)}${resChip('lumber', s.first.lumber)}${s.first.tower ? '<span class="advtower"><i class="ico m flame sm"></i>relights the watchtower</span>' : ''}</div>`;
+    : `<div class="advrew first"><b>First clear</b>${resChip('gold', firstGold(s))}${resChip('lumber', s.first.lumber)}${s.first.tower ? '<span class="advtower"><i class="ico m flame sm"></i>relights the watchtower</span>' : ''}</div>`;
   const fight = s.boss && !cleared ? 'Challenge the boss' : cleared ? 'Fight again' : 'Fight';
   const cta = open
     ? `<div class="actions"><button class="btn primary big" data-act="fight" data-arg="${s.id}"><i class="ico m swords"></i>${fight}</button>${cleared ? `<button class="btn alt" data-act="farm" data-arg="${s.id}" ${farming ? 'disabled' : ''}><i class="ico m tent"></i>${farming ? 'Farming here' : 'Send party to farm'}</button>` : ''}</div>`
@@ -2064,7 +2068,7 @@ function stageWin(s) {
   if (!save.cleared[s.id]) {
     save.cleared[s.id] = true;
     r.first = true; r.sub = 'First clear!'; uiStage = null;          // the map then shows the next adventure
-    r.gold = s.first.gold; r.lumber = s.first.lumber;
+    r.gold = firstGold(s); r.lumber = s.first.lumber;
     if (s.first.tower) { save.towers[s.id] = true; r.tower = true; r.regionName = regionOf(s).name; }
     if (s.id === ENDING_LAST) r.ending = true;                          // the last boss: the ending screen follows the victory card
     const nxt = STAGES.find(x => x.req === s.id);
@@ -2517,13 +2521,14 @@ function strike(e) {
   }
   e.cd = d.ghost ? d.cd - Math.max(0, e.wt - e.wd) : d.cd;
   if (d.tgt === 'front') {
-    const bk = d.blink && !e.blinked ? aliveH().filter(h => rowOf(h.id) === 'back') : [];             // a stalker blinks to the back line with its first strike
-    if (bk.length) e.blinked = true;
+    const bk = d.hunt || (d.blink && !e.blinked) ? aliveH().filter(h => rowOf(h.id) === 'back') : [];             // a stalker blinks to the back line with its first strike; a flanker always goes for the back line
+    if (d.blink && bk.length) e.blinked = true;
     const t = bk.length ? bk[Math.floor(sr() * bk.length)] : frontHero();
     if (!t) return;
     e.lungeDur = 0.35; e.lunge = 0.35; e.lungeDist = Math.max(10, e.x - t.x - lungeGap(e.type));
     later(d.ghost ? hitLag(d.ghost.weapon) : 0.15, () => {   // a ghost's wind-up already took the time a hero's swing takes (a short weapon still steps in first, like the hero's)
       monHit(t, e, d);
+      if (d.cleave) { const os = aliveH().filter(x => x !== t); if (os.length) { B.fx.push({ k: 'ring', x: e.x - 30, y: e.y - 14, t: 0, life: 0.5, c: '#ffd9a0' }); for (const o of os) hurt(o, d.dmg * e.dmgMult * d.cleave); } }          // a sweeping blow: everybody else takes a share too
       if (d.sweep) { const o2 = aliveH().find(x => x !== t); if (o2) { hurt(o2, d.dmg * e.dmgMult * d.sweep); if (d.drench) { o2.drench = d.drench.dur; o2.drenchSlow = d.drench.slow; } } }          // tentacles: a second hero is hit and soaked too
       const g = d.ghost;
       if (g && (g.splash || g.behind)) {                                                    // a friend's spear reaches the hero behind, a halberd or greatsword hits the others too
