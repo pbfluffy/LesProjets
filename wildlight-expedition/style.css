@@ -1146,7 +1146,8 @@ body.sheet-open{overflow:hidden}
 .rdfight{width:100%;padding:14px;font-size:17px}
 .rdlist{display:flex;flex-direction:column;gap:4px}
 .rdms{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#1a2620;font-size:13.5px;color:#d9e0d0}
-.rdms > span:nth-child(2){flex:1}
+.rdms > span:first-child{flex:1}
+.rdms > span:last-child{font-size:12px;min-width:62px;text-align:right}
 .rdms b{color:#ffd24a;font-size:13px}
 .rdms b::after{content:' tokens';font-weight:500;color:#a99a5a;font-size:11px}
 .rdms.got{background:#223a25;color:#bfe6bf}
