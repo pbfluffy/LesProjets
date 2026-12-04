@@ -11,12 +11,12 @@ const MON_CAT = { brushfang: 'beast', frostwolf: 'beast', barkbear: 'beast', boa
   geodebeetle: 'insect', glowbat: 'bat', crystalgolem: 'golem', prismcolossus: 'giant',
   cogdrone: 'golem', steamarcher: 'golem', boltcrusher: 'golem', ironwarden: 'giant',
   ashwhelp: 'dragon', drakeguard: 'dragon', emberseer: 'hag', elderwyrm: 'dragon',
-  voidwisp: 'spirit', riftstalker: 'beast', starwarden: 'golem', hollowstar: 'spirit' };
+  voidwisp: 'spirit', riftstalker: 'beast', starwarden: 'golem', hollowstar: 'spirit', hydra: 'dragon' };
 const monCat = type => MON_CAT[type] || 'beast';
 /* what a monster is made of, for the sound of the weapon landing on it */
 const MON_MAT = { hornet: 'armored', beetle: 'armored', mossturtle: 'armored', magmacrab: 'armored', stormdrake: 'armored', bogtoad: 'slime', bogking: 'slime',
   icegolem: 'golem', sentinel: 'golem', spitter: 'plant', reedwisp: 'ghost', mistheg: 'ghost', rimesprite: 'ghost', emberimp: 'ghost',
-  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime', bonewalker: 'armored', wailingghost: 'ghost', graveknight: 'armored', hollowlich: 'ghost', geodebeetle: 'armored', crystalgolem: 'golem', prismcolossus: 'golem', cogdrone: 'armored', steamarcher: 'armored', boltcrusher: 'armored', ironwarden: 'armored', ashwhelp: 'armored', drakeguard: 'armored', elderwyrm: 'armored', voidwisp: 'ghost', starwarden: 'armored', hollowstar: 'ghost' };
+  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', hydra: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime', bonewalker: 'armored', wailingghost: 'ghost', graveknight: 'armored', hollowlich: 'ghost', geodebeetle: 'armored', crystalgolem: 'golem', prismcolossus: 'golem', cogdrone: 'armored', steamarcher: 'armored', boltcrusher: 'armored', ironwarden: 'armored', ashwhelp: 'armored', drakeguard: 'armored', elderwyrm: 'armored', voidwisp: 'ghost', starwarden: 'armored', hollowstar: 'ghost' };
 const monMat = type => MON_MAT[type] || 'beast';
 const HEAVY_WEAPONS = ['great', 'falchion', 'longbow', 'crossbow', 'buckler'];
 const snd = (n, a) => { try { if (window.sfx) window.sfx.play(n, a); } catch (e) { /* ignore */ } };
@@ -267,6 +267,8 @@ const MON = {
   riftstalker: { name: 'Rift Stalker', role: 'Pack melee', hp: 72, armor: 0, cd: 1.7, wind: 0.45, dmg: 15, tgt: 'front', scale: 1, blink: true },
   starwarden: { name: 'Star Warden', role: 'Heavy tank', hp: 250, armor: 5, cd: 3.2, wind: 0.7, dmg: 19, tgt: 'front', scale: 1.4, silence: { dur: 4 } },
   hollowstar: { name: 'The Hollow Star', role: 'Stage boss', hp: 2600, armor: 3, cd: 2.4, wind: 0.5, dmg: 22, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, hush: { at: [0.5], dur: 4 }, nova: { at: [0.25], wind: 1.6, dmg: 300 } },
+  /* The Raid boss (raid.js only, in no stage): three heads whose bites poison (up to 3 stacks) and a stomp. Pictures: assets/monsters/hydra-*, region art 'raid' in sprites.js. */
+  hydra: { name: 'Crownfang Hydra', role: 'Raid boss', hp: 1500, armor: 2, cd: 2.5, wind: 0.5, dmg: 16, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, poison: { max: 3, dur: 4, share: 0.06 } },
 };
 
 /* Critical hits. A weapon's crit chance (plus 1% per grade of the best copy) and the monsters' crit chance are rolled on every hit;
@@ -634,7 +636,7 @@ function newSave() {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
     stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0 }, ach: {}, stages7: true,
-    raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'tyrant', tier: 0, hero: '', helper: '', borrowed: {} },                // Raid Boss (raid.js)
+    raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'hydra', tier: 0, hero: '', helper: '', borrowed: {} },                // Raid Boss (raid.js)
     arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null, hist: [] },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
   };
 }
@@ -704,7 +706,7 @@ function hydrate(rawIn) {
         seed: Number.isInteger(h.seed) && h.seed >= 0 && h.seed < 4294967296 ? h.seed : null, mine: cleanSnapTeam(h.mine), ft: cleanSnapTeam(h.ft), v: String(h.v || '').slice(0, 12) })) };       // seed + both teams + build = the replay
   const rd0 = base.raid && typeof base.raid === 'object' && !Array.isArray(base.raid) ? base.raid : {}, rdObj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), rdKeys = o => { const out = {}; for (const [k, v] of Object.entries(rdObj(o))) if (/^[a-z0-9_]{1,20}:\d$/.test(k)) out[k] = v; return out; };
   base.raid = { tokens: Math.max(0, Math.floor(Number(rd0.tokens)) || 0), week: typeof rd0.week === 'string' ? rd0.week.slice(0, 10) : '', tries: Math.max(0, Math.floor(Number(rd0.tries)) || 0),
-    boss: typeof rd0.boss === 'string' ? rd0.boss.slice(0, 20) : 'tyrant', tier: Math.max(0, Math.min(9, Math.floor(Number(rd0.tier)) || 0)), hero: typeof rd0.hero === 'string' && HERO[rd0.hero] ? rd0.hero : '',
+    boss: typeof rd0.boss === 'string' ? rd0.boss.slice(0, 20) : 'hydra', tier: Math.max(0, Math.min(9, Math.floor(Number(rd0.tier)) || 0)), hero: typeof rd0.hero === 'string' && HERO[rd0.hero] ? rd0.hero : '',
     best: Object.fromEntries(Object.entries(rdKeys(rd0.best)).map(([k, v]) => [k, { dmg: Math.max(0, Math.min(1, Number(rdObj(v).dmg) || 0)), time: Math.max(0, Math.min(999, Number(rdObj(v).time) || 0)) }])),
     claimed: Object.fromEntries(Object.entries(rdKeys(rd0.claimed)).map(([k, v]) => [k, Object.fromEntries(Object.entries(rdObj(v)).filter(([m, x]) => /^[ds]\d{1,3}$/.test(m) && x).map(([m]) => [m, 1]))])),
     kills: Object.fromEntries(Object.entries(rdKeys(rd0.kills)).map(([k, v]) => [k, Math.max(0, Math.floor(Number(v)) || 0)])),

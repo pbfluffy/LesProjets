@@ -539,5 +539,13 @@
     "feetX": 0.5,
     "feetY": 0.97461,
     "figureH": 0.890625
+  },
+  "hydra": {
+    "frameW": 1040,
+    "frameH": 640,
+    "feetX": 0.6,
+    "feetY": 0.975,
+    "figureH": 0.77969,
+    "ext": "webp"
   }
 }
