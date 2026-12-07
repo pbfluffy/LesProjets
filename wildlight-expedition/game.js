@@ -187,7 +187,30 @@ const WEAPONS = {
     desc: 'Two crushing blows per attack.' },
   sunfist: { name: 'Sunfist gloves', fam: 'fist', hits: [1.8], int: 1.8, splash: 0.3, like: 'gauntlets', pose: 'gauntlets',
     desc: 'A shining punch whose shockwave hits the other monsters for 30%.' },
+  /* Legendary weapons, phase 1 of the Raid Token shop (raid.js): bought with Raid Tokens (legend = the price), never dropped; one Legendary copy per purchase (three merge into a Mythic one).
+     About 15 to 25% more damage per second than the best weapon of the family, plus one signature effect. The effects live in game.js (curse, partyAtk, killHaste, killCd, stunChance, random, healSplit);
+     they work in stage fights and solo raids, not in duels or live co-op raids (those use only the damage numbers). noicon: until the picture exists, the older weapon's icon is shown tinted. */
+  muramasa: { name: 'Muramasa', fam: 'sword', hits: [1.5], int: 1.0, pierce: 0.3, curse: 0.12, like: 'saber', pose: 'saber', noicon: true, legend: 600,
+    desc: 'A black blade that thirsts to cut: it slips past 30% of armor and crits often, but the wielder takes 12% more damage.' },
+  gandiva: { name: 'Gandiva', fam: 'bow', hits: [0.45, 0.45, 0.45], int: 1.0, ranged: true, pierce: 0.3, splash: 0.2, like: 'longbow', pose: 'longbow', noicon: true, legend: 450,
+    desc: 'A divine bow: three arrows per shot, each ignoring 30% of armor and splashing the other monsters for 20%.' },
+  asclepius: { name: 'Staff of Asclepius', fam: 'staff', hits: [0.4], int: 1.0, ranged: true, heal: true, healMult: 2.6, healSplit: 0.5, like: 'staff', pose: 'staff', noicon: true, legend: 300,
+    desc: 'Almost no attack, but its heals are 2.6 times as strong and a second hurt friend is healed for half as much.' },
+  mjolnir: { name: 'Mjolnir', fam: 'tool', hits: [2.8], int: 2.2, splash: 0.5, like: 'mallet', pose: 'mallet', noicon: true, legend: 600,
+    desc: 'A huge, slow hammer blow, and the lightning leaps to every other monster for 50%.' },
+  kris: { name: 'Kris of Mpu Gandring', fam: 'dagger', hits: [1.0], int: 0.65, dash: true, pierce: 0.5, killHaste: 3, like: 'dagger', pose: 'dagger', noicon: true, legend: 450,
+    desc: 'A wavy cursed blade that slips past half of a monster\'s armor. Every kill makes the wielder strike 25% faster for 3 seconds.' },
+  voynich: { name: 'Voynich Codex', fam: 'tome', hits: [1.8], int: 1.5, ranged: true, random: true, like: 'grimoire', pose: 'grimoire', noicon: true, legend: 300,
+    desc: 'A book nobody can read. Every cast is a surprise: a fireball that scorches the others, a frost bolt that chills, or three missiles.' },
+  gungnir: { name: 'Gungnir', fam: 'spear', hits: [1.5], int: 1.2, behind: 0.8, partyAtk: 0.05, like: 'spear', pose: 'spear', noicon: true, legend: 450,
+    desc: 'Odin\'s spear: the monster behind the first takes 80%, and the whole party deals 5% more damage while it is held.' },
+  vajra: { name: 'Vajra', fam: 'fist', hits: [1.0, 1.0], int: 1.4, splash: 0.3, stunChance: 0.15, like: 'gauntlets', pose: 'gauntlets', noicon: true, legend: 600,
+    desc: 'Two thunderbolt rods: two blows per attack, a shockwave for 30% on the others, and a 15% chance to stun the target for 1.5 seconds.' },
+  kalifangs: { name: 'Fangs of Kali', fam: 'kartar', hits: [0.8, 0.8], int: 0.75, dash: true, killCd: 0.2, like: 'dagger', pose: 'kartar', noicon: true, legend: 450,
+    desc: 'Black fang-shaped kartars: the usual two-step flurry, and every kill takes 20% off the cooldown of every skill.' },
 };
+const LEGEND_GRADE = 4;                  // a purchase gives one Legendary copy (merge three for a Mythic one)
+const legendOn = () => !!B && !(B.spec && (B.spec.coop || B.spec.duel));          // the legendary effects: not in duels or live co-op raids (both phones must play the same fight)
 
 /* Monster fields (all optional): hp, armor, cd (seconds between attacks), wind (wind-up), dmg, tgt (front / back), scale, boss, crit.
    Tricks: charge {first, every, wind, dmg} (a hit on the whole party, bosses), breath {first, every, wind, dmg} (the same with fire), heal {every, mult}, cry {at, haste, dur}, rage (health share),
@@ -286,6 +309,7 @@ const WEAPON_CRIT = { sword: 0.06, twin: 0.08, great: 0.10, falchion: 0.08, sabe
   bow: 0.08, shortbow: 0.12, longbow: 0.14, crossbow: 0.18, staff: 0.05, heartwood: 0.04, stormstaff: 0.07, frostwand: 0.10,
   pitchfork: 0.05, woodaxe: 0.08, club: 0.06, dagger: 0.15, twindaggers: 0.18, tome: 0.08, grimoire: 0.10, spear: 0.07, halberd: 0.09, wraps: 0.08, gauntlets: 0.10,
   recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1, kartar: 0.2, hookkartar: 0.24, splitkartar: 0.22, serratedkartar: 0.2, venomkartar: 0.22, moonkartar: 0.28, shadowkartar: 0.32 };
+Object.assign(WEAPON_CRIT, { muramasa: 0.25, gandiva: 0.16, asclepius: 0.05, mjolnir: 0.12, kris: 0.22, voynich: 0.12, gungnir: 0.08, vajra: 0.1, kalifangs: 0.3 });
 for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 /* Attack pace: the weapon table above is written in the old, quick rhythm (a sword swung every 1.0 s, a dagger every 0.6 s: four heroes hit the same monster 4 to 6 times a second, while monsters act every 2 to 3 s).
    Every weapon is slowed by about ATK_SLOW and every hit made as much bigger, so the damage per second, the power meter, the balance and the crit chances (a crit is rolled per hit, so a crit is a rarer, bigger moment) do not change,
@@ -616,7 +640,7 @@ const GRADES = [
   { name: 'Mythic',    mult: 2.90, color: '#ff5a7a' },          // the road after the Orc Highlands: three Legendary copies merge into one (and the last regions drop it directly)
 ];
 const MERGE_N = 3;
-const HANDS_W = { twin: 1, twindaggers: 1, wraps: 1, kartar: 1, hookkartar: 1, splitkartar: 1, serratedkartar: 1, venomkartar: 1, moonkartar: 1, shadowkartar: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
+const HANDS_W = { kalifangs: 1, twin: 1, twindaggers: 1, wraps: 1, kartar: 1, hookkartar: 1, splitkartar: 1, serratedkartar: 1, venomkartar: 1, moonkartar: 1, shadowkartar: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
 const HANDS_RATE = 1.05, HANDS_HIT = 0.61, HANDS_GAP = 0.17;        // they swing slower so each hand can be seen: the swing lasts 1/HANDS_RATE s (0.95), the right hand hits at HANDS_HIT (0.64 of the swing) and the left HANDS_GAP s later (0.82)
 const GREAT_RATE = 1.25, GREAT_HIT = 0.32;                   // the greatsword's overhead swing lasts 1/GREAT_RATE s (0.8) and the hit (impact picture) lands GREAT_HIT s in (0.40 of the swing)
 const hitLag = wid => { const w = WEAPONS[wid]; return w && w.dash ? (HANDS_W[wid] ? HANDS_HIT : DASH_HIT) : wid === 'great' ? GREAT_HIT : 0; };
@@ -906,10 +930,11 @@ function armorBonus(id) {
 const wearers = (a, g) => HERO_ORDER.filter(id => save.heroes[id].armor === a && save.heroes[id].armorG === g);
 const freeArmor = (a, g) => ((save.armors[a] || [])[g] || 0) - wearers(a, g).length;
 const armorTotal = a => (save.armors[a] || []).reduce((x, y) => x + y, 0);
+const partyAtk = () => { if (!legendOn() && B) return 0; let b = 0; for (const p of (B ? B.heroes.map(h => h.id) : save.party)) { const W = WEAPONS[(save.heroes[p] || {}).weapon]; if (W && W.partyAtk) b += W.partyAtk; } return b; };          // Gungnir: the whole party hits harder while it is held
 function heroStats(id) {
   const s = save.heroes[id], d = HERO[id];
   const lm = lvMult(s.lvl), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult, ps = typeof passiveStat === 'function' ? passiveStat(id) : { atk: 1, crit: 0 };          // ps: hero passives (skills.js)
-  return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um * ps.atk, heal: 14 * lm * um,
+  return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um * ps.atk * (1 + partyAtk()), heal: 14 * lm * um,
     crit: Math.min(0.8, WEAPONS[s.weapon].crit + CRIT.perGrade * heroGrade(id) + trBonus(id, 'crit') + ps.crit), spd: 1 + trBonus(id, 'spd') };
 }
 
@@ -1664,12 +1689,13 @@ function weaponDropsHtml(w) {                      // (also used by armor cards:
   return `<details class="drops wdrops" data-key="${key}" ${uiOpen.has(key) ? 'open' : ''}><summary><span>Where it drops</span><em>${n} stage${n === 1 ? '' : 's'}</em></summary>
     <div class="wdlist">${rows.join('')}</div><p class="fine">Chance per fight you win, on average. Later regions drop better grades. Tap a stage you have reached to fight there.</p></details>`;
 }
+const legendNote = W => `<p class="fine">Legendary: bought in the Raid tab for ${W.legend} Raid Tokens (it never drops). Merge three copies into a Mythic one.</p>`;
 function weaponCard(w) {
   const W = WEAPONS[w], items = save.items[w], total = items.reduce((a, b) => a + b, 0), who = WIELDER[W.fam], hero = HERO[who];
   if (!total) {
     return `<article class="weaponcard locked"><div class="wport">${itemIcon(w)}</div>
-      <div class="winfo"><div class="wtop"><h4>${W.name}</h4><span class="pill lock"><i class="ico m lock sm"></i>Not found</span></div>
-        <p class="wdesc">${W.desc} <span class="wcrit">Crit ${Math.round(W.crit * 100)}%</span></p>${weaponDropsHtml(w)}</div></article>`;
+      <div class="winfo"><div class="wtop"><h4>${W.name}</h4><span class="pill lock"><i class="ico m lock sm"></i>${W.legend ? 'Raid shop' : 'Not found'}</span></div>
+        <p class="wdesc">${W.desc} <span class="wcrit">Crit ${Math.round(W.crit * 100)}%</span></p>${W.legend ? legendNote(W) : weaponDropsHtml(w)}</div></article>`;
   }
   const best = bestGrade(w), ready = items.some((n, g) => g < GRADES.length - 1 && n >= MERGE_N);
   const rows = [];
@@ -1690,7 +1716,7 @@ function weaponCard(w) {
     <div class="winfo"><div class="wtop"><h4>${W.name}</h4>${gradeTag(best)}</div>
       <p class="wdesc">${W.desc} <span class="wcrit">Crit ${Math.round(W.crit * 100)}%</span></p>
       <div class="mergelist">${rows.join('')}</div>
-      ${weaponDropsHtml(w)}
+      ${W.legend ? legendNote(W) : weaponDropsHtml(w)}
       <div class="wfoot">${foot}</div></div></article>`;
 }
 
@@ -2325,7 +2351,8 @@ function step(dt) {
       if (h.heal <= 0) h.heal = doHeal(h, st) ? 4 : 0.5;
     }
     if (h.draw > 0) { h.draw -= dt; if (h.draw <= 0) fireHero(h, st, w); continue; }
-    h.cd -= dt * (B.haste > 0 ? 1.3 : 1) * (h.drench > 0 ? 1 - (h.drenchSlow || 0.25) : 1);          // drenched by the sea: attacks come slower
+    if (h.killHaste > 0) h.killHaste -= dt;
+    h.cd -= dt * (B.haste > 0 ? 1.3 : 1) * (h.killHaste > 0 ? 1.25 : 1) * (h.drench > 0 ? 1 - (h.drenchSlow || 0.25) : 1);          // drenched by the sea: attacks come slower
     if (h.cd <= 0 && targetE().length) {
       h.cd = w.int / st.spd;                                          // Haste training shortens the wait
       if (HERO[h.id].draws && w.ranged) h.draw = 0.25; else fireHero(h, st, w);
@@ -2454,6 +2481,8 @@ function doHeal(h, st) {
   snd('healfx', save.heroes[h.id].weapon);
   floater(cand.x, cand.y - unitTop(cand.id, 70) * (B.zm ? B.zm.hs : 1), '+' + amt, '#8ff0a4');
   B.fx.push({ k: 'petals', x: cand.x, y: cand.y - 24, t: 0, life: 0.9 });
+  const hs = (WEAPONS[save.heroes[h.id].weapon] || {}).healSplit, c2 = hs && legendOn() ? aliveH().filter(a => a !== cand && a.hp < a.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0] : null;          // Staff of Asclepius: a second hurt friend gets half
+  if (c2) { const a2 = Math.round(amt * hs); c2.hp = Math.min(c2.maxHp, c2.hp + a2); c2.poison = null; floater(c2.x, c2.y - unitTop(c2.id, 70) * (B.zm ? B.zm.hs : 1), '+' + a2, '#8ff0a4'); B.fx.push({ k: 'petals', x: c2.x, y: c2.y - 24, t: 0, life: 0.9 }); }
   h.swing = 1;
   return true;
 }
@@ -2485,19 +2514,36 @@ function fireHero(h, st, w) {
         if (aliveE().length === 0 && B && !B.over) endBattle('win');
       });
     });
+    if (w.stunChance && legendOn()) later(lag + 0.08, () => { if (t.dead || !B || B.over || sr() >= w.stunChance) return; t.stun = Math.max(t.stun || 0, 1.5); floater(t.x, t.y - unitTop(t.type, 62 * MON[t.type].scale) - 14, 'Stunned!', '#ffe9a8', true); B.fx.push({ k: 'burst', x: t.x, y: t.y - 28, kind: 'spark', n: 8, life: 0.5 }); });          // Vajra
   } else {
-    const dm = st.atk * w.hits[0];
-    B.fx.push({ k: 'proj', x0: h.x + 22, y0: h.y - 30, x1: t.x, y1: t.y - 22, t: 0, dur: w.fam === 'bow' || typeof projDur !== 'function' ? 0.25 : projDur(wid), kind: w.fam === 'bow' ? 'arrow' : (typeof projKind === 'function' ? projKind(wid) : 'bolt'),
-      cb: () => {
-        const tg = t.dead ? firstEnemy() : t;
-        if (!tg) return;
-        hitEnemy(tg, dm, 0, w.pierce, st.crit, wid);
-        if (w.splash) for (const o of aliveE()) if (o !== tg) hitEnemy(o, dm * w.splash, 0, w.pierce, st.crit, wid);
-        if (aliveE().length === 0 && B && !B.over) endBattle('win');
-      } });
+    /* a ranged weapon shoots one projectile for every hit of its list, 0.1 s apart (the repeating crossbow and the missile tome were shooting only the first of their three); the Voynich Codex picks a spell at random */
+    let hits = w.hits, splash = w.splash, chill = false;
+    if (w.random && legendOn()) { const k = Math.floor(sr() * 3); if (k === 0) splash = 0.4; else if (k === 1) chill = true; else hits = [w.hits[0] / 3, w.hits[0] / 3, w.hits[0] / 3]; }
+    hits.forEach((m, i) => {
+      const dm = st.atk * m, shoot = () => {
+        if (!B || B.over) return;
+        B.fx.push({ k: 'proj', x0: h.x + 22, y0: h.y - 30 + (i - (hits.length - 1) / 2) * 4, x1: t.x, y1: t.y - 22, t: 0, dur: w.fam === 'bow' || typeof projDur !== 'function' ? 0.25 : projDur(wid), kind: w.fam === 'bow' ? 'arrow' : (typeof projKind === 'function' ? projKind(wid) : 'bolt'),
+          cb: () => {
+            const tg = t.dead ? firstEnemy() : t;
+            if (!tg) return;
+            hitEnemy(tg, dm, i, w.pierce, st.crit, wid);
+            if (chill && !tg.dead) tg.chill = 3;
+            if (splash) for (const o of aliveE()) if (o !== tg) hitEnemy(o, dm * splash, i, w.pierce, st.crit, wid);
+            if (aliveE().length === 0 && B && !B.over) endBattle('win');
+          } });
+      };
+      if (i) later(i * 0.1, shoot); else shoot();
+    });
   }
 }
 
+/* Kris of Mpu Gandring and the Fangs of Kali: a kill speeds the wielder up, or takes a share off every skill cooldown. */
+function legendKill(wid) {
+  const W = WEAPONS[wid]; if (!W || !(W.killHaste || W.killCd) || !legendOn()) return;
+  const h = B.heroes.find(x => !x.dead && save.heroes[x.id].weapon === wid); if (!h) return;
+  if (W.killHaste) h.killHaste = W.killHaste;
+  if (W.killCd && B.skillCd && typeof SKILLS !== 'undefined') for (const k of Object.keys(B.skillCd)) if (SKILLS[k]) B.skillCd[k] = Math.max(0, B.skillCd[k] - SKILLS[k].cd * W.killCd);
+}
 function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the weapon that hit (for the sound)
   if (e.under > 0) return;                                          // under the sand or lying down: nothing to hit
   const md = MON[e.type], crit = critChance > 0 && sr() < critChance;
@@ -2522,7 +2568,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
   }
   floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) * (B.zm ? 0.62 : 1) - 4, '-' + d, through < d ? '#c79cff' : crit ? '#ffd24a' : '#fff', crit, crit);
   if (e.hp <= 0 && md.rise && !e.rose) { e.rose = true; e.hp = 1; e.under = md.rise.delay; e.state = 'idle'; e.kind = null; return; }       // a bone walker falls and gets up once more
-  if (e.hp <= 0) { if (!e.dead && window.ach) { ach.count('kills'); if (MON[e.type].boss) ach.count('bosses'); } e.hp = 0; e.dead = true; snd('mdie', { c: monCat(e.type), s: MON[e.type].scale });
+  if (e.hp <= 0) { if (!e.dead && window.ach) { ach.count('kills'); if (MON[e.type].boss) ach.count('bosses'); } if (!e.dead && wid) legendKill(wid); e.hp = 0; e.dead = true; snd('mdie', { c: monCat(e.type), s: MON[e.type].scale });
     if (e.champ && e.champ.key === 'volatile' && !e.burst) { e.burst = true; later(0.15, () => { floater(e.x, e.y - 30, 'Bursts!', '#ffb347', true); B.fx.push({ k: 'ring', x: e.x, y: e.y - 20, t: 0, life: 0.6, c: '#ffb347' }); B.fx.push({ k: 'burst', x: e.x, y: e.y - 24, kind: 'ember', n: 12, life: 0.7 }); for (const h of aliveH()) hurt(h, md.dmg * e.dmgMult * 0.8); }); }          // a volatile champion's last act: a hit on everybody
   }
 }
@@ -2542,8 +2588,8 @@ function frontHero() { return aliveH()[0]; }
 
 function hurt(h, dmg, crit, ignoreDr) {                                      // ignoreDr: the share of the armor's damage reduction this hit ignores (a ghost's hit)
   if (h.dead) return;
-  const sh = (WEAPONS[save.heroes[h.id].weapon] || {}).shield || 0;          // Sword & shield
-  const d = Math.round(dmg * (1 - sh) * (1 - armorBonus(h.id).dr * (1 - (ignoreDr || 0))) * (h.guard > 0 ? 0.6 : 1));          // armor takes its share off every hit          // Iron Guard: 40% less damage
+  const sh = (WEAPONS[save.heroes[h.id].weapon] || {}).shield || 0, cu = legendOn() ? (WEAPONS[save.heroes[h.id].weapon] || {}).curse || 0 : 0;          // Sword & shield; Muramasa's curse
+  const d = Math.round(dmg * (1 - sh) * (1 + cu) * (1 - armorBonus(h.id).dr * (1 - (ignoreDr || 0))) * (h.guard > 0 ? 0.6 : 1));          // armor takes its share off every hit          // Iron Guard: 40% less damage
   h.hp -= d; h.hit = 0.25;
   snd(crit ? 'hurtcrit' : 'hurt');
   floater(h.x, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 4 * (B.zm ? B.zm.z : 1), '-' + d, crit ? '#ff5a3c' : '#ff8a7a', crit, crit);

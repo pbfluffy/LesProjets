@@ -643,7 +643,7 @@ Kaia stepped in and made one thrust with one Kartar. She now holds a Kartar in e
 - **Tabs and fight**: the Raid tab (after the first region's boss) has your hero slot and a **Helper or friend** slot that opens one friends area (Alone, Mercenary, each friend with **Play live** and their heroes to borrow once a day); a small **Live invites** card appears only when an invite, a waiting room or a note exists. One hero (plus an optional helper, or two heroes in live co-op with skills off) fights for 90 s. Skills work in solo raids and co-op rules are unchanged (`COOP_HP`/`COOP_DMG`).
 - **Rewards (the weekly milestones below are gone)**: only a **win** pays; a lost try pays nothing. A win pays `WIN_TOK` (12) Raid Tokens x the tier's `tok` and 30% of the boss's repeat gold and lumber x `pay`, times `payMult(timeLeft)` (x1 for a kill with all 90 s left down to x0.2 at the last second), every win. The tab lists "Reward for a win" at 80 / 60 / 40 / 20 / 5 s left. `save.raid.claimed` is unused; `kills` still opens the next tier, and `fresh()` lowers a locked saved tier.
 - **Friends**: friend duels switch on by themselves when you open the Arena tab signed in (no "turn on" step); the helper once-a-day rule and the mercenary (60% of your hero's level and of its training) are unchanged.
-- **Not built yet**: Arena Marks for lenders, the Firestore friends board, co-op skills (lockstep), a disconnect rule, a real two-account co-op test, the token shop (nothing spends Raid Tokens yet), more raid bosses, sounds / achievements / a tutorial hint for the raid.
+- **Not built yet**: Arena Marks for lenders, the Firestore friends board, co-op skills (lockstep), a disconnect rule, a real two-account co-op test, the nine phase-2 legendary weapons (design/legendary-weapons.md), more raid bosses, sounds / achievements / a tutorial hint for the raid.
 - **Balance numbers** (stepped sims, see `wildlight-balance` skill, "Raid boss"; profiles changed with "Levels come from EXP"): heavy heroes (lvl 100, up 45, training 40 / 12 / 20, Legendary gear) win Normal in 11-83 s depending on the hero (Bren 83 s, Maren 47 s), reach 37-86% of Hard and 9-15% of Nightmare; trained Bren (lvl 70, up 28) about 30-38% of Normal. Co-op (`COOP_HP` 1, skills off) was not re-run: both heroes lose the same factor, so the old shape should hold.
 
 ## Raid Boss (step 1, `raid.js`)
@@ -774,3 +774,24 @@ A review of all 18 hero skills in a fight found six whose painted effect was too
 - **Whirlwind**: a bigger spin and a slash and spark on every monster it hits.
 - **Death Mark / Execute**: the slashes last 0.36 to 0.4 s (was 0.24), are bigger and add a spark and a ring; the Execute finisher flash is bigger.
 Damage, cooldowns and sounds are unchanged. Checked in the browser (phone size) by casting each skill and looking at the frame; no console errors. Not changed: Spear Sweep, Meteor Shower, Iron Palm and the other skills that already read well. The weapon-pose polish (several weapons share one picture) is a separate piece of art work.
+
+## Raid Token shop: nine legendary weapons (phase 1)
+Raid Tokens (`save.raid.tokens`) now buy weapons. `raid.js shopHtml()` is a Legendary card at the bottom of the Raid tab (sorted by hero: icon, name, family, owned, crit, description, price button); `actions.raidbuy(id)` subtracts the price and adds **one Legendary-grade copy** (`save.items[id][LEGEND_GRADE]`, grade 4; copies merge up to Mythic like any weapon). Legendaries never drop (no stage lists them); the Forge card shows the effect text instead of drop places and says "Raid shop" while locked. Research and sources: `design/legendary-weapons.md` (18 candidates; phase 2 is the other nine).
+
+| Weapon (hero, family) | Price | Stats and effect |
+| --- | --- | --- |
+| Muramasa (Bren, sword) | 600 | hits 1.5, crit 25%, pierce 30%; the wielder takes 12% more damage (`curse`) |
+| Gandiva (Tavi, bow) | 450 | three arrows per shot (0.45 each), pierce 30%, splash 20% |
+| Staff of Asclepius (Iona, staff) | 300 | heals x2.6, a second hurt ally gets half (`healSplit`), weak attack |
+| Mjolnir (Milo, tool) | 600 | slow 2.8 blow (int 2.2), splash 50% |
+| Kris of Mpu Gandring (Rook, dagger) | 450 | int 0.65, dash, pierce 50%, a kill gives +25% attack speed for 3 s (`killHaste`) |
+| Voynich Codex (Elric, tome) | 300 | ranged, each cast is random: fire splash, frost chill or three missiles (`random`) |
+| Gungnir (Maren, spear) | 450 | hits behind 80%, the whole party gets +5% attack (`partyAtk`) |
+| Vajra (Tobin, fist) | 600 | two hits, splash 30%, 15% chance to stun 1.5 s (`stunChance`) |
+| Kali's Fangs (Kaia, kartar) | 450 | two hits, dash, crit 30%, a kill refunds 20% of every skill cooldown (`killCd`) |
+
+- **Balance**: at the same grade each is about +16 to +25% damage per second over the best weapon of its family (checked with `heroDps`); a four-hero party with the new weapons at Legendary beat the same party with the best normal weapons at Legendary a little faster in a stepped sim (7 s against 9 s, and 4 s against 5 s) with the same HP left. Prices are a first guess: a Normal win gives about 4 to 12 tokens, so 450 is roughly 40 to 110 Normal wins; retune after real play.
+- **Gating**: the special effects (curse, killHaste, killCd, partyAtk, stun) run only while `legendOn()` is true, which is false in duels and co-op, so Arena and raid fairness are unchanged; the weapon's damage and crit still apply there.
+- **Side effect on older weapons**: the ranged branch of `fireHero` (and `raid.js allyFire`) used to fire only `hits[0]`, so multi-hit ranged weapons (Repeating crossbow, Missile tome and similar) lost most of their listed damage; it now fires one projectile per hit, 0.1 s apart, so those weapons got stronger.
+- **Art**: until Codex finishes the icons and hero pictures (brief `tools/art-briefs/codex-art-brief-v61-legendary-weapons.md`) the weapons use `noicon` (the nearest old icon, tinted) and the base weapon's picture (`pose`); Kali's Fangs have a `HANDS` entry for the kartar hand frames.
+- **Checked**: buy flow and token maths, each effect in a stepped battle (stun, kill refund, killHaste, party buff, curse about +10 to 12% damage taken), no console errors, phone layout of the shop and the Forge card. Not checked: real-play balance, an old save file loaded through the browser UI (but `hydrate` builds `items` from every `WEAPONS` id), phase 2.
