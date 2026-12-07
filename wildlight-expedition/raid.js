@@ -22,9 +22,9 @@
   /* Tiers: the boss's health, damage and armor multiplier (on top of the monster's own numbers), the pay multipliers, and what opens it (the previous tier killed once).
      `rec` is the hero power (`powerLevel`) it is made for. The numbers come from stepped simulations (wildlight-balance): see CLAUDE.md. */
   const TIERS = [
-    { name: 'Normal', hp: 200, dmg: 20, arm: 3, tok: 1, pay: 1, rec: 800 },
-    { name: 'Hard', hp: 550, dmg: 33, arm: 5.5, tok: 2, pay: 2, rec: 1400 },
-    { name: 'Nightmare', hp: 1700, dmg: 45, arm: 9, tok: 4, pay: 4, rec: 2500 },
+    { name: 'Normal', hp: 30, dmg: 4.2, arm: 3, tok: 1, pay: 1, rec: 300 },
+    { name: 'Hard', hp: 88, dmg: 5.3, arm: 5.5, tok: 2, pay: 2, rec: 520 },
+    { name: 'Nightmare', hp: 272, dmg: 7.2, arm: 9, tok: 4, pay: 4, rec: 900 },
   ];
   const unlocked = () => { try { return devMode() || !!save.cleared.crossing; } catch (e) { return false; } };
   const weekKey = () => { const d = new Date(), t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()), wd = (new Date(t).getUTCDay() + 6) % 7, th = new Date(t + (3 - wd) * 864e5), y = th.getUTCFullYear(); return y + '-W' + String(1 + Math.floor((th - Date.UTC(y, 0, 1)) / 864e5 / 7)).padStart(2, '0'); };
@@ -47,10 +47,11 @@
   const friendList = () => { const A = arena(); return A && A.ui && A.ui.status === 'ready' ? A.ui.friends.filter(f => f.card && Array.isArray(f.card.defense) && f.card.defense.length) : []; };
   const teamOf = f => cleanSnapTeam(f.card.defense);
   const usedToday = (uid, id) => ((R().borrowed || {})[bkey(uid, id)] || '') === today();
-  /* The mercenary: a plain hero with starting gear, a good bit under your hero's level (60%) (never the same hero as yours). */
+  /* The mercenary: a plain hero with starting gear, a good bit under your hero (60% of its level and of its training) (never the same hero as yours). */
   function mercSnap(hero) {
     const id = ['bren', 'tavi', 'milo', 'iona'].find(h => h !== hero && HERO[h]) || 'milo', L = Math.max(3, Math.round(save.heroes[hero].lvl * 0.6));
-    return { id, lvl: L, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, weapon: HERO[id].start, grade: 0, armor: 'garb', armorG: 0, row: HERO[id].row };
+    const me = save.heroes[hero], part = n => Math.max(0, Math.floor(0.6 * (Number(n) || 0))), t = me.tr || {};
+    return { id, lvl: L, up: part(me.up), tr: { hp: part(t.hp), crit: 0, spd: part(t.spd) }, weapon: HERO[id].start, grade: 0, armor: 'garb', armorG: 0, row: HERO[id].row };
   }
   /* What r.helper says now: null (alone), or { snap, name, uid, merc } when that friend's hero is still there and has not helped today. */
   function helperOf(hero) {
@@ -125,7 +126,7 @@
      the same fixed-step, seeded fight from those two snapshots (like a duel replay, the save is swapped for a copy where both heroes are as the snapshots say), so both see the
      same boss and the same partner. Skills and passives are off in a co-op fight (they read the player's own save, which would differ), the boss has COOP_HP x the solo health (two heroes without skills do about 1.25x the damage of one hero with skills). The two heroes must
      be different heroes. Bump RAID_VER whenever something that changes the outcome of a raid fight changes (boss numbers, rules); a room with another version cannot be joined. */
-  const COOP_HP = 1, COOP_DMG = 1, RAID_VER = 2, INVITE_MIN = 15;
+  const COOP_HP = 1, COOP_DMG = 1, RAID_VER = 3, INVITE_MIN = 15;
   const roomVer = () => (arena() ? arena().REPLAY_VER : 0) + '.' + RAID_VER;
   const co = { rooms: [], timer: 0, started: {}, note: '', sig: '' };
   const myBackend = () => { const A = arena(); return A && A.backend && save.arena && save.arena.on ? A.backend() : null; };

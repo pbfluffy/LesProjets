@@ -627,7 +627,7 @@ const SAVE_KEY = 'wildlight-expedition-v1';
 const gradeRow = (from = []) => Array.from({ length: GRADES.length }, (_, g) => Math.max(0, Math.floor(Number(from[g])) || 0));          // a row of copies per grade; an older save has fewer grades, the new ones start at 0
 function newSave() {
   const heroes = {}, items = {};
-  for (const id of HERO_ORDER) heroes[id] = { lvl: 1, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, weapon: HERO[id].start, armor: 'garb', armorG: 0, sk: {} };
+  for (const id of HERO_ORDER) heroes[id] = { lvl: 1, xp: 0, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, paid: { gold: 0, lumber: 0 }, weapon: HERO[id].start, armor: 'garb', armorG: 0, sk: {} };
   for (const w of Object.keys(WEAPONS)) items[w] = gradeRow();       // items[weapon][grade] = how many copies you own
   const armors = {};
   for (const a of ARMOR_IDS) armors[a] = gradeRow();                  // armors[armor][grade] = how many copies you own (worn ones included)
@@ -635,7 +635,7 @@ function newSave() {
   return {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
-    stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0 }, ach: {}, stages7: true,
+    stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0 }, ach: {}, stages7: true, expv: 1,
     raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'hydra', tier: 0, hero: '', helper: '', borrowed: {} },                // Raid Boss (raid.js)
     arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null, hist: [] },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
   };
@@ -668,13 +668,21 @@ function hydrate(rawIn) {
     base.party = oldParty.filter((id, i, a) => HERO[id] && base.hired.includes(id) && a.indexOf(id) === i).slice(0, MAX_PARTY);   // keeps the player's order (Positions menu)
     if (!base.party.length) base.party = [base.hired[0]];
     for (const id of HERO_ORDER) {
+      const rp = ((raw.heroes || {})[id] || {}).paid;                              // read before the merge below (base.heroes is raw.heroes): a save without it is an old one
       base.heroes[id] = Object.assign(newSave().heroes[id], (raw.heroes || {})[id]);
       if (base.heroes[id].row !== 'front' && base.heroes[id].row !== 'back') delete base.heroes[id].row;      // the chosen line, else the hero's own
       const hh = base.heroes[id], t0 = hh.tr && typeof hh.tr === 'object' ? hh.tr : {}, ci = v => Math.max(0, Math.min(TRAIN_CLAMP, Math.floor(Number(v)) || 0));
       hh.tr = { hp: ci(t0.hp), crit: ci(t0.crit), spd: ci(t0.spd) };                                       // trained levels are whole numbers 0..10
       hh.up = Math.max(0, Math.floor(Number(hh.up)) || 0);
+      hh.xp = Math.max(0, Math.floor(Number(hh.xp)) || 0);
+      if (!rp || typeof rp !== 'object') { let g = 0, l = 0; const T = hh.up + hh.tr.hp + hh.tr.crit + hh.tr.spd; for (let t = 0; t < Math.min(T, 400); t++) { const c = oldUpCost(t); g += c.gold; l += c.lumber; } hh.paid = { gold: g, lumber: l }; }          // an old save: its training is valued at what it cost then
+      hh.paid = { gold: Math.max(0, Math.floor(Number(hh.paid.gold)) || 0), lumber: Math.max(0, Math.floor(Number(hh.paid.lumber)) || 0) };
       const sk0 = hh.sk && typeof hh.sk === 'object' && !Array.isArray(hh.sk) ? hh.sk : {}, S0 = window.SKILLS || {}; hh.sk = {};                  // skill ranks 0..5 (skills.js): only this hero's skills and the passive
       for (const k of Object.keys(sk0)) if (k === 'passive' || (S0[k] && S0[k].hero === id)) { const r = Math.max(0, Math.min(5, Math.floor(Number(sk0[k])) || 0)); if (r) hh.sk[k] = r; }
+    }
+    if (!raw.expv) {                                                          // a save from before levels came from EXP: the gold it spent on levels (40 x level for each one) comes back once
+      let back = 0; for (const id of HERO_ORDER) { const L = Math.min(150, Math.max(1, Math.floor(Number(base.heroes[id].lvl)) || 1)); if (base.hired.includes(id)) back += 20 * L * (L - 1); }
+      base.gold = (Number(base.gold) || 0) + back; base.expRefund = back;
     }
     base.items = Object.assign(newSave().items, raw.items || {});
     base.armors = Object.assign(newSave().armors, raw.armors || {});
@@ -809,9 +817,38 @@ const encounterFor = s => {
   if (n < 3 || size >= 3) return s.enemies;
   return s.enemies.slice(0, size === 1 ? Math.ceil(n / 2) : n - 1);
 };
-const lvlCost = l => 40 * l;
-const maxLevels = id => { let g = save.gold, lv = save.heroes[id].lvl, n = 0, spent = 0; while (g >= lvlCost(lv)) { g -= lvlCost(lv); spent += lvlCost(lv); lv++; n++; } return { n, spent }; };          // how many levels the gold in hand buys
-const upCost = u => { const m = u >= 40 ? Math.pow(1.08, u - 40) : 1; return { gold: Math.round(80 * (u + 1) * m), lumber: Math.round(6 * (u + 1) * m) }; };          // u = levels already trained in all four stats of that hero; from 40 on every level costs 8% more than the one before
+/* Levels are no longer bought. A hero earns EXP in fights and while the party farms: expWin(rec) per won fight at a stage of that recommended level (x2 for a boss, 25% after a lost fight's kills is not paid),
+   and the farm pays FARM_EXP of a win per minute away. Going from level L to L+1 takes expNeed(L), about 4 wins at a stage made for level L, so a hero who fights at the stage's pace is about at its level.
+   A level is worth +1% of ALL the hero's stats on top of the last one (lvMult, no top level), and it is the cap of every trained stat (a stat can not pass the hero's level), skills unlock by level. */
+const LVL_GAIN = 0.01, FARM_EXP = 0.04;
+const lvMult = L => Math.pow(1 + LVL_GAIN, Math.max(1, L) - 1);
+const expWin = rec => Math.round(10 + 4 * rec);
+const expNeed = L => 4 * expWin(L);
+/* Gives EXP to one hero and levels it up as far as it goes; returns { from, to } (levels). */
+function giveExp(id, amt) {
+  const h = save.heroes[id], from = h.lvl; if (!h || !(amt > 0)) return { from, to: from };
+  h.xp = (h.xp || 0) + amt;
+  while (h.xp >= expNeed(h.lvl)) { h.xp -= expNeed(h.lvl); h.lvl++; }
+  return { from, to: h.lvl };
+}
+/* EXP for the whole company: the party gets all of it, a hired hero resting in camp half (so a swapped-out hero does not fall far behind). Returns [{ id, exp, from, to }] and plays the level-up sound when someone rose. */
+function awardExp(amt) {
+  amt = Math.round(amt); const inParty = party(), out = [];
+  for (const id of HERO_ORDER.filter(isHired)) {
+    const a = inParty.includes(id) ? amt : Math.round(amt * 0.5), r = giveExp(id, a);
+    out.push({ id, exp: a, from: r.from, to: r.to, camp: !inParty.includes(id) });
+  }
+  if (out.some(u => u.to > u.from)) setTimeout(() => snd('levelup'), 350);
+  return out;
+}
+const lvUps = ups => (ups || []).filter(u => u.to > u.from);
+const lvUpText = ups => lvUps(ups).map(u => HERO[u.id].name + ' ' + u.from + ' → ' + u.to).join(', ');
+const lvUpBar = ups => (lvUps(ups).length ? `<div class="unlockbar lvup"><i class="ico exp"></i><span><b>Level up!</b> ${lvUpText(ups)}. Every level adds 1% to all stats and lets you train a stat one level higher.</span></div>` : '');
+const stageExp = s => expWin(s.rec) * (s.boss ? 2 : 1);
+const farmExp = (st, mins) => Math.round(FARM_EXP * expWin(st.rec) * mins);
+const oldUpCost = u => { const m = u >= 40 ? Math.pow(1.08, u - 40) : 1; return { gold: Math.round(80 * (u + 1) * m), lumber: Math.round(6 * (u + 1) * m) }; };          // the cost before levels stopped being bought: only used to value the training of an old save for the reset refund
+/* One level of training: it grows 11% with every level already trained in the hero's four stats (fitted so that the gold of the stages up to the recommended level pays the training a hero needs to keep up with it). */
+const upCost = u => { const g = Math.round(23 * Math.exp(0.11 * u)); return { gold: g, lumber: Math.max(1, Math.round(g * 0.01)) }; };          // u = levels already trained in all four stats of that hero; from 40 on every level costs 8% more than the one before
 /* Training: four stats per hero. Power is the old weapon upgrade (save.heroes[id].up), the others live in save.heroes[id].tr. Each hero has one specialty
    that grows 1.5x per level (HERO[id].spec), so two heroes with the same gear still end up different. Every level costs more, whichever stat it goes into. */
 const TRAIN_KEYS = ['atk', 'hp', 'crit', 'spd'];
@@ -827,7 +864,8 @@ const trPer = (id, k) => TRAIN[k].per * (HERO[id].spec === k ? 1.5 : 1);
 /* No top level, but each level after the 10th is worth 4% less than the one before (so a stat's effect has a ceiling of about 34 full levels). Haste stops at +200% attack speed, crit at 80%. */
 const trEff = lv => (lv <= TRAIN_FULL ? lv : TRAIN_FULL + 0.96 * (1 - Math.pow(0.96, lv - TRAIN_FULL)) / 0.04);
 const trBonus = (id, k) => { const b = trPer(id, k) * trEff(trLv(id, k)); return k === 'spd' ? Math.min(2, b) : b; };
-const trSpent = id => { let g = 0, l = 0; for (let t = 0; t < trTotal(id); t++) { g += upCost(t).gold; l += upCost(t).lumber; } return { gold: g, lumber: l }; };
+const trSpent = id => { const p = save.heroes[id].paid || {}; return { gold: p.gold || 0, lumber: p.lumber || 0 }; };          // what was really paid (the reset refunds 70% of it)
+const trPay = (id, c) => { const h = save.heroes[id]; h.paid = h.paid || { gold: 0, lumber: 0 }; h.paid.gold += c.gold || 0; h.paid.lumber += c.lumber || 0; };
 const canAfford = c => save.gold >= (c.gold || 0) && save.lumber >= (c.lumber || 0);
 const pay = c => { save.gold -= c.gold || 0; save.lumber -= c.lumber || 0; };
 const bestGrade = w => { const a = save.items[w] || []; for (let g = GRADES.length - 1; g >= 0; g--) if (a[g] > 0) return g; return -1; };
@@ -845,7 +883,7 @@ const freeArmor = (a, g) => ((save.armors[a] || [])[g] || 0) - wearers(a, g).len
 const armorTotal = a => (save.armors[a] || []).reduce((x, y) => x + y, 0);
 function heroStats(id) {
   const s = save.heroes[id], d = HERO[id];
-  const lm = 1 + 0.12 * (s.lvl - 1), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult, ps = typeof passiveStat === 'function' ? passiveStat(id) : { atk: 1, crit: 0 };          // ps: hero passives (skills.js)
+  const lm = lvMult(s.lvl), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult, ps = typeof passiveStat === 'function' ? passiveStat(id) : { atk: 1, crit: 0 };          // ps: hero passives (skills.js)
   return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um * ps.atk, heal: 14 * lm * um,
     crit: Math.min(0.8, WEAPONS[s.weapon].crit + CRIT.perGrade * heroGrade(id) + trBonus(id, 'crit') + ps.crit), spd: 1 + trBonus(id, 'spd') };
 }
@@ -857,7 +895,7 @@ function farmGain() {
   const st = STAGE[save.farm.stage];
   const mins = Math.max(0, Math.min(FARM_CAP_MIN, (Date.now() - save.farm.since) / 60000));
   const m = farmMult();
-  return { mins, full: mins >= FARM_CAP_MIN, gold: Math.floor(mins * st.farm.gold * FARM_GOLD * m), lumber: Math.floor(mins * st.farm.lumber * m) };
+  return { mins, full: mins >= FARM_CAP_MIN, gold: Math.floor(mins * st.farm.gold * FARM_GOLD * m), lumber: Math.floor(mins * st.farm.lumber * m), exp: farmExp(st, mins) };
 }
 /* Pick one item (a weapon or an armor) from a stage's weighted drop table and add a copy of it at the stage's grade. */
 function dropWeapon(s) {
@@ -887,17 +925,19 @@ function rollAutoDrops(s, mins) {
 const dropNames = (list, grade = 0) => Object.entries(list.reduce((m, w) => (m[w] = (m[w] || 0) + 1, m), {}))
   .map(([w, n]) => (grade ? GRADES[grade].name + ' ' : '') + itemInfo(w).name + (n > 1 ? ` ×${n}` : '')).join(', ');
 
+let lastFarmUps = [];                                       // who rose a level in the last claimFarm (the report shows it)
 /* Collects farming loot; returns the weapons found (an array) so callers can announce them. */
 function claimFarm(quiet) {
   const g = farmGain();
   if (!g) return [];
   save.gold += g.gold; save.lumber += g.lumber;
-  const st = STAGE[save.farm.stage], found = rollAutoDrops(st, g.mins);
-  const entry = { at: Date.now(), stage: st.id, mins: Math.floor(g.mins), gold: g.gold, lumber: g.lumber, found, grade: st.dropGrade || 0 };
+  const st = STAGE[save.farm.stage], found = rollAutoDrops(st, g.mins), ups = awardExp(g.exp);
+  const entry = { at: Date.now(), stage: st.id, mins: Math.floor(g.mins), gold: g.gold, lumber: g.lumber, exp: g.exp, found, grade: st.dropGrade || 0 };
+  lastFarmUps = ups;
   const logged = logFarm(entry);
   save.farm.since = Date.now();
   persist(); hud();
-  if (!quiet) { if (logged) showFarmReport(entry); else toast('Nothing to collect yet. Give your party a little longer.'); }
+  if (!quiet) { if (logged) showFarmReport(entry, ups); else toast('Nothing to collect yet. Give your party a little longer.'); }
   return found;
 }
 
@@ -1024,7 +1064,7 @@ const assetSrc = p => (typeof window.assetUrl === 'function' ? window.assetUrl(p
 const artIsReady = () => artState('units') === 'ready';
 const monSrc = m => (typeof window.monIdleUrl === 'function' ? window.monIdleUrl(m) : assetSrc(`monsters/${m}-idle.png`));
 const monArtReady = m => { const s = STAGES.find(x => x.enemies.includes(m)); return !s || (window.regionArt && window.regionArt[s.region] === 'ready'); };
-const resChip = (kind, n) => `<span class="res"><i class="ico ${kind}"></i><b>${fmt(n)}</b></span>`;
+const resChip = (kind, n) => `<span class="res"><i class="ico ${kind}"></i><b>${fmt(n)}${kind === 'exp' ? ' EXP' : ''}</b></span>`;
 const nextStage = () => STAGES.find(s => isUnlocked(s) && !save.cleared[s.id]) || null;
 const featuredStage = () => nextStage() || (save.farm && STAGE[save.farm.stage]) || STAGES[STAGES.length - 1];
 const stageNo = s => STAGES.indexOf(s) + 1;
@@ -1089,8 +1129,8 @@ const stageFrontier = r => (!regionUnlocked(r) ? r.stages[0] : r.stages.find(id 
 const heroP0 = id => { const d = HERO[id], w = WEAPONS[d.start]; return Math.sqrt(d.atk * w.hits.reduce((a, b) => a + b, 0) / w.int * d.hp); };
 const powerLevel = id => {
   const st = heroStats(id), dr = armorBonus(id).dr, lv = save.heroes[id].lvl;
-  const raw = 1 + (Math.sqrt(heroDps(id) * st.maxHp / (1 - dr)) / heroP0(id) - 1) / 0.12;
-  return Math.max(lv, lv + 0.5 * (raw - lv));                        // gear and training count for half: simulations showed the meter was too generous with the full value
+  const raw = 1 + (Math.sqrt(heroDps(id) * st.maxHp / (1 - dr)) / heroP0(id) - 1) / 0.12;          // 0.12: the old +12% per level, so a stage's recommended level means the same strength as before
+  return Math.max(1, raw);                        // a level is only +1% now, so the power comes from training, gear and the level together
 };
 const partyPower = () => { const ids = party(); return ids.length ? ids.reduce((a, id) => a + powerLevel(id), 0) / ids.length : 1; };
 function difficulty(s) {
@@ -1098,14 +1138,13 @@ function difficulty(s) {
   const [cls, txt] = r >= 1.15 ? ['easy', 'Easy'] : r >= 0.95 ? ['fair', 'Fair fight'] : r >= 0.75 ? ['risky', 'Risky'] : ['hard', 'Too strong: level up first'];
   return { cls, txt, lv: Math.floor(lv), pct: Math.max(6, Math.min(100, Math.round(r * 70))) };
 }
-/* When the adventure is Risky or Too strong: a one-tap fix, the party member furthest behind (the lowest level) goes up a level right here. */
+/* When the adventure is Risky or Too strong: a hint (levels come from EXP now, so the fix is training or gear, or an easier stage first). */
 function levelFixHtml(d) {
   if (d.cls !== 'risky' && d.cls !== 'hard') return '';
-  const id = party().slice().sort((a, b) => save.heroes[a].lvl - save.heroes[b].lvl)[0];
+  const id = party().slice().sort((x, y) => powerLevel(x) - powerLevel(y))[0];
   if (!id) return '';
-  const lv = save.heroes[id].lvl, cost = lvlCost(lv), can = save.gold >= cost;
-  return `<div class="dfix"><span>${can ? `<b>${firstName(id)}</b> is behind: Lv ${lv} → ${lv + 1}` : `<b>${firstName(id)}</b> needs ${fmt(cost)} gold for Lv ${lv + 1}`}</span>
-    <button class="btn good small" data-act="lvl" data-arg="${id}" ${can ? '' : 'disabled'}>${can ? `Level up <span class="cost">${costHtml({ gold: cost })}</span>` : `<span class="cost"><b class="short"><i class="ico gold"></i>${fmt(cost - save.gold)}</b></span> more`}</button></div>`;
+  return `<div class="dfix"><span><b>${firstName(id)}</b> is the weakest: train a stat, change gear, or win a few easier fights first for EXP.</span>
+    <button class="btn good small" data-act="__party">Open Party</button></div>`;
 }
 /* From the middle areas on, plain garb loses fights that armor wins (simulations: Cinder Fields, Glowcap Mines, Warlord's Throne). */
 function garbHint(s) {
@@ -1167,7 +1206,7 @@ function mergeReadyAny() {
   return Object.keys(WEAPONS).some(w => save.items[w].some((n, k) => k < top && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, k) => k < top && freeArmor(a, k) >= MERGE_N));
 }
 const needsLevels = () => { const s = nextStage() || featuredStage(), c = difficulty(s).cls; return c === 'risky' || c === 'hard'; };       // the next adventure is not safe yet
-const canLevelAny = () => party().some(id => save.gold >= lvlCost(save.heroes[id].lvl));
+const canLevelAny = () => party().some(id => { const c = upCost(trTotal(id)); return canAfford(c) && TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl); });          // some hero can afford a training level that its level allows
 /* What the next hero costs: it depends on how many heroes you already have, not on which hero you pick (the 1st hire 200, then more each time). HERO[id].hire only sets the order the Party tab suggests. */
 const HIRE_PRICES = [200, 500, 1200, 3000, 8000, 20000, 50000, 150000];
 const hireCost = () => HIRE_PRICES[Math.min(HIRE_PRICES.length - 1, Math.max(0, hired().length - 1))];
@@ -1473,6 +1512,13 @@ function showSpecInfo(id) {
 }
 function closeSpecInfo() { const d = document.getElementById('spec-info'); if (d) d.remove(); }
 /* The Training card of a hero's sheet: four stats, one is the hero's specialty. */
+/* The hero's EXP bar: levels come from fights and farming, not from gold. */
+function expBarHtml(id) {
+  const h = save.heroes[id], need = expNeed(h.lvl);
+  return `<div class="expbar"><div class="exptop"><b>Level ${h.lvl}</b><small>${fmt(h.xp || 0)} / ${fmt(need)} EXP</small></div>
+    <div class="expfill"><i style="width:${Math.min(100, Math.round(100 * (h.xp || 0) / need))}%"></i></div>
+    <small class="fine">Win fights and send the party farming to earn EXP. Each level adds 1% to all stats, lets you train every stat one level higher and unlocks skills.</small></div>`;
+}
 function trainHtml(id) {
   const c = upCost(trTotal(id)), can = canAfford(c), spent = trSpent(id), anyTrained = trTotal(id) > 0, ask = uiHero.rt === id;
   const rows = TRAIN_KEYS.map(k => {
@@ -1480,16 +1526,16 @@ function trainHtml(id) {
     const per1 = Math.round(per * 1000) / 10, now = trBonus(id, k), atCap = (k === 'spd' && now >= 2) || (k === 'crit' && heroStats(id).crit >= 0.8);
     return `<div class="trow ${spec ? 'spec' : ''}"><div class="trname"><b>${TRAIN[k].name} <em class="trl">Lv ${lv}</em>${spec ? ` <button type="button" class="spectag" data-act="specinfo" data-arg="${id}" aria-label="What is a specialty?">Specialty <i>?</i></button>` : ''}</b>
       <small>${TRAIN[k].what(per1)} per level${lv >= TRAIN_FULL ? ' (a bit less each level now)' : ''}</small>${lv ? `<small class="now">Now ${TRAIN[k].what(Math.round(now * 1000) / 10)}${atCap ? ' (maximum)' : ''}</small>` : ''}</div>
-      <span class="trbtns">${(() => { const mx = trainMaxCount(id, k); return `<button class="btn good small" data-act="trainmax" data-arg="${id}:${k}" title="Train as many levels as your gold and lumber allow" ${mx.n >= 1 ? '' : 'disabled'}>Max${mx.n >= 1 ? ' +' + mx.n : ''}</button>`; })()}<button class="btn ${spec ? 'primary' : 'alt'} small" data-act="train" data-arg="${id}:${k}" ${can && !gate && !atCap ? '' : 'disabled'}>${atCap ? 'Maximum' : gate ? `Needs hero Lv ${lv + 1}` : `+1 <span class="cost">${costHtml(c)}</span>`}</button></span></div>`;
+      <span class="trbtns">${(() => { const mx = trainMaxCount(id, k); return `<button class="btn good small" data-act="trainmax" data-arg="${id}:${k}" title="Train as many levels as your gold and lumber allow" ${mx.n >= 1 ? '' : 'disabled'}>Max${mx.n >= 1 ? ' +' + mx.n : ''}</button>`; })()}<button class="btn ${spec ? 'primary' : 'alt'} small" data-act="train" data-arg="${id}:${k}" ${can && !gate && !atCap ? '' : 'disabled'}>${atCap ? 'Maximum' : gate ? `Needs hero Lv ${lv + 1} (EXP)` : `+1 <span class="cost">${costHtml(c)}</span>`}</button></span></div>`;
   }).join('');
-  return `<div class="train"><h4>Training <small>no top level, but every level costs more and a stat can't pass the hero's level</small></h4>${rows}
+  return `<div class="train"><h4>Training <small>every level costs more, and a stat can't pass the hero's level (win fights to level up)</small></h4>${rows}
     ${anyTrained ? `<button type="button" class="btn alt small trreset" data-act="trainreset" data-arg="${id}">${ask ? `Tap again: refund ${fmt(Math.floor(spent.gold * 0.7))} gold and ${fmt(Math.floor(spent.lumber * 0.7))} lumber` : 'Reset training (70% refund)'}</button>` : ''}</div>`;
 }
 /* One level of one stat if the hero's level, the stat's cap and the gold and lumber in hand allow it (no sound, no saving: trainmax loops over it and trainMaxCount tries it on a copy). */
 function trainStep(id, k) {
   const lv = trLv(id, k), c = upCost(trTotal(id)), st0 = heroStats(id);
   if (lv >= save.heroes[id].lvl || (k === 'spd' && trBonus(id, 'spd') >= 2) || (k === 'crit' && st0.crit >= 0.8) || !canAfford(c)) return false;
-  pay(c);
+  pay(c); trPay(id, c);
   if (k === 'atk') save.heroes[id].up++; else { save.heroes[id].tr = save.heroes[id].tr || {}; save.heroes[id].tr[k] = lv + 1; }
   return true;
 }
@@ -1500,7 +1546,7 @@ function trainMaxCount(id, k) {                                        // how ma
 }
 function heroSheet(id) {
   const d = HERO[id], s = save.heroes[id], st = heroStats(id), w = WEAPONS[s.weapon], A = ARMORS[s.armor] || ARMORS.garb, ab = armorBonus(id);
-  const lc = { gold: lvlCost(s.lvl) }, uc = upCost(s.up), pickW = uiHero.slot === 'weapon', pickA = uiHero.slot === 'armor';
+  const pickW = uiHero.slot === 'weapon', pickA = uiHero.slot === 'armor';
   const slot = (kind, icon, label, name, tag, note, on) => `<button class="hslot ${on ? 'on' : ''}" data-act="heroslot" data-arg="${kind}">${itemIcon(icon, 'sm')}<span class="hsinfo"><em>${label}</em><b>${name}</b><small>${note}</small></span>${tag}<i class="chev">${on ? '⌃' : '›'}</i></button>`;
   return `<div class="fsheet-wrap hsheet"><div class="fsheet-back" data-act="heroclose"></div>
     <div class="fsheet" role="dialog" aria-label="${d.name}" style="--hc:${HERO_ACCENT[id]}"><button class="fsheet-x" data-act="heroclose" aria-label="Close">×</button>
@@ -1519,10 +1565,7 @@ function heroSheet(id) {
         ${slot('armor', s.armor, 'Armor', A.name, A.tier ? gradeTag(s.armorG) : '', A.tier ? `HP +${pct0(ab.hp)}% · -${pct0(ab.dr)}% damage` : 'No bonus: tap to choose armor', pickA)}
         ${pickA ? `<div class="weapons hpick">${armorPickRows(id)}</div>` : ''}
       </div>
-      <div class="hactions">
-        <button class="btn primary sm" data-act="lvl" data-arg="${id}" ${canAfford(lc) ? '' : 'disabled'}>Level up <span class="cost">${costHtml(lc)}</span></button>
-        ${(() => { const m = maxLevels(id); return `<button class="btn good sm" data-act="lvlmax" data-arg="${id}" ${m.n >= 2 ? '' : 'disabled'}>Max${m.n >= 2 ? ` <span class="cost">+${m.n} levels · ${costHtml({ gold: m.spent })}</span>` : ''}</button>`; })()}
-      </div>
+      ${expBarHtml(id)}
       ${trainHtml(id)}
       ${campRow(id)}
       ${typeof skillsCardHtml === 'function' ? skillsCardHtml(id) : ''}
@@ -1555,7 +1598,7 @@ function renderParty() {
   const act = party(), camp = hired().filter(id => !inParty(id));
   let h = partyStrip();
   h += `<h2 class="sec">Party <small>${act.length} of ${MAX_PARTY} · tap a hero</small></h2><div class="hlist">` + act.map(heroRow).join('') + '</div>';
-  if (camp.length) h += `<h2 class="sec">In camp <small>resting: they level up and keep their gear</small></h2><div class="hlist">` + camp.map(heroRow).join('') + '</div>';
+  if (camp.length) h += `<h2 class="sec">In camp <small>resting: they still earn half the EXP and keep their gear</small></h2><div class="hlist">` + camp.map(heroRow).join('') + '</div>';
   const rec = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire);
   if (rec.length) h += `<h2 class="sec">Recruit <small>pay with gold</small></h2><div class="cgrid">` + rec.map(recruitCard).join('') + '</div>';
   if (uiHero.open && isHired(uiHero.open)) h += heroSheet(uiHero.open);
@@ -1807,13 +1850,12 @@ const RESOURCES = {
   gold: {
     name: 'Gold', what: 'The expedition\'s coin.',
     get: () => [
-      'Win fights by hand: every win pays a little, and the first time you clear a stage it pays a big bonus.',
+      'Win fights by hand: every win pays a little (and gives EXP), and the first time you clear a stage it pays a big bonus.',
       (() => { const open = STAGES.filter(s => save.cleared[s.id]), best = (open.length ? open : [STAGES[0]]).reduce((a, b) => (b.farm.gold > a.farm.gold ? b : a)); return `Send your party to farm a cleared stage and claim it later (up to 24 hours). Your best right now is ${best.name}: about ${perHour(best, 'gold')} per hour. Later areas pay much more.`; })(),
       "Finish today's bonus hunt on the Map for extra.",
     ],
     use: () => [
       `Hire more heroes in the Party tab: ${(() => { const n = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0]; return n ? `${HERO[n].name} costs ${fmt(hireCost())} gold` : 'everyone has joined you'; })()}.`,
-      `Level up your heroes in the Party tab (${lvlCost(1)} gold at level 1, more for each level).`,
       `Train a hero's stats in the Party tab (it also needs lumber): the first level costs ${upCost(0).gold} gold.`,
     ],
   },
@@ -1931,18 +1973,6 @@ const actions = {
   },
   formadd(id) { if (!B) actions.toparty(id); },                           // from the party menu: bring a hero out of camp
   formrest(id) { if (!B) actions.torest(id); },                           // from the party menu: send a hero to camp (the last one cannot go)
-  lvl(id) {
-    if (!isHired(id)) return;
-    const c = { gold: lvlCost(save.heroes[id].lvl) };
-    if (!canAfford(c)) return;
-    pay(c); save.heroes[id].lvl++; snd('levelup'); persist(); render();
-  },
-  lvlmax(id) {
-    if (!isHired(id)) return;
-    let n = 0; while (canAfford({ gold: lvlCost(save.heroes[id].lvl) })) { pay({ gold: lvlCost(save.heroes[id].lvl) }); save.heroes[id].lvl++; n++; }
-    if (!n) { snd('nope'); return; }
-    snd('levelup'); persist(); toast(`${firstName(id)} went up ${n} level${n > 1 ? 's' : ''}.`); render();
-  },
   trainmax(arg) {
     const [id, k] = String(arg).split(':');
     if (!isHired(id) || !TRAIN[k]) return;
@@ -1955,10 +1985,10 @@ const actions = {
     if (!isHired(id) || !TRAIN[k]) return;
     const lv = trLv(id, k), c = upCost(trTotal(id));
     const st0 = heroStats(id);
-    if (lv >= save.heroes[id].lvl) { toast('Raise the hero level first: a stat can not be higher than the hero level.'); snd('nope'); return; }
+    if (lv >= save.heroes[id].lvl) { toast('This hero needs more EXP first: a stat can not be higher than the hero level.'); snd('nope'); return; }
     if ((k === 'spd' && trBonus(id, 'spd') >= 2) || (k === 'crit' && st0.crit >= 0.8)) { toast('That stat is at its maximum.'); snd('nope'); return; }
     if (!canAfford(c)) { snd('nope'); return; }
-    pay(c);
+    pay(c); trPay(id, c);
     if (k === 'atk') save.heroes[id].up++; else { save.heroes[id].tr = save.heroes[id].tr || {}; save.heroes[id].tr[k] = lv + 1; }
     uiHero.rt = null; snd('upgrade'); persist(); render();
   },
@@ -1966,7 +1996,7 @@ const actions = {
     const [id, key] = String(arg).split(':');
     if (!isHired(id) || typeof skillTrain !== 'function') return;
     const r = skillTrain(id, key);
-    if (!r.ok) { if (r.why === 'level') toast('Raise the hero level first: this rank needs hero level ' + r.need + '.'); snd('nope'); return; }
+    if (!r.ok) { if (r.why === 'level') toast('This hero needs more EXP first: this rank needs hero level ' + r.need + '.'); snd('nope'); return; }
     snd('upgrade'); persist(); render();
   },
   skillmax(arg) {                                                                  // train as many ranks of a skill or passive as the gold, lumber and hero level allow
@@ -1982,7 +2012,7 @@ const actions = {
     if (!isHired(id) || trTotal(id) === 0) return;
     if (uiHero.rt !== id) { uiHero.rt = id; render(); return; }                      // first tap asks, the second one does it
     const sp = trSpent(id); save.gold += Math.floor(sp.gold * 0.7); save.lumber += Math.floor(sp.lumber * 0.7);
-    save.heroes[id].up = 0; save.heroes[id].tr = { hp: 0, crit: 0, spd: 0 };
+    save.heroes[id].up = 0; save.heroes[id].tr = { hp: 0, crit: 0, spd: 0 }; save.heroes[id].paid = { gold: 0, lumber: 0 };
     uiHero.rt = null; persist(); toast('Training reset. 70% of the gold and lumber came back.'); render();
   },
   equip(arg) {
@@ -2084,6 +2114,7 @@ function stageWin(s) {
   if (ch) { r.gold += Math.round(r.gold * 0.5); r.lumber += Math.round(r.lumber * 0.5); r.champ = ch.champ.name; }
   const pg = typeof passiveGold === 'function' ? passiveGold() : 1; if (pg > 1) { r.gold = Math.round(r.gold * pg); r.hard = Math.round((pg - 1) * 100); }          // Milo's Hard Worker
   save.gold += r.gold; save.lumber += r.lumber;
+  r.exp = stageExp(s); r.ups = awardExp(r.exp);
   r.drop = rollManualDrop(s); r.dropGrade = s.dropGrade || 0;
   if (ch && !r.drop) r.drop = rollManualDrop(s);                           // random weapon drop, on every win (see DROP)
   persist();
@@ -2092,10 +2123,11 @@ function stageWin(s) {
 function bonusWin(m) {
   const d = dailyReward(), st = STAGE[d.stage], streak = dailyStreak();
   save.gold += d.gold; save.lumber += d.lumber;
+  const exp = Math.round(2 * expWin(st.rec)), ups = awardExp(exp);
   const drop = dropWeapon(st);                                                          // one guaranteed gear drop of your best cleared area
   save.daily = { date: today(), done: true, streak };
   persist();
-  return { title: 'Daily hunt', sub: MON[m].name + ' defeated' + (streak > 1 ? ' · day ' + streak : ''), gold: d.gold, lumber: d.lumber, first: false, tower: false, unlock: null, drop, dropGrade: st.dropGrade || 0, again: false };
+  return { title: 'Daily hunt', sub: MON[m].name + ' defeated' + (streak > 1 ? ' · day ' + streak : ''), gold: d.gold, lumber: d.lumber, exp, ups, first: false, tower: false, unlock: null, drop, dropGrade: st.dropGrade || 0, again: false };
 }
 
 /* ===================================================================
@@ -2633,6 +2665,7 @@ function rewardsUi(w) {
   const chips = [];
   if (w.gold) chips.push(`<div style="animation-delay:0s,0s"><i class="ico gold"></i>+${fmt(w.gold)}</div>`);
   if (w.lumber) chips.push(`<div style="animation-delay:.12s,0s"><i class="ico lumber"></i>+${fmt(w.lumber)}</div>`);
+  if (w.exp) chips.push(`<div style="animation-delay:.2s,0s"><i class="ico exp"></i>+${fmt(w.exp)} EXP</div>`);
   if (w.drop) chips.push(`<div class="vdrop" style="--g:${GRADES[w.dropGrade || 0].color};animation-delay:.25s,0s">${itemIcon(w.drop, 'sm')}<span><small>${isArmor(w.drop) ? 'New armor!' : 'New weapon!'}</small><b>${(w.dropGrade ? GRADES[w.dropGrade].name + ' ' : '') + itemInfo(w.drop).name}</b></span></div>`);
   if (chips.length) fxAdd(`<div class="vrewards">${chips.join('')}</div>`, 1500);
   if (w.gold || w.lumber) snd('coins');
@@ -2643,10 +2676,10 @@ function rewardsUi(w) {
 // "∞ Repeat" keeps fighting the same stage by hand: after each win the rewards are paid and the next fight starts by itself.
 // It stops on a defeat, on Retreat / switching it off, and after a first clear, a relit watchtower or a new area (those get the full screen).
 let repeatOn = false, run = null;                     // run = what this streak of fights has earned
-const newRun = () => ({ wins: 0, gold: 0, lumber: 0, drops: [] });
+const newRun = () => ({ wins: 0, gold: 0, lumber: 0, exp: 0, ups: 0, drops: [] });
 function addRun(r) {
   if (!run) run = newRun();
-  run.wins++; run.gold += r.gold; run.lumber += r.lumber;
+  run.wins++; run.gold += r.gold; run.lumber += r.lumber; run.exp += r.exp || 0; run.ups += lvUps(r.ups).length;
   if (r.drop) run.drops.push([r.drop, r.dropGrade]);
 }
 /* The loot of a run or a trip as small chips: the item's picture and its name (with the grade and a count). list = [[id, grade], ...]; HTML, not text. */
@@ -2658,7 +2691,7 @@ function dropsText(list) {
 const dropsChips = (found, grade = 0) => dropsText(found.map(w => [w, grade]));
 function runLogHtml(now) {
   const t = run;
-  return `${now ? `<div class="rl-now">${now}</div>` : ''}<div class="rl-tot"><b>${t.wins}</b> win${t.wins > 1 ? 's' : ''} so far ${resChip('gold', t.gold)}${resChip('lumber', t.lumber)}${t.drops.length ? `<span class="fl-find">Found: ${dropsText(t.drops)}</span>` : ''}</div>`;
+  return `${now ? `<div class="rl-now">${now}</div>` : ''}<div class="rl-tot"><b>${t.wins}</b> win${t.wins > 1 ? 's' : ''} so far ${resChip('gold', t.gold)}${resChip('lumber', t.lumber)}${t.exp ? resChip('exp', t.exp) : ''}${t.ups ? `<span class="fl-find">${t.ups} level-up${t.ups > 1 ? 's' : ''}</span>` : ''}${t.drops.length ? `<span class="fl-find">Found: ${dropsText(t.drops)}</span>` : ''}</div>`;
 }
 function repeatUi() {
   const b = $('#repeat-btn'), L = $('#runlog');
@@ -2680,7 +2713,9 @@ function showRunSummary() {
   const t = run || newRun(), r = $('#result');
   r.innerHTML = `<div class="box rescard win"><div class="rhead"><h2 class="rtitle">Repeat run</h2><p class="rsub2">${B.spec.title} · ${t.wins} fight${t.wins === 1 ? '' : 's'} won</p></div>
     <div class="rbody"><div class="rtiles"><div class="rtile"><i class="ico gold"></i><b class="count" data-to="${t.gold}">+0</b><small>Gold</small></div>
-      <div class="rtile"><i class="ico lumber"></i><b class="count" data-to="${t.lumber}">+0</b><small>Lumber</small></div></div>
+      <div class="rtile"><i class="ico lumber"></i><b class="count" data-to="${t.lumber}">+0</b><small>Lumber</small></div>
+      <div class="rtile"><i class="ico exp"></i><b class="count" data-to="${t.exp}">+0</b><small>EXP</small></div></div>
+      ${t.ups ? `<div class="unlockbar lvup"><i class="ico exp"></i><span><b>${t.ups} level-up${t.ups > 1 ? 's' : ''}</b> in this run.</span></div>` : ''}
       ${t.drops.length ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Found:</b> ${dropsText(t.drops)}</span></div>` : '<p class="note">No weapons dropped this run.</p>'}
       <div class="rbtns"><button class="btn primary" data-act="__close">Back to the village</button><button class="btn alt" data-act="__again"><i class="ico m swords"></i>Fight again</button></div></div></div>`;
   r.hidden = false; repeatUi(); animateCounts(r);
@@ -2691,7 +2726,7 @@ const runSumHtml = (min = 2) => (run && run.wins >= min ? `<div class="runsum"><
 const fmtDur = m => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
 /* Keeps the last 30 trips; returns false when there was nothing to log. */
 function logFarm(e) {
-  if (!(e.gold || e.lumber || e.found.length)) return false;
+  if (!(e.gold || e.lumber || e.exp || e.found.length)) return false;
   save.farmLog = [e].concat(save.farmLog || []).slice(0, 30);
   return true;
 }
@@ -2703,7 +2738,7 @@ function farmLogCard() {
     const s = STAGE[e.stage] || { name: e.stage };
     const when = new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     return `<li><div class="fl-top"><b>${s.name}</b><small>${when} · out ${fmtDur(e.mins)}</small></div>
-      <div class="fl-got">${resChip('gold', e.gold)}${resChip('lumber', e.lumber)}${e.found.length ? `<span class="fl-find">Found: ${dropsChips(e.found, e.grade)}</span>` : ''}</div></li>`;
+      <div class="fl-got">${resChip('gold', e.gold)}${resChip('lumber', e.lumber)}${e.exp ? resChip('exp', e.exp) : ''}${e.found.length ? `<span class="fl-find">Found: ${dropsChips(e.found, e.grade)}</span>` : ''}</div></li>`;
   }).join('');
   return `<details class="card farmlog" data-key="farmlog" ${uiOpen.has('farmlog') ? 'open' : ''}><summary><span>Farm log</span><em>${L.length} trip${L.length > 1 ? 's' : ''}</em></summary>
     <p class="sub">All trips in this log: ${resChip('gold', tot.gold)}${resChip('lumber', tot.lumber)}${tot.n ? `<span class="fl-find">${tot.n} weapon${tot.n > 1 ? 's' : ''}</span>` : ''}</p><ul class="fl-list">${rows}</ul></details>`;
@@ -2725,7 +2760,7 @@ function awayReport(force) {
   const d = document.createElement('div');
   d.className = 'result dialog'; d.id = 'away-report';
   d.innerHTML = `<div class="box"><h2>Welcome back!</h2><p class="note">Your party has been farming at <b>${st.name}</b> for ${fmtDur(m)}.</p>
-    <div class="rtiles"><div class="rtile"><i class="ico gold"></i><b>+${fmt(g.gold)}</b><small>Gold waiting</small></div><div class="rtile"><i class="ico lumber"></i><b>+${fmt(g.lumber)}</b><small>Lumber waiting</small></div></div>
+    <div class="rtiles"><div class="rtile"><i class="ico gold"></i><b>+${fmt(g.gold)}</b><small>Gold waiting</small></div><div class="rtile"><i class="ico lumber"></i><b>+${fmt(g.lumber)}</b><small>Lumber waiting</small></div>${g.exp ? `<div class="rtile"><i class="ico exp"></i><b>+${fmt(g.exp)}</b><small>EXP waiting</small></div>` : ''}</div>
     <p class="note">${rolls > 0 ? `That is ${rolls} roll${rolls > 1 ? 's' : ''} to find a weapon or armor (one per full hour away).` : 'Weapon and armor rolls come with every full hour away.'}${g.full ? ' Your camp is full: collect it and send the party out again.' : ''}</p>
     <div class="stack"><button class="btn primary" data-act="awaycollect">Collect</button><button class="btn alt" data-act="awaylater">Later</button></div></div>`;
   d.addEventListener('click', ev => { if (ev.target === d) closeAway(); });
@@ -2735,13 +2770,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) markS
 window.addEventListener('pagehide', markSeen);
 setInterval(() => { if (!document.hidden) markSeen(); }, 60000);
 setTimeout(() => { awayReport(); markSeen(); }, 1500);                              // when the game opens
-function showFarmReport(e) {
+function showFarmReport(e, ups) {
   closeFarmReport();
   snd(e.found.length ? 'drop' : 'coins');
   const d = document.createElement('div');
   d.className = 'result dialog'; d.id = 'farm-report';
   d.innerHTML = `<div class="box"><h2>Farm report</h2><p class="note">${STAGE[e.stage].name} · out for ${fmtDur(e.mins)}</p>
-    <div class="rtiles"><div class="rtile"><i class="ico gold"></i><b>+${fmt(e.gold)}</b><small>Gold</small></div><div class="rtile"><i class="ico lumber"></i><b>+${fmt(e.lumber)}</b><small>Lumber</small></div></div>
+    <div class="rtiles"><div class="rtile"><i class="ico gold"></i><b>+${fmt(e.gold)}</b><small>Gold</small></div><div class="rtile"><i class="ico lumber"></i><b>+${fmt(e.lumber)}</b><small>Lumber</small></div>${e.exp ? `<div class="rtile"><i class="ico exp"></i><b>+${fmt(e.exp)}</b><small>EXP</small></div>` : ''}</div>
+    ${lvUpBar(ups)}
     ${e.found.length ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Weapons found:</b> ${dropsChips(e.found, e.grade)}</span></div>` : `<p class="note">No weapons or armor this time. You get one roll per full hour away (${pctText(DROP.autoPerHour)} each), so long trips pay best, and fighting by hand has the best chance.</p>`}
     <div class="stack"><button class="btn primary" data-act="farmreportok">Nice!</button></div></div>`;
   d.addEventListener('click', ev => { if (ev.target === d) closeFarmReport(); });
@@ -2774,7 +2810,7 @@ function dropCardHtml(w, g) {
 }
 function winHtml(r) {
   const stars = starRating();
-  const tiles = [['gold', 'Gold', r.gold], ['lumber', 'Lumber', r.lumber]].filter(t => t[2] > 0)
+  const tiles = [['gold', 'Gold', r.gold], ['lumber', 'Lumber', r.lumber], ['exp', 'EXP', r.exp]].filter(t => t[2] > 0)
     .map(([k, label, n]) => `<div class="rtile"><i class="ico ${k}"></i><b class="count" data-to="${n}">+0</b><small>${label}</small></div>`).join('');
   return `<div class="box rescard win">
     <div class="rhead"><h2 class="rtitle">Victory!</h2><p class="rsub2">${r.title} · ${r.sub}</p>
@@ -2783,6 +2819,7 @@ function winHtml(r) {
     <div class="rbody">
       ${heroesRow()}
       ${tiles ? `<div class="rtiles">${tiles}</div>` : ''}
+      ${lvUpBar(r.ups)}
       ${r.drop ? dropCardHtml(r.drop, r.dropGrade) : ''}
       ${r.champ ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>${r.champ} champion defeated:</b> +50% gold and lumber, and one more drop roll.</span></div>` : ''}
       ${r.hard ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Hard Worker:</b> Milo's passive paid +${r.hard}% gold.</span></div>` : ''}
@@ -2806,12 +2843,12 @@ function defeatTips() {
   const tips = [];
   if (B.spec.enemies.includes('boar')) tips.push({ t: 'The Thornback Boar scrapes the ground before it charges the whole party. Heal up, or use Iron Guard or Bulwark when you see the warning.' });
   const unhired = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0];
-  const lvlId = party().find(id => save.gold >= lvlCost(save.heroes[id].lvl));
+  const lvlId = party().find(id => canAfford(upCost(trTotal(id))) && TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl));
   const mergeReady = Object.keys(WEAPONS).some(w => save.items[w].some((n, g) => g < GRADES.length - 1 && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, g) => g < GRADES.length - 1 && freeArmor(a, g) >= MERGE_N));
   if (unhired && save.gold >= hireCost()) tips.push({ t: `You have enough gold to hire ${HERO[unhired].name}. A bigger party hits harder.`, btn: ['Open Party', '__party'] });
-  else if (lvlId) tips.push({ t: `You can afford to level up ${HERO[lvlId].name}.`, btn: ['Open Party', '__party'] });
+  else if (lvlId) tips.push({ t: `You can afford to train ${HERO[lvlId].name}.`, btn: ['Open Party', '__party'] });
   else if (mergeReady) tips.push({ t: 'Some of your weapons or armor can be merged into a stronger grade.', btn: ['Open Forge', '__forge'] });
-  if (!tips.length) tips.push({ t: 'Heroes recover fully in the village. Use your skills sooner, or farm some gold and level up.' });
+  if (!tips.length) tips.push({ t: 'Heroes recover fully in the village. Use your skills sooner, or farm some gold and EXP first.' });
   return tips.slice(0, 2);
 }
 function loseHtml() {
@@ -2852,7 +2889,7 @@ function showResult() {
     if (repeatOn && B.spec.repeatable) {
       addRun(w);
       if (!(w.first || w.tower || w.unlock)) {                       // a plain win: pay it, show a line in the log and go again
-        B.nowMsg = `Victory! +${fmt(w.gold)} gold, +${fmt(w.lumber)} lumber${w.drop ? ` · Found ${dropsText([[w.drop, w.dropGrade]])}` : ''}. Next fight starting…`;
+        B.nowMsg = `Victory! +${fmt(w.gold)} gold, +${fmt(w.lumber)} lumber, +${fmt(w.exp)} EXP${lvUps(w.ups).length ? ' · Level up! ' + lvUpText(w.ups) : ''}${w.drop ? ` · Found ${dropsText([[w.drop, w.dropGrade]])}` : ''}. Next fight starting…`;
         repeatUi();
         rewardsUi(w);
         if (window.wlOnSafePoint) window.wlOnSafePoint();                   // a waiting update can be installed now: the win is paid and saved
@@ -2967,7 +3004,7 @@ actions.awaycollect = () => {                                  // the Welcome ba
   if (!g) return;
   const grade = STAGE[save.farm.stage].dropGrade || 0, found = claimFarm(true);
   snd(found.length ? 'drop' : 'coins');
-  toast(`Collected ${fmt(g.gold)} gold and ${fmt(g.lumber)} lumber${found.length ? ` · found ${dropNames(found, grade)}` : ''}.`);
+  toast(`Collected ${fmt(g.gold)} gold, ${fmt(g.lumber)} lumber and ${fmt(g.exp)} EXP${lvUps(lastFarmUps).length ? ' · Level up! ' + lvUpText(lastFarmUps) : ''}${found.length ? ` · found ${dropNames(found, grade)}` : ''}.`);
   render();
 };
 actions.awaylater = closeAway;
@@ -3182,3 +3219,6 @@ function draw() {
   } catch (e) { /* ignore */ }
   window.__wl = { get save() { return save; }, persist, render, actions, startBattle, get B() { return B; } };
 })();
+
+/* An old save: tell once that levels come from EXP now and that the gold spent on levels is back (hydrate paid it). */
+setTimeout(() => { if (save && save.expRefund) { const n = save.expRefund; delete save.expRefund; persist(); hud(); toast(`Levels now come from EXP, not gold. The ${fmt(n)} gold you spent on levels is back.`); } }, 2500);
