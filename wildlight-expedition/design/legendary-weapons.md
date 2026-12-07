@@ -1,6 +1,6 @@
 # Legendary weapons for the Raid Token shop (research, not built)
 
-Status: research and proposal only. Nothing here is in the game. Raid Tokens exist (`save.raid.tokens`, 12 x tier per win, scaled by time left) but nothing spends them yet (CLAUDE.md "Not built yet: the token shop").
+Status: all 18 are built (phase 1 in PR 365, phase 2 in the next PR; stats there were tuned by simulation and differ from the starting points below). Raid Tokens exist (`save.raid.tokens`, 12 x tier per win, scaled by time left) but nothing spends them yet (CLAUDE.md "Not built yet: the token shop").
 
 ## How this was researched
 - Legend facts were checked with web searches where noted; the sources are at the end. Where a fact comes only from my general knowledge it says **(unverified)**.

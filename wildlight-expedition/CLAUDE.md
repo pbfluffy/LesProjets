@@ -643,7 +643,7 @@ Kaia stepped in and made one thrust with one Kartar. She now holds a Kartar in e
 - **Tabs and fight**: the Raid tab (after the first region's boss) has your hero slot and a **Helper or friend** slot that opens one friends area (Alone, Mercenary, each friend with **Play live** and their heroes to borrow once a day); a small **Live invites** card appears only when an invite, a waiting room or a note exists. One hero (plus an optional helper, or two heroes in live co-op with skills off) fights for 90 s. Skills work in solo raids and co-op rules are unchanged (`COOP_HP`/`COOP_DMG`).
 - **Rewards (the weekly milestones below are gone)**: only a **win** pays; a lost try pays nothing. A win pays `WIN_TOK` (12) Raid Tokens x the tier's `tok` and 30% of the boss's repeat gold and lumber x `pay`, times `payMult(timeLeft)` (x1 for a kill with all 90 s left down to x0.2 at the last second), every win. The tab lists "Reward for a win" at 80 / 60 / 40 / 20 / 5 s left. `save.raid.claimed` is unused; `kills` still opens the next tier, and `fresh()` lowers a locked saved tier.
 - **Friends**: friend duels switch on by themselves when you open the Arena tab signed in (no "turn on" step); the helper once-a-day rule and the mercenary (60% of your hero's level and of its training) are unchanged.
-- **Not built yet**: Arena Marks for lenders, the Firestore friends board, co-op skills (lockstep), a disconnect rule, a real two-account co-op test, the nine phase-2 legendary weapons (design/legendary-weapons.md), more raid bosses, sounds / achievements / a tutorial hint for the raid.
+- **Not built yet**: Arena Marks for lenders, the Firestore friends board, co-op skills (lockstep), a disconnect rule, a real two-account co-op test, more raid bosses, sounds / achievements / a tutorial hint for the raid.
 - **Balance numbers** (stepped sims, see `wildlight-balance` skill, "Raid boss"; profiles changed with "Levels come from EXP"): heavy heroes (lvl 100, up 45, training 40 / 12 / 20, Legendary gear) win Normal in 11-83 s depending on the hero (Bren 83 s, Maren 47 s), reach 37-86% of Hard and 9-15% of Nightmare; trained Bren (lvl 70, up 28) about 30-38% of Normal. Co-op (`COOP_HP` 1, skills off) was not re-run: both heroes lose the same factor, so the old shape should hold.
 
 ## Raid Boss (step 1, `raid.js`)
@@ -810,3 +810,23 @@ The Raid shop weapons now have their own item icons (`assets/items/<id>.webp`, 2
 - **Vajra** keeps its own layers (`tobin-<armor>-vajra-attack|idle`, copied from the old Gauntlets layers), because its attack was drawn on the old Gauntlets pose and the Gauntlets attack was redrawn in the weapon-pose job.
 - **Checked**: every picture compared with its base picture (same body and canvas), dark and light backgrounds, armor over each pose; all nine in a battle at phone size with chain mail; shop icons load; `artUrls()` (946 files) has no 404. Not checked: leather and plate in a battle for every hero (the layer files are the base weapons' own), real phone.
 - **Imperfect**: Gungnir's icon is a thin pale spear that is hard to see on a light background (fine on the dark game panels); the Kris icon and picture are small and dark.
+
+## Raid Token shop: nine more legendary weapons (phase 2)
+The Legendary shop now has 18 weapons: the nine of phase 1 and nine more, two per hero (same shop, same rules: one Legendary-grade copy per purchase, never dropped, effects only in stage fights and solo raids through `legendOn()`). Design: `design/legendary-weapons.md`.
+
+| Weapon (hero, family) | Price | Stats and effect |
+| --- | --- | --- |
+| Excalibur (Bren, sword) | 600 | hits 1.65, int 1.1, splash 30%; every attack heals the wielder 3% of max health (`lifeHit`, `legendLife`) |
+| Failnaught (Tavi, bow) | 450 | hits 1.2, crit 20%; every 4th arrow is a sure crit (`nthCrit`, counted in `h.shotN`) |
+| Caduceus (Iona, staff) | 450 | hits 1.2, heals x1.4, each hit 10% to stun 1.5 s (`stunChance` on a ranged weapon, `stunEnemy`) |
+| Golden Sickle (Milo, tool) | 300 | hits 1.15, int 0.9, splash 40%; won stages pay 12% more gold while a hero in the party holds it (`goldBonus`, `r.sickle` bar on the win card) |
+| Misericorde (Rook, dagger) | 450 | hits 1.1, int 0.8, dash; a monster under 25% health takes double damage (`execute`, in `hitEnemy`) |
+| Book of Thoth (Elric, tome) | 450 | four bolts of 0.34, int 1.2; all skills recharge 10% faster for the party (`skillHaste`, used in `skillsStep`) |
+| Gae Bolg (Maren, spear) | 600 | hits 1.5, int 1.3, `pierce: 1` (ignores all armor), the monster behind takes 60% |
+| Cestus of Entellus (Tobin, fist) | 450 | one slow blow 3.3 (int 2.4) with a 40% chance to stun 1.5 s |
+| Tiger Claw (Kaia, kartar) | 450 | hits 0.75 x 2, int 0.7, dash, crit 35% (the Kartar hand-swing pictures, `HANDS_W` and `HANDS`) |
+
+- **Balance**: checked with `heroDps` at equal grade: Excalibur +16%, Thoth +18%, Caduceus +23%, Tiger Claw +14%, Golden Sickle +15%, Cestus +15% over the best normal weapon of the family; Gae Bolg +9%, Misericorde +7% and Failnaught +6% before their effects (armor ignored, the executioner's bonus and the sure crit add the rest). Prices are a first guess like phase 1.
+- **Code**: the new effects live next to the phase-1 ones in `game.js` (`legendSum` for the party-wide sums `goldBonus` / `skillHaste`; `stunEnemy` is shared by Vajra, Cestus and Caduceus); `skills.js skillsStep` multiplies its cooldown tick by `1 + skillHaste()`.
+- **Art**: Codex job `tools/art-briefs/codex-art-brief-v62-legendary-weapons-2.md` (icons plus hero pictures; Gae Bolg is drawn on Maren's trident stab, Golden Sickle on Milo's scythe, Cestus on Tobin's knuckles, the others on the hero's first weapon). Until it is wired in (a later PR) the weapons use `noicon` (the nearest old icon, tinted) and `pose`.
+- **Checked**: buying all 18 (token maths), Execute doubles damage under 25%, Failnaught's every fourth shot has crit 100%, Caduceus stuns, Excalibur heals, Thoth and the Sickle give `skillHaste` 0.1 / `goldBonus` 0.12 only while held, the win card gold +12% (22 to 25 on Barkbear Ridge), no console errors. Not checked: real-play balance, an old save in the UI.

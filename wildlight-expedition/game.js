@@ -208,6 +208,26 @@ const WEAPONS = {
     desc: 'Two thunderbolt rods: two blows per attack, a shockwave for 30% on the others, and a 15% chance to stun the target for 1.5 seconds.' },
   kalifangs: { name: 'Fangs of Kali', fam: 'kartar', hits: [0.8, 0.8], int: 0.75, dash: true, killCd: 0.2, like: 'dagger', pose: 'kartar', legend: 450,
     desc: 'Black fang-shaped kartars: the usual two-step flurry, and every kill takes 20% off the cooldown of every skill.' },
+  /* Phase 2 of the Raid shop: nine more. Effects: lifeHit (Excalibur heals 3% of max health per attack), nthCrit (Failnaught: every 4th arrow is a sure crit), stunChance on a ranged hit (Caduceus), goldBonus (Golden Sickle: more gold from won stages),
+     execute (Misericorde: monsters under that share of health take double), skillHaste (Thoth: skills recharge faster), pierce 1 (Gae Bolg ignores armor). noicon: until the picture exists, the older weapon's icon is shown tinted. */
+  excalibur: { name: 'Excalibur', fam: 'sword', hits: [1.65], int: 1.1, splash: 0.3, lifeHit: 0.03, like: 'sword', pose: 'sword', noicon: true, legend: 600,
+    desc: 'The king\'s sword: a bright blade whose swing also hits the other monsters for 30%, and every attack heals the wielder for 3% of their health.' },
+  failnaught: { name: 'Failnaught', fam: 'bow', hits: [1.2], int: 1.0, ranged: true, nthCrit: 4, like: 'bow', pose: 'bow', noicon: true, legend: 450,
+    desc: 'An elm bow that never fails: every fourth arrow is a guaranteed critical hit.' },
+  caduceus: { name: 'Caduceus', fam: 'staff', hits: [1.2], int: 1.1, ranged: true, heal: true, healMult: 1.4, stunChance: 0.1, like: 'staff', pose: 'staff', noicon: true, legend: 450,
+    desc: 'The herald\'s winged staff: it heals 1.4 times as much, strikes with a real attack, and each hit has a 10% chance to stun the target for 1.5 seconds.' },
+  goldensickle: { name: 'Golden Sickle', fam: 'tool', hits: [1.15], int: 0.9, splash: 0.4, goldBonus: 0.12, like: 'scythe', pose: 'scythe', noicon: true, legend: 300,
+    desc: 'The druids\' sickle: a quick curved cut that hits the other monsters for 40%, and won stages pay 12% more gold while it is in the party.' },
+  misericorde: { name: 'Misericorde', fam: 'dagger', hits: [1.1], int: 0.8, dash: true, execute: 0.25, like: 'dagger', pose: 'dagger', noicon: true, legend: 450,
+    desc: 'A thin mercy blade: a monster below 25% health takes double damage from it.' },
+  thoth: { name: 'Book of Thoth', fam: 'tome', hits: [0.34, 0.34, 0.34, 0.34], int: 1.2, ranged: true, skillHaste: 0.1, like: 'tome', pose: 'tome', noicon: true, legend: 450,
+    desc: 'The god of writing\'s book: four small bolts per cast, and every hero\'s skills recharge 10% faster while it is held.' },
+  gaebolg: { name: 'Gae Bolg', fam: 'spear', hits: [1.5], int: 1.3, pierce: 1, behind: 0.6, like: 'spear', pose: 'trident', noicon: true, legend: 600,
+    desc: 'A barbed spear that ignores all armor, and the monster behind the first takes 60%.' },
+  cestus: { name: 'Cestus of Entellus', fam: 'fist', hits: [3.3], int: 2.4, stunChance: 0.4, like: 'gauntlets', pose: 'knuckles', noicon: true, legend: 450,
+    desc: 'Huge, heavy boxing gloves: one very slow, very hard blow with a 40% chance to stun the target for 1.5 seconds.' },
+  tigerclaw: { name: 'Tiger Claw', fam: 'kartar', hits: [0.75, 0.75], int: 0.7, dash: true, like: 'dagger', pose: 'kartar', noicon: true, legend: 450,
+    desc: 'Kartars with four claws each: a very fast flurry and the best crit chance of any kartar (35%).' },
 };
 const LEGEND_GRADE = 4;                  // a purchase gives one Legendary copy (merge three for a Mythic one)
 const legendOn = () => !!B && !(B.spec && (B.spec.coop || B.spec.duel));          // the legendary effects: not in duels or live co-op raids (both phones must play the same fight)
@@ -309,7 +329,7 @@ const WEAPON_CRIT = { sword: 0.06, twin: 0.08, great: 0.10, falchion: 0.08, sabe
   bow: 0.08, shortbow: 0.12, longbow: 0.14, crossbow: 0.18, staff: 0.05, heartwood: 0.04, stormstaff: 0.07, frostwand: 0.10,
   pitchfork: 0.05, woodaxe: 0.08, club: 0.06, dagger: 0.15, twindaggers: 0.18, tome: 0.08, grimoire: 0.10, spear: 0.07, halberd: 0.09, wraps: 0.08, gauntlets: 0.10,
   recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1, kartar: 0.2, hookkartar: 0.24, splitkartar: 0.22, serratedkartar: 0.2, venomkartar: 0.22, moonkartar: 0.28, shadowkartar: 0.32 };
-Object.assign(WEAPON_CRIT, { muramasa: 0.25, gandiva: 0.16, asclepius: 0.05, mjolnir: 0.12, kris: 0.22, voynich: 0.12, gungnir: 0.08, vajra: 0.1, kalifangs: 0.3 });
+Object.assign(WEAPON_CRIT, { muramasa: 0.25, gandiva: 0.16, asclepius: 0.05, mjolnir: 0.12, kris: 0.22, voynich: 0.12, gungnir: 0.08, vajra: 0.1, kalifangs: 0.3, excalibur: 0.15, failnaught: 0.2, caduceus: 0.05, goldensickle: 0.1, misericorde: 0.25, thoth: 0.1, gaebolg: 0.1, cestus: 0.12, tigerclaw: 0.35 });
 for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 /* Attack pace: the weapon table above is written in the old, quick rhythm (a sword swung every 1.0 s, a dagger every 0.6 s: four heroes hit the same monster 4 to 6 times a second, while monsters act every 2 to 3 s).
    Every weapon is slowed by about ATK_SLOW and every hit made as much bigger, so the damage per second, the power meter, the balance and the crit chances (a crit is rolled per hit, so a crit is a rarer, bigger moment) do not change,
@@ -640,7 +660,7 @@ const GRADES = [
   { name: 'Mythic',    mult: 2.90, color: '#ff5a7a' },          // the road after the Orc Highlands: three Legendary copies merge into one (and the last regions drop it directly)
 ];
 const MERGE_N = 3;
-const HANDS_W = { kalifangs: 1, twin: 1, twindaggers: 1, wraps: 1, kartar: 1, hookkartar: 1, splitkartar: 1, serratedkartar: 1, venomkartar: 1, moonkartar: 1, shadowkartar: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
+const HANDS_W = { tigerclaw: 1, kalifangs: 1, twin: 1, twindaggers: 1, wraps: 1, kartar: 1, hookkartar: 1, splitkartar: 1, serratedkartar: 1, venomkartar: 1, moonkartar: 1, shadowkartar: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
 const HANDS_RATE = 1.05, HANDS_HIT = 0.61, HANDS_GAP = 0.17;        // they swing slower so each hand can be seen: the swing lasts 1/HANDS_RATE s (0.95), the right hand hits at HANDS_HIT (0.64 of the swing) and the left HANDS_GAP s later (0.82)
 const GREAT_RATE = 1.25, GREAT_HIT = 0.32;                   // the greatsword's overhead swing lasts 1/GREAT_RATE s (0.8) and the hit (impact picture) lands GREAT_HIT s in (0.40 of the swing)
 const hitLag = wid => { const w = WEAPONS[wid]; return w && w.dash ? (HANDS_W[wid] ? HANDS_HIT : DASH_HIT) : wid === 'great' ? GREAT_HIT : 0; };
@@ -930,6 +950,9 @@ function armorBonus(id) {
 const wearers = (a, g) => HERO_ORDER.filter(id => save.heroes[id].armor === a && save.heroes[id].armorG === g);
 const freeArmor = (a, g) => ((save.armors[a] || [])[g] || 0) - wearers(a, g).length;
 const armorTotal = a => (save.armors[a] || []).reduce((x, y) => x + y, 0);
+/* Golden Sickle: more gold from won stages while it is held by a hero in the party; Book of Thoth: skills recharge faster. Both only in stage fights and solo raids. */
+const legendSum = key => { if (!legendOn()) return 0; let b = 0; for (const p of B.heroes.map(h => h.id)) { const W = WEAPONS[(save.heroes[p] || {}).weapon]; if (W && W[key]) b += W[key]; } return b; };
+const goldBonus = () => legendSum('goldBonus'), skillHaste = () => legendSum('skillHaste');
 const partyAtk = () => { if (!legendOn() && B) return 0; let b = 0; for (const p of (B ? B.heroes.map(h => h.id) : save.party)) { const W = WEAPONS[(save.heroes[p] || {}).weapon]; if (W && W.partyAtk) b += W.partyAtk; } return b; };          // Gungnir: the whole party hits harder while it is held
 function heroStats(id) {
   const s = save.heroes[id], d = HERO[id];
@@ -2164,6 +2187,7 @@ function stageWin(s) {
   const ch = B && B.enemies && B.enemies.find(e => e.champ && e.dead);                     // a champion fell: +50% gold and lumber and one more drop roll
   if (ch) { r.gold += Math.round(r.gold * 0.5); r.lumber += Math.round(r.lumber * 0.5); r.champ = ch.champ.name; }
   const pg = typeof passiveGold === 'function' ? passiveGold() : 1; if (pg > 1) { r.gold = Math.round(r.gold * pg); r.hard = Math.round((pg - 1) * 100); }          // Milo's Hard Worker
+  const sg = goldBonus(); if (sg > 0) { r.sickle = Math.round(r.gold * sg); r.gold += r.sickle; }          // the Golden Sickle
   save.gold += r.gold; save.lumber += r.lumber;
   r.exp = stageExp(s); r.ups = awardExp(r.exp);
   r.drop = rollManualDrop(s); r.dropGrade = s.dropGrade || 0;
@@ -2494,6 +2518,11 @@ function dashDist(h) {
   return Math.max(24, Math.min(130, t.x - h.x - (50 + 22 * MON[t.type].scale)));
 }
 
+/* A stunned monster loses 1.5 s (Vajra, Cestus, Caduceus). */
+function stunEnemy(t) { t.stun = Math.max(t.stun || 0, 1.5); floater(t.x, t.y - unitTop(t.type, 62 * MON[t.type].scale) - 14, 'Stunned!', '#ffe9a8', true); B.fx.push({ k: 'burst', x: t.x, y: t.y - 28, kind: 'spark', n: 8, life: 0.5 }); }
+/* Excalibur: the wielder heals a share of their health with every attack. */
+function legendLife(h, share) { if (h.dead || h.hp >= h.maxHp) return; const a = Math.max(1, Math.round(h.maxHp * share)); h.hp = Math.min(h.maxHp, h.hp + a); floater(h.x, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1), '+' + a, '#8ff0a4'); }
+
 function fireHero(h, st, w) {
   const backGhosts = B.spec.duel && w.ranged ? aliveE().filter(x => MON[x.type].row === 'back') : [];          // duels: ranged heroes shoot the back line, like the ghosts do
   const t = backGhosts.length ? backGhosts[Math.floor(sr() * backGhosts.length)] : firstEnemy();
@@ -2514,10 +2543,12 @@ function fireHero(h, st, w) {
         if (aliveE().length === 0 && B && !B.over) endBattle('win');
       });
     });
-    if (w.stunChance && legendOn()) later(lag + 0.08, () => { if (t.dead || !B || B.over || sr() >= w.stunChance) return; t.stun = Math.max(t.stun || 0, 1.5); floater(t.x, t.y - unitTop(t.type, 62 * MON[t.type].scale) - 14, 'Stunned!', '#ffe9a8', true); B.fx.push({ k: 'burst', x: t.x, y: t.y - 28, kind: 'spark', n: 8, life: 0.5 }); });          // Vajra
+    if (w.stunChance && legendOn()) later(lag + 0.08, () => { if (t.dead || !B || B.over || sr() >= w.stunChance) return; stunEnemy(t); });          // Vajra, Cestus
+    if (w.lifeHit && legendOn()) later(lag + 0.08, () => legendLife(h, w.lifeHit));          // Excalibur
   } else {
     /* a ranged weapon shoots one projectile for every hit of its list, 0.1 s apart (the repeating crossbow and the missile tome were shooting only the first of their three); the Voynich Codex picks a spell at random */
     let hits = w.hits, splash = w.splash, chill = false;
+    const sure = w.nthCrit && legendOn() && ((h.shotN = (h.shotN || 0) + 1) % w.nthCrit === 0), cc = sure ? 1 : st.crit;          // Failnaught: every 4th arrow is a sure crit
     if (w.random && legendOn()) { const k = Math.floor(sr() * 3); if (k === 0) splash = 0.4; else if (k === 1) chill = true; else hits = [w.hits[0] / 3, w.hits[0] / 3, w.hits[0] / 3]; }
     hits.forEach((m, i) => {
       const dm = st.atk * m, shoot = () => {
@@ -2526,9 +2557,10 @@ function fireHero(h, st, w) {
           cb: () => {
             const tg = t.dead ? firstEnemy() : t;
             if (!tg) return;
-            hitEnemy(tg, dm, i, w.pierce, st.crit, wid);
+            hitEnemy(tg, dm, i, w.pierce, cc, wid);
             if (chill && !tg.dead) tg.chill = 3;
-            if (splash) for (const o of aliveE()) if (o !== tg) hitEnemy(o, dm * splash, i, w.pierce, st.crit, wid);
+            if (w.stunChance && legendOn() && !tg.dead && sr() < w.stunChance) stunEnemy(tg);          // Caduceus
+            if (splash) for (const o of aliveE()) if (o !== tg) hitEnemy(o, dm * splash, i, w.pierce, cc, wid);
             if (aliveE().length === 0 && B && !B.over) endBattle('win');
           } });
       };
@@ -2548,6 +2580,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
   if (e.under > 0) return;                                          // under the sand or lying down: nothing to hit
   const md = MON[e.type], crit = critChance > 0 && sr() < critChance;
   if (crit) raw *= CRIT.hero;
+  if (wid && WEAPONS[wid] && WEAPONS[wid].execute && legendOn() && e.maxHp && e.hp / e.maxHp < WEAPONS[wid].execute) raw *= 2;          // Misericorde: the mercy stroke
   if (e.mark > 0) raw *= e.markMul || 1.35;                          // marked for death (Kaia): every hit on it does 35% more (50% with the Mastery)
   const armor = md.armor * (e.armMult || 1) * (1 - (pierce || 0)) * (e.plated > 0 ? md.plate.mult : 1);         // plating doubles the armor
   let d = Math.max(1, Math.round(Math.max(raw * 0.25, raw - armor)));       // armor can take at most 3/4 of a hit
@@ -2893,6 +2926,7 @@ function winHtml(r) {
       ${lvUpBar(r.ups)}
       ${r.drop ? dropCardHtml(r.drop, r.dropGrade) : ''}
       ${r.champ ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>${r.champ} champion defeated:</b> +50% gold and lumber, and one more drop roll.</span></div>` : ''}
+      ${r.sickle ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Golden Sickle:</b> +${r.sickle} gold.</span></div>` : ''}
       ${r.hard ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Hard Worker:</b> Milo's passive paid +${r.hard}% gold.</span></div>` : ''}
       ${r.tower ? `<div class="unlockbar"><i class="ico m flame"></i><span><b>The ${r.regionName} watchtower is relit!</b> ${r.unlock ? '' : "That's every watchtower: your journey is complete!"}</span></div>` : ''}
       ${r.unlock ? `<div class="unlockbar"><i class="ico m unlock"></i><span><b>New area open:</b> ${r.unlock}</span></div>` : ''}
