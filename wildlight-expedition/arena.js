@@ -28,7 +28,7 @@
   const defenseTeam = () => (A().locked && A().locked.length ? A().locked : snapshot());
   /* The numbers of a hero from a snapshot (same formulas as heroStats / armorBonus, without reading the save). */
   function statsOf(s) {
-    const d = HERO[s.id], lm = 1 + 0.12 * (s.lvl - 1), w = WEAPONS[s.weapon] || WEAPONS[d.start], g = Math.max(0, Math.min(GRADES.length - 1, s.grade | 0));
+    const d = HERO[s.id], lm = lvMult(s.lvl), w = WEAPONS[s.weapon] || WEAPONS[d.start], g = Math.max(0, Math.min(GRADES.length - 1, s.grade | 0));
     const lv = k => (k === 'atk' ? s.up : (s.tr || {})[k]) | 0, bon = k => { const b = trPer(s.id, k) * trEff(lv(k)); return k === 'spd' ? Math.min(2, b) : b; };
     const Ar = ARMORS[s.armor] || ARMORS.garb, m = Ar.tier ? GRADES[Math.max(0, Math.min(GRADES.length - 1, s.armorG | 0))].mult : 1, um = (1 + bon('atk')) * GRADES[g].mult;
     return { maxHp: Math.round(d.hp * lm * (1 + Ar.hp * m) * (1 + bon('hp'))), atk: d.atk * lm * um, heal: 14 * lm * um, crit: Math.min(0.8, w.crit + CRIT.perGrade * g + bon('crit')), spd: 1 + bon('spd'), dr: Math.min(0.5, Ar.dr * m), w };
@@ -36,7 +36,7 @@
   function powerOf(s) {
     const st = statsOf(s), dps = st.atk * st.w.hits.reduce((a, b) => a + b, 0) * st.spd / st.w.int;
     const raw = 1 + (Math.sqrt(dps * st.maxHp / (1 - st.dr)) / heroP0(s.id) - 1) / 0.12;
-    return Math.max(s.lvl, s.lvl + 0.5 * (raw - s.lvl));
+    return Math.max(1, raw);          // the same meter as game.js powerLevel (a level is +1% now, so there is no floor at the level)
   }
   const teamPower = team => (team.length ? team.reduce((a, s) => a + powerOf(s), 0) / team.length : 1);
   const lmOf = p => 1 + 0.12 * (p - 1);
@@ -62,7 +62,7 @@
 
   /* Replays: a duel has a seed (its random rolls) and runs in fixed steps, so the same seed with the same two teams plays out the same way again. Bump REPLAY_VER whenever
      something that changes a duel's outcome changes (hero stats, weapons, armor, the battle rules); replays kept from an older version are then not offered any more. */
-  const REPLAY_VER = 3;
+  const REPLAY_VER = 4;          // 4: a level is +1% of the stats (no longer +12%) and levels come from EXP
   /* A replay fights with the teams as they were, not as they are now: the save is swapped for a copy where those heroes have the old levels, gear and positions.
      persist() is switched off meanwhile (window.__wlReplay) and closeBattle() calls the returned function to give the real save back. */
   function enterReplay(mine) {
@@ -152,7 +152,7 @@
     const load = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
     const saveDb = db => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* ignore */ } };
     const lvl = Math.max(3, Math.round(Math.max(...Object.values(save.heroes).map(h => h.lvl)) * 0.9));
-    const mk = (ids, L, w, ar) => ids.map((id, i) => ({ id, lvl: L, up: Math.floor(L / 8), tr: { hp: Math.floor(L / 10), crit: 0, spd: 0 }, weapon: (w || {})[id] || HERO[id].start, grade: Math.min(4, Math.floor(L / 12)), armor: ar, armorG: Math.min(4, Math.floor(L / 12)), row: HERO[id].row }));
+    const mk = (ids, L, w, ar) => ids.map((id, i) => ({ id, lvl: L, up: Math.floor(L * 0.4), tr: { hp: Math.floor(L * 0.3), crit: 0, spd: Math.floor(L * 0.2) }, weapon: (w || {})[id] || HERO[id].start, grade: Math.min(4, Math.floor(L / 12)), armor: ar, armorG: Math.min(4, Math.floor(L / 12)), row: HERO[id].row }));
     let db = load();
     if (!db) {
       db = { players: {

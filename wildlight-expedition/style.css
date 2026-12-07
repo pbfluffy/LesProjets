@@ -1170,3 +1170,15 @@ body.sheet-open{overflow:hidden}
 .rdfhead > b{font:700 12.5px system-ui,sans-serif;color:#c4ae72}
 .face.off{opacity:.5}
 .rdco .frow{margin-top:8px}
+
+/* EXP: the star icon, the hero's EXP bar and the level-up line */
+.ico.exp{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1.8l3 6.6 7.2.8-5.4 4.8 1.5 7.1L12 17.4l-6.3 3.7 1.5-7.1L1.8 9.2 9 8.4z' fill='%2360b0f0' stroke='%231d4f7a' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='M9.4 9.4L12 4.6' fill='none' stroke='%23d8f0ff' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E")}
+.expbar{margin:8px 0 2px;padding:8px 10px;border-radius:12px;background:#17221c;border:1px solid #3d4d3f}
+.exptop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.exptop b{color:#f3e7c4;font-size:15px}
+.exptop small{color:#9fcdf0;font-variant-numeric:tabular-nums}
+.expfill{height:9px;margin:5px 0 4px;border-radius:99px;background:#0d1511;border:1px solid #2f4033;overflow:hidden}
+.expfill i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#3d8fd6,#7cc8f6);transition:width .4s}
+.expbar .fine{display:block;color:var(--dim);font-size:11.5px;line-height:1.3}
+.unlockbar.lvup{border-color:#6aa8d8}
+.unlockbar.lvup .ico{width:22px;height:22px;flex:none}
