@@ -310,7 +310,10 @@
     if (B.allies && B.introDone) allyStep(dt);
     const left = Math.max(0, RAID_TIME - B.raidT), el = document.getElementById('battle-title');
     if (el && Math.floor(left * 4) !== B.raidShown) { B.raidShown = Math.floor(left * 4); el.textContent = `Raid: ${bossOf(B.spec.raid.boss).name} · ${fmtT(Math.ceil(left))}`; el.classList.toggle('late', left <= 15); }
-    if (B.raidT >= RAID_TIME) { B.raidTimeout = true; endBattle('lose'); }
+    if (left <= 15 && !B.raidWarned && B.introDone) { B.raidWarned = true; snd('rwarn'); }                  // the clock: a low alarm at 15 s, a tick a second for the last 5 s, the enrage at 0
+    const sec = Math.ceil(left);
+    if (sec <= 5 && sec >= 1 && B.raidTick !== sec) { B.raidTick = sec; snd('rtick', { k: sec }); }
+    if (B.raidT >= RAID_TIME) { B.raidTimeout = true; snd('renrage'); endBattle('lose'); }
   }
   function result(rc) {
     if (B.spec.restore) { B.spec.restore(); B.spec.restore = null; }          // a co-op fight ran on a copy of the save: the real one is back before anything is paid
@@ -337,7 +340,8 @@
       <p class="fine">${won ? `+${fmt(gold)} gold, +${fmt(lumber)} lumber` : 'No gold or lumber'}${unlock ? ` · <b>${unlock}</b> is open now` : ''}</p>
       <div class="rbtns">${cp ? '' : `<button class="btn primary" data-act="${spent ? 'raidback' : 'raidagain'}">${spent ? 'Choose a helper' : 'Try again'}</button>`}<button class="btn ${cp ? 'primary' : 'alt'}" data-act="raidback">Back to the Raid</button></div></div></div>`;
     if (window.music) window.music.set('village');
-    if (tokens) snd('coins');
+    if (tokens) snd('rtoken', { n: tokens });
+    if (unlock) setTimeout(() => snd('fanfare'), 900);                                  // the next tier opened
   }
 
   /* The friends list comes from the Arena (only when friend duels are on); it is loaded when the Raid tab opens and then at most once a minute. */
@@ -364,7 +368,7 @@
       const W = WEAPONS[id], r = fresh();
       if (!W || !W.legend || (r.tokens || 0) < W.legend) { snd('nope'); return; }
       r.tokens -= W.legend; save.items[id][LEGEND_GRADE] = (save.items[id][LEGEND_GRADE] || 0) + 1;
-      snd('coins'); toast(`${W.name} bought. It is in your Forge.`); persist(); render();
+      snd('rlegend'); toast(`${W.name} bought. It is in your Forge.`); persist(); render();
     },
     raidfight() { snd('tap'); ui.pickHelper = false; start(); },
     async raidinvite(uid) {

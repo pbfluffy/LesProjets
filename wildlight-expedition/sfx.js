@@ -179,6 +179,14 @@
     hurtcrit: () => { thump(0, 115, 0.45, 0.2); thump(0, 55, 0.35, 0.25); noise({ type: 'lowpass', f: 600, to: 200, dur: 0.14, vol: 0.12 }); },
     block: () => { thump(0, 160, 0.3, 0.1); crack(0, 0.12, 2500); steel(900, 0, 0.16, 0.16); },                                          // a compact hollow metal clank
     warn: () => { growl(58, 0, 0.5, 0.3); taiko(0, 0.34); taiko(0.25, 0.4); },                                                           // boss telegraph: a distinct pulse before the hit, 300-600 ms
+    /* the Raid: a deeper horn when the boss arrives, the clock (a low alarm at 15 s, a tick a second for the last 5, the enrage when time runs out), the token payout, the shop */
+    rhorn: () => { taiko(0, 0.3); taiko(0.22, 0.3); growl(52, 0.05, 0.7, 0.24); horn(98, 0.1, 0.7, 0.11); horn(147, 0.1, 0.7, 0.09); horn(196, 0.45, 0.6, 0.1); },
+    rwarn: () => { horn(131, 0, 0.35, 0.12); horn(196, 0, 0.35, 0.09); horn(131, 0.4, 0.45, 0.12); horn(185, 0.4, 0.45, 0.09); taiko(0, 0.3); taiko(0.4, 0.34); },
+    rtick: a => { const k = Math.max(1, Math.min(5, (a && a.k) || 3)), f = 520 + (6 - k) * 90; wood(f, 0, 0.4); steel(f * 2, 0.005, 0.07, 0.12); },
+    renrage: () => { growl(46, 0, 0.9, 0.13); taiko(0, 0.14); taiko(0.28, 0.14); taiko(0.56, 0.17); horn(110, 0.05, 0.8, 0.05); horn(117, 0.05, 0.8, 0.05); noise({ type: 'lowpass', f: 900, to: 150, dur: 0.8, vol: 0.08 }); },
+    rtoken: a => { const n = Math.max(1, Math.min(6, Math.ceil(((a && a.n) || 1) / 4))); [G5, C6, E6, G6, C7, E6 * 2].slice(0, n).forEach((f, i) => chime(f, i * 0.08, 0.1, 0.5)); bell(C7, n * 0.08, 0.09, 1.0); steel(3200, 0, 0.05, 0.15); },
+    rlegend: () => { taiko(0, 0.22); steel(520, 0, 0.12, 0.9); steel(780, 0.01, 0.07, 0.8); [C5, E5, G5, C6, E6, G6].forEach((f, i) => pluck(f, 0.18 + i * 0.07, 0.12, 0.7)); bell(C7, 0.62, 0.12, 1.6); noise({ at: 0.6, type: 'highpass', f: 7500, dur: 0.5, vol: 0.05 }); },
+    stun: () => { thump(0, 190, 0.3, 0.12); steel(1500, 0, 0.1, 0.35); chime(G6, 0.04, 0.06, 0.4); },
     /* results */
     victory: () => {
       horn(C5, 0, 0.14, 0.12); horn(E5, 0.13, 0.14, 0.12); horn(G5, 0.26, 0.14, 0.12); horn(C6, 0.4, 0.7, 0.13); taiko(0.4, 0.28);
@@ -554,6 +562,11 @@
     coins: () => smp('coins', { gain: 0.8 }),
     star: () => smp('gems', { gain: 0.7, dur: 0.4 }),
     drop: () => { smp('gems', { gain: 0.8 }); smp('magic_btn', { gain: 0.4, dur: 0.4, at: 0.05 }); return true; },
+    rhorn: () => { smp('roar', { gain: 0.2, rate: 0.75, dur: 0.9 }); SOUNDS.rhorn(); return true; },
+    renrage: () => { smp('roar', { gain: 0.12, rate: 0.6, dur: 1.0 }); SOUNDS.renrage(); return true; },
+    rtoken: a => { smp('gems', { gain: 0.8 }); SOUNDS.rtoken(a); return true; },
+    rlegend: () => { smp('anvil', { gain: 0.7, dur: 0.45 }); smp('gems', { gain: 0.8, at: 0.5 }); SOUNDS.rlegend(); return true; },
+    stun: () => { smp('body_thud', { gain: 0.8, rate: 1.2 }); smp('glass_hit', { gain: 0.4, at: 0.03, dur: 0.3 }); return true; },
     levelup: () => { SOUNDS.levelup(); smp('gems', { gain: 0.5, at: 0.15 }); return true; },
     upgrade: () => { smp('anvil', { gain: 0.8, dur: 0.4 }); pluck(G5, 0.14, 0.13, 0.5); pluck(C6, 0.21, 0.14, 0.6); return true; },
     hire: () => { smp('chain', { gain: 0.6 }); smp('coins', { gain: 0.7, at: 0.05 }); pluck(C5, 0, 0.1, 0.6); pluck(E5, 0.03, 0.1, 0.6); pluck(G5, 0.06, 0.1, 0.6); return true; },
@@ -585,14 +598,14 @@
   /* ---- buses, priorities and the voice budget (see the guide: 12 combat voices, 3 impacts and 2 critical accents at a time) ---- */
   const UI_SOUNDS = ['tap', 'tick', 'tab', 'toggle', 'nope', 'coins', 'levelup', 'upgrade', 'hire', 'equip', 'merge', 'farm', 'retreat', 'star'];
   const ENEMY_SOUNDS = ['mwind', 'mhit', 'mshot', 'mdie'];
-  const ALERT_SOUNDS = ['warn', 'victory', 'defeat', 'fanfare', 'drop', 'herodown', 'horn'];      // always audible: boss warnings, fanfares, rare loot
+  const ALERT_SOUNDS = ['warn', 'victory', 'defeat', 'fanfare', 'drop', 'herodown', 'horn', 'rhorn', 'rwarn', 'rtick', 'renrage', 'rtoken', 'rlegend'];      // always audible: boss warnings, fanfares, rare loot
   const busOf = n => (UI_SOUNDS.includes(n) ? 'ui' : ENEMY_SOUNDS.includes(n) ? 'enemy' : ALERT_SOUNDS.includes(n) ? 'alert' : 'player');
-  const PRI = { warn: 100, crit: 90, herodown: 90, victory: 80, defeat: 80, fanfare: 80, drop: 70, horn: 60 };
+  const PRI = { warn: 100, rwarn: 95, crit: 90, herodown: 90, renrage: 90, rtick: 85, victory: 80, defeat: 80, fanfare: 80, rlegend: 80, drop: 70, rtoken: 70, horn: 60, rhorn: 60 };
   const priOf = n => PRI[n] || (n.startsWith('skill_') ? 75 : busOf(n) === 'enemy' ? 30 : busOf(n) === 'ui' ? 40 : 50);
-  const DUR = { warn: 600, victory: 1400, defeat: 1500, fanfare: 2000, levelup: 1000, merge: 1000, drop: 600, horn: 800, mdie: 400, crit: 300, wimpact: 250 };
+  const DUR = { warn: 600, victory: 1400, defeat: 1500, fanfare: 2000, levelup: 1000, merge: 1000, drop: 600, horn: 800, rhorn: 1000, rwarn: 900, renrage: 1300, rtoken: 900, rlegend: 1800, rtick: 200, stun: 300, mdie: 400, crit: 300, wimpact: 250 };
   const CAP = { wimpact: [3, 160], crit: [2, 300], mhit: [2, 200] };           // [how many, within how many ms]
   /* sounds that tend to come in bursts: at most one per this many milliseconds (45 ms for an impact family, 80 ms for crit accents, 100 ms for incidental enemy attacks) */
-  const GAP = { swing: 70, wimpact: 45, release: 70, cast: 70, healfx: 200, mwind: 100, mhit: 100, mshot: 100, mdie: 70, herodown: 250, crit: 80, hurt: 70, hurtcrit: 90, block: 90, tap: 40, tick: 30, star: 120, coins: 80, warn: 400 };
+  const GAP = { swing: 70, wimpact: 45, release: 70, cast: 70, healfx: 200, mwind: 100, mhit: 100, mshot: 100, mdie: 70, herodown: 250, crit: 80, hurt: 70, hurtcrit: 90, block: 90, tap: 40, tick: 30, star: 120, coins: 80, warn: 400, rtick: 600, stun: 150 };
   const BIAS = [0.944, 1, 1.059];                    // three pitch variants a semitone apart, shuffled so one never repeats straight away
   const last = {}, recent = {}, variants = {};
   let live = [];
