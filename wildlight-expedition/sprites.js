@@ -37,15 +37,15 @@
 
   // Every weapon has its own picture of the hero (idle + attack). The first five are PNG, the newer ones WebP.
   const HERO_FILES = {
-    bren: ['sword', 'twin', 'great', 'falchion', 'saber', 'rapier', 'buckler', 'muramasa'],
-    tavi: ['bow', 'shortbow', 'longbow', 'crossbow', 'recurve', 'repeater', 'stormbow', 'gandiva'],
-    iona: ['staff', 'heartwood', 'stormstaff', 'frostwand', 'moonstaff', 'bloomstaff', 'emberstaff', 'asclepius'],
-    milo: ['pitchfork', 'woodaxe', 'shovel', 'hoe', 'scythe', 'mallet', 'mjolnir'],
-    rook: ['dagger', 'twindaggers', 'maingauche', 'stiletto', 'kukri', 'triple', 'assassin', 'kris'],
-    elric: ['tome', 'grimoire', 'spark', 'frosttome', 'missile', 'tempest', 'solar', 'voynich'],
-    maren: ['spear', 'halberd', 'banner', 'pike', 'trident', 'glaive', 'lance', 'gungnir'],
-    tobin: ['wraps', 'gauntlets', 'knuckles', 'beads', 'claws', 'thunder', 'sunfist', 'vajra'],
-    kaia: ['kartar', 'hookkartar', 'splitkartar', 'serratedkartar', 'venomkartar', 'moonkartar', 'shadowkartar', 'kalifangs'],
+    bren: ['sword', 'twin', 'great', 'falchion', 'saber', 'rapier', 'buckler', 'muramasa', 'excalibur'],
+    tavi: ['bow', 'shortbow', 'longbow', 'crossbow', 'recurve', 'repeater', 'stormbow', 'gandiva', 'failnaught'],
+    iona: ['staff', 'heartwood', 'stormstaff', 'frostwand', 'moonstaff', 'bloomstaff', 'emberstaff', 'asclepius', 'caduceus'],
+    milo: ['pitchfork', 'woodaxe', 'shovel', 'hoe', 'scythe', 'mallet', 'mjolnir', 'goldensickle'],
+    rook: ['dagger', 'twindaggers', 'maingauche', 'stiletto', 'kukri', 'triple', 'assassin', 'kris', 'misericorde'],
+    elric: ['tome', 'grimoire', 'spark', 'frosttome', 'missile', 'tempest', 'solar', 'voynich', 'thoth'],
+    maren: ['spear', 'halberd', 'banner', 'pike', 'trident', 'glaive', 'lance', 'gungnir', 'gaebolg'],
+    tobin: ['wraps', 'gauntlets', 'knuckles', 'beads', 'claws', 'thunder', 'sunfist', 'vajra', 'cestus'],
+    kaia: ['kartar', 'hookkartar', 'splitkartar', 'serratedkartar', 'venomkartar', 'moonkartar', 'shadowkartar', 'kalifangs', 'tigerclaw'],
   };
   const PHASE = { bren: 0, tavi: 1.3, iona: 2.6, milo: 3.9, rook: 5.2, elric: 6.5, maren: 7.8, tobin: 9.1, kaia: 10.4 };
   const HERO_PNG = [];                 // every hero picture is a WebP now (the first three heroes used PNG before the simple-outfit redraw)
@@ -63,9 +63,9 @@
   /* Weapons whose pictures show the hero's body exactly like the first weapon's (only the weapon is different): they use the generic attack layers too (Kaia's six other Kartars). */
   /* the armor layers of a weapon whose picture shows the body like the hero's first weapon are the first weapon's layers (also the right / left hand ones) */
   const armW = (id, w) => ((BODY_SAME[id] || []).includes(w) && (HERO_FILES[id] || [])[0]) || LEGEND_BODY[w] || w;
-  const BODY_SAME = { kaia: ['hookkartar', 'splitkartar', 'serratedkartar', 'venomkartar', 'moonkartar', 'shadowkartar', 'kalifangs'], iona: ['asclepius'], rook: ['kris'], maren: ['gungnir'] };
+  const BODY_SAME = { kaia: ['hookkartar', 'splitkartar', 'serratedkartar', 'venomkartar', 'moonkartar', 'shadowkartar', 'kalifangs', 'tigerclaw'], iona: ['asclepius', 'caduceus'], rook: ['kris', 'misericorde'], maren: ['gungnir'], bren: ['excalibur'], tavi: ['failnaught'], elric: ['thoth'] };
   /* The legendary weapons (Raid shop) are drawn on the body of an older weapon of the hero and use that weapon's armor layers (those whose base is the hero's first weapon are in BODY_SAME). */
-  const LEGEND_BODY = { muramasa: 'saber', gandiva: 'longbow', mjolnir: 'mallet', voynich: 'grimoire' };
+  const LEGEND_BODY = { muramasa: 'saber', gandiva: 'longbow', mjolnir: 'mallet', voynich: 'grimoire', goldensickle: 'scythe', gaebolg: 'trident', cestus: 'knuckles' };
   const ARMOR_GAPS = new Set([]);
   const armorFitPaths = () => {
     const out = [];
@@ -175,9 +175,9 @@
   const DASH = { dagger: 56, twindaggers: 64, twin: 60, wraps: 50 };
   /* Twin weapons strike with the right hand first, then the left: pictures <hero>-<weapon>-attackR / attackL (the plain attack picture is the fallback). */
   const HANDS = { tigerclaw: 1, kalifangs: 1, twin: 1, twindaggers: 1, wraps: 1, kartar: 1, hookkartar: 1, splitkartar: 1, serratedkartar: 1, venomkartar: 1, moonkartar: 1, shadowkartar: 1 };
-  const HAND_PICS = [['bren', 'twin'], ['rook', 'twindaggers'], ['tobin', 'wraps'], ['kaia', 'kartar'], ['kaia', 'hookkartar'], ['kaia', 'splitkartar'], ['kaia', 'serratedkartar'], ['kaia', 'venomkartar'], ['kaia', 'moonkartar'], ['kaia', 'shadowkartar'], ['kaia', 'kalifangs']];                       // [hero, weapon] pairs that have right-hand / left-hand attack pictures (heroes/<hero>-<weapon>-attackR|attackL.webp) and armor layers (armor/<hero>-<armor>-<weapon>-attackR|attackL.webp)
+  const HAND_PICS = [['bren', 'twin'], ['rook', 'twindaggers'], ['tobin', 'wraps'], ['kaia', 'kartar'], ['kaia', 'hookkartar'], ['kaia', 'splitkartar'], ['kaia', 'serratedkartar'], ['kaia', 'venomkartar'], ['kaia', 'moonkartar'], ['kaia', 'shadowkartar'], ['kaia', 'kalifangs'], ['kaia', 'tigerclaw']];                       // [hero, weapon] pairs that have right-hand / left-hand attack pictures (heroes/<hero>-<weapon>-attackR|attackL.webp) and armor layers (armor/<hero>-<armor>-<weapon>-attackR|attackL.webp)
   /* In-between pictures of a twin attack (heroes/<hero>-<weapon>-attack<X>.webp and armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up, MR = middle of the right slash, ML = middle of the left slash. A weapon listed here plays the whole swing W, MR, R, ML, L; without them (or until they are loaded) only R and L. */
-  const HAND_EXTRA = { 'bren:twin': ['W', 'MR', 'ML'], 'rook:twindaggers': ['W', 'MR', 'ML'], 'tobin:wraps': ['W', 'MR', 'ML'], 'kaia:kartar': ['W', 'MR', 'ML'], 'kaia:hookkartar': ['W', 'MR', 'ML'], 'kaia:splitkartar': ['W', 'MR', 'ML'], 'kaia:serratedkartar': ['W', 'MR', 'ML'], 'kaia:venomkartar': ['W', 'MR', 'ML'], 'kaia:moonkartar': ['W', 'MR', 'ML'], 'kaia:shadowkartar': ['W', 'MR', 'ML'], 'kaia:kalifangs': ['W', 'MR', 'ML'] };
+  const HAND_EXTRA = { 'bren:twin': ['W', 'MR', 'ML'], 'rook:twindaggers': ['W', 'MR', 'ML'], 'tobin:wraps': ['W', 'MR', 'ML'], 'kaia:kartar': ['W', 'MR', 'ML'], 'kaia:hookkartar': ['W', 'MR', 'ML'], 'kaia:splitkartar': ['W', 'MR', 'ML'], 'kaia:serratedkartar': ['W', 'MR', 'ML'], 'kaia:venomkartar': ['W', 'MR', 'ML'], 'kaia:moonkartar': ['W', 'MR', 'ML'], 'kaia:shadowkartar': ['W', 'MR', 'ML'], 'kaia:kalifangs': ['W', 'MR', 'ML'], 'kaia:tigerclaw': ['W', 'MR', 'ML'] };
   /* A heavy weapon with its own swing pictures (heroes/<hero>-<weapon>-attack<X>.webp, armor/<hero>-<armor>-<weapon>-attack<X>.webp): W = wind-up (blade up and back), U = the sword straight up overhead, M = middle of the swing (blade up and forward), D = the sword coming down, I = impact; the plain attack picture is the follow-through. The swing lasts 1/GREAT_RATE seconds (game.js): W 0-0.18, U 0.18-0.24, M 0.24-0.31, D 0.31-0.37, I 0.37-0.52 (the hit lands at 0.40), attack 0.52-0.72, then standing. SEQ_SCALE: a picture that was drawn smaller than its neighbours is drawn bigger by that factor (around the feet). Drawn only when all of them (and the armor layers) are loaded. */
   const SEQ = { 'bren:great': ['W', 'U', 'M', 'D', 'I'] };
   const SEQ_SCALE = { 'bren:great': { U: 1.13 } };
