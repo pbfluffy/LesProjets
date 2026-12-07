@@ -880,7 +880,7 @@ const TRAIN_KEYS = ['atk', 'hp', 'crit', 'spd'];
 const TRAIN = {
   atk:  { name: 'Power', per: 0.15, what: pc => `+${pc}% damage and healing` },
   hp:   { name: 'Vitality', per: 0.08, what: pc => `+${pc}% health` },
-  crit: { name: 'Precision', per: 0.02, what: pc => `+${pc}% critical chance` },
+  crit: { name: 'Precision', per: 0.01, what: pc => `+${pc}% critical chance` },
   spd:  { name: 'Haste', per: 0.04, what: pc => `+${pc}% attack speed` },
 };
 const trLv = (id, k) => (k === 'atk' ? save.heroes[id].up : ((save.heroes[id].tr || {})[k] || 0));
