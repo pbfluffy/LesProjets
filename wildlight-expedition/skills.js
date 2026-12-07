@@ -137,9 +137,9 @@
     const dmg = (e, mult, i, pierce, crit, wid) => { if (e.dead) return; B.mute = i > 0; B.skillQuiet = ok; hitEnemy(e, st.atk * mult, i, pierce, crit, wid); B.skillQuiet = false; B.mute = false; };          // with painted effects the skill draws its own hits: no extra weapon sparks on top
     const ok = picsOf(id);                                                          // all of this skill's painted pictures are loaded
     if (id === 'whirlwind') {
-      if (ok) { pic('whirlwind-swirl', { x: h.x, y: h.y - 22, life: 0.8, anim: 'spin', spin: 5 }); pic('common-ring', { x: h.x, y: h.y - 6, life: 0.5, w: 140, anim: 'pop' }); }
+      if (ok) { pic('whirlwind-swirl', { x: h.x, y: h.y - 22, life: 0.8, w: 190, anim: 'spin', spin: 5 }); pic('common-ring', { x: h.x, y: h.y - 6, life: 0.5, w: 170, anim: 'pop' }); }
       else { fx({ k: 'whirl', x: h.x, y: h.y - 30, life: 0.7 }); fx({ k: 'nova', x: h.x, y: h.y - 24, r0: 8, r1: 70, c: '255,226,150', life: 0.45 }); }
-      foes.forEach((e, i) => later(0.2 + i * 0.05, () => { dmg(e, S.mult, i, 0, st.crit, 'great'); if (mast && !e.dead) e.stun = Math.max(e.stun || 0, 1.5); if (i === foes.length - 1) winCheck(); }));
+      foes.forEach((e, i) => later(0.2 + i * 0.05, () => { if (ok) { const p = centerOf(e); pic('backstab-slash', { x: p.x, y: p.y, life: 0.3, w: 120, rot: -0.6, anim: 'pop' }); pic('common-spark', { x: p.x, y: p.y, life: 0.3, w: 56, anim: 'pop' }); } dmg(e, S.mult, i, 0, st.crit, 'great'); if (mast && !e.dead) e.stun = Math.max(e.stun || 0, 1.5); if (i === foes.length - 1) winCheck(); }));
     } else if (id === 'ironguard') {
       const gd = 6 * pm + (mast ? 3 : 0); h.guard = gd; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.15 * pm));
       if (ok) { pic('ironguard-dome', { hid: h.id, life: gd, anim: 'hold' }); pic('common-ring', { x: h.x, y: h.y - 4, life: 0.5, w: 110, anim: 'pop' }); pic('common-heal', { x: h.x, y: h.y - 28, life: 0.9, anim: 'rise' }); }
@@ -149,8 +149,8 @@
       const n = 6 + (mast ? 2 : 0), targets = Array.from({ length: n }, () => pick(foes));
       targets.forEach((tg, i) => {
         const at = 0.1 + i * 0.12;
-        later(at, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e); if (ok) pic('arrowrain-arrow', { x: p.x + rnd(-8, 8), y: p.y, life: 0.28, anim: 'fall', drop: 170, dx: 26, rot: 0.12 }); else fx({ k: 'rain', x: p.x + rnd(-8, 8), y: p.y, life: 0.28 }); });
-        later(at + 0.26, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg; if (ok) { const p = centerOf(e); pic('arrowrain-hit', { x: p.x, y: p.y + 6, life: 0.32, anim: 'pop' }); } dmg(e, S.mult, i % 3, 0, st.crit, 'bow'); if (i === n - 1) winCheck(); });
+        later(at, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg, p = centerOf(e); if (ok) { pic('arrowrain-arrow', { x: p.x + rnd(-8, 8), y: p.y, life: 0.28, w: 36, anim: 'fall', drop: 190, dx: 26, rot: 0.12 }); pic('arrowrain-arrow', { x: p.x + rnd(-24, 24), y: p.y + rnd(-6, 8), life: 0.3, w: 30, anim: 'fall', drop: 210, dx: 26, rot: 0.12 }); } else fx({ k: 'rain', x: p.x + rnd(-8, 8), y: p.y, life: 0.28 }); });
+        later(at + 0.26, () => { const e = tg.dead ? pick(aliveE().length ? aliveE() : [tg]) : tg; if (ok) { const p = centerOf(e); pic('arrowrain-hit', { x: p.x, y: p.y + 6, life: 0.36, w: 78, anim: 'pop' }); } dmg(e, S.mult, i % 3, 0, st.crit, 'bow'); if (i === n - 1) winCheck(); });
       });
     } else if (id === 'snipe') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
@@ -161,7 +161,7 @@
       for (const a of aliveH()) {
         a.hp = Math.min(a.maxHp, a.hp + amt); if (mast) a.guard = Math.max(a.guard || 0, 3);
         floater(a.x, a.y - unitTop(a.id, 70) - 4, '+' + amt, '#8ff0a4');
-        if (ok) { pic('bloom-burst', { x: a.x, y: a.y - 20, life: 0.9, w: 84, anim: 'pop' }); pic('common-heal', { x: a.x, y: a.y - 26, life: 0.9, anim: 'rise' }); }
+        if (ok) { pic('bloom-burst', { x: a.x, y: a.y - 24, life: 1.3, w: 150, anim: 'pop' }); pic('common-ring', { x: a.x, y: a.y - 4, life: 0.7, w: 150, anim: 'pop' }); pic('common-heal', { x: a.x - 10, y: a.y - 26, life: 1.0, w: 56, anim: 'rise' }); later(0.2, () => pic('common-heal', { x: a.x + 12, y: a.y - 20, life: 1.0, w: 56, anim: 'rise' })); fx({ k: 'burst', x: a.x, y: a.y - 26, kind: 'leaf', n: 8, life: 0.9 }); }
         else { fx({ k: 'nova', x: a.x, y: a.y - 22, r0: 8, r1: 46, c: '143,240,164', life: 0.55 }); fx({ k: 'burst', x: a.x, y: a.y - 26, kind: 'leaf', n: 9, life: 0.8 }); }
       }
     } else if (id === 'hardswing') {
@@ -171,7 +171,7 @@
       later(0.2, () => { dmg(tg, S.mult, 0, 0, st.crit, 'woodaxe'); if (mast && !tg.dead) tg.stun = Math.max(tg.stun || 0, 1.5); winCheck(); });
     } else if (id === 'rally') {
       B.haste = 8 * pm + (mast ? 4 : 0);
-      for (const a of aliveH()) { if (ok) pic('rally-wave', { x: a.x, y: a.y - 26, life: 0.6, w: 92, anim: 'pop' }); else { fx({ k: 'nova', x: a.x, y: a.y - 24, r0: 8, r1: 44, c: '255,226,150', life: 0.5 }); fx({ k: 'burst', x: a.x, y: a.y - 30, kind: 'spark', n: 6, life: 0.5 }); } }
+      for (const a of aliveH()) { if (ok) { for (let r = 0; r < 3; r++) later(r * 0.22, () => pic('rally-wave', { x: a.x + 12, y: a.y - 28, life: 0.7, w: 150, anim: 'pop', al: 1 - r * 0.2 })); pic('common-ring', { x: a.x, y: a.y - 4, life: 0.6, w: 130, anim: 'pop' }); fx({ k: 'burst', x: a.x, y: a.y - 30, kind: 'spark', n: 8, life: 0.7 }); } else { fx({ k: 'nova', x: a.x, y: a.y - 24, r0: 8, r1: 44, c: '255,226,150', life: 0.5 }); fx({ k: 'burst', x: a.x, y: a.y - 30, kind: 'spark', n: 6, life: 0.5 }); } }
     } else if (id === 'backstab') {
       const tg = foes.reduce((a, b) => (b.hp < a.hp ? b : a));
       const nb = 3 + (mast ? 1 : 0);
@@ -185,7 +185,7 @@
     } else if (id === 'deathmark') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);                // the toughest monster
       tg.mark = 10 * pm + (mast ? 5 : 0); tg.markMul = mast ? 1.5 : 1.35;
-      if (ok) { pic('backstab-slash', { x: p.x, y: p.y, life: 0.25, rot: -0.5, anim: 'pop' }); pic('common-spark', { x: p.x, y: p.y, life: 0.3, anim: 'pop' }); }
+      if (ok) { pic('backstab-slash', { x: p.x, y: p.y, life: 0.4, w: 130, rot: -0.5, anim: 'pop' }); pic('common-spark', { x: p.x, y: p.y, life: 0.45, w: 70, anim: 'pop' }); pic('common-ring', { x: p.x, y: p.y + 14, life: 0.8, w: 90, anim: 'pop' }); }
       else { fx({ k: 'slash', x: p.x, y: p.y, a: -0.5, r: 22, w: 3.5, life: 0.25 }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 8, life: 0.45 }); }
       floater(tg.x, tg.y - unitTop(tg.type, 62 * MON[tg.type].scale) - 14, 'Marked!', '#ff7a6a', true);
       later(0.15, () => { dmg(tg, S.mult, 0, 0, 1, 'dagger'); winCheck(); });
@@ -194,13 +194,13 @@
       for (let i = 0; i < 2; i++) later(0.08 + i * 0.12, () => {
         if (tg.dead) return;
         const p = centerOf(tg);
-        if (ok) { pic('backstab-slash', { x: p.x, y: p.y + rnd(-6, 6), life: 0.24, rot: i ? 0.8 : -0.8, anim: 'pop' }); }
+        if (ok) { pic('backstab-slash', { x: p.x, y: p.y + rnd(-6, 6), life: 0.36, w: 130, rot: i ? 0.8 : -0.8, anim: 'pop' }); pic('common-spark', { x: p.x, y: p.y, life: 0.3, w: 56, anim: 'pop' }); }
         else { fx({ k: 'slash', x: p.x, y: p.y, a: i ? 0.8 : -0.8, r: 24, w: 4, life: 0.22 }); }
       });
       later(0.3, () => {
         if (tg.dead) { winCheck(); return; }
         const p = centerOf(tg);
-        if (ok) pic('common-crit', { x: p.x, y: p.y, life: 0.4, anim: 'pop' }); else fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 12, life: 0.5 });
+        if (ok) { pic('common-crit', { x: p.x, y: p.y, life: 0.55, w: 130, anim: 'pop' }); pic('common-ring', { x: p.x, y: p.y + 14, life: 0.6, w: 100, anim: 'pop' }); } else fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 12, life: 0.5 });
         if (low) floater(tg.x, tg.y - unitTop(tg.type, 62 * MON[tg.type].scale) - 14, 'Execute!', '#ff7a6a', true);
         dmg(tg, mult, 0, 0.5, 1, 'dagger');
         for (const o of aliveE()) if (o !== tg) { o.stun = Math.max(o.stun || 0, 3 * pm); if (ok) pic('smoke-puff', { x: o.x, y: o.y + 2, life: 0.9, w: 56, anim: 'puff' }); else fx({ k: 'burst', x: o.x, y: o.y - 30, kind: 'dust', n: 4, life: 0.5 }); }          // the rest of the pack freezes for a moment
@@ -208,9 +208,9 @@
       });
     } else if (id === 'smoke') {
       const sp = B.cam ? camPt(270, 190, true) : [270, 190];
-      if (ok) { pic('smoke-puff', { x: sp[0], y: sp[1] + 24, life: 1.5, w: 150, anim: 'puff' }); pic('smoke-puff', { x: h.x, y: h.y + 4, life: 1.0, w: 84, anim: 'puff' }); }
+      if (ok) { pic('smoke-puff', { x: sp[0], y: sp[1] + 24, life: 1.6, w: 220, anim: 'puff', al: 0.8 }); pic('smoke-puff', { x: h.x, y: h.y + 4, life: 1.1, w: 110, anim: 'puff', al: 0.8 }); }
       else { fx({ k: 'smoke', x: sp[0], y: sp[1], life: 1.4 }); fx({ k: 'burst', x: h.x, y: h.y - 24, kind: 'dust', n: 10, life: 0.6 }); }
-      for (const e of foes) { e.stun = 3 * pm + (mast ? 1.5 : 0); if (ok) pic('smoke-puff', { x: e.x, y: e.y + 2, life: 1.2, w: 70, anim: 'puff' }); else fx({ k: 'burst', x: e.x, y: e.y - 34, kind: 'dust', n: 6, life: 0.7 }); }
+      for (const e of foes) { e.stun = 3 * pm + (mast ? 1.5 : 0); if (ok) { pic('smoke-puff', { x: e.x - 8, y: e.y + 2, life: 1.3, w: 96, anim: 'puff', al: 0.65 }); pic('smoke-puff', { x: e.x + 12, y: e.y - 10, life: 1.1, w: 70, anim: 'puff', al: 0.55 }); } else fx({ k: 'burst', x: e.x, y: e.y - 34, kind: 'dust', n: 6, life: 0.7 }); }
     } else if (id === 'fireball') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
       if (ok) pic('fireball-ball', { x0: h.x + 22, y0: h.y - 34, x1: p.x, y1: p.y, life: 0.4, anim: 'fly', arc: 16 }); else fx({ k: 'fireball', x0: h.x + 22, y0: h.y - 34, x1: p.x, y1: p.y, life: 0.4 });
@@ -253,7 +253,7 @@
     } else if (id === 'storm') {
       foes.forEach((e, i) => {
         const p = centerOf(e);
-        later(i * 0.1, () => { if (ok) { pic('storm-bolt', { x: p.x + rnd(-8, 8), y: p.y, life: 0.34, anim: 'flash', flip: Math.random() < 0.5 }); pic('storm-hit', { x: p.x, y: p.y + 6, life: 0.36, anim: 'pop' }); } else fx({ k: 'strike', x: p.x, y: p.y, pts: jag(p.x + rnd(-14, 14), -10, p.x, p.y, 8, 11), life: 0.34 }); });
+        later(i * 0.1, () => { if (ok) { pic('storm-bolt', { x: p.x + rnd(-8, 8), y: p.y, life: 0.4, w: 92, anim: 'flash', flip: Math.random() < 0.5 }); pic('storm-bolt', { x: p.x + rnd(14, 26) * (i % 2 ? 1 : -1), y: p.y + 4, life: 0.34, w: 62, anim: 'flash', flip: Math.random() < 0.5 }); pic('storm-hit', { x: p.x, y: p.y + 6, life: 0.45, w: 110, anim: 'pop' }); if (i === 0) fx({ k: 'flash', life: 0.12, a: 0.22 }); } else fx({ k: 'strike', x: p.x, y: p.y, pts: jag(p.x + rnd(-14, 14), -10, p.x, p.y, 8, 11), life: 0.34 }); });
         later(i * 0.1 + 0.08, () => { dmg(e, S.mult, i, 0, st.crit, 'stormstaff'); if (i === foes.length - 1) winCheck(); });
         if (mast) later(1.4 + i * 0.1, () => { if (e.dead) return; const q = centerOf(e); if (ok) pic('storm-hit', { x: q.x, y: q.y + 6, life: 0.36, anim: 'pop' }); dmg(e, S.mult * 0.5, i, 0, st.crit, 'stormstaff'); if (i === foes.length - 1) winCheck(); });
       });
@@ -502,6 +502,7 @@
           }
           default: s = (f.s0 != null ? f.s0 : 0.55) + ((f.s1 != null ? f.s1 : 1.05) - (f.s0 != null ? f.s0 : 0.55)) * ease; al = q < 0.5 ? 1 : (1 - q) / 0.5;      // pop: grows quickly, fades in the second half
         }
+        al *= (f.al != null ? f.al : 1);
         if (al <= 0) return true;
         const w0 = (f.w || P[0]) * s, sc = w0 / im.width, iw = im.width, ih = im.height;
         const ox = P[1] === 'r' ? -iw : -iw / 2, oy = P[1] === 'c' || P[1] === 'r' ? -ih / 2 : -ih;

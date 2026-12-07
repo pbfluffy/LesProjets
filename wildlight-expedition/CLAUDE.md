@@ -763,3 +763,14 @@ Plan and decisions: `design/raid-boss.md` (owner's choices: a full-health boss o
 
 ## Precision (crit) training is +1% per level
 `TRAIN.crit.per` is 0.01 (was 0.02): each Precision level adds +1 point of crit chance, crit specialists (Rook, Tobin, Kaia) +1.5 points; the 10 full-value levels give +10 / +15, the later levels lose 4% each as before, the total stays capped at 80%. Old saves keep their Precision levels (they are worth half as much crit now); the training cost, the paid ledger and the reset refund are unchanged. The power meter and stage `rec` values were not re-tuned (crit is a small part of them); no stage sim was re-run. Checked in the browser: Milo base 5% to 15% at Precision 10, Rook 15% to 30%.
+
+## Skill effects made bigger and clearer (`skills.js`, no new art)
+A review of all 18 hero skills in a fight found six whose painted effect was too small or too short; the pictures were fine, so only their size, number and timing changed (the `pic` effect also got an optional alpha multiplier `al`):
+- **Radiant Bloom**: the flower is 150 wide (was 84) and lasts 1.3 s, a ground ring, two rising hearts and falling leaves on every hero.
+- **Rally Cry**: three pulses of the sound wave (150 wide, 0.22 s apart), a ring and sparks on every hero.
+- **Smoke Bomb**: a bigger central cloud (220) and two softer, see-through clouds on every monster (they looked like grey rocks before).
+- **Storm Call**: two bolts per monster (92 and 62 wide, were one of 46), a bigger hit flash and a short white flash of the screen.
+- **Arrow Rain**: bigger arrows, a second arrow beside each one and a bigger impact.
+- **Whirlwind**: a bigger spin and a slash and spark on every monster it hits.
+- **Death Mark / Execute**: the slashes last 0.36 to 0.4 s (was 0.24), are bigger and add a spark and a ring; the Execute finisher flash is bigger.
+Damage, cooldowns and sounds are unchanged. Checked in the browser (phone size) by casting each skill and looking at the frame; no console errors. Not changed: Spear Sweep, Meteor Shower, Iron Palm and the other skills that already read well. The weapon-pose polish (several weapons share one picture) is a separate piece of art work.
