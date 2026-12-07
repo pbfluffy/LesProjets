@@ -392,6 +392,21 @@ service cloud.firestore {
       allow delete: if signedIn() && (resource.data.host == request.auth.uid || resource.data.guest == request.auth.uid);
     }
 
+    // Raid friends board (raid.js): one document per week and player, id <week>_<uid> (week like 2026-W50, so the uid is the part after the underscore), with the player's name and this
+    // week's best try per boss and tier. Readable by the player and by accepted friends (the rule works from the id, so reading a document that does not exist yet is allowed and just empty).
+    match /wildlightRaid/{id} {
+      allow get:    if signedIn() && (id.split('_')[1] == request.auth.uid || wlFriends(request.auth.uid, id.split('_')[1]));
+      allow create, update: if signedIn()
+                    && request.resource.data.keys().hasOnly(['uid', 'week', 'name', 'best', 'at'])
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.week is string && request.resource.data.week.size() <= 10
+                    && id == request.resource.data.week + '_' + request.auth.uid
+                    && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+                    && request.resource.data.best is map && request.resource.data.best.size() <= 12
+                    && request.resource.data.at is number;
+      allow delete: if signedIn() && id.split('_')[1] == request.auth.uid;
+    }
+
     // One document per ordered pair (attacker_defender): the head-to-head counts and the last duel.
     match /wildlightArenaDuels/{id} {
       allow read:   if signedIn() && (resource.data.a == request.auth.uid || resource.data.b == request.auth.uid);

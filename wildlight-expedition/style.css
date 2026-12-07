@@ -1192,3 +1192,13 @@ body.sheet-open{overflow:hidden}
 .rdsinfo small{color:var(--dim);font-size:11px}
 .rdsinfo p{margin:3px 0 0;font-size:12px;color:#cfd8c9;line-height:1.35}
 .rdbuy{display:inline-flex;align-items:center;gap:6px;flex:none;min-width:64px;justify-content:center}
+
+/* Raid friends board */
+.rdboard .row.between h3{margin:0}
+.rdbrow{align-items:center;gap:12px}
+.rdbrow.me{background:rgba(255,210,74,.08);border-radius:10px;padding-left:6px;padding-right:6px}
+.rdrank{flex:0 0 26px;text-align:center;font:800 15px system-ui,sans-serif;color:#ffd24a}
+.rdbrow .afinfo{flex:1 1 auto}
+.rdbar{display:block;height:6px;border-radius:4px;background:#26352d;overflow:hidden;margin-top:2px}
+.rdbar>i{display:block;height:100%;background:#6fb4e8;border-radius:4px}
+.rdbar>i.k{background:#7ddc86}

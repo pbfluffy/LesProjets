@@ -212,6 +212,46 @@
     return h + '</div>';
   }
   /* The Legendary shop: Raid Tokens buy one Legendary copy of a weapon (phase 1: one per hero; WEAPONS[w].legend is the price). */
+  /* ---------------------------------- the friends board ---------------------------------- */
+  /* This week's best try per boss and tier, for you and your accepted friends. Your bests are written to Firestore `wildlightRaid/<week>_<uid>` (name and { 'boss:tier': { d: damage share, t: kill time or 0 } })
+     after every try and when the Raid tab opens; the friends' documents are read when the tab opens (at most once a minute) and with the Refresh button. Everything read is cleaned (`cleanBest`, names through cleanName). */
+  const bd = { rows: [], at: 0, busy: false, sent: '', err: '', week: '' };
+  const cleanBest = o => { const out = {}; if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) { if (!/^[a-z0-9]{1,20}:\d$/.test(k) || !v || typeof v !== 'object') continue; const d = Math.max(0, Math.min(1, Number(v.d))), t = Math.max(0, Math.min(RAID_TIME, Number(v.t) || 0)); if (d > 0) out[k] = { d: Math.round(d * 1000) / 1000, t: t > 0 ? Math.round(t * 10) / 10 : 0 }; } return out; };
+  const myName = () => { const A = arena(); return (A && A.cleanName((save.arena || {}).name)) || 'Player'; };
+  async function publishBoard(force) {
+    const be = myBackend(); if (!be || !be.raidPut) return;
+    const r = fresh(), best = {}; for (const [k, v] of Object.entries(r.best || {})) best[k] = { d: v.dmg, t: v.time || 0 };
+    const clean = cleanBest(best), sig = r.week + '|' + myName() + '|' + JSON.stringify(clean);
+    if (!Object.keys(clean).length || (!force && sig === bd.sent)) return;
+    bd.sent = sig;
+    try { await be.raidPut({ uid: be.uid, week: r.week, name: myName(), best: clean, at: Date.now() }); } catch (e) { bd.sent = ''; bd.err = 'Could not share your best try yet.'; }
+  }
+  async function loadBoard(force) {
+    const be = myBackend(), A = arena(); if (!be || !be.raidGet || bd.busy || !A) return;
+    if (!force && Date.now() - bd.at < 60000) return;
+    bd.busy = true;
+    try {
+      const week = fresh().week, fr = A.ui.status === 'ready' ? A.ui.friends : [];
+      const rows = await Promise.all(fr.map(f => be.raidGet(f.uid, week).then(d => ({ uid: f.uid, name: A.cleanName(d && d.name) || A.cleanName(f.name) || 'Friend', best: cleanBest(d && d.best) })).catch(() => ({ uid: f.uid, name: A.cleanName(f.name) || 'Friend', best: {}, fail: true }))));
+      bd.rows = rows; bd.week = week; bd.at = Date.now(); bd.err = rows.length && rows.every(x => x.fail) ? 'Your friends\' tries could not be read yet.' : '';
+    } finally { bd.busy = false; }
+    if (save.tab === 'raid' && !B) render();
+  }
+  function boardHtml(b, t) {
+    const head = '<h3>Friends board <small class="muted">this week</small></h3>';
+    if (!myBackend()) return `<div class="card rdboard">${head}<p class="fine">Switch on friend duels in the Arena (and sign in) to see how your friends do against the boss this week.</p></div>`;
+    const k = key(b.id, t), mine = (fresh().best || {})[k], rows = [];
+    if (mine) rows.push({ me: true, name: myName(), d: mine.dmg, t: mine.time || 0 });
+    const idle = [];
+    for (const f of bd.rows) { const v = f.best[k]; if (v) rows.push({ name: f.name, d: v.d, t: v.t }); else idle.push(f.name); }
+    rows.sort((x, y) => ((y.t > 0) - (x.t > 0)) || (x.t > 0 && y.t > 0 ? x.t - y.t : y.d - x.d));
+    const line = (x, i) => `<div class="frow rdbrow ${x.me ? 'me' : ''}"><b class="rdrank">${i + 1}</b><div class="afinfo"><b>${esc(x.name)}${x.me ? ' <small class="muted">(you)</small>' : ''}</b><small>${x.t > 0 ? 'Defeated it in ' + fmtT(x.t) : Math.max(1, Math.round(x.d * 100)) + '% of its health'}</small><i class="rdbar"><i class="${x.t > 0 ? 'k' : ''}" style="width:${Math.round(x.d * 100)}%"></i></i></div></div>`;
+    const none = !rows.length ? `<p class="fine">${bd.busy ? 'Loading…' : 'Nobody has fought ${esc(b.name)} (${TIERS[t].name}) this week yet. Be the first.'}</p>` : '';
+    return `<div class="card rdboard"><div class="row between">${head}<button class="btn alt small" data-act="raidboard" ${bd.busy ? 'disabled' : ''}>Refresh</button></div>${rows.slice(0, 10).map(line).join('')}${none}
+      ${idle.length ? `<p class="fine">Not fought yet: ${idle.slice(0, 8).map(esc).join(', ')}${idle.length > 8 ? '…' : ''}.</p>` : ''}${A_none()}${bd.err ? `<p class="fine warn">${esc(bd.err)}</p>` : ''}
+      <p class="fine">Your best try of the week for the boss and tier above, against the friends from your Arena. The board starts again every Monday.</p></div>`;
+  }
+  const A_none = () => { const A = arena(); return A && A.ui.status === 'ready' && !A.ui.friends.length ? '<p class="fine">You have no friends yet: add some in the Arena.</p>' : ''; };
   function shopHtml() {
     const r = fresh(), tok = r.tokens || 0, list = Object.keys(WEAPONS).filter(w => WEAPONS[w].legend).sort((a, b) => HERO_ORDER.indexOf(WIELDER[WEAPONS[a].fam]) - HERO_ORDER.indexOf(WIELDER[WEAPONS[b].fam]));
     const rows = list.map(id => {
@@ -241,6 +281,7 @@
       ${liveInvites(hero)}
       <div class="card"><h3>Reward for a win <small class="muted">more time left, more reward</small></h3>${rewardRows(b, t)}
         <p class="fine">Only one hero fights. Skills and passives work as usual. A lost try (time up, your hero falls or you retreat) pays nothing.</p></div>
+      ${boardHtml(b, t)}
       ${shopHtml()}
     </div>`;
   }
@@ -285,6 +326,7 @@
     if (won) { r.kills = r.kills || {}; r.kills[k] = (r.kills[k] || 0) + 1; }
     const unlock = won && t + 1 < TIERS.length && r.kills[k] === 1 ? TIERS[t + 1].name : '';
     persist(true);
+    publishBoard();
     const why = won ? 'Boss defeated!' : B.raidTimeout ? 'Time is up' : B.raidRetreat ? 'You retreated' : 'Your hero fell';
     const pct = Math.round((won ? 1 : frac) * 100), hpl = B.helperInfo ? helperLine(B.helperInfo) : '', spent = !!(B.helperInfo && !B.helperInfo.merc), cp = B.spec.coop;
     if (cp) { const be = myBackend(); if (be && be.roomPatch) be.roomPatch(cp.room, { state: 'done', ['r' + (cp.role === 'host' ? 'h' : 'g')]: { w: won ? 1 : 0, p: pct, t: Math.round(time * 10) } }).catch(() => {}); }          // the room remembers how it ended for this phone
@@ -299,7 +341,7 @@
   }
 
   /* The friends list comes from the Arena (only when friend duels are on); it is loaded when the Raid tab opens and then at most once a minute. */
-  function refreshFriends() { const A = arena(); if (!A || !save.arena || !save.arena.on) return; if (A.ui.status === 'ready' && Date.now() - (A.ui.loadedAt || 0) < 60000) return; const p = A.refresh(); if (p && p.then) p.then(() => { if (save.tab === 'raid' && !B) render(); }); }
+  function refreshFriends() { const A = arena(); if (!A || !save.arena || !save.arena.on) return Promise.resolve(); if (A.ui.status === 'ready' && Date.now() - (A.ui.loadedAt || 0) < 60000) return Promise.resolve(); const p = A.refresh(); if (p && p.then) return p.then(() => { if (save.tab === 'raid' && !B) render(); }); return Promise.resolve(); }
   /* Developer helper (mock backend only): a made-up friend invites you. */
   async function devInvite(botId = 'bot-mossy', heroId = 'tavi') {
     const be = myBackend(); if (!be || be.kind !== 'mock') return 'mock backend only';
@@ -308,6 +350,7 @@
     return pollRooms();
   }
   Object.assign(actions, {
+    raidboard() { snd('tap'); bd.at = 0; publishBoard(true); refreshFriends().then(() => loadBoard(true)); render(); },
     raidpick() { snd('tap'); ui.pick = !ui.pick; ui.pickHelper = false; render(); },
     raidhero(id) { if (!heroOk(id)) return; R().hero = id; ui.pick = false; snd('tap'); persist(); render(); },
     raidtier(i) { i = Number(i); const r = fresh(); if (!(i >= 0 && i < TIERS.length) || !tierOpen(r.boss || BOSSES[0].id, i)) return; r.tier = i; snd('tap'); persist(); render(); },
@@ -343,5 +386,5 @@
     raidagain() { if (B && B.spec.raid) { closeBattle(); setTimeout(start, 60); } },
     raidback() { closeBattle(); actions.tab('raid'); },
   });
-  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); if (window.ensureRegion) window.ensureRegion('raid'); ui.pickHelper = false; refreshFriends(); startPolling(); }, TIERS, BOSSES, RAID_TIME, WIN_TOK, payMult, weekKey, bossHp };
+  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); if (window.ensureRegion) window.ensureRegion('raid'); ui.pickHelper = false; refreshFriends().then(() => { publishBoard(); loadBoard(); }); startPolling(); }, TIERS, BOSSES, RAID_TIME, WIN_TOK, payMult, weekKey, bossHp };
 })();
