@@ -368,7 +368,7 @@
     const col = typeof HERO_ACCENT !== 'undefined' ? HERO_ACCENT : {}, ids = slots(), heroes = [...new Set(ids.map(id => SKILLS[id].hero))];
     bar.innerHTML = heroes.map(hid => `<div class="sgroup" data-hero="${hid}" style="--hc:${col[hid]}">
       <div class="sghead"><span class="sgport"><canvas data-hero="${hid}" data-scale="0.4" width="38" height="42"></canvas><img src="${au('ui/hero-' + hid + '.webp')}" alt="" onload="this.parentNode.classList.add('img')" onerror="this.remove()"></span>
-        <span class="sgname"><b>${firstName(hid)}</b><i class="sghp"><u></u></i></span><em class="sgst"></em></div>
+        <span class="sgname"><span class="sgtop"><b>${firstName(hid)}</b><small class="sglv"></small></span><i class="sghp"><u></u></i><i class="sgxp" title="EXP to the next level"><u></u></i></span><em class="sgst"></em></div>
       <div class="sgbtns">${ids.filter(id => SKILLS[id].hero === hid).map(id => skillBtn(id, ids.indexOf(id))).join('')}</div></div>`).join('');
     bar.hidden = !bar.children.length || !barOn();
     if (typeof paintPortraits === 'function') paintPortraits();                   // the drawn portraits (until the painted ones have loaded)
@@ -381,6 +381,13 @@
       const h0 = B.heroes.find(x => x.id === g.dataset.hero), hp = h0 ? Math.max(0, h0.hp / h0.maxHp) : 0, dead0 = !h0 || h0.dead;
       g.classList.toggle('dead', dead0);
       const bar2 = g.querySelector('.sghp u'); if (bar2) { bar2.style.width = (hp * 100).toFixed(0) + '%'; bar2.style.background = hp > 0.5 ? '#6cc37c' : hp > 0.25 ? '#f2b84b' : '#e5604f'; }
+      const hs = save.heroes[g.dataset.hero];                               // level and EXP gauge (EXP is paid when a fight is won)
+      if (hs) {
+        const lvEl = g.querySelector('.sglv'), xpEl = g.querySelector('.sgxp u'), need = expNeed(hs.lvl), xp = Math.max(0, Math.min(1, (hs.xp || 0) / need)), txt = 'Lv ' + hs.lvl;
+        if (lvEl && lvEl.textContent !== txt) lvEl.textContent = txt;
+        if (xpEl) { const wd = (xp * 100).toFixed(0) + '%'; if (xpEl.style.width !== wd) xpEl.style.width = wd; }
+        g.title = 'Level ' + hs.lvl + ': ' + fmt(hs.xp || 0) + ' / ' + fmt(need) + ' EXP';
+      }
       const gs = g.querySelector('.sgst'); if (gs && g.lastDead !== dead0) { g.lastDead = dead0; gs.textContent = dead0 ? 'Fallen' : ''; }
     }
     for (const b of bar.querySelectorAll('.skill')) {

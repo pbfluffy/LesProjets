@@ -844,7 +844,11 @@ body.sheet-open{overflow:hidden}
 .sgport img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .sgport.img canvas{display:none}
 .sgname{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
-.sgname b{font:700 14px/1 var(--heading);color:#f3e7c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sgname b{font:700 14px/1 var(--heading);color:#f3e7c4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sgtop{display:flex;align-items:baseline;justify-content:space-between;gap:6px;min-width:0}
+.sglv{flex:none;font:800 10px/1 system-ui,sans-serif;color:#9fcdf0;font-variant-numeric:tabular-nums}
+.sgxp{display:block;height:4px;border-radius:2px;background:#0e1713;overflow:hidden}
+.sgxp u{display:block;height:100%;width:0;background:linear-gradient(90deg,#3d8fd6,#7cc8f6);text-decoration:none;transition:width .4s}
 .sghp{display:block;height:6px;border-radius:3px;background:#0e1713;overflow:hidden}
 .sghp u{display:block;height:100%;width:100%;background:#6cc37c;text-decoration:none;transition:width .2s}
 .sgst{font:800 10px system-ui,sans-serif;font-style:normal;color:#ffb8a8}
@@ -1010,6 +1014,7 @@ body.sheet-open{overflow:hidden}
   .sgname{gap:3px}
   .sgname b{font-size:13px}
   .sghp{height:5px}
+  .sgxp{height:3px}
   .sgbtns{gap:5px}
   .sgbtns .skill{padding:3px 2px 3px;border-radius:11px;gap:0}
   .sk-ico,.sk-ico img{width:28px;height:28px}
