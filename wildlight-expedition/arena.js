@@ -3,7 +3,7 @@
    that draws a mirrored hero), a backend (Firestore for signed-in players, a local mock for tests and practice), and the Arena tab. */
 (function () {
   'use strict';
-  const COL = { cards: 'wildlightArena', codes: 'wildlightArenaCodes', dir: 'wildlightArenaDir', links: 'wildlightArenaFriends', duels: 'wildlightArenaDuels', rooms: 'wildlightRaidRooms' };
+  const COL = { cards: 'wildlightArena', codes: 'wildlightArenaCodes', dir: 'wildlightArenaDir', links: 'wildlightArenaFriends', duels: 'wildlightArenaDuels', rooms: 'wildlightRaidRooms', raid: 'wildlightRaid' };
   const A = () => save.arena;
   const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
   const today = () => new Date().toISOString().slice(0, 10);
@@ -125,6 +125,9 @@
       async roomPut(room) { const doc = Object.assign({}, room); delete doc.id; await fs.setDoc(dref(COL.rooms, room.id), doc); },
       async roomPatch(id, patch) { await fs.updateDoc(dref(COL.rooms, id), patch); },
       async roomDelete(id) { await fs.deleteDoc(dref(COL.rooms, id)); },
+      /* Raid friends board (raid.js): one document per week and player, `<week>_<uid>`, readable by the player and by accepted friends. */
+      async raidPut(doc) { await fs.setDoc(dref(COL.raid, doc.week + '_' + uid), doc); },
+      async raidGet(other, week) { const s = await fs.getDoc(dref(COL.raid, week + '_' + other)); return s.exists() ? s.data() : null; },
       async roomsMine() {
         const [a, b] = await Promise.all([fs.getDocs(fs.query(col(COL.rooms), fs.where('host', '==', uid))), fs.getDocs(fs.query(col(COL.rooms), fs.where('guest', '==', uid)))]);
         return a.docs.concat(b.docs).map(d => Object.assign({}, d.data(), { id: d.id }));
@@ -165,12 +168,16 @@
       saveDb(db);
     }
     const commit = () => saveDb(db), mine = () => db.links;
-    db.rooms = db.rooms || {};
+    db.rooms = db.rooms || {}; db.raid = db.raid || {};
+    /* The made-up friends have a made-up week against the boss (a fixed share of a hash of the name and week): one has killed it on Normal, the others did part of it. */
+    const botWeek = (uid, week) => { let h = 7; for (const c of uid + week) h = (h * 31 + c.charCodeAt(0)) % 9973; const p = db.players[uid], best = {}; for (const b of ['hydra']) { const d0 = 0.25 + (h % 70) / 100; if (h % 3 === 0) best[b + ':0'] = { d: 1, t: 30 + (h % 400) / 10 }; else best[b + ':0'] = { d: Math.round(d0 * 1000) / 1000, t: 0 }; if (h % 5 === 0) best[b + ':1'] = { d: Math.round((0.1 + (h % 40) / 100) * 1000) / 1000, t: 0 }; } return { uid, week, name: p ? p.name : 'Friend', best, at: Date.now() }; };
     /* The made-up friends answer a room: a guest joins with a hero of its team, a host starts the fight once you joined. */
     const botJoin = id => setTimeout(() => { const r = db.rooms[id], p = r && db.players[r.guest]; if (!r || !p || r.state !== 'invited') return; const s = p.defense.find(x => x.id !== r.hs[0].id) || p.defense[0]; r.gs = [s]; r.guestName = p.name; r.state = 'joined'; commit(); }, 2500);
     const botGo = id => setTimeout(() => { const r = db.rooms[id]; if (r && r.state === 'joined') { r.state = 'go'; r.go = Date.now() + 2000; commit(); } }, 1500);
     return {
       kind: 'mock', uid: me,
+      async raidPut(doc) { db.raid[doc.week + '_' + me] = JSON.parse(JSON.stringify(doc)); commit(); },
+      async raidGet(other, week) { const d = db.raid[week + '_' + other]; if (d) return JSON.parse(JSON.stringify(d)); return String(other).startsWith('bot-') ? botWeek(other, week) : null; },
       async roomPut(room) { db.rooms[room.id] = JSON.parse(JSON.stringify(room)); commit(); if (String(room.guest).startsWith('bot-') && room.host === me) botJoin(room.id); },
       async roomPatch(id, patch) { const r = db.rooms[id]; if (!r) throw new Error('no such room'); Object.assign(r, JSON.parse(JSON.stringify(patch))); commit(); if (patch.state === 'joined' && String(r.host).startsWith('bot-')) botGo(id); },
       async roomDelete(id) { delete db.rooms[id]; commit(); },
