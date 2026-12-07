@@ -10,6 +10,11 @@
   const trainedTotal = () => HERO_ORDER.reduce((a, id) => a + trTotal(id), 0);
   const maxedStat = () => Math.max(0, ...HERO_ORDER.flatMap(id => TRAIN_KEYS.map(k => trLv(id, k))));
   const clearedN = () => Object.keys(STAGE).filter(k => save.cleared[k]).length;
+  const raidKills = () => (save.raid && save.raid.kills) || {};                                                    // 'boss:tier' -> wins (the Raid, raid.js)
+  const raidWins = () => Object.values(raidKills()).reduce((a, n) => a + (Number(n) || 0), 0);
+  const raidTier = t => (Object.entries(raidKills()).some(([k, n]) => n > 0 && Number(k.split(':')[1]) >= t) ? 1 : 0);
+  const legendsOwned = () => Object.keys(WEAPONS).filter(w => WEAPONS[w].legend && bestGradeAny(w) >= 4).length;
+  const legendsAll = Object.keys(WEAPONS).filter(w => WEAPONS[w].legend).length;
   // [id, group, name, what to do, current value, goal, reward]
   const LIST = [
     ['win1', 'Battle', 'First blood', 'Win a fight', () => S().wins, 1, { gold: 100 }],
@@ -39,6 +44,19 @@
     ['epic', 'Gear', 'Epic find', 'Own an Epic weapon or armor', () => bestGradeOf([...Object.keys(WEAPONS), ...ARMOR_IDS]) >= 3 ? 1 : 0, 1, { gold: 3000, lumber: 50 }],
     ['legend', 'Gear', 'Legendary', 'Own a Legendary weapon or armor', () => bestGradeOf([...Object.keys(WEAPONS), ...ARMOR_IDS]) >= 4 ? 1 : 0, 1, { gold: 20000, lumber: 300 }],
     ['mythic', 'Gear', 'Mythic', 'Own a Mythic weapon or armor', () => bestGradeOf([...Object.keys(WEAPONS), ...ARMOR_IDS]) >= 5 ? 1 : 0, 1, { gold: 200000, lumber: 3000 }],
+    ['raid1', 'Raid', 'Hydra slayer', 'Defeat the Raid boss', raidWins, 1, { gold: 6000, lumber: 100 }],
+    ['raid10', 'Raid', 'Raid regular', 'Win 10 Raid fights', raidWins, 10, { gold: 20000, lumber: 300 }],
+    ['raid50', 'Raid', 'Hydra hunter', 'Win 50 Raid fights', raidWins, 50, { gold: 100000, lumber: 1000 }],
+    ['raidHard', 'Raid', 'No mercy', 'Defeat the Raid boss on Hard', () => raidTier(1), 1, { gold: 15000, lumber: 200 }],
+    ['raidNight', 'Raid', 'Nightmare over', 'Defeat the Raid boss on Nightmare', () => raidTier(2), 1, { gold: 60000, lumber: 600 }],
+    ['raidFast1', 'Raid', 'Lightning', 'Defeat the Raid boss on Hard or Nightmare with 45 seconds or more left', () => S().raidFast, 1, { gold: 25000, lumber: 300 }],
+    ['raidFast10', 'Raid', 'Speed runner', 'Do it 10 times', () => S().raidFast, 10, { gold: 100000, lumber: 1000 }],
+    ['raidClose', 'Raid', 'Photo finish', 'Win a Raid fight with 3 seconds or less left', () => S().raidClose, 1, { gold: 10000, lumber: 150 }],
+    ['raidCoop', 'Raid', 'Better together', 'Win a Raid fight together with a friend', () => S().raidCoop, 1, { gold: 20000, lumber: 250 }],
+    ['tok100', 'Raid', 'Token collector', 'Earn 100 Raid Tokens', () => S().raidTokens, 100, { gold: 10000, lumber: 150 }],
+    ['tok1000', 'Raid', 'Token hoard', 'Earn 1,000 Raid Tokens', () => S().raidTokens, 1000, { gold: 80000, lumber: 800 }],
+    ['arsenal6', 'Raid', 'Legendary arsenal', 'Own 6 different legendary weapons', legendsOwned, 6, { gold: 80000, lumber: 800 }],
+    ['arsenalAll', 'Raid', 'Every legend', 'Own every legendary weapon', legendsOwned, legendsAll, { gold: 400000, lumber: 4000 }],
     ['duel1', 'Arena', 'First duel', 'Fight a duel (a friend or the training team)', () => S().duels, 1, { gold: 200 }],
     ['duel10', 'Arena', 'Rival', 'Win 10 duels', () => S().duelWins, 10, { gold: 3000, lumber: 50 }],
     ['train10', 'Training', 'Student', 'Train 10 stat levels in total', trainedTotal, 10, { gold: 1000, lumber: 20 }],
@@ -72,7 +90,7 @@
     const groups = [...new Set(LIST.map(a => a[1]))];
     return `<div class="box achbox"><div class="sethead"><h2>Achievements</h2><button type="button" class="setx" data-act="achclose" aria-label="Close">×</button></div>
       <p class="note">${doneN()} of ${LIST.length} done${ready() ? ` · <b>${ready()} reward${ready() > 1 ? 's' : ''} ready</b>` : ''}</p>
-      <div class="astats">${stat('Fights won', st.wins)}${stat('Monsters defeated', st.kills)}${stat('Bosses defeated', st.bosses)}${stat('Items found', st.drops)}${stat('Merges', st.merges)}${stat('Skills used', st.skills)}${stat('Duels won', st.duelWins)}${stat('Duels fought', st.duels)}</div>
+      <div class="astats">${stat('Fights won', st.wins)}${stat('Monsters defeated', st.kills)}${stat('Bosses defeated', st.bosses)}${stat('Items found', st.drops)}${stat('Merges', st.merges)}${stat('Skills used', st.skills)}${stat('Duels won', st.duelWins)}${stat('Duels fought', st.duels)}${stat('Raid wins', raidWins())}${stat('Raid Tokens earned', st.raidTokens)}</div>
       ${ready() > 1 ? '<button type="button" class="btn good small achall" data-act="achclaimall">Take all rewards</button>' : ''}
       ${groups.map(g => `<h3 class="agroup">${g}</h3>${LIST.filter(a => a[1] === g).map(a => {
         const v = val(a), s = save.ach[a[0]] || 0, pct = Math.round(100 * v / a[5]);

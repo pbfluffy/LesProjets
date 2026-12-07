@@ -704,7 +704,7 @@ function newSave() {
   return {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
-    stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0 }, ach: {}, stages7: true, expv: 1,
+    stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0, raidFast: 0, raidClose: 0, raidCoop: 0, raidTokens: 0 }, ach: {}, stages7: true, expv: 1,
     raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'hydra', tier: 0, hero: '', helper: '', borrowed: {} },                // Raid Boss (raid.js)
     arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null, hist: [] },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
   };
@@ -772,7 +772,7 @@ function hydrate(rawIn) {
   }
   base.lumber = base.lumber || 0;
   const st0 = base.stats && typeof base.stats === 'object' ? base.stats : {}, a0 = base.ach && typeof base.ach === 'object' ? base.ach : {};
-  base.stats = {}; for (const k of ['wins', 'kills', 'bosses', 'drops', 'merges', 'skills', 'duels', 'duelWins']) base.stats[k] = Math.max(0, Math.floor(Number(st0[k])) || 0);
+  base.stats = {}; for (const k of ['wins', 'kills', 'bosses', 'drops', 'merges', 'skills', 'duels', 'duelWins', 'raidFast', 'raidClose', 'raidCoop', 'raidTokens']) base.stats[k] = Math.max(0, Math.floor(Number(st0[k])) || 0);
   base.ach = {}; for (const [k, v] of Object.entries(a0)) if (v === 1 || v === 2) base.ach[k] = v;       // 1 = done, 2 = reward taken
   const ar0 = base.arena && typeof base.arena === 'object' && !Array.isArray(base.arena) ? base.arena : {};
   base.arena = { on: !!ar0.on, code: typeof ar0.code === 'string' && /^WILD-[A-Z0-9]{4}$/.test(ar0.code) ? ar0.code : '', name: typeof ar0.name === 'string' ? ar0.name.slice(0, 40) : '',

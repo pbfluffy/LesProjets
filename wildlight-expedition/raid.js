@@ -327,7 +327,14 @@
     const tokens = won ? Math.max(1, Math.round(WIN_TOK * T.tok * mult)) : 0, gold = won ? Math.round((st.repeat.gold || 0) * 0.3 * T.pay * mult) : 0, lumber = won ? Math.round((st.repeat.lumber || 0) * 0.3 * T.pay * mult) : 0;
     save.gold += gold; save.lumber += lumber; r.tokens = (r.tokens || 0) + tokens;
     if (won) { r.kills = r.kills || {}; r.kills[k] = (r.kills[k] || 0) + 1; }
+    if (window.ach) {                                                                  // achievements: counters first, then the check (it saves when something opens)
+      ach.count('raidTokens', tokens);
+      if (won && t >= 1 && left >= 45) ach.count('raidFast');
+      if (won && left <= 3) ach.count('raidClose');
+      if (won && B.spec.coop) ach.count('raidCoop');
+    }
     const unlock = won && t + 1 < TIERS.length && r.kills[k] === 1 ? TIERS[t + 1].name : '';
+    if (window.ach) ach.check();
     persist(true);
     publishBoard();
     const why = won ? 'Boss defeated!' : B.raidTimeout ? 'Time is up' : B.raidRetreat ? 'You retreated' : 'Your hero fell';
