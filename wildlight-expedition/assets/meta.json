@@ -547,5 +547,53 @@
     "feetY": 0.975,
     "figureH": 0.77969,
     "ext": "webp"
+  },
+  "glowmoth": {
+    "frameW": 752,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.975,
+    "figureH": 0.74557,
+    "ext": "webp"
+  },
+  "thornstag": {
+    "frameW": 688,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.975,
+    "figureH": 0.74574,
+    "ext": "webp"
+  },
+  "galeharpy": {
+    "frameW": 752,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.975,
+    "figureH": 0.7582,
+    "ext": "webp"
+  },
+  "cloudgolem": {
+    "frameW": 664,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.975,
+    "figureH": 0.7582,
+    "ext": "webp"
+  },
+  "hivedrone": {
+    "frameW": 880,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.975,
+    "figureH": 0.75234,
+    "ext": "webp"
+  },
+  "amberbeetle": {
+    "frameW": 800,
+    "frameH": 512,
+    "feetX": 0.5,
+    "feetY": 0.975,
+    "figureH": 0.7543,
+    "ext": "webp"
   }
 }
