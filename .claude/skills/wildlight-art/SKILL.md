@@ -9,7 +9,7 @@ Templates: `wildlight-expedition/tools/art-briefs/` (`codex-art-brief-v10-heroes
 ## Picture rules the game depends on
 - Heroes face RIGHT; full body, feet visible, no ground shadow, transparent background, no halo or text.
 - **Every picture of one hero shares one canvas**: feet at x = 50% and y = 97.46% of the height, same scale. `assets/meta.json` stores `{frameW, frameH, feetX: 0.5, feetY: 0.97461, figureH}` per hero (figureH = standing figure height as a share of the canvas); canvases: Bren 812x512, Tavi 526, Iona 606, Milo 560, Rook 620, Elric 640, Maren 820, Tobin 600 (all 512 high). Monsters: height 512 (bosses 640).
-- Names: heroes `assets/heroes/<hero>-<weapon>-<idle|attack>.webp`; armor layers `assets/armor/<hero>-<leatherarmor|chainmail|platearmor>-<idle|attack>.webp` (transparent, SAME canvas as the hero pictures, only the armor pieces); icons `assets/items/<id>.png` 256x256 transparent; monsters `assets/monsters/<id>-<idle|attack>.webp`; backgrounds `assets/bg/<stage>.jpg` 1200x800.
+- Names: heroes `assets/heroes/<hero>-<weapon>-<idle|attack|attackW|attackI>.webp` (W and I: the extra swing picture of a melee weapon, `SWING_PIC` in sprites.js); armor layers `assets/armor/<hero>-<leatherarmor|chainmail|platearmor>-<idle|attack>.webp` (transparent, SAME canvas as the hero pictures, only the armor pieces); icons `assets/items/<id>.png` 256x256 transparent; monsters `assets/monsters/<id>-<idle|attack>.webp`; backgrounds `assets/bg/<stage>.jpg` 1200x800.
 - A new hero or weapon also needs `HERO_FILES`, `HEIGHT`, `PHASE`, `IDLE` (sprites.js) and the meta entry; see `wildlight-add-content`.
 - Style: clean anime cel-shading, confident dark-brown outlines, soft shading. Simple base outfits so armor reads clearly when added.
 
