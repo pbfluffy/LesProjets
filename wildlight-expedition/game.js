@@ -190,23 +190,23 @@ const WEAPONS = {
   /* Legendary weapons, phase 1 of the Raid Token shop (raid.js): bought with Raid Tokens (legend = the price), never dropped; one Legendary copy per purchase (three merge into a Mythic one).
      About 15 to 25% more damage per second than the best weapon of the family, plus one signature effect. The effects live in game.js (curse, partyAtk, killHaste, killCd, stunChance, random, healSplit);
      they work in stage fights and solo raids, not in duels or live co-op raids (those use only the damage numbers). noicon: until the picture exists, the older weapon's icon is shown tinted. */
-  muramasa: { name: 'Muramasa', fam: 'sword', hits: [1.5], int: 1.0, pierce: 0.3, curse: 0.12, like: 'saber', pose: 'saber', noicon: true, legend: 600,
+  muramasa: { name: 'Muramasa', fam: 'sword', hits: [1.5], int: 1.0, pierce: 0.3, curse: 0.12, like: 'saber', pose: 'saber', legend: 600,
     desc: 'A black blade that thirsts to cut: it slips past 30% of armor and crits often, but the wielder takes 12% more damage.' },
-  gandiva: { name: 'Gandiva', fam: 'bow', hits: [0.45, 0.45, 0.45], int: 1.0, ranged: true, pierce: 0.3, splash: 0.2, like: 'longbow', pose: 'longbow', noicon: true, legend: 450,
+  gandiva: { name: 'Gandiva', fam: 'bow', hits: [0.45, 0.45, 0.45], int: 1.0, ranged: true, pierce: 0.3, splash: 0.2, like: 'longbow', pose: 'longbow', legend: 450,
     desc: 'A divine bow: three arrows per shot, each ignoring 30% of armor and splashing the other monsters for 20%.' },
-  asclepius: { name: 'Staff of Asclepius', fam: 'staff', hits: [0.4], int: 1.0, ranged: true, heal: true, healMult: 2.6, healSplit: 0.5, like: 'staff', pose: 'staff', noicon: true, legend: 300,
+  asclepius: { name: 'Staff of Asclepius', fam: 'staff', hits: [0.4], int: 1.0, ranged: true, heal: true, healMult: 2.6, healSplit: 0.5, like: 'staff', pose: 'staff', legend: 300,
     desc: 'Almost no attack, but its heals are 2.6 times as strong and a second hurt friend is healed for half as much.' },
-  mjolnir: { name: 'Mjolnir', fam: 'tool', hits: [2.8], int: 2.2, splash: 0.5, like: 'mallet', pose: 'mallet', noicon: true, legend: 600,
+  mjolnir: { name: 'Mjolnir', fam: 'tool', hits: [2.8], int: 2.2, splash: 0.5, like: 'mallet', pose: 'mallet', legend: 600,
     desc: 'A huge, slow hammer blow, and the lightning leaps to every other monster for 50%.' },
-  kris: { name: 'Kris of Mpu Gandring', fam: 'dagger', hits: [1.0], int: 0.65, dash: true, pierce: 0.5, killHaste: 3, like: 'dagger', pose: 'dagger', noicon: true, legend: 450,
+  kris: { name: 'Kris of Mpu Gandring', fam: 'dagger', hits: [1.0], int: 0.65, dash: true, pierce: 0.5, killHaste: 3, like: 'dagger', pose: 'dagger', legend: 450,
     desc: 'A wavy cursed blade that slips past half of a monster\'s armor. Every kill makes the wielder strike 25% faster for 3 seconds.' },
-  voynich: { name: 'Voynich Codex', fam: 'tome', hits: [1.8], int: 1.5, ranged: true, random: true, like: 'grimoire', pose: 'grimoire', noicon: true, legend: 300,
+  voynich: { name: 'Voynich Codex', fam: 'tome', hits: [1.8], int: 1.5, ranged: true, random: true, like: 'grimoire', pose: 'grimoire', legend: 300,
     desc: 'A book nobody can read. Every cast is a surprise: a fireball that scorches the others, a frost bolt that chills, or three missiles.' },
-  gungnir: { name: 'Gungnir', fam: 'spear', hits: [1.5], int: 1.2, behind: 0.8, partyAtk: 0.05, like: 'spear', pose: 'spear', noicon: true, legend: 450,
+  gungnir: { name: 'Gungnir', fam: 'spear', hits: [1.5], int: 1.2, behind: 0.8, partyAtk: 0.05, like: 'spear', pose: 'spear', legend: 450,
     desc: 'Odin\'s spear: the monster behind the first takes 80%, and the whole party deals 5% more damage while it is held.' },
-  vajra: { name: 'Vajra', fam: 'fist', hits: [1.0, 1.0], int: 1.4, splash: 0.3, stunChance: 0.15, like: 'gauntlets', pose: 'gauntlets', noicon: true, legend: 600,
+  vajra: { name: 'Vajra', fam: 'fist', hits: [1.0, 1.0], int: 1.4, splash: 0.3, stunChance: 0.15, like: 'gauntlets', pose: 'gauntlets', legend: 600,
     desc: 'Two thunderbolt rods: two blows per attack, a shockwave for 30% on the others, and a 15% chance to stun the target for 1.5 seconds.' },
-  kalifangs: { name: 'Fangs of Kali', fam: 'kartar', hits: [0.8, 0.8], int: 0.75, dash: true, killCd: 0.2, like: 'dagger', pose: 'kartar', noicon: true, legend: 450,
+  kalifangs: { name: 'Fangs of Kali', fam: 'kartar', hits: [0.8, 0.8], int: 0.75, dash: true, killCd: 0.2, like: 'dagger', pose: 'kartar', legend: 450,
     desc: 'Black fang-shaped kartars: the usual two-step flurry, and every kill takes 20% off the cooldown of every skill.' },
 };
 const LEGEND_GRADE = 4;                  // a purchase gives one Legendary copy (merge three for a Mythic one)
