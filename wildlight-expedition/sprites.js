@@ -102,6 +102,7 @@
       const hands = HAND_PICS.some(([h, x]) => h === id && x === w);
       if (hands) { out.push(heroPath(id, w, 'attackR'), heroPath(id, w, 'attackL')); for (const x of HAND_EXTRA[id + ':' + w] || []) out.push(heroPath(id, w, 'attack' + x)); }
       for (const x of SEQ[id + ':' + w] || []) out.push(heroPath(id, w, 'attack' + x));
+      const sp = SWING_PIC[id + ':' + w]; if (sp) { out.push(heroPath(id, w, 'attack' + sp)); if (ARMOR_TIERS.includes(armor)) out.push(armorPath(id, armor, 'attack' + sp, armW(id, w))); }          // the weapon's extra swing picture
       if (ARMOR_TIERS.includes(armor)) {
         if (w === files[0]) out.push(armorPath(id, armor, 'idle'), armorPath(id, armor, 'attack'));
         else out.push(armorPath(id, armor, 'idle'));                                       // the generic standing layer
@@ -182,6 +183,12 @@
   const SEQ = { 'bren:great': ['W', 'U', 'M', 'D', 'I'] };
   const SEQ_SCALE = { 'bren:great': { U: 1.13 } };
   const seqFrame = ph => (ph < 0.18 ? 'W' : ph < 0.24 ? 'U' : ph < 0.31 ? 'M' : ph < 0.37 ? 'D' : ph < 0.52 ? 'I' : '');
+  /* One extra swing picture for a melee weapon that winds up (meleeTiming in game.js): heroes/<hero>-<weapon>-attackW|attackI.webp and armor/<hero>-<armor>-<weapon>-attackW|attackI.webp.
+     W = the wind-up, shown from the start of the swing until the hit (instead of the standing picture); I = the impact, shown from the hit on, after the raised attack picture (which shows for 0.11 s before the hit). Until the picture and the armor layer are both loaded the weapon uses the old lean. The dash weapons in the list (knuckles, claws) show W on the second step, before the strike (0.38 to 0.6 of the swing left). */
+  const SWING_PIC = { 'bren:sword': 'W', 'bren:falchion': 'I', 'bren:saber': 'W', 'bren:rapier': 'W', 'bren:buckler': 'W', 'milo:pitchfork': 'W', 'milo:woodaxe': 'I', 'milo:shovel': 'I', 'milo:hoe': 'I', 'milo:scythe': 'I', 'milo:mallet': 'I', 'maren:spear': 'W',
+    'maren:halberd': 'I', 'maren:banner': 'W', 'maren:pike': 'W', 'maren:trident': 'W', 'maren:glaive': 'I', 'maren:lance': 'W', 'tobin:gauntlets': 'W', 'tobin:knuckles': 'W', 'tobin:beads': 'W', 'tobin:claws': 'W', 'tobin:thunder': 'W', 'tobin:sunfist': 'W' };
+  const swingPicOk = (id, w, armor) => { const k = SWING_PIC[id + ':' + w]; return k && get(heroPath(id, w, 'attack' + k)) && (!ARMOR_TIERS.includes(armor) || get(armorPath(id, armor, 'attack' + k, armW(id, w)))) ? k : ''; };
+  const swingPicPaths = () => Object.entries(SWING_PIC).flatMap(([k, x]) => { const [id, w] = k.split(':'); return [heroPath(id, w, 'attack' + x), ...ARMOR_TIERS.map(a => armorPath(id, a, 'attack' + x, armW(id, w)))]; });
   const seqPaths = () => Object.entries(SEQ).flatMap(([k, xs]) => { const [id, w] = k.split(':'); return xs.flatMap(x => [heroPath(id, w, 'attack' + x), ...ARMOR_TIERS.map(a => armorPath(id, a, 'attack' + x, w))]); });
   const handPaths = () => HAND_PICS.flatMap(([id, w]) => ['attackR', 'attackL', ...(HAND_EXTRA[id + ':' + w] || []).map(x => 'attack' + x)].flatMap(p => [heroPath(id, w, p), ...ARMOR_TIERS.map(a => armorPath(id, a, p, armW(id, w)))]));
   const ease = x => x * x * (3 - 2 * x);
@@ -192,8 +199,9 @@
      then it settles and recovers. p is the swing (0 to 1), the seconds come from the weapon's own timing. back / fwd = how far (picture units), rb / rf = lean back / forward, sq = squash on the hit, lift = how far a heavy weapon is raised, ghost = trail. */
   const MPAR = { blade: { back: 7, fwd: 9, rb: 0.1, rf: 0.06, sq: 0.05, lift: 0, ghost: 0 }, thrust: { back: 8, fwd: 15, rb: 0.06, rf: 0.04, sq: 0.04, lift: 0, ghost: 0.2 },
     punch: { back: 7, fwd: 11, rb: 0.08, rf: 0.05, sq: 0.07, lift: 0, ghost: 0.16 }, heavy: { back: 9, fwd: 13, rb: 0.15, rf: 0.13, sq: 0.09, lift: 3.5, ghost: 0 } };
-  function meleeMotion(mt, p) {
-    const P = MPAR[mt.cls], t = p * mt.T, H = mt.H, m = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, ghost: 0 };
+  function meleeMotion(mt, p, soft) {
+    const P0 = MPAR[mt.cls], k = soft ? 0.45 : 1, P = soft ? Object.assign({}, P0, { back: P0.back * k, rb: P0.rb * k, lift: P0.lift * k }) : P0, t = p * mt.T,          // soft: the weapon has its own swing picture, so the body leans back less
+ H = mt.H, m = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, ghost: 0 };
     const wind = ease(seg(t, 0, H)), snap = ease(seg(t, H - 0.035, H + 0.04)), out = 1 - ease(seg(t, mt.last + 0.2, mt.T)), hitp = pulse(t, H - 0.03, H + 0.14);
     let kick = 0; for (let i = 1; i < mt.n; i++) kick += pulse(t, H + i * 0.12 - 0.04, H + i * 0.12 + 0.06);          // each follow-up hit pushes forward again
     m.dx = out * (-P.back * wind * (1 - snap) + P.fwd * snap * (1 - 0.3 * ease(seg(t, H + 0.12, mt.last + 0.2))) + 3.5 * kick);
@@ -203,9 +211,9 @@
     m.ghost = P.ghost * pulse(t, H - 0.02, H + 0.09);
     return m;
   }
-  function motion(w0, p, dist) {
+  function motion(w0, p, dist, soft) {
     const mt = typeof meleeTiming === 'function' ? meleeTiming(w0) : null;
-    if (mt) return meleeMotion(mt, p);
+    if (mt) return meleeMotion(mt, p, soft);
     const w = likeW(w0), m = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, ghost: 0 }, W = (typeof WEAPONS !== 'undefined' && WEAPONS[w0]) || {}, fam = W.fam;
     if (DASH[w]) {                                            // step, step, strike, back
       const s1 = ease(seg(p, 0, 0.34)), s2 = ease(seg(p, 0.38, 0.64)), back = ease(seg(p, 0.88, 1));         // step (0 - 0.34), a beat, step again (0.38 - 0.64) and strike (the first hit at 0.64, the second at about 0.82), back
@@ -260,8 +268,10 @@
     const seq = SEQ[id + ':' + o.weapon];
     const fullSeq = !!seq && seq.every(x => get(heroPath(id, o.weapon, 'attack' + x)) && (!ARMOR_TIERS.includes(o.armor) || get(armorPath(id, o.armor, 'attack' + x, o.weapon))));       // the swing pictures (and their armor layers) are loaded
     const MT = id !== 'tavi' && typeof meleeTiming === 'function' ? meleeTiming(o.weapon) : null, tt = MT ? ph * MT.T : 0;          // a melee weapon that winds up: the standing picture until the hit, the attack picture while it lands
-    const attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : MT ? (sw > 0 && tt >= MT.H - 0.03 && tt <= MT.last + 0.26) : fullSeq ? (sw > 0.28 && sw <= 1) : HANDS[o.weapon] ? (fullHands ? (sw > 0.02 && sw < 0.6) : (sw > 0.03 && sw < 0.5)) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
-    const files = HERO_FILES[id] || [], hand = attacking && fullSeq ? seqFrame(ph) : attacking && HANDS[o.weapon] ? (fullHands ? (ph < 0.54 ? 'W' : ph < 0.64 ? 'MR' : ph < 0.76 ? 'R' : ph < 0.82 ? 'ML' : 'L') : (ph < 0.73 ? 'R' : 'L')) : '', kind = attacking ? 'attack' : 'idle';       // twin weapons: right hand (the first hit lands at 0.64 of the swing), then left (the second at about 0.82); each picture is on screen for about 0.15 s
+    const dashPic = !MT && id !== 'tavi' && !HANDS[o.weapon] && !!DASH[likeW(o.weapon)];          // a dash weapon (knuckles, claws): its wind-up picture is the second step, before the strike
+    const SP = (MT || dashPic) && !o.dead ? swingPicOk(id, o.weapon, o.armor) : '', swingHand = dashPic ? (SP === 'W' && sw > 0.38 && sw < 0.6 ? 'W' : '') : SP === 'W' ? (sw > 0 && tt < MT.H - 0.03 ? 'W' : '') : SP === 'I' ? (sw > 0 && tt >= MT.H - 0.01 && tt <= MT.last + 0.26 ? 'I' : '') : '';          // the weapon's own swing picture: W until the hit, I from the hit on (after the raised attack picture)
+    const attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : MT ? (sw > 0 && (swingHand === 'W' || (tt >= MT.H - (SP === 'I' ? 0.12 : 0.03) && tt <= MT.last + 0.26))) : fullSeq ? (sw > 0.28 && sw <= 1) : HANDS[o.weapon] ? (fullHands ? (sw > 0.02 && sw < 0.6) : (sw > 0.03 && sw < 0.5)) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
+    const files = HERO_FILES[id] || [], hand = swingHand ? swingHand : attacking && fullSeq ? seqFrame(ph) : attacking && HANDS[o.weapon] ? (fullHands ? (ph < 0.54 ? 'W' : ph < 0.64 ? 'MR' : ph < 0.76 ? 'R' : ph < 0.82 ? 'ML' : 'L') : (ph < 0.73 ? 'R' : 'L')) : '', kind = attacking ? 'attack' : 'idle';       // twin weapons: right hand (the first hit lands at 0.64 of the swing), then left (the second at about 0.82); each picture is on screen for about 0.15 s
     const pick = w => files.includes(w) && ((hand && get(heroPath(id, w, 'attack' + hand))) || get(heroPath(id, w, kind)) || get(heroPath(id, w, 'idle')));
     const near = (typeof WEAPONS !== 'undefined' && WEAPONS[o.weapon] && WEAPONS[o.weapon].pose) || o.weapon;     // the nearest older picture, if a new one is missing
     const pw = [o.weapon, near, files[0]].find(w => pick(w));                                                 // the weapon whose picture is drawn
@@ -283,7 +293,7 @@
       if (o.brace) c.scale(1.05, 0.93);
       if (id === 'tavi') { if ((o.lean || 0) > 0) c.translate(-(o.lean) * 2.5, 0); c.rotate(-(o.lean || 0) * 0.03); }     // lean back while drawing the bow
       else if ((o.swing || 0) > 0) {
-        mv = motion(o.weapon, 1 - Math.min(1, o.swing), o.dash);
+        mv = motion(o.weapon, 1 - Math.min(1, o.swing), o.dash, !!SP);
         c.translate(mv.dx, -mv.dy); c.rotate(mv.rot); c.scale(mv.sx, mv.sy);
       }
       if (o.hit > 0) c.translate(-Math.min(1, o.hit / 0.25) * 4 + (Math.random() - 0.5) * 2.2, 0);     // knocked back a little
@@ -536,7 +546,7 @@
     .concat(MAP_PATHS, ['meta.json', 'sfx/index.json', 'sfx/pack.bin', ...SKILL_ART, 'music/village1.mp3', 'music/village2.mp3', 'music/fight.mp3', 'music/boss.mp3'], (typeof WEAPONS !== 'undefined' ? Object.keys(WEAPONS).filter(w => !WEAPONS[w].noicon) : ['sword', 'twin', 'great', 'bow', 'staff']).map(w => `items/${w}.webp`),
       Object.entries(HERO_FILES).flatMap(([id, ws]) => ws.flatMap(w => ['idle', 'attack'].map(p => heroPath(id, w, p)))),
       Object.keys(HERO_FILES).flatMap(id => ARMOR_TIERS.flatMap(a => ['idle', 'attack'].map(p => armorPath(id, a, p)))),
-      armorFitPaths(), handPaths(),
+      armorFitPaths(), handPaths(), swingPicPaths(),
       ['garb', ...ARMOR_TIERS.map(a => a)].map(a => `items/${a === 'garb' ? 'garb' : a}.webp`)).map(url);
   window.ensureRegion = (id, counted) => {
     if (!REGION_ART[id] || !meta.data) return Promise.resolve(false);
