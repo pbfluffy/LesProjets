@@ -29,7 +29,7 @@ Always copy the closest existing entry and follow it; read the matching CLAUDE.m
 
 ## Monster or stage
 - Monster: `MON` (`hp`, `armor`, `cd`, `wind`, `dmg`, `tgt` front/back, `scale`, `boss`, `charge`; tricks `heal`, `rage`, `cry` (see CLAUDE.md, Goblin Warrens), also `MON_CAT` / `MON_MAT` for sounds and `HEIGHT` in sprites.js), pictures `assets/monsters/<id>-idle|attack.webp`, `assets/meta.json`, `REGION_ART` in `sprites.js` (so it loads with its region), sounds for its voice and attack in `sfx.js`.
-- Stage: `STAGES` entry (`req`, `enemies` + `waves` for 1-2 heroes, `drops`, `dropGrade`, `farm`, `first` rewards, `power`, `rec`, `sky`), background `assets/bg/<id>.jpg`, `LAYOUT` for new enemy counts, `REGIONS` if it opens a region; run `wildlight-balance`.
+- Stage: `STAGES` entry (`req`, `enemies` + `waves` for 1-2 heroes, `drops`, `dropGrade`, `farm`, `first` rewards, `power`, `rec`, `sky`), background `assets/bg/<id>.jpg`, `LAYOUT` for new enemy counts, `REGIONS` if it opens a region; run `wildlight-balance`. A bonus region after the ending (like Wildlight Reach) is a `REGIONS` entry with `bonus: true`, kept out of `STORY_REGIONS`; stages come from `SEVEN` + `NEW_STAGES` (interpolated rewards, hand-set `power`), plus `REGION_ART`, `REGION_MAP`, `regionArt` and `HEIGHT` entries in sprites.js. Tune `power` by simulation against the `eventedge` baseline (see CLAUDE.md "Wildlight Reach").
 
 ## Raid boss
 1. `MON` entry like the hydra (`boss: true`, `scale`, `charge`, tricks) in game.js; its optional `zoom: { phone, desk, hero }` makes a very large boss fit (see CLAUDE.md "The Hydra four times bigger": `phone` and `desk` are how many times the world is shrunk, `hero` is how much bigger the heroes are drawn); `MON_CAT` / `MON_MAT` for sounds.

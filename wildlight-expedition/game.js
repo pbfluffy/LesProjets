@@ -11,12 +11,13 @@ const MON_CAT = { brushfang: 'beast', frostwolf: 'beast', barkbear: 'beast', boa
   geodebeetle: 'insect', glowbat: 'bat', crystalgolem: 'golem', prismcolossus: 'giant',
   cogdrone: 'golem', steamarcher: 'golem', boltcrusher: 'golem', ironwarden: 'giant',
   ashwhelp: 'dragon', drakeguard: 'dragon', emberseer: 'hag', elderwyrm: 'dragon',
-  voidwisp: 'spirit', riftstalker: 'beast', starwarden: 'golem', hollowstar: 'spirit', hydra: 'dragon' };
+  voidwisp: 'spirit', riftstalker: 'beast', starwarden: 'golem', hollowstar: 'spirit', hydra: 'dragon',
+  glowmoth: 'insect', thornstag: 'beast', galeharpy: 'bat', cloudgolem: 'golem', hivedrone: 'insect', amberbeetle: 'insect' };
 const monCat = type => MON_CAT[type] || 'beast';
 /* what a monster is made of, for the sound of the weapon landing on it */
 const MON_MAT = { hornet: 'armored', beetle: 'armored', mossturtle: 'armored', magmacrab: 'armored', stormdrake: 'armored', bogtoad: 'slime', bogking: 'slime',
   icegolem: 'golem', sentinel: 'golem', spitter: 'plant', reedwisp: 'ghost', mistheg: 'ghost', rimesprite: 'ghost', emberimp: 'ghost',
-  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', hydra: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime', bonewalker: 'armored', wailingghost: 'ghost', graveknight: 'armored', hollowlich: 'ghost', geodebeetle: 'armored', crystalgolem: 'golem', prismcolossus: 'golem', cogdrone: 'armored', steamarcher: 'armored', boltcrusher: 'armored', ironwarden: 'armored', ashwhelp: 'armored', drakeguard: 'armored', elderwyrm: 'armored', voidwisp: 'ghost', starwarden: 'armored', hollowstar: 'ghost' };
+  gking: 'armored', ogrunt: 'armored', obrute: 'armored', owarlord: 'armored', dunescorpion: 'armored', dustwraith: 'ghost', sandtyrant: 'armored', hydra: 'armored', brinecrab: 'armored', siren: 'ghost', tidalkraken: 'slime', bonewalker: 'armored', wailingghost: 'ghost', graveknight: 'armored', hollowlich: 'ghost', geodebeetle: 'armored', crystalgolem: 'golem', prismcolossus: 'golem', cogdrone: 'armored', steamarcher: 'armored', boltcrusher: 'armored', ironwarden: 'armored', ashwhelp: 'armored', drakeguard: 'armored', elderwyrm: 'armored', voidwisp: 'ghost', starwarden: 'armored', hollowstar: 'ghost', cloudgolem: 'golem', amberbeetle: 'armored', hivedrone: 'armored' };
 const monMat = type => MON_MAT[type] || 'beast';
 const HEAVY_WEAPONS = ['great', 'falchion', 'longbow', 'crossbow', 'buckler'];
 const snd = (n, a) => { try { if (window.sfx) window.sfx.play(n, a); } catch (e) { /* ignore */ } };
@@ -267,6 +268,13 @@ const MON = {
   riftstalker: { name: 'Rift Stalker', role: 'Pack melee', hp: 72, armor: 0, cd: 1.7, wind: 0.45, dmg: 15, tgt: 'front', scale: 1, blink: true },
   starwarden: { name: 'Star Warden', role: 'Heavy tank', hp: 250, armor: 5, cd: 3.2, wind: 0.7, dmg: 19, tgt: 'front', scale: 1.4, silence: { dur: 4 } },
   hollowstar: { name: 'The Hollow Star', role: 'Stage boss', hp: 2600, armor: 3, cd: 2.4, wind: 0.5, dmg: 22, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, hush: { at: [0.5], dur: 4 }, nova: { at: [0.25], wind: 1.6, dmg: 300 } },
+  /* The Wildlight Reach (bonus region after the ending): moonlit glade, sky harbor and a giant hive */
+  glowmoth: { name: 'Glow Moth', role: 'Ranged attacker', hp: 65, armor: 0, cd: 3, wind: 0.8, dmg: 16, tgt: 'back', scale: 1.1, drench: { dur: 4, slow: 0.25 } },
+  thornstag: { name: 'Thorn Stag', role: 'Armored melee', hp: 190, armor: 3, cd: 2.8, wind: 0.6, dmg: 17, tgt: 'front', scale: 1.3 },
+  galeharpy: { name: 'Gale Harpy', role: 'Flanker', hp: 62, armor: 0, cd: 1.7, wind: 0.45, dmg: 14, tgt: 'front', hunt: true, scale: 1.05 },
+  cloudgolem: { name: 'Cloud Golem', role: 'Heavy tank', hp: 240, armor: 4, cd: 3.2, wind: 0.7, dmg: 19, tgt: 'front', scale: 1.4 },
+  hivedrone: { name: 'Hive Drone', role: 'Pack melee', hp: 72, armor: 1, cd: 1.8, wind: 0.45, dmg: 15, tgt: 'front', scale: 1 },
+  amberbeetle: { name: 'Amberback Beetle', role: 'Stage boss', hp: 2700, armor: 3, cd: 2.5, wind: 0.5, dmg: 21, tgt: 'front', scale: 1.9, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, plate: { first: 6, every: 6, dur: 4, mult: 2, vent: 1.5, bonus: 0.3 } },
   /* The Raid boss (raid.js only, in no stage): three heads whose bites poison (up to 3 stacks) and a stomp. Pictures: assets/monsters/hydra-*, region art 'raid' in sprites.js. */
   hydra: { name: 'Crownfang Hydra', role: 'Raid boss', hp: 1500, armor: 2, cd: 2.5, wind: 0.5, dmg: 16, tgt: 'front', scale: 1.9, zoom: { phone: 3.4, desk: 3.8, hero: 1.6 }, boss: true, charge: { first: 7, every: 9, wind: 1.3, dmg: 60 }, poison: { max: 3, dur: 4, share: 0.06 } },
 };
@@ -279,11 +287,17 @@ const WEAPON_CRIT = { sword: 0.06, twin: 0.08, great: 0.10, falchion: 0.08, sabe
   pitchfork: 0.05, woodaxe: 0.08, club: 0.06, dagger: 0.15, twindaggers: 0.18, tome: 0.08, grimoire: 0.10, spear: 0.07, halberd: 0.09, wraps: 0.08, gauntlets: 0.10,
   recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1, kartar: 0.2, hookkartar: 0.24, splitkartar: 0.22, serratedkartar: 0.2, venomkartar: 0.22, moonkartar: 0.28, shadowkartar: 0.32 };
 for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
+/* Attack pace: the weapon table above is written in the old, quick rhythm (a sword swung every 1.0 s, a dagger every 0.6 s: four heroes hit the same monster 4 to 6 times a second, while monsters act every 2 to 3 s).
+   Every weapon is slowed by about ATK_SLOW and every hit made as much bigger, so the damage per second, the power meter, the balance and the crit chances (a crit is rolled per hit, so a crit is a rarer, bigger moment) do not change,
+   only the rhythm: a starting sword now swings every 1.5 s, a dagger every 0.9 s. Everything that reads a weapon (heroStats, arena.js, raid.js) uses this table. */
+const ATK_SLOW = 1.5, ATK_SLOW_HEAVY = 1.25;          // x1.5 for quick weapons, tapering to x1.25 from a 2 s swing on (a heavy weapon was already slow)
+for (const w of Object.values(WEAPONS)) { const f = ATK_SLOW - (ATK_SLOW - ATK_SLOW_HEAVY) * Math.max(0, Math.min(1, (w.int - 1.2) / 0.8)); w.int = Math.round(w.int * f * 1000) / 1000; w.hits = w.hits.map(h => Math.round(h * f * 1000) / 1000); }
 // every weapon has its own icon now (assets/items/<id>.webp); a weapon without one yet can be given `noicon: true` to show its `pose` weapon's icon, tinted (itemIcon), without requesting the missing file
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
   beetle: 0.04, barkbear: 0.05, mossturtle: 0.04, icegolem: 0.05, snowyeti: 0.06, magmacrab: 0.05, sentinel: 0.05,
   spitter: 0.07, reedwisp: 0.07, mistheg: 0.08, rimesprite: 0.08, emberimp: 0.08,
-  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10, brinecrab: 0.05, gullraider: 0.12, siren: 0.08, tidalkraken: 0.08, bonewalker: 0.06, wailingghost: 0.08, graveknight: 0.05, hollowlich: 0.08, geodebeetle: 0.05, glowbat: 0.12, crystalgolem: 0.05, prismcolossus: 0.08, cogdrone: 0.08, steamarcher: 0.08, boltcrusher: 0.05, ironwarden: 0.08, ashwhelp: 0.10, drakeguard: 0.05, emberseer: 0.08, elderwyrm: 0.08, voidwisp: 0.08, riftstalker: 0.12, starwarden: 0.05, hollowstar: 0.08 };
+  boar: 0.08, bogking: 0.08, frostgiant: 0.08, stormdrake: 0.10, sandjackal: 0.10, dunescorpion: 0.05, dustwraith: 0.08, sandtyrant: 0.10, brinecrab: 0.05, gullraider: 0.12, siren: 0.08, tidalkraken: 0.08, bonewalker: 0.06, wailingghost: 0.08, graveknight: 0.05, hollowlich: 0.08, geodebeetle: 0.05, glowbat: 0.12, crystalgolem: 0.05, prismcolossus: 0.08, cogdrone: 0.08, steamarcher: 0.08, boltcrusher: 0.05, ironwarden: 0.08, ashwhelp: 0.10, drakeguard: 0.05, emberseer: 0.08, elderwyrm: 0.08, voidwisp: 0.08, riftstalker: 0.12, starwarden: 0.05, hollowstar: 0.08,
+  glowmoth: 0.08, thornstag: 0.05, galeharpy: 0.12, cloudgolem: 0.05, hivedrone: 0.08, amberbeetle: 0.08 };
 for (const m of Object.keys(MON)) MON[m].crit = MON_CRIT[m] || 0.05;
 
 /* Regions: each has its own painted map. pins are the stage signposts (x, y as fractions of the map), towerPos is where
@@ -315,7 +329,11 @@ const REGIONS = [
     pins: [[0.12, 0.71], [0.30, 0.63], [0.48, 0.67], [0.66, 0.55], [0.83, 0.46]], towerPos: [0.92, 0.37], exactPins: true, dropGrade: 5 },
   { id: 'starfall', name: 'Starfall Rift', stages: ['shatteredlanding', 'fallinggarden', 'mirrorbridge', 'eventedge', 'starheart'], tower: 'starheart', map: 'map/starfall.jpg',
     pins: [[0.10, 0.70], [0.28, 0.62], [0.47, 0.66], [0.65, 0.54], [0.82, 0.45]], towerPos: [0.91, 0.36], exactPins: true, dropGrade: 5 },
+  /* A bonus region after the ending (three stages, the Amberback Beetle last): not part of the story's watchtowers (STORY_REGIONS). */
+  { id: 'wilds', name: 'Wildlight Reach', stages: ['moonglade', 'skyharbor', 'honeyhollow'], tower: 'honeyhollow', map: 'map/wilds.jpg', bonus: true,
+    pins: [[0.15, 0.70], [0.45, 0.60], [0.74, 0.52]], towerPos: [0.91, 0.38], exactPins: true, dropGrade: 5 },
 ];
+const STORY_REGIONS = REGIONS.filter(r => !r.bonus);          // the regions of the story (the ending counts their watchtowers)
 
 /* Stage power = monster HP and damage multipliers (armor scales with damage); rec = the hero level the area is balanced for
    (a party with that level, a weapon grade that fits the region, and its skills win comfortably). */
@@ -432,6 +450,10 @@ const STAGES = [
     blurb: 'The Hollow Star charges like the old bosses and, at half health, silences your whole party for a few seconds: save your skills for after the silence. Defeat it to light the last watchtower of the Starfall Rift.', farm: { gold: 7000, lumber: 1800 }, best: 'Gold + lumber',
     first: { gold: 77000000, lumber: 2400000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2.5], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2.5], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 410000, lumber: 6000 }, sky: ['#0a1430', '#03060f'],
     power: { hp: 20, dmg: 23, arm: 23.5 }, rec: 79 },
+  { id: 'honeyhollow', name: 'Honeycomb Hollow', region: 'wilds', req: 'skyharbor', enemies: ['amberbeetle', 'hivedrone'], boss: true,
+    blurb: 'The Amberback Beetle guards the giant hive. Now and then its amber shell plates over (armor doubles): wait for it to vent, then hit it hard. Defeat it to light the watchtower of the Wildlight Reach.', farm: { gold: 9700, lumber: 2480 }, best: 'Gold + lumber',
+    first: { gold: 161000000, lumber: 5300000, tower: true }, drops: [['sword', 1.5], ['bow', 1.5], ['staff', 1.5], ['twin', 2.5], ['great', 3], ['rapier', 2.5], ['buckler', 2], ['longbow', 2.5], ['stormstaff', 2.5], ['heartwood', 2], ['grimoire', 3], ['halberd', 3], ['gauntlets', 3], ['twindaggers', 3], ['saber', 2.5], ['crossbow', 2]], dropGrade: 4, repeat: { gold: 651000, lumber: 9000 }, sky: ['#3a2408', '#140a02'],
+    power: { hp: 20, dmg: 25, arm: 24.2 }, rec: 83 },
 ];
 /* Armor drops from the same table as weapons (about a third of all drops): the early areas give leather, the middle ones chainmail, the last ones plate. */
 const ARMOR_DROPS = {
@@ -441,7 +463,7 @@ const ARMOR_DROPS = {
   cinder: [['chainmail', 4], ['platearmor', 4]],
   scrapheap: [['chainmail', 4], ['platearmor', 5]], gobmines: [['chainmail', 3], ['platearmor', 6]], kinghall: [['chainmail', 2], ['platearmor', 9]],
   ridge: [['chainmail', 2], ['platearmor', 8]], warcamp: [['chainmail', 1.5], ['platearmor', 9]], throne: [['chainmail', 1], ['platearmor', 11]], quarry: [['chainmail', 3], ['platearmor', 5]], magmagate: [['chainmail', 3], ['platearmor', 6]], skyreach: [['chainmail', 2], ['platearmor', 8]],
-  tyrantpit: [['chainmail', 1], ['platearmor', 11]], krakenmaw: [['chainmail', 1], ['platearmor', 11]], mausoleum: [['chainmail', 1], ['platearmor', 11]], prismheart: [['chainmail', 1], ['platearmor', 11]], wardensforge: [['chainmail', 1], ['platearmor', 11]], wyrmroost: [['chainmail', 1], ['platearmor', 11]], starheart: [['chainmail', 1], ['platearmor', 11]],
+  tyrantpit: [['chainmail', 1], ['platearmor', 11]], krakenmaw: [['chainmail', 1], ['platearmor', 11]], mausoleum: [['chainmail', 1], ['platearmor', 11]], prismheart: [['chainmail', 1], ['platearmor', 11]], wardensforge: [['chainmail', 1], ['platearmor', 11]], wyrmroost: [['chainmail', 1], ['platearmor', 11]], starheart: [['chainmail', 1], ['platearmor', 11]], honeyhollow: [['chainmail', 1], ['platearmor', 11]],
 };
 /* Seven stages per region, the boss last. The 19 original stages keep their ids, recommended levels and numbers; 23 new regular stages are placed between them.
    A new stage is built from the original ones: its rewards (farming, first clear, repeat) and its monster totals (health, damage rate) are interpolated by recommended
@@ -462,6 +484,7 @@ const SEVEN = {                                  // (the name is old: it was 7 s
   foundry: { order: ['scrapgate', 'boilerhall', 'gearwalk', 'assemblyline', 'wardensforge'], recs: [63, 64, 65, 66, 67] },
   wyrmspire: { order: ['scorchedstair', 'nestledge', 'bonebridge', 'hoardcavern', 'wyrmroost'], recs: [69, 70, 71, 72, 73] },
   starfall: { order: ['shatteredlanding', 'fallinggarden', 'mirrorbridge', 'eventedge', 'starheart'], recs: [75, 76, 77, 78, 79] },
+  wilds: { order: ['moonglade', 'skyharbor', 'honeyhollow'], recs: [81, 82, 83] },          // the bonus region: three stages, the boss last
 };
 /* Stages that existed for a while (7 per region) and were dropped: a save that was farming one is moved to the nearest stage that is left (hydrate). */
 const STAGE_ALIAS = { meadow: 'path', thicket: 'barkridge', chapel: 'causeway', weir: 'orchard', icicle: 'glimmer', aurora: 'cairn', ashen: 'cinder', furnace: 'magmagate', bazaar: 'gobmines', den: 'tunnels', spikes: 'warcamp', pens: 'banner' };
@@ -505,6 +528,8 @@ const NEW_STAGES = {
   shatteredlanding: ['Shattered Landing', 'Rift Stalkers pounce from the broken arches and a Void Wisp shoots from behind them: a Stalker blinks to your back line with its first strike.', ['riftstalker', 'riftstalker', 'voidwisp'], 75, 'warcamp', 'warcamp', 'wyrmroost', { hp: 170, dmg: 15.5, arm: 22.7 }],
   fallinggarden: ['Falling Garden', 'A Stalker and two Void Wisps drift through the floating garden.', ['riftstalker', 'voidwisp', 'voidwisp'], 76, 'warcamp', 'warcamp', null, { hp: 170, dmg: 17.5, arm: 22.9 }],
   mirrorbridge: ['Mirror Bridge', 'A Star Warden holds the glass bridge: its hit silences one hero, so cast before it strikes.', ['starwarden', 'riftstalker', 'voidwisp'], 77, 'warcamp', 'warcamp', null, { hp: 60, dmg: 17, arm: 23.1 }],
+  moonglade: ['Moonpetal Glade', 'A Thorn Stag guards the moonlit clearing and two Glow Moths dust your party from behind: their glittering dust slows your attacks.', ['thornstag', 'glowmoth', 'glowmoth'], 81, 'warcamp', 'warcamp', 'starheart', { hp: 100, dmg: 16, arm: 24 }],
+  skyharbor: ['Skyharbor Isles', 'A Cloud Golem holds the dock while two Gale Harpies swoop at your back line.', ['cloudgolem', 'galeharpy', 'galeharpy'], 82, 'warcamp', 'warcamp', null, { hp: 88, dmg: 11.9, arm: 24.1 }],
   eventedge: ['Event Edge', 'Two Star Wardens guard the edge of the world with a Void Wisp behind them.', ['starwarden', 'starwarden', 'voidwisp'], 78, 'warcamp', 'warcamp', null, { hp: 60, dmg: 16, arm: 23.3 }],
 };
 (() => {
@@ -2923,8 +2948,8 @@ function endingPages() {
   return [
     { bg: 'assets/bg/starheart.jpg', tag: 'Starfall Rift', title: 'The Hollow Star falls',
       body: '<p>Its cold eye closes. The great ring dims, and the falling stars slow in the dark.</p><p>For the first time in an age, the Rift is quiet.</p>' },
-    { bg: 'assets/map/starfall.jpg', tag: 'The road home', title: `${REGIONS.length} watchtowers`,
-      body: `<div class="endflames">${REGIONS.map((r, i) => `<i class="ico m flame" style="--d:${(0.5 + i * 0.16).toFixed(2)}s" title="${r.name}"></i>`).join('')}</div>
+    { bg: 'assets/map/starfall.jpg', tag: 'The road home', title: `${STORY_REGIONS.length} watchtowers`,
+      body: `<div class="endflames">${STORY_REGIONS.map((r, i) => `<i class="ico m flame" style="--d:${(0.5 + i * 0.16).toFixed(2)}s" title="${r.name}"></i>`).join('')}</div>
         <p>From the Pinewood Vale to the edge of the world, every watchtower burns again. The roads are open and the villages sleep without fear.</p>` },
     { bg: 'assets/bg/path.jpg', tag: 'Your company', title: 'Side by side',
       body: `<div class="vheroes endparty">${heroes.map(id => `<div class="vhero"><canvas class="vport" data-hero="${id}" data-scale="1.05" width="112" height="122"></canvas><small>${HERO[id].name}</small></div>`).join('')}</div>
@@ -2981,7 +3006,7 @@ function showEnding() {
 actions.endwatch = () => { snd('tap'); showEnding(); };
 actions.endnext = () => { if (!ending || ending.i >= ending.pages.length - 1) return; snd('tap'); ending.i++; drawEnding(); };
 actions.endclose = () => { snd('tap'); closeEnding(); };
-const endingCardHtml = () => `<div class="card endcard"><div class="row between"><h3>Journey complete</h3><span class="tag">${REGIONS.length} watchtowers lit</span></div>
+const endingCardHtml = () => `<div class="card endcard"><div class="row between"><h3>Journey complete</h3><span class="tag">${STORY_REGIONS.length} watchtowers lit</span></div>
   <p class="sub">The Hollow Star has fallen and every watchtower burns. The roads stay open for farming, gear and the Arena.</p>
   <button class="btn alt small" data-act="endwatch">Watch the ending</button></div>`;
 
