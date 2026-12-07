@@ -663,7 +663,19 @@ const MERGE_N = 3;
 const HANDS_W = { tigerclaw: 1, kalifangs: 1, twin: 1, twindaggers: 1, wraps: 1, kartar: 1, hookkartar: 1, splitkartar: 1, serratedkartar: 1, venomkartar: 1, moonkartar: 1, shadowkartar: 1 };           // the weapons with a right-hand and a left-hand attack picture (keep in step with HANDS in sprites.js)
 const HANDS_RATE = 1.05, HANDS_HIT = 0.61, HANDS_GAP = 0.17;        // they swing slower so each hand can be seen: the swing lasts 1/HANDS_RATE s (0.95), the right hand hits at HANDS_HIT (0.64 of the swing) and the left HANDS_GAP s later (0.82)
 const GREAT_RATE = 1.25, GREAT_HIT = 0.32;                   // the greatsword's overhead swing lasts 1/GREAT_RATE s (0.8) and the hit (impact picture) lands GREAT_HIT s in (0.40 of the swing)
-const hitLag = wid => { const w = WEAPONS[wid]; return w && w.dash ? (HANDS_W[wid] ? HANDS_HIT : DASH_HIT) : wid === 'great' ? GREAT_HIT : 0; };
+/* Melee weapons without swing pictures of their own (swords, spears, axes, fists...) are not instant any more: the hero winds up (the standing picture leans back), the hit lands at MELEE[class].H seconds, the attack picture shows
+   while the hit and its follow-ups land, then the hero recovers; the whole swing lasts T seconds (long enough for every hit of a multi-hit weapon like the saber). sprites.js draws it from the same numbers (meleeTiming). */
+const MELEE_CLASS = { sword: 'blade', falchion: 'blade', saber: 'blade', rapier: 'blade', buckler: 'blade', scythe: 'blade', spear: 'thrust', pitchfork: 'thrust', pike: 'thrust', trident: 'thrust', lance: 'thrust',
+  glaive: 'heavy', halberd: 'heavy', woodaxe: 'heavy', club: 'heavy', mallet: 'heavy', shovel: 'heavy', hoe: 'heavy', gauntlets: 'punch', knuckles: 'punch', beads: 'punch', claws: 'punch', thunder: 'punch', sunfist: 'punch' };
+const MELEE = { blade: { H: 0.10, T: 0.50 }, thrust: { H: 0.09, T: 0.45 }, punch: { H: 0.10, T: 0.50 }, heavy: { H: 0.22, T: 0.70 } };
+const meleeTiming = wid => {
+  const w = WEAPONS[wid]; if (!w || w.ranged || w.dash || w.heal || wid === 'great') return null;
+  const cls = MELEE_CLASS[wid] || MELEE_CLASS[w.like] || ({ sword: 'blade', spear: 'thrust', fist: 'punch', tool: 'heavy' })[w.fam]; if (!cls) return null;
+  const M = MELEE[cls], n = w.hits.length, last = M.H + (n - 1) * 0.12;
+  return { cls, H: M.H, last, T: Math.max(M.T, last + 0.3), n };
+};
+const hitLag = wid => { const w = WEAPONS[wid]; return w && w.dash ? (HANDS_W[wid] ? HANDS_HIT : DASH_HIT) : wid === 'great' ? GREAT_HIT : (meleeTiming(wid) || { H: 0 }).H; };
+const swingRate = wid => { const w = WEAPONS[wid]; if (w && w.dash) return HANDS_W[wid] ? HANDS_RATE : DASH_RATE; if (wid === 'great') return GREAT_RATE; const m = meleeTiming(wid); return m ? 1 / m.T : 4; };          // how fast a hero's swing counter runs down (1 / swing seconds)
 const DASH_RATE = 1.5, DASH_HIT = 0.43;       // weapons with dash: true are too short to reach from where the hero stands, so the hero steps in twice (sprites.js motion) until they are next to the monster: the swing lasts 1/DASH_RATE s (0.67) and the first hit lands DASH_HIT s in, on the second step
 
 /* Armor: one piece per hero (the hero's outfit changes with it, see sprites.js). It drops like a weapon (the same stage tables, the same grade) and merges in the Forge.
@@ -2368,7 +2380,7 @@ function step(dt) {
       if (h.poison.tick <= 0) { h.poison.tick += 1; poisonTick(h); if (h.dead) continue; }
       if (h.poison.t <= 0) h.poison = null;
     }
-    h.swing = Math.max(0, h.swing - dt * (WEAPONS[save.heroes[h.id].weapon].dash ? (HANDS_W[save.heroes[h.id].weapon] ? HANDS_RATE : DASH_RATE) : save.heroes[h.id].weapon === 'great' ? GREAT_RATE : 4));
+    h.swing = Math.max(0, h.swing - dt * swingRate(save.heroes[h.id].weapon));
     const st = heroStats(h.id), w = WEAPONS[save.heroes[h.id].weapon];
     if (w.heal) {
       h.heal -= dt;

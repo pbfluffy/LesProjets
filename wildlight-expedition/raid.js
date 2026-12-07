@@ -94,7 +94,7 @@
   function allyStep(dt) {
     for (const a of B.allies || []) {
       const w = a.w, st = a.st;
-      a.swing = Math.max(0, a.swing - dt * (w.dash ? (HANDS_W[a.weapon] ? HANDS_RATE : DASH_RATE) : a.weapon === 'great' ? GREAT_RATE : 4));
+      a.swing = Math.max(0, a.swing - dt * swingRate(a.weapon));
       if (w.heal) {
         a.heal -= dt;
         if (a.heal <= 0) {

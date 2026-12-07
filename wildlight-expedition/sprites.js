@@ -188,7 +188,24 @@
   const seg = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a)));
   /* a newer weapon moves like the older one it is modelled on (WEAPONS[w].like) */
   const likeW = w => (typeof WEAPONS !== 'undefined' && WEAPONS[w] && WEAPONS[w].like) || w;
+  /* Melee weapons that wind up (meleeTiming in game.js): the standing picture leans back until the hit, the figure snaps forward as the attack picture appears, the follow-up hits of a multi-hit weapon each kick it forward a little,
+     then it settles and recovers. p is the swing (0 to 1), the seconds come from the weapon's own timing. back / fwd = how far (picture units), rb / rf = lean back / forward, sq = squash on the hit, lift = how far a heavy weapon is raised, ghost = trail. */
+  const MPAR = { blade: { back: 7, fwd: 9, rb: 0.1, rf: 0.06, sq: 0.05, lift: 0, ghost: 0 }, thrust: { back: 8, fwd: 15, rb: 0.06, rf: 0.04, sq: 0.04, lift: 0, ghost: 0.2 },
+    punch: { back: 7, fwd: 11, rb: 0.08, rf: 0.05, sq: 0.07, lift: 0, ghost: 0.16 }, heavy: { back: 9, fwd: 13, rb: 0.15, rf: 0.13, sq: 0.09, lift: 3.5, ghost: 0 } };
+  function meleeMotion(mt, p) {
+    const P = MPAR[mt.cls], t = p * mt.T, H = mt.H, m = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, ghost: 0 };
+    const wind = ease(seg(t, 0, H)), snap = ease(seg(t, H - 0.035, H + 0.04)), out = 1 - ease(seg(t, mt.last + 0.2, mt.T)), hitp = pulse(t, H - 0.03, H + 0.14);
+    let kick = 0; for (let i = 1; i < mt.n; i++) kick += pulse(t, H + i * 0.12 - 0.04, H + i * 0.12 + 0.06);          // each follow-up hit pushes forward again
+    m.dx = out * (-P.back * wind * (1 - snap) + P.fwd * snap * (1 - 0.3 * ease(seg(t, H + 0.12, mt.last + 0.2))) + 3.5 * kick);
+    m.rot = out * (-P.rb * wind * (1 - snap) + P.rf * snap);
+    m.dy = out * (P.lift * wind * (1 - snap) + 0.8 * snap);
+    m.sx = 1 + P.sq * hitp; m.sy = 1 - P.sq * 0.8 * hitp - 0.04 * wind * (1 - snap) * out;
+    m.ghost = P.ghost * pulse(t, H - 0.02, H + 0.09);
+    return m;
+  }
   function motion(w0, p, dist) {
+    const mt = typeof meleeTiming === 'function' ? meleeTiming(w0) : null;
+    if (mt) return meleeMotion(mt, p);
     const w = likeW(w0), m = { dx: 0, dy: 0, rot: 0, sx: 1, sy: 1, ghost: 0 }, W = (typeof WEAPONS !== 'undefined' && WEAPONS[w0]) || {}, fam = W.fam;
     if (DASH[w]) {                                            // step, step, strike, back
       const s1 = ease(seg(p, 0, 0.34)), s2 = ease(seg(p, 0.38, 0.64)), back = ease(seg(p, 0.88, 1));         // step (0 - 0.34), a beat, step again (0.38 - 0.64) and strike (the first hit at 0.64, the second at about 0.82), back
@@ -242,7 +259,8 @@
     const fullHands = !!extra && extra.every(x => get(heroPath(id, o.weapon, 'attack' + x)) && (!ARMOR_TIERS.includes(o.armor) || get(armorPath(id, o.armor, 'attack' + x, armW(id, o.weapon)))));       // the in-between pictures (and their armor layers) are loaded: draw the whole swing
     const seq = SEQ[id + ':' + o.weapon];
     const fullSeq = !!seq && seq.every(x => get(heroPath(id, o.weapon, 'attack' + x)) && (!ARMOR_TIERS.includes(o.armor) || get(armorPath(id, o.armor, 'attack' + x, o.weapon))));       // the swing pictures (and their armor layers) are loaded
-    const attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : fullSeq ? (sw > 0.28 && sw <= 1) : HANDS[o.weapon] ? (fullHands ? (sw > 0.02 && sw < 0.6) : (sw > 0.03 && sw < 0.5)) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
+    const MT = id !== 'tavi' && typeof meleeTiming === 'function' ? meleeTiming(o.weapon) : null, tt = MT ? ph * MT.T : 0;          // a melee weapon that winds up: the standing picture until the hit, the attack picture while it lands
+    const attacking = id === 'tavi' ? ((o.lean || 0) > 0.2 || sw > 0.7) : MT ? (sw > 0 && tt >= MT.H - 0.03 && tt <= MT.last + 0.26) : fullSeq ? (sw > 0.28 && sw <= 1) : HANDS[o.weapon] ? (fullHands ? (sw > 0.02 && sw < 0.6) : (sw > 0.03 && sw < 0.5)) : DASH[likeW(o.weapon)] ? (sw > 0.1 && sw < 0.6) : sw > 0.3;       // a short weapon walks the first step in the standing picture and strikes (attack picture) on the second step
     const files = HERO_FILES[id] || [], hand = attacking && fullSeq ? seqFrame(ph) : attacking && HANDS[o.weapon] ? (fullHands ? (ph < 0.54 ? 'W' : ph < 0.64 ? 'MR' : ph < 0.76 ? 'R' : ph < 0.82 ? 'ML' : 'L') : (ph < 0.73 ? 'R' : 'L')) : '', kind = attacking ? 'attack' : 'idle';       // twin weapons: right hand (the first hit lands at 0.64 of the swing), then left (the second at about 0.82); each picture is on screen for about 0.15 s
     const pick = w => files.includes(w) && ((hand && get(heroPath(id, w, 'attack' + hand))) || get(heroPath(id, w, kind)) || get(heroPath(id, w, 'idle')));
     const near = (typeof WEAPONS !== 'undefined' && WEAPONS[o.weapon] && WEAPONS[o.weapon].pose) || o.weapon;     // the nearest older picture, if a new one is missing
