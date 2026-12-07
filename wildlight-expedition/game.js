@@ -2519,7 +2519,7 @@ function dashDist(h) {
 }
 
 /* A stunned monster loses 1.5 s (Vajra, Cestus, Caduceus). */
-function stunEnemy(t) { t.stun = Math.max(t.stun || 0, 1.5); floater(t.x, t.y - unitTop(t.type, 62 * MON[t.type].scale) - 14, 'Stunned!', '#ffe9a8', true); B.fx.push({ k: 'burst', x: t.x, y: t.y - 28, kind: 'spark', n: 8, life: 0.5 }); }
+function stunEnemy(t) { snd('stun'); t.stun = Math.max(t.stun || 0, 1.5); floater(t.x, t.y - unitTop(t.type, 62 * MON[t.type].scale) - 14, 'Stunned!', '#ffe9a8', true); B.fx.push({ k: 'burst', x: t.x, y: t.y - 28, kind: 'spark', n: 8, life: 0.5 }); }
 /* Excalibur: the wielder heals a share of their health with every attack. */
 function legendLife(h, share) { if (h.dead || h.hp >= h.maxHp) return; const a = Math.max(1, Math.round(h.maxHp * share)); h.hp = Math.min(h.maxHp, h.hp + a); floater(h.x, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1), '+' + a, '#8ff0a4'); }
 
@@ -2736,7 +2736,7 @@ const sparkHtml = n => Array.from({ length: n }, (_, i) => {
 /* A new fight: fade in from black, a "Fight N" / "Fight!" banner, the heroes and monsters walk in. */
 function introUi() {
   fxClear(); curtain(true, true);
-  snd('horn');
+  snd(B.spec.raid ? 'rhorn' : 'horn');                                        // the Raid boss arrives with a deeper horn
   setTimeout(() => curtain(false), 40);
   const n = repeatOn && run ? run.wins + 1 : 0;
   fxAdd(`<div class="ibanner"><b>${B.spec.duel ? 'Duel!' : n ? 'Fight ' + n : 'Fight!'}</b><small>${B.spec.title}</small></div>`, 1500);
