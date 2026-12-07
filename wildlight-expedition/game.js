@@ -819,17 +819,16 @@ const encounterFor = s => {
 };
 /* Levels are no longer bought. A hero earns EXP in fights and while the party farms: expWin(rec) per won fight at a stage of that recommended level (x2 for a boss, 25% after a lost fight's kills is not paid),
    and the farm pays FARM_EXP of a win per minute away. Going from level L to L+1 takes expNeed(L), about 4 wins at a stage made for level L, so a hero who fights at the stage's pace is about at its level.
-   A level is worth +1% of ALL the hero's stats on top of the last one (lvMult, counted up to MAX_LEVEL 100), and it is the cap of every trained stat (a stat can not pass the hero's level), skills unlock by level. */
-const MAX_LEVEL = 100, LVL_GAIN = 0.01, FARM_EXP = 0.04;
-const lvMult = L => Math.pow(1 + LVL_GAIN, Math.min(Math.max(1, L), MAX_LEVEL) - 1);
+   A level is worth +1% of ALL the hero's stats on top of the last one (lvMult, no top level), and it is the cap of every trained stat (a stat can not pass the hero's level), skills unlock by level. */
+const LVL_GAIN = 0.01, FARM_EXP = 0.04;
+const lvMult = L => Math.pow(1 + LVL_GAIN, Math.max(1, L) - 1);
 const expWin = rec => Math.round(10 + 4 * rec);
-const expNeed = L => (L >= MAX_LEVEL ? Infinity : 4 * expWin(L));
+const expNeed = L => 4 * expWin(L);
 /* Gives EXP to one hero and levels it up as far as it goes; returns { from, to } (levels). */
 function giveExp(id, amt) {
   const h = save.heroes[id], from = h.lvl; if (!h || !(amt > 0)) return { from, to: from };
   h.xp = (h.xp || 0) + amt;
-  while (h.lvl < MAX_LEVEL && h.xp >= expNeed(h.lvl)) { h.xp -= expNeed(h.lvl); h.lvl++; }
-  if (h.lvl >= MAX_LEVEL) h.xp = 0;
+  while (h.xp >= expNeed(h.lvl)) { h.xp -= expNeed(h.lvl); h.lvl++; }
   return { from, to: h.lvl };
 }
 /* EXP for the whole company: the party gets all of it, a hired hero resting in camp half (so a swapped-out hero does not fall far behind). Returns [{ id, exp, from, to }] and plays the level-up sound when someone rose. */
@@ -1515,9 +1514,9 @@ function closeSpecInfo() { const d = document.getElementById('spec-info'); if (d
 /* The Training card of a hero's sheet: four stats, one is the hero's specialty. */
 /* The hero's EXP bar: levels come from fights and farming, not from gold. */
 function expBarHtml(id) {
-  const h = save.heroes[id], need = expNeed(h.lvl), maxed = h.lvl >= MAX_LEVEL;
-  return `<div class="expbar"><div class="exptop"><b>Level ${h.lvl}</b><small>${maxed ? 'Top level' : `${fmt(h.xp || 0)} / ${fmt(need)} EXP`}</small></div>
-    <div class="expfill"><i style="width:${maxed ? 100 : Math.min(100, Math.round(100 * (h.xp || 0) / need))}%"></i></div>
+  const h = save.heroes[id], need = expNeed(h.lvl);
+  return `<div class="expbar"><div class="exptop"><b>Level ${h.lvl}</b><small>${fmt(h.xp || 0)} / ${fmt(need)} EXP</small></div>
+    <div class="expfill"><i style="width:${Math.min(100, Math.round(100 * (h.xp || 0) / need))}%"></i></div>
     <small class="fine">Win fights and send the party farming to earn EXP. Each level adds 1% to all stats, lets you train every stat one level higher and unlocks skills.</small></div>`;
 }
 function trainHtml(id) {
