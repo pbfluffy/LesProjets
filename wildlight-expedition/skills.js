@@ -339,7 +339,7 @@
   };
   window.skillsStep = function (dt) {
     if (B && B.spec && (B.spec.duel || B.spec.coop)) return;                        // friend duels and co-op raids: no skills in version 1 (both sides fight with basic attacks)
-    const cdDt = dt * (passiveOn('elric') && fighting('elric') ? 1 + pval('elric') : 1);          // Elric's Arcane Flow
+    const cdDt = dt * (passiveOn('elric') && fighting('elric') ? 1 + pval('elric') : 1) * (1 + (typeof skillHaste === 'function' ? skillHaste() : 0));          // (Book of Thoth: skills recharge faster)          // Elric's Arcane Flow
     for (const id in B.skillCd) if (B.skillCd[id] > 0) B.skillCd[id] = Math.max(0, B.skillCd[id] - cdDt);
     if (passiveOn('iona') && fighting('iona')) {                                                       // Iona's Gentle Light: a slow regeneration for the whole party
       B.regenT = (B.regenT || 0) + dt;
