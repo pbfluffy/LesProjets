@@ -9,7 +9,7 @@ Balance is checked by simulation, not by feel. Numbers and targets live in `wild
 - A regular area leaves about **60% of the party's HP at the recommended level** (`STAGE[id].rec`); a boss fight lasts about 60 s; two or more levels under `rec` usually loses.
 - The first two stages are winnable at every party size (1-4 heroes; `partyScale()` multiplies monster HP: 1 / 0.55 / 0.8 / 1 / 1.7 for 0 / 1 / 2 / 3 / 4 heroes; farming gathers `farmMult()`).
 - Milo alone beats Pinewood Path; mixed 4-hero parties are about as hard as the old 3-hero party; tank-heavy parties are easier (the reward for hiring them).
-- Weapon drop per win about 13% plus pity (`DROP.manual`, `DROP.pity`); farming rolls once per full hour away (`DROP.autoPerHour`, 12%). Armor shares the same roll (about a quarter of drops).
+- Weapon drop per win about 13% plus pity (`DROP.manual`, `DROP.pity`); farming finds a steady 0.5 gear per hour away (`DROP.autoPerHour`; whole number certain, fraction rolled; 12 for a full day). Armor shares the same roll (about a quarter of drops).
 - Boss charges hit the whole party for `CHARGE_SOFT` (15%) of their damage; the Bog King (Toadking) is won at `rec` with about 75% health left.
 
 ## Run a simulation (browser pane visible, game loaded, `__wl` available)
