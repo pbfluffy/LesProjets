@@ -952,7 +952,7 @@ const stageExp = s => expWin(s.rec) * (s.boss ? 2 : 1);
 const farmExp = (st, mins) => Math.round(FARM_EXP * expWin(st.rec) * mins);
 const oldUpCost = u => { const m = u >= 40 ? Math.pow(1.08, u - 40) : 1; return { gold: Math.round(80 * (u + 1) * m), lumber: Math.round(6 * (u + 1) * m) }; };          // the cost before levels stopped being bought: only used to value the training of an old save for the reset refund
 /* One level of training: it grows 11% with every level already trained in the hero's four stats (fitted so that the gold of the stages up to the recommended level pays the training a hero needs to keep up with it). */
-const upCost = u => { const g = Math.round(23 * Math.exp(0.11 * u)); return { gold: g, lumber: Math.max(1, Math.round(g * 0.01)) }; };          // u = levels already trained in all four stats of that hero; from 40 on every level costs 8% more than the one before
+const upCost = u => { const g = Math.round(23 * Math.exp(0.11 * u)); return { gold: g, lumber: Math.max(1, Math.round(g * 0.01)) }; };          // u = levels already trained in all four stats of that hero (see trCost for the discount of a stat that is behind)
 /* Training: four stats per hero. Power is the old weapon upgrade (save.heroes[id].up), the others live in save.heroes[id].tr. Each hero has one specialty
    that grows 1.5x per level (HERO[id].spec), so two heroes with the same gear still end up different. Every level costs more, whichever stat it goes into. */
 const TRAIN_KEYS = ['atk', 'hp', 'crit', 'spd'];
@@ -964,6 +964,9 @@ const TRAIN = {
 };
 const trLv = (id, k) => (k === 'atk' ? save.heroes[id].up : ((save.heroes[id].tr || {})[k] || 0));
 const trTotal = id => TRAIN_KEYS.reduce((a, k) => a + trLv(id, k), 0);
+/* The price of the next level of stat k: upCost of the hero's total training, minus TR_DISC for every level that stat is behind the average of the four (never dearer than before; an evenly trained hero pays exactly what it paid). */
+const TR_DISC = 0.25;
+const trCost = (id, k) => { const t = trTotal(id); return upCost(t - TR_DISC * Math.max(0, t / 4 - trLv(id, k))); };
 const trPer = (id, k) => TRAIN[k].per * (HERO[id].spec === k ? 1.5 : 1);
 /* No top level, but each level after the 10th is worth 4% less than the one before (so a stat's effect has a ceiling of about 34 full levels). Haste stops at +200% attack speed, crit at 80%. */
 const trEff = lv => (lv <= TRAIN_FULL ? lv : TRAIN_FULL + 0.96 * (1 - Math.pow(0.96, lv - TRAIN_FULL)) / 0.04);
@@ -1314,7 +1317,7 @@ function mergeReadyAny() {
   return Object.keys(WEAPONS).some(w => save.items[w].some((n, k) => k < top && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, k) => k < top && freeArmor(a, k) >= MERGE_N));
 }
 const needsLevels = () => { const s = nextStage() || featuredStage(), c = difficulty(s).cls; return c === 'risky' || c === 'hard'; };       // the next adventure is not safe yet
-const canLevelAny = () => party().some(id => { const c = upCost(trTotal(id)); return canAfford(c) && TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl); });          // some hero can afford a training level that its level allows
+const canLevelAny = () => party().some(id => { return TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl && canAfford(trCost(id, k))); });          // some hero can afford a training level that its level allows
 /* What the next hero costs: it depends on how many heroes you already have, not on which hero you pick (the 1st hire 200, then more each time). HERO[id].hire only sets the order the Party tab suggests. */
 const HIRE_PRICES = [200, 500, 1200, 3000, 8000, 20000, 50000, 150000];
 const hireCost = () => HIRE_PRICES[Math.min(HIRE_PRICES.length - 1, Math.max(0, hired().length - 1))];
@@ -1628,20 +1631,21 @@ function expBarHtml(id) {
     <small class="fine">Win fights and send the party farming to earn EXP. Each level adds 1% to all stats, lets you train every stat one level higher and unlocks skills.</small></div>`;
 }
 function trainHtml(id) {
-  const c = upCost(trTotal(id)), can = canAfford(c), spent = trSpent(id), anyTrained = trTotal(id) > 0, ask = uiHero.rt === id;
+  const spent = trSpent(id), anyTrained = trTotal(id) > 0, ask = uiHero.rt === id;
   const rows = TRAIN_KEYS.map(k => {
+    const c = trCost(id, k), can = canAfford(c);
     const lv = trLv(id, k), per = trPer(id, k), gate = lv >= save.heroes[id].lvl, spec = HERO[id].spec === k;       // a stat can not pass the hero's level
     const per1 = Math.round(per * 1000) / 10, now = trBonus(id, k), atCap = (k === 'spd' && now >= 2) || (k === 'crit' && heroStats(id).crit >= 0.8);
     return `<div class="trow ${spec ? 'spec' : ''}"><div class="trname"><b>${TRAIN[k].name} <em class="trl">Lv ${lv}</em>${spec ? ` <button type="button" class="spectag" data-act="specinfo" data-arg="${id}" aria-label="What is a specialty?">Specialty <i>?</i></button>` : ''}</b>
       <small>${TRAIN[k].what(per1)} per level${lv >= TRAIN_FULL ? ' (a bit less each level now)' : ''}</small>${lv ? `<small class="now">Now ${TRAIN[k].what(Math.round(now * 1000) / 10)}${atCap ? ' (maximum)' : ''}</small>` : ''}</div>
       <span class="trbtns">${(() => { const mx = trainMaxCount(id, k); return `<button class="btn good small" data-act="trainmax" data-arg="${id}:${k}" title="Train as many levels as your gold and lumber allow" ${mx.n >= 1 ? '' : 'disabled'}>Max${mx.n >= 1 ? ' +' + mx.n : ''}</button>`; })()}<button class="btn ${spec ? 'primary' : 'alt'} small" data-act="train" data-arg="${id}:${k}" ${can && !gate && !atCap ? '' : 'disabled'}>${atCap ? 'Maximum' : gate ? `Needs hero Lv ${lv + 1} (EXP)` : `+1 <span class="cost">${costHtml(c)}</span>`}</button></span></div>`;
   }).join('');
-  return `<div class="train"><h4>Training <small>every level costs more, and a stat can't pass the hero's level (win fights to level up)</small></h4>${rows}
+  return `<div class="train"><h4>Training <small>the more you train, the more a level costs (a stat that is behind costs less), and a stat can't pass the hero's level (win fights to level up)</small></h4>${rows}
     ${anyTrained ? `<button type="button" class="btn alt small trreset" data-act="trainreset" data-arg="${id}">${ask ? `Tap again: refund ${fmt(Math.floor(spent.gold * 0.7))} gold and ${fmt(Math.floor(spent.lumber * 0.7))} lumber` : 'Reset training (70% refund)'}</button>` : ''}</div>`;
 }
 /* One level of one stat if the hero's level, the stat's cap and the gold and lumber in hand allow it (no sound, no saving: trainmax loops over it and trainMaxCount tries it on a copy). */
 function trainStep(id, k) {
-  const lv = trLv(id, k), c = upCost(trTotal(id)), st0 = heroStats(id);
+  const lv = trLv(id, k), c = trCost(id, k), st0 = heroStats(id);
   if (lv >= save.heroes[id].lvl || (k === 'spd' && trBonus(id, 'spd') >= 2) || (k === 'crit' && st0.crit >= 0.8) || !canAfford(c)) return false;
   pay(c); trPay(id, c);
   if (k === 'atk') save.heroes[id].up++; else { save.heroes[id].tr = save.heroes[id].tr || {}; save.heroes[id].tr[k] = lv + 1; }
@@ -2092,7 +2096,7 @@ const actions = {
   train(arg) {
     const [id, k] = String(arg).split(':');
     if (!isHired(id) || !TRAIN[k]) return;
-    const lv = trLv(id, k), c = upCost(trTotal(id));
+    const lv = trLv(id, k), c = trCost(id, k);
     const st0 = heroStats(id);
     if (lv >= save.heroes[id].lvl) { toast('This hero needs more EXP first: a stat can not be higher than the hero level.'); snd('nope'); return; }
     if ((k === 'spd' && trBonus(id, 'spd') >= 2) || (k === 'crit' && st0.crit >= 0.8)) { toast('That stat is at its maximum.'); snd('nope'); return; }
@@ -2983,7 +2987,7 @@ function defeatTips() {
   const tips = [];
   if (B.spec.enemies.includes('boar')) tips.push({ t: 'The Thornback Boar scrapes the ground before it charges the whole party. Heal up, or use Iron Guard or Bulwark when you see the warning.' });
   const unhired = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0];
-  const lvlId = party().find(id => canAfford(upCost(trTotal(id))) && TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl));
+  const lvlId = party().find(id => TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl && canAfford(trCost(id, k))));
   const mergeReady = Object.keys(WEAPONS).some(w => save.items[w].some((n, g) => g < GRADES.length - 1 && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, g) => g < GRADES.length - 1 && freeArmor(a, g) >= MERGE_N));
   if (unhired && save.gold >= hireCost()) tips.push({ t: `You have enough gold to hire ${HERO[unhired].name}. A bigger party hits harder.`, btn: ['Open Party', '__party'] });
   else if (lvlId) tips.push({ t: `You can afford to train ${HERO[lvlId].name}.`, btn: ['Open Party', '__party'] });
