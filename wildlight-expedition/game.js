@@ -1244,10 +1244,15 @@ const powerLevel = id => {
   return Math.max(1, raw);                        // a level is only +1% now, so the power comes from training, gear and the level together
 };
 const partyPower = () => { const ids = party(); return ids.length ? ids.reduce((a, id) => a + powerLevel(id), 0) / ids.length : 1; };
+/* The party power a stage really asks for, as a multiple of its `rec` (the stage's recommended level, which still sets rewards and EXP). Measured, not guessed: for every stage from rec 14 on, a stepped
+   simulation (Milo, Bren, Tavi, Iona; plate armor and a weapon of the stage's drop grade; two training mixes: Power-heavy and Vitality-heavy) found the lowest party power that wins twice with at least 45% health left.
+   Stages not listed (the early ones, below rec 14) need exactly `rec`. The Danger meter, the "needed power" text and the goal line use this, so Easy means a stage that the party really wins. */
+const DANGER_NEED = {glimmer:1.45,cairn:1.45,cinder:2.25,quarry:2.05,magmagate:2,obsidian:2.95,scrapheap:2,rustpit:1.75,gobmines:2.15,tunnels:2.6,kinghall:2.15,ridge:1.65,palisade:1.85,warcamp:1.8,banner:2.15,throne:2.25,drywash:3.5,obelisk:4.1,glassflats:3.2,buriedgate:3.3,tyrantpit:4.35,wreckbeach:3.15,lighthouse:3,smugglers:4.7,tidecave:4.3,krakenmaw:2.75,coldlanterns:3.05,chapelyard:3.4,hollowcrypt:4.15,boneorchard:2.8,mausoleum:3.6,glowvein:4,echohall:3.7,mirrorlake:2.5,geodecathedral:4.15,prismheart:2.4,scrapgate:3,boilerhall:3.25,gearwalk:3.75,assemblyline:3.65,wardensforge:3.05,scorchedstair:4.35,nestledge:4.05,bonebridge:3.15,hoardcavern:4.05,wyrmroost:3.05,shatteredlanding:2.85,fallinggarden:3.9,mirrorbridge:3.55,eventedge:2.9,starheart:4.15,moonglade:3.15,skyharbor:3.2,honeyhollow:3.2};
+const stageNeed = s => Math.round(s.rec * (DANGER_NEED[s.id] || 1));
 function difficulty(s) {
-  const lv = partyPower(), r = lv / s.rec;
-  const [cls, txt] = r >= 1.15 ? ['easy', 'Easy'] : r >= 0.95 ? ['fair', 'Fair fight'] : r >= 0.75 ? ['risky', 'Risky'] : ['hard', 'Too strong: level up first'];
-  return { cls, txt, lv: Math.floor(lv), pct: Math.max(6, Math.min(100, Math.round(r * 70))) };
+  const lv = partyPower(), need = stageNeed(s), r = lv / need;
+  const [cls, txt] = r >= 1.25 ? ['easy', 'Easy'] : r >= 0.95 ? ['fair', 'Fair fight'] : r >= 0.75 ? ['risky', 'Risky'] : ['hard', 'Too strong: level up first'];
+  return { cls, txt, lv: Math.floor(lv), need, pct: Math.max(6, Math.min(100, Math.round(r * 70))) };
 }
 /* When the adventure is Risky or Too strong: a hint (levels come from EXP now, so the fix is training or gear, or an easier stage first). */
 function levelFixHtml(d) {
@@ -1265,9 +1270,9 @@ function garbHint(s) {
 }
 function difficultyHtml(s) {
   const d = difficulty(s), size = Math.max(1, partySize());
-  const aim = Math.ceil(0.95 * s.rec), more = Math.ceil((0.95 * s.rec - partyPower()) * size);           // average level for a fair fight, and the level-ups still missing across the party
-  const goal = (d.cls === 'risky' || d.cls === 'hard') && more > 0 ? `<p class="dgoal">Reach about Lv ${aim} for a fair fight: ${more} more level-up${more > 1 ? 's' : ''} across your party.</p>` : '';
-  return `<div class="diff ${d.cls}"><div class="dtop"><span class="dlabel">Danger</span><b>${d.txt}</b><small>Party power Lv ${d.lv} · recommended Lv ${s.rec}</small></div>
+  const aim = Math.ceil(0.95 * d.need);                                       // the party power for a fair fight
+  const goal = (d.cls === 'risky' || d.cls === 'hard') && aim > d.lv ? `<p class="dgoal">Reach about power Lv ${aim} for a fair fight (you are at ${d.lv}).</p>` : '';
+  return `<div class="diff ${d.cls}"><div class="dtop"><span class="dlabel">Danger</span><b>${d.txt}</b><small>Party power Lv ${d.lv} · needed Lv ${d.need}</small></div>
     <div class="dbar"><i style="width:${d.pct}%"></i><u></u></div>${goal}${garbHint(s)}${levelFixHtml(d)}</div>`;
 }
 /* the loot to hunt for: the most likely armor first, then the most likely weapons */
@@ -1301,7 +1306,7 @@ function adventureCard(s) {
       <div class="bfoot"><div><h3>${s.name}</h3><p>${s.blurb}</p></div><div class="foes">${foesHtml(s)}</div></div>
     </div>
     <div class="sbody">
-      ${open ? difficultyHtml(s) : `<span class="rec mid">Recommended Lv <b>${s.rec}</b></span>`}
+      ${open ? difficultyHtml(s) : `<span class="rec mid">Needed power Lv <b>${stageNeed(s)}</b></span>`}
       ${cta}
       ${open && !cleared ? '<p class="fine">Clear it to send your party farming here.</p>' : ''}
       ${reward}
@@ -1408,9 +1413,9 @@ const stageArt = s => artIsReady() && regionReady(s.region);        // this stag
 /* A hint about how the party compares with the area (recommended level is what the area was balanced for). */
 function partyLevel() { return party().reduce((a, id) => a + save.heroes[id].lvl, 0) / partySize(); }
 function recBadge(s) {
-  const lv = partyPower(), gap = s.rec - lv;
+  const lv = partyPower(), gap = stageNeed(s) - lv;
   const [cls, txt] = gap <= 0 ? ['ok', 'Ready'] : gap <= 2 ? ['mid', 'Close'] : ['hard', 'Too strong: level up first'];
-  return `<span class="rec ${cls}">Recommended Lv <b>${s.rec}</b><i>·</i>Party power Lv <b>${Math.floor(lv)}</b><em>${txt}</em></span>`;
+  return `<span class="rec ${cls}">Needed Lv <b>${stageNeed(s)}</b><i>·</i>Party power Lv <b>${Math.floor(lv)}</b><em>${txt}</em></span>`;
 }
 
 function renderMap() {
