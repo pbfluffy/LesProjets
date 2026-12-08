@@ -678,6 +678,10 @@ const hitLag = wid => { const w = WEAPONS[wid]; return w && w.dash ? (HANDS_W[wi
 const swingRate = wid => { const w = WEAPONS[wid]; if (w && w.dash) return HANDS_W[wid] ? HANDS_RATE : DASH_RATE; if (wid === 'great') return GREAT_RATE; const m = meleeTiming(wid); return m ? 1 / m.T : 4; };          // how fast a hero's swing counter runs down (1 / swing seconds)
 const DASH_RATE = 1.5, DASH_HIT = 0.43;       // weapons with dash: true are too short to reach from where the hero stands, so the hero steps in twice (sprites.js motion) until they are next to the monster: the swing lasts 1/DASH_RATE s (0.67) and the first hit lands DASH_HIT s in, on the second step
 
+/* A caster (staff, tome) gathers its spell in the last CAST_GATHER seconds before the cast: the extra picture W of its weapon (sprites.js) shows then; gatherLean = how far (0 to 1). Bows draw for 0.25 s (h.draw) instead. */
+const CAST_GATHER = 0.18;
+const gatherLean = (h, wid) => { const w = WEAPONS[wid]; return w && w.ranged && !HERO[h.id].draws && !h.dead && h.cd > 0 && h.cd < CAST_GATHER ? 1 - h.cd / CAST_GATHER : 0; };
+
 /* Armor: one piece per hero (the hero's outfit changes with it, see sprites.js). It drops like a weapon (the same stage tables, the same grade) and merges in the Forge.
    Any hero can wear any armor, but a copy is worn by one hero at a time. hp / dr are the bonus of a Common copy (more health, less damage taken);
    better grades multiply them by GRADES[g].mult. 'garb' is the plain outfit every hero starts with (no bonus, never runs out). */
@@ -3247,7 +3251,7 @@ function draw() {
   const items = [];
   for (const h of B.heroes) items.push({ y: h.y, f: () => {
     const w = save.heroes[h.id].weapon;
-    zoomBy(c, h.x, h.y, hs, () => drawHero(c, h.id, h.x, h.y, { weapon: w, armor: save.heroes[h.id].armor, t: B.t, swing: h.swing, lean: h.draw > 0 ? 1 - h.draw / 0.25 : 0, dead: h.dead, hit: h.hit, dash: WEAPONS[w].dash ? dashDist(h) : 0 }));
+    zoomBy(c, h.x, h.y, hs, () => drawHero(c, h.id, h.x, h.y, { weapon: w, armor: save.heroes[h.id].armor, t: B.t, swing: h.swing, lean: h.draw > 0 ? 1 - h.draw / 0.25 : gatherLean(h, w), dead: h.dead, hit: h.hit, dash: WEAPONS[w].dash ? dashDist(h) : 0 }));
     if (!h.dead) { const by = h.y - unitTop(h.id, 70) * hs - 8 * zk; zoomBy(c, h.x, by, zk, () => { hpBar(c, h.x, by, 34, h.hp / h.maxHp, 'hero'); statusIcons(c, h.x, by - 10, heroStatus(h)); }); }
   } });
   if (B.allies && window.wlRaid) for (const a of B.allies) items.push({ y: a.y, f: () => zoomBy(c, a.x, a.y, hs, () => window.wlRaid.drawAlly(c, a)) });          // the raid helper (raid.js)

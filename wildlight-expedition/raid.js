@@ -108,7 +108,7 @@
     }
   }
   function drawAlly(c, a) {
-    drawHero(c, a.id, a.x, a.y, { weapon: a.weapon, armor: a.armor, t: B.t, swing: a.swing, lean: a.draw > 0 ? 1 - a.draw / 0.25 : 0, dead: false, hit: 0, dash: WEAPONS[a.weapon].dash ? dashDist(a) : 0 });
+    drawHero(c, a.id, a.x, a.y, { weapon: a.weapon, armor: a.armor, t: B.t, swing: a.swing, lean: a.draw > 0 ? 1 - a.draw / 0.25 : gatherLean(a, a.weapon), dead: false, hit: 0, dash: WEAPONS[a.weapon].dash ? dashDist(a) : 0 });
   }
   /* The players' names over every hero of a raid fight, drawn after everything else so a boss never hides one (a co-op fight names both players; alone it is your Arena name, or the
      hero's first name before you have one; a friend's helper has its owner's name, a mercenary the hero's first name). Your own is gold, the others green. */
