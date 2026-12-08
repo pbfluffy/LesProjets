@@ -697,10 +697,12 @@ const itemInfo = id => WEAPONS[id] || ARMORS[id];                               
 const pct0 = x => Math.round(x * 100);
 
 /* Weapons and armor cannot be bought: they only drop (each drop is one copy of a weapon or an armor from the stage's table, at the stage's grade).
-   Winning a fight by hand is the best way to get one; auto-farming rolls once per hour away.
+   Winning a fight by hand is the best way to get one; auto-farming finds a steady number per hour away (see rollAutoDrops).
    manual: chance per won fight (pity: extra chance added per won fight without a drop, bad-luck protection);
-   autoPerHour: chance per hour of farming, rolled when you claim. */
-const DROP = { manual: 0.13, pity: 0.15, autoPerHour: 0.30 };          // farming: a weapon or armor roll of 30% per full hour (was 18%, first 12%), in exchange for less gold (FARM_GOLD)
+   autoPerHour: gear found per hour of farming (a rate, not a chance: 0.5 = one every 2 hours, up to 24 hours), worked out when you claim. */
+const DROP = { manual: 0.13, pity: 0.15, autoPerHour: 0.5 };           // farming: half a weapon or armor per hour away, steady (was an independent 30% roll per full hour, so a few hours could bring nothing)
+const farmEvery = () => +(1 / DROP.autoPerHour).toFixed(1);                // hours away per gear find, for the texts
+const farmDue = mins => Math.min(24, Math.max(0, mins) / 60) * DROP.autoPerHour;   // the gear a trip has earned so far (fractions count)
 const FARM_GOLD = 0.3;                                                  // idle farming pays this share of a stage's farm.gold (was 0.5; lumber is unchanged)
 const DAILY_GOLD = 0.5;                                                 // the daily bounty keeps the old share
 
@@ -1030,11 +1032,10 @@ function rollManualDrop(s) {
   save.pity[s.id] = pity + 1;
   return null;
 }
-/* One roll per full hour of farming (and a part-roll for the rest), so a long absence can bring a few weapons. */
+/* Steady, not streaky: a trip earns farmDue(mins) finds, the whole number is certain and the fraction is one roll (3 hours = 1 or 2 finds, 24 hours = exactly 12), so a few hours away never come back empty by bad luck. */
 function rollAutoDrops(s, mins) {
-  const found = [], hours = Math.min(24, mins / 60), full = Math.floor(hours), part = hours - full;
-  for (let i = 0; i < full; i++) if (Math.random() < DROP.autoPerHour) found.push(dropWeapon(s));
-  if (part > 0 && Math.random() < DROP.autoPerHour * part) found.push(dropWeapon(s));
+  const found = [], due = farmDue(mins), n = Math.floor(due) + (Math.random() < due - Math.floor(due) ? 1 : 0);
+  for (let i = 0; i < n; i++) found.push(dropWeapon(s));
   return found;
 }
 const dropNames = (list, grade = 0) => Object.entries(list.reduce((m, w) => (m[w] = (m[w] || 0) + 1, m), {}))
@@ -1231,7 +1232,7 @@ function dropsHtml(s) {                         // folded by default
   }).join('');
   return `<details class="drops" data-key="${key}" ${uiOpen.has(key) ? 'open' : ''}><summary><span>Possible weapon and armor drops</span><em>${s.drops.length}</em></summary>
     <div class="dropgrid">${chips}</div>
-    <p class="fine">Chances are per fight you win, on average (every win without a drop makes the next one more likely). Farming rolls a weapon or an armor once for every full hour away, ${pctText(DROP.autoPerHour)} each (up to 24 hours).</p></details>`;
+    <p class="fine">Chances are per fight you win, on average (every win without a drop makes the next one more likely). Farming finds a weapon or an armor about every ${farmEvery()} hours away, a steady rate (up to 24 hours, so about ${Math.round(farmDue(1440))} for a full day).</p></details>`;
 }
 /* ---- the adventure card: the stage you are looking at (the next one by default; tap a pin on the map or a stop on the road to look at another) ---- */
 let uiStage = null;
@@ -1364,12 +1365,12 @@ function dailyCard() {
     ${done ? '<span class="pill ok"><i class="ico m check sm"></i>Done today</span>' : '<button class="btn small" data-act="bonus">Hunt</button>'}</div>`;
 }
 
-/* The weapon rolls a farming trip has earned so far: one per full hour away, DROP.autoPerHour each, rolled when the loot is claimed. */
+/* The gear a farming trip has earned so far (farmDue: the whole number is certain, worked out when the loot is claimed). */
 function farmRollText(g) {
-  const rolls = Math.min(24, Math.floor(g.mins / 60)), pct = pctText(DROP.autoPerHour);
-  if (g.full) return `Gear rolls: ${rolls} ready (${pct} each). Claim them!`;
-  const next = Math.max(1, Math.ceil(60 - (g.mins % 60)));
-  return `Gear roll each hour (${pct}) · ${rolls} earned · next in ${next} min`;
+  const n = Math.floor(farmDue(g.mins));
+  if (g.full) return `Gear found: ${n} ready. Claim them!`;
+  const next = Math.max(1, Math.ceil(((n + 1) / DROP.autoPerHour) * 60 - g.mins));
+  return `Gear: about 1 every ${farmEvery()} h · ${n} earned · next in ${next} min`;
 }
 function farmStrip() {
   const cur = save.farm ? STAGE[save.farm.stage] : null;
@@ -2908,12 +2909,12 @@ function awayReport(force) {
   let seen = 0; try { seen = Number(localStorage.getItem(SEEN_KEY)) || 0; } catch (e) { /* ignore */ }
   const away = seen ? (Date.now() - seen) / 60000 : 0;
   if (!force && (away < AWAY_MIN || g.mins < AWAY_FARM_MIN)) return;
-  const st = STAGE[save.farm.stage], m = Math.floor(g.mins), rolls = Math.floor(Math.min(24, g.mins / 60));
+  const st = STAGE[save.farm.stage], m = Math.floor(g.mins), rolls = Math.floor(farmDue(g.mins));
   const d = document.createElement('div');
   d.className = 'result dialog'; d.id = 'away-report';
   d.innerHTML = `<div class="box"><h2>Welcome back!</h2><p class="note">Your party has been farming at <b>${st.name}</b> for ${fmtDur(m)}.</p>
     <div class="rtiles"><div class="rtile"><i class="ico gold"></i><b>+${fmt(g.gold)}</b><small>Gold waiting</small></div><div class="rtile"><i class="ico lumber"></i><b>+${fmt(g.lumber)}</b><small>Lumber waiting</small></div>${g.exp ? `<div class="rtile"><i class="ico exp"></i><b>+${fmt(g.exp)}</b><small>EXP waiting</small></div>` : ''}</div>
-    <p class="note">${rolls > 0 ? `That is ${rolls} roll${rolls > 1 ? 's' : ''} to find a weapon or armor (one per full hour away).` : 'Weapon and armor rolls come with every full hour away.'}${g.full ? ' Your camp is full: collect it and send the party out again.' : ''}</p>
+    <p class="note">${rolls > 0 ? `That is at least ${rolls} weapon${rolls > 1 ? 's' : ''} or armor to collect (about one every ${farmEvery()} hours away).` : `You find a weapon or armor about every ${farmEvery()} hours away.`}${g.full ? ' Your camp is full: collect it and send the party out again.' : ''}</p>
     <div class="stack"><button class="btn primary" data-act="awaycollect">Collect</button><button class="btn alt" data-act="awaylater">Later</button></div></div>`;
   d.addEventListener('click', ev => { if (ev.target === d) closeAway(); });
   document.body.appendChild(d);
@@ -2930,7 +2931,7 @@ function showFarmReport(e, ups) {
   d.innerHTML = `<div class="box"><h2>Farm report</h2><p class="note">${STAGE[e.stage].name} · out for ${fmtDur(e.mins)}</p>
     <div class="rtiles"><div class="rtile"><i class="ico gold"></i><b>+${fmt(e.gold)}</b><small>Gold</small></div><div class="rtile"><i class="ico lumber"></i><b>+${fmt(e.lumber)}</b><small>Lumber</small></div>${e.exp ? `<div class="rtile"><i class="ico exp"></i><b>+${fmt(e.exp)}</b><small>EXP</small></div>` : ''}</div>
     ${lvUpBar(ups)}
-    ${e.found.length ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Weapons found:</b> ${dropsChips(e.found, e.grade)}</span></div>` : `<p class="note">No weapons or armor this time. You get one roll per full hour away (${pctText(DROP.autoPerHour)} each), so long trips pay best, and fighting by hand has the best chance.</p>`}
+    ${e.found.length ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Weapons found:</b> ${dropsChips(e.found, e.grade)}</span></div>` : `<p class="note">No weapons or armor this time. You find one about every ${farmEvery()} hours away, so long trips pay best, and fighting by hand has the best chance.</p>`}
     <div class="stack"><button class="btn primary" data-act="farmreportok">Nice!</button></div></div>`;
   d.addEventListener('click', ev => { if (ev.target === d) closeFarmReport(); });
   document.body.appendChild(d);
