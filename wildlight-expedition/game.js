@@ -877,6 +877,29 @@ const artReady = () => {
 /* --------------------------- helpers -------------------------------- */
 const $ = s => document.querySelector(s);
 const fmt = n => Math.floor(n).toLocaleString();
+/* Reward tiles (Welcome back, stage clear, raid result...) hold big numbers like +889,913: the numbers of one row of tiles get one font size, as large as fits (never under 11 px), so a long number never spills out of its card.
+   fitTiles runs when tiles appear (a MutationObserver) and when the window is resized. */
+const fitTiles = () => {
+  const cv = fitTiles.cv || (fitTiles.cv = document.createElement('canvas').getContext('2d')), rows = new Set();
+  document.querySelectorAll('.rtile > b').forEach(b => rows.add(b.parentElement.parentElement));
+  for (const row of rows) {
+    const bs = [...row.querySelectorAll(':scope > .rtile > b')]; let fit = Infinity, hidden = false;
+    for (const b of bs) b.style.fontSize = '';
+    for (const b of bs) {
+      const tile = b.parentElement, cs = getComputedStyle(tile), avail = tile.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
+      if (tile.clientWidth <= 0) { hidden = true; break; }
+      const base = parseFloat(getComputedStyle(b).fontSize); cv.font = '800 ' + base + 'px Georgia, serif';
+      const w = cv.measureText(b.dataset.to != null ? '+' + fmt(Number(b.dataset.to)) : b.textContent).width;
+      if (w > avail) fit = Math.min(fit, Math.max(11, base * avail / w));
+    }
+    if (!hidden && fit < Infinity) for (const b of bs) b.style.fontSize = Math.floor(fit * 10) / 10 + 'px';
+  }
+};
+{
+  let fitRaf = 0; const later = () => { if (!fitRaf) fitRaf = requestAnimationFrame(() => { fitRaf = 0; fitTiles(); }); };
+  const start = () => { new MutationObserver(later).observe(document.body, { childList: true, subtree: true }); addEventListener('resize', later); };
+  if (document.body) start(); else addEventListener('DOMContentLoaded', start);
+}
 const today = () => new Date().toLocaleDateString('sv');
 const isUnlocked = s => !s.req || !!save.cleared[s.req];
 const hired = () => HERO_ORDER.filter(id => save.hired.includes(id));

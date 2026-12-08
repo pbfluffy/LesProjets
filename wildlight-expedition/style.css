@@ -391,9 +391,9 @@ details.drops .fine{padding:0 12px 10px;margin-top:6px}
 .vbar i{display:block;height:100%;background:linear-gradient(#c7ec97,#59a06b)}
 .vbar i.low{background:linear-gradient(#f0c070,#d9822b)}
 .rtiles{display:flex;gap:10px;justify-content:center}
-.rtile{flex:1;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:12px 8px 10px;border-radius:14px;background:linear-gradient(180deg,#36473c,#27352d);border:1px solid #5a6b53;box-shadow:0 4px 12px #0005}
+.rtile{flex:1;min-width:0;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:1px;padding:12px 8px 10px;border-radius:14px;background:linear-gradient(180deg,#36473c,#27352d);border:1px solid #5a6b53;box-shadow:0 4px 12px #0005}
 .rtile .ico{width:34px;height:34px;margin:0 0 4px}
-.rtile b{font:800 26px/1.1 Georgia,serif;color:#fff1cf;font-variant-numeric:tabular-nums}
+.rtile b{font:800 26px/1.1 Georgia,serif;color:#fff1cf;font-variant-numeric:tabular-nums;white-space:nowrap;max-width:100%}
 .rtile small{color:var(--dim);font-size:12px}
 .unlockbar{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;text-align:left;font-size:13.5px;line-height:1.35;color:#f1e3b8;
   background:linear-gradient(90deg,#4d3f1b,#2f3626);border:1px solid #8c7c40}
