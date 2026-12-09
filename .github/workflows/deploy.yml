@@ -93,6 +93,7 @@ jobs:
           mkdir -p _site/shared && cp shared/tour.js _site/shared/tour.js
           cp admindepum.html _site/admindepum.html
           cp temp.html _site/temp.html
+          cp devops-learning.html _site/devops-learning.html
           cp montreal-autumn-2026.html _site/montreal-autumn-2026.html
           mkdir -p _site/backyard-rampage && cp -r backyard-rampage/. _site/backyard-rampage/
           mkdir -p _site/wildlight-expedition && cp -r wildlight-expedition/. _site/wildlight-expedition/

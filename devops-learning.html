@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>DevOps Platform Study</title>
+<!--
+  Temp study page (like temp.html): a self-contained crash course for a CI/CD platform-engineering role
+  (GitHub Actions, ArgoCD/GitOps, Terraform, Go, AWS + Azure). No build step.
+
+  Login: any Google account signed in through the shared Firebase project (pumgoda, same config as
+  admindepum.html) can read it; signed-out visitors only see the sign-in card. This is a client-side gate —
+  the HTML itself is still a public static file on GitHub Pages — so nothing private belongs on this page.
+
+  Language: localStorage["lang"] = "en" / "th", shared with every app on the origin. Every piece of text
+  exists in both languages as [data-l="en"] / [data-l="th"] siblings and CSS shows one set, so switching
+  never re-renders. Code samples are language-neutral and shared.
+
+  Ticks are kept in this browser's localStorage under "devopsStudy.*", so they never collide with the apps.
+-->
+<script>
+  // Set theme + language before first paint so the page doesn't flash the wrong one.
+  (function () {
+    var r = document.documentElement, t = null, l = null;
+    try { t = localStorage.getItem('theme'); l = localStorage.getItem('lang'); } catch (e) {}
+    if (t !== 'dark' && t !== 'light') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    if (l !== 'th' && l !== 'en') l = (navigator.language || '').toLowerCase().indexOf('th') === 0 ? 'th' : 'en';
+    r.setAttribute('data-theme', t); r.setAttribute('data-lang', l); r.lang = l;
+  })();
+</script>
+<style>
+:root {
+  --bg:#F5F7FB; --card:#FFFFFF; --ink:#14202E; --muted:#5A6878; --line:rgba(20,32,46,.12);
+  --accent:#2F6FEB; --accent-soft:rgba(47,111,235,.10); --ok:#1F9D63; --warn:#C77700; --red:#C8402F;
+  --code-bg:#0F1724; --code-ink:#E3ECF7; --shadow:0 10px 30px rgba(20,32,46,.08);
+}
+:root[data-theme="dark"] {
+  --bg:#0E131A; --card:#161D27; --ink:#E6EDF5; --muted:#97A5B6; --line:rgba(230,237,245,.12);
+  --accent:#6EA2FF; --accent-soft:rgba(110,162,255,.14); --ok:#43C98A; --warn:#F0A63A; --red:#FF7A68;
+  --code-bg:#0A0F16; --code-ink:#D9E4F2; --shadow:0 10px 30px rgba(0,0,0,.35);
+}
+html[data-lang="en"] [data-l="th"], html[data-lang="th"] [data-l="en"] { display:none !important; }
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  margin:0; background:var(--bg); color:var(--ink);
+  font:16px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Thai","Leelawadee UI",Arial,sans-serif;
+}
+.hidden { display:none !important; }
+.wrap { width:min(100%,920px); margin:0 auto; padding:20px 16px 60px; }
+.toolbar { display:flex; justify-content:flex-end; gap:8px; margin-bottom:6px; flex-wrap:wrap; }
+h1 { font-size:clamp(1.6rem,4.5vw,2.3rem); line-height:1.2; margin:6px 0 6px; letter-spacing:-.02em; }
+h2 { font-size:1.35rem; margin:0 0 4px; letter-spacing:-.01em; }
+h3 { font-size:1.02rem; margin:18px 0 6px; }
+p { margin:8px 0; }
+.lede { color:var(--muted); margin:0 0 14px; max-width:62ch; }
+.btn {
+  border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:10px;
+  padding:7px 12px; font:inherit; font-size:.9rem; cursor:pointer;
+}
+.btn:hover { border-color:var(--accent); }
+.btn:disabled { opacity:.6; cursor:default; }
+.progress { height:8px; border-radius:99px; background:var(--line); overflow:hidden; margin:6px 0 4px; }
+.progress > span { display:block; height:100%; width:0; background:var(--accent); transition:width .3s; }
+.small { font-size:.85rem; color:var(--muted); }
+nav.toc { display:flex; flex-wrap:wrap; gap:6px; margin:16px 0 22px; }
+nav.toc a {
+  text-decoration:none; color:var(--ink); background:var(--card); border:1px solid var(--line);
+  border-radius:99px; padding:5px 12px; font-size:.88rem;
+}
+nav.toc a:hover { border-color:var(--accent); color:var(--accent); }
+section.card, .gate-card {
+  background:var(--card); border:1px solid var(--line); border-radius:18px; box-shadow:var(--shadow);
+  padding:20px 20px 16px; margin:0 0 18px; scroll-margin-top:12px;
+}
+.tag { display:inline-block; font-size:.75rem; font-weight:600; color:var(--accent); background:var(--accent-soft);
+  border-radius:6px; padding:2px 8px; margin-bottom:6px; }
+ul { padding-left:20px; margin:6px 0; }
+li { margin:3px 0; }
+code { font-family:"JetBrains Mono",Consolas,ui-monospace,monospace; font-size:.86em;
+  background:var(--accent-soft); padding:1px 5px; border-radius:5px; }
+pre {
+  background:var(--code-bg); color:var(--code-ink); border-radius:12px; padding:14px; overflow-x:auto;
+  font:13px/1.5 "JetBrains Mono",Consolas,ui-monospace,monospace; margin:8px 0 12px;
+}
+pre code { background:none; padding:0; font-size:inherit; color:inherit; }
+.cmt { color:#7F93AA; }
+table { width:100%; border-collapse:collapse; font-size:.92rem; margin:8px 0; }
+th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:600; font-size:.82rem; text-transform:uppercase; letter-spacing:.04em; }
+.table-scroll { overflow-x:auto; }
+.check { display:flex; gap:10px; align-items:flex-start; padding:6px 0; border-top:1px dashed var(--line); }
+.check:first-of-type { border-top:none; }
+.check input { margin-top:5px; width:18px; height:18px; accent-color:var(--ok); flex:none; }
+.check.done label { color:var(--muted); text-decoration:line-through; }
+details.qa { border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin:8px 0; }
+details.qa summary { cursor:pointer; font-weight:600; }
+details.qa[open] summary { color:var(--accent); margin-bottom:6px; }
+.flow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:10px 0; font-size:.88rem; }
+.flow span.step { background:var(--accent-soft); border:1px solid var(--line); border-radius:8px; padding:5px 9px; }
+.flow span.arrow { color:var(--muted); }
+.callout { border-left:4px solid var(--warn); background:var(--accent-soft); border-radius:8px; padding:10px 12px; margin:10px 0; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+.mini { border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+.mini h3 { margin-top:0; }
+footer { text-align:center; color:var(--muted); font-size:.82rem; margin-top:28px; }
+/* sign-in gate */
+.gate { min-height:70vh; display:flex; align-items:center; justify-content:center; }
+.gate-card { max-width:400px; width:100%; text-align:center; padding:28px 22px; }
+.gate-card .mark { font-size:2.2rem; }
+.gbtn {
+  display:inline-flex; align-items:center; gap:10px; margin-top:10px; padding:10px 18px; border-radius:12px;
+  border:1px solid var(--line); background:var(--card); color:var(--ink); font:inherit; font-weight:600; cursor:pointer;
+}
+.gbtn:hover { border-color:var(--accent); }
+#gateStatus { margin-top:12px; font-size:.85rem; color:var(--muted); min-height:1.2em; }
+#gateStatus.err { color:var(--red); }
+.who { font-size:.82rem; color:var(--muted); align-self:center; margin-right:auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="toolbar">
+  <span class="who hidden" id="who"></span>
+  <button class="btn" id="langBtn" type="button"><span data-l="en">ไทย</span><span data-l="th">EN</span></button>
+  <button class="btn" id="themeBtn" type="button" aria-label="Toggle dark mode">🌓</button>
+  <button class="btn hidden" id="signoutBtn" type="button"><span data-l="en">Sign out</span><span data-l="th">ออกจากระบบ</span></button>
+</div>
+
+<!-- ───────────── Loading / sign-in gate ───────────── -->
+<div id="loading" class="gate small"><span data-l="en">Loading…</span><span data-l="th">กำลังโหลด…</span></div>
+<div id="gate" class="gate hidden">
+  <div class="gate-card">
+    <div class="mark">📚</div>
+    <h2><span data-l="en">DevOps Platform Study</span><span data-l="th">คู่มือเรียน DevOps Platform</span></h2>
+    <p class="small"><span data-l="en">Sign in to read these study notes.</span><span data-l="th">เข้าสู่ระบบเพื่ออ่านบันทึกการเรียนนี้</span></p>
+    <button class="gbtn" id="signinBtn" type="button">
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.2-4.7 3.2-7.8z"/><path fill="#34A853" d="M12 23c2.9 0 5.4-1 7.2-2.6l-3.6-2.7c-1 .7-2.3 1.1-3.6 1.1-2.8 0-5.1-1.9-6-4.4H2.3v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M6 14.4a6.6 6.6 0 0 1 0-4.2V7.4H2.3a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3 .5 4.1 1.6l3.1-3.1A11 11 0 0 0 2.3 7.4L6 10.2C6.9 7.7 9.2 5.4 12 5.4z"/></svg>
+      <span data-l="en">Sign in with Google</span><span data-l="th">เข้าสู่ระบบด้วย Google</span>
+    </button>
+    <div id="gateStatus" role="status"></div>
+  </div>
+</div>
+<div id="denied" class="gate hidden">
+  <div class="gate-card">
+    <div class="mark">🔒</div>
+    <h2><span data-l="en">Not allowed</span><span data-l="th">ไม่มีสิทธิ์เข้าถึง</span></h2>
+    <p class="small"><span data-l="en">This account can't read this page. Sign out and use the owner's Google account.</span><span data-l="th">บัญชีนี้อ่านหน้านี้ไม่ได้ ออกจากระบบแล้วใช้บัญชี Google ของเจ้าของ</span></p>
+    <p class="small" id="deniedWho"></p>
+    <button class="btn" id="deniedSignout" type="button"><span data-l="en">Sign out</span><span data-l="th">ออกจากระบบ</span></button>
+  </div>
+</div>
+
+<!-- ───────────── Study content (shown only when signed in) ───────────── -->
+<main id="app" class="hidden">
+
+<span class="tag"><span data-l="en">Temp page · study notes</span><span data-l="th">หน้าชั่วคราว · บันทึกการเรียน</span></span>
+<h1><span data-l="en">CI/CD platform engineering, from zero to interview</span><span data-l="th">CI/CD Platform Engineering ตั้งแต่ศูนย์จนพร้อมสัมภาษณ์</span></h1>
+<p class="lede"><span data-l="en">A crash course built from the job ad: GitHub + ArgoCD GitOps, Terraform, Go/Java/JS platform
+services, AWS + Azure, and the "platform team" mindset. Tick items as you learn them. Ticks are saved in this browser only.</span><span data-l="th">คอร์สเร่งรัดที่สรุปจากประกาศงาน: GitHub + ArgoCD GitOps, Terraform, การเขียน platform service ด้วย Go/Java/JS,
+AWS + Azure และวิธีคิดแบบ "platform team" ติ๊กหัวข้อที่เรียนแล้ว ระบบจะจำไว้ในเบราว์เซอร์นี้เท่านั้น</span></p>
+<div class="progress" aria-hidden="true"><span id="bar"></span></div>
+<div class="small"><span data-l="en"><b class="pDone">0</b> of <b class="pTotal">0</b> done</span><span data-l="th">เสร็จแล้ว <b class="pDone">0</b> จาก <b class="pTotal">0</b></span></div>
+
+<nav class="toc">
+  <a href="#map"><span data-l="en">Role map</span><span data-l="th">ภาพรวมงาน</span></a>
+  <a href="#gitops">GitOps + ArgoCD</a>
+  <a href="#gha">GitHub Actions</a>
+  <a href="#tf">Terraform</a>
+  <a href="#go">Go / Java / JS</a>
+  <a href="#cloud">AWS + Azure</a>
+  <a href="#platform">Platform &amp; DevEx</a>
+  <a href="#reliability"><span data-l="en">Pipeline reliability</span><span data-l="th">ความเสถียรของ pipeline</span></a>
+  <a href="#plan"><span data-l="en">4-week plan</span><span data-l="th">แผน 4 สัปดาห์</span></a>
+  <a href="#interview"><span data-l="en">Interview Q&amp;A</span><span data-l="th">คำถามสัมภาษณ์</span></a>
+</nav>
+
+<!-- ───────────────────────────── Role map ───────────────────────────── -->
+<section class="card" id="map">
+  <span class="tag"><span data-l="en">Start here</span><span data-l="th">เริ่มตรงนี้</span></span>
+  <h2><span data-l="en">What the job actually is</span><span data-l="th">งานนี้ทำอะไรจริง ๆ</span></h2>
+  <p data-l="en">You are not shipping features. You build the <strong>road</strong> other teams drive on: the templates, pipelines,
+  clusters and guardrails that let a dozen delivery teams go from commit to production safely, without each one
+  reinventing it. Your "customers" are developers.</p>
+  <p data-l="th">งานนี้ไม่ได้ทำฟีเจอร์ให้ลูกค้า แต่สร้าง <strong>ถนน</strong> ให้ทีมอื่นวิ่ง: template, pipeline, cluster และ guardrail
+  ที่ทำให้ทีม delivery กว่าสิบทีมพาโค้ดจาก commit ไปถึง production ได้อย่างปลอดภัย โดยไม่ต้องสร้างเองซ้ำ ๆ ทุกทีม
+  "ลูกค้า" ของคุณคือนักพัฒนา</p>
+  <div class="flow" aria-label="Delivery flow">
+    <span class="step"><span data-l="en">Dev pushes code</span><span data-l="th">Dev push โค้ด</span></span><span class="arrow">→</span>
+    <span class="step"><span data-l="en">GitHub Actions: build, test, scan</span><span data-l="th">GitHub Actions: build, test, scan</span></span><span class="arrow">→</span>
+    <span class="step"><span data-l="en">Image to registry (ECR/ACR)</span><span data-l="th">ส่ง image ไป registry (ECR/ACR)</span></span><span class="arrow">→</span>
+    <span class="step"><span data-l="en">PR bumps tag in config repo</span><span data-l="th">PR อัปเดต tag ใน config repo</span></span><span class="arrow">→</span>
+    <span class="step"><span data-l="en">ArgoCD syncs to Kubernetes</span><span data-l="th">ArgoCD sync เข้า Kubernetes</span></span>
+  </div>
+  <p class="small" data-l="en">Terraform builds what sits underneath (VPCs/VNets, EKS/AKS clusters, IAM, registries). Go/Java/JS is for the glue: CLIs, bots, operators, custom actions.</p>
+  <p class="small" data-l="th">Terraform สร้างโครงสร้างข้างใต้ (VPC/VNet, cluster EKS/AKS, IAM, registry) ส่วน Go/Java/JS ใช้เขียนตัวเชื่อม: CLI, bot, operator, custom action</p>
+  <div class="table-scroll">
+  <table>
+    <tr><th><span data-l="en">Ad says</span><span data-l="th">ประกาศเขียนว่า</span></th><th><span data-l="en">Means in practice</span><span data-l="th">ในทางปฏิบัติคือ</span></th><th><span data-l="en">Priority</span><span data-l="th">ความสำคัญ</span></th></tr>
+    <tr><td>GitHub + ArgoCD + GitOps</td><td><span data-l="en">Reusable workflows, org-wide templates, ArgoCD Applications/ApplicationSets, promotion between envs</span><span data-l="th">Reusable workflow, template ระดับองค์กร, ArgoCD Application/ApplicationSet, การ promote ระหว่าง env</span></td><td>★★★</td></tr>
+    <tr><td>Terraform</td><td><span data-l="en">Modules, remote state, plan in PR / apply on merge, drift, policy checks</span><span data-l="th">Module, remote state, plan ใน PR / apply ตอน merge, drift, policy check</span></td><td>★★★</td></tr>
+    <tr><td>Go, Java, JS</td><td><span data-l="en">One of them well. Go is the platform-tooling default (k8s, Terraform, ArgoCD are all Go)</span><span data-l="th">เก่งสักภาษาหนึ่งก็พอ Go เป็นมาตรฐานของงาน platform (k8s, Terraform, ArgoCD เขียนด้วย Go ทั้งหมด)</span></td><td>★★</td></tr>
+    <tr><td>AWS + Azure</td><td><span data-l="en">Identity (IAM vs Entra ID), networking, managed k8s, OIDC from CI with no stored keys</span><span data-l="th">Identity (IAM เทียบ Entra ID), network, managed k8s, OIDC จาก CI โดยไม่เก็บ key</span></td><td>★★</td></tr>
+    <tr><td><span data-l="en">Innersourcing, standards</span><span data-l="th">Innersource, มาตรฐาน</span></td><td><span data-l="en">Shared repos others contribute to, docs, golden paths, office hours</span><span data-l="th">Repo กลางที่ทีมอื่นช่วยแก้ได้, เอกสาร, golden path, office hours</span></td><td>★★</td></tr>
+    <tr><td><span data-l="en">Pipeline stability/perf</span><span data-l="th">ความเสถียร/ความเร็ว pipeline</span></td><td><span data-l="en">Caching, flaky tests, runner fleets, DORA metrics</span><span data-l="th">Cache, flaky test, runner fleet, DORA metrics</span></td><td>★</td></tr>
+  </table>
+  </div>
+</section>
+
+<!-- ───────────────────────────── GitOps / ArgoCD ───────────────────────────── -->
+<section class="card" id="gitops">
+  <span class="tag"><span data-l="en">Core skill</span><span data-l="th">ทักษะหลัก</span></span>
+  <h2>GitOps &amp; ArgoCD</h2>
+  <h3><span data-l="en">The four GitOps principles (OpenGitOps)</span><span data-l="th">หลัก 4 ข้อของ GitOps (OpenGitOps)</span></h3>
+  <ul data-l="en">
+    <li><strong>Declarative:</strong> the desired state is described, not scripted.</li>
+    <li><strong>Versioned and immutable:</strong> that description lives in Git; history = audit trail; rollback = revert.</li>
+    <li><strong>Pulled automatically:</strong> an agent in the cluster pulls the state (CI does <em>not</em> push to prod with cluster credentials).</li>
+    <li><strong>Continuously reconciled:</strong> the agent keeps fixing drift between Git and the cluster.</li>
+  </ul>
+  <ul data-l="th">
+    <li><strong>Declarative:</strong> บรรยายสถานะที่ต้องการ ไม่ใช่เขียนสคริปต์ทีละขั้น</li>
+    <li><strong>Versioned &amp; immutable:</strong> เก็บไว้ใน Git ประวัติ = audit trail, rollback = revert</li>
+    <li><strong>Pulled automatically:</strong> agent ใน cluster เป็นฝ่ายดึง (CI <em>ไม่</em> ถือ credential ของ cluster production)</li>
+    <li><strong>Continuously reconciled:</strong> agent คอยแก้ drift ระหว่าง Git กับ cluster ตลอดเวลา</li>
+  </ul>
+  <div class="callout"><span data-l="en">Why banks like it: no CI job holds prod cluster admin, every change is a reviewed PR, and "who changed what, when" is <code>git log</code>.</span><span data-l="th">ทำไมธนาคารชอบ: ไม่มี CI job ไหนถือสิทธิ์ admin ของ prod, ทุกการเปลี่ยนแปลงผ่าน PR ที่มีคนรีวิว และ "ใครแก้อะไรเมื่อไหร่" ดูได้จาก <code>git log</code></span></div>
+
+  <h3><span data-l="en">ArgoCD vocabulary</span><span data-l="th">ศัพท์ของ ArgoCD</span></h3>
+  <ul data-l="en">
+    <li><strong>Application</strong>: one source (repo + path + revision) → one destination (cluster + namespace).</li>
+    <li><strong>Sync status</strong>: Synced / OutOfSync (Git vs live). <strong>Health</strong>: Healthy / Progressing / Degraded.</li>
+    <li><strong>AppProject</strong>: guardrails: which repos, clusters, namespaces and resource kinds a team may use. This is your multi-tenancy boundary.</li>
+    <li><strong>ApplicationSet</strong>: generates many Applications from a template (per cluster, per env, per folder, per PR).</li>
+    <li><strong>App of apps</strong>: one Application whose manifests are other Applications. Used for bootstrapping.</li>
+    <li><strong>Sync waves / hooks</strong>: ordering (<code>argocd.argoproj.io/sync-wave: "-1"</code>), PreSync jobs like DB migrations.</li>
+    <li><strong>Auto-sync, prune, selfHeal</strong>: apply on change, delete what left Git, revert manual kubectl edits.</li>
+  </ul>
+  <ul data-l="th">
+    <li><strong>Application</strong>: ต้นทางเดียว (repo + path + revision) → ปลายทางเดียว (cluster + namespace)</li>
+    <li><strong>Sync status</strong>: Synced / OutOfSync (Git เทียบของจริง) <strong>Health</strong>: Healthy / Progressing / Degraded</li>
+    <li><strong>AppProject</strong>: guardrail กำหนดว่าทีมใช้ repo, cluster, namespace และ resource ชนิดไหนได้ คือเส้นแบ่ง multi-tenancy</li>
+    <li><strong>ApplicationSet</strong>: สร้าง Application หลายตัวจาก template เดียว (ต่อ cluster, ต่อ env, ต่อโฟลเดอร์, ต่อ PR)</li>
+    <li><strong>App of apps</strong>: Application ที่ manifest ข้างในเป็น Application อื่น ใช้ตอน bootstrap</li>
+    <li><strong>Sync waves / hooks</strong>: กำหนดลำดับ (<code>argocd.argoproj.io/sync-wave: "-1"</code>) และ PreSync job เช่น DB migration</li>
+    <li><strong>Auto-sync, prune, selfHeal</strong>: apply เมื่อมีการเปลี่ยน, ลบของที่ออกจาก Git แล้ว, ย้อนการแก้ด้วย kubectl มือ</li>
+  </ul>
+<pre><code>apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: payments-api-prod
+  namespace: argocd
+spec:
+  project: team-payments            <span class="cmt"># AppProject = guardrails</span>
+  source:
+    repoURL: https://github.com/org/payments-config
+    path: envs/prod
+    targetRevision: main
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: payments
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]</code></pre>
+
+<pre><code><span class="cmt"># One Application per environment folder, generated</span>
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata: { name: payments-api, namespace: argocd }
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/org/payments-config
+        revision: main
+        directories: [{ path: envs/* }]
+  template:
+    metadata: { name: 'payments-api-{{path.basename}}' }
+    spec:
+      project: team-payments
+      source: { repoURL: https://github.com/org/payments-config, path: '{{path}}', targetRevision: main }
+      destination: { server: https://kubernetes.default.svc, namespace: 'payments-{{path.basename}}' }</code></pre>
+
+  <h3><span data-l="en">Repo layout and promotion</span><span data-l="th">โครงสร้าง repo และการ promote</span></h3>
+  <ul data-l="en">
+    <li>Separate <strong>app repo</strong> (code, Dockerfile) from <strong>config repo</strong> (Helm values / Kustomize overlays). CI writes to config; ArgoCD reads config.</li>
+    <li>Kustomize: <code>base/</code> + <code>overlays/dev|staging|prod</code>. Helm: one chart + <code>values-prod.yaml</code>.</li>
+    <li>Promotion = a PR that copies the image tag from staging to prod overlay. Prefer folders per env over branches per env (branch drift is painful).</li>
+    <li>Image tag automation: CI opens the PR itself, or ArgoCD Image Updater, or Kargo for richer promotion flows.</li>
+    <li>Secrets never in Git as plaintext: External Secrets Operator (pulls from AWS Secrets Manager / Azure Key Vault), Sealed Secrets, or SOPS.</li>
+  </ul>
+  <ul data-l="th">
+    <li>แยก <strong>app repo</strong> (โค้ด, Dockerfile) ออกจาก <strong>config repo</strong> (Helm values / Kustomize overlay) CI เขียนลง config, ArgoCD อ่านจาก config</li>
+    <li>Kustomize: <code>base/</code> + <code>overlays/dev|staging|prod</code> ส่วน Helm: chart เดียว + <code>values-prod.yaml</code></li>
+    <li>Promotion = PR ที่คัดลอก image tag จาก staging ไป overlay ของ prod ควรใช้โฟลเดอร์ต่อ env มากกว่า branch ต่อ env (branch drift ปวดหัว)</li>
+    <li>อัปเดต tag อัตโนมัติ: ให้ CI เปิด PR เอง, หรือใช้ ArgoCD Image Updater, หรือ Kargo สำหรับ flow ที่ซับซ้อน</li>
+    <li>ห้ามเก็บ secret แบบ plaintext ใน Git: ใช้ External Secrets Operator (ดึงจาก AWS Secrets Manager / Azure Key Vault), Sealed Secrets หรือ SOPS</li>
+  </ul>
+  <div id="ck-gitops"></div>
+</section>
+
+<!-- ───────────────────────────── GitHub Actions ───────────────────────────── -->
+<section class="card" id="gha">
+  <span class="tag"><span data-l="en">Core skill</span><span data-l="th">ทักษะหลัก</span></span>
+  <h2><span data-l="en">GitHub Actions as a platform</span><span data-l="th">GitHub Actions ในฐานะ platform</span></h2>
+  <p data-l="en">At platform scale you don't write one workflow, you write the <strong>reusable</strong> ones every team calls.</p>
+  <p data-l="th">ในระดับ platform คุณไม่ได้เขียน workflow ทีละอัน แต่เขียน workflow <strong>ที่นำกลับมาใช้ซ้ำได้</strong> ให้ทุกทีมเรียกใช้</p>
+  <ul data-l="en">
+    <li><strong>Reusable workflows</strong> (<code>on: workflow_call</code>): a whole job template, called with <code>uses: org/platform-workflows/.github/workflows/build.yml@v3</code>.</li>
+    <li><strong>Composite actions</strong>: bundle steps. <strong>JavaScript/Docker actions</strong>: custom logic (a JS action is a natural fit for "JavaScript" in the ad).</li>
+    <li><strong>Versioning</strong>: semver tags + a moving major tag (<code>v3</code>). Pin third-party actions by full commit SHA.</li>
+    <li><strong>OIDC</strong>: the job gets a short-lived token, AWS/Azure trust it, no long-lived cloud keys in secrets.</li>
+    <li><strong>Environments</strong>: required reviewers, wait timers, env-scoped secrets, deployment branch rules.</li>
+    <li><strong>Runners</strong>: GitHub-hosted vs self-hosted; at scale, autoscaling runners on k8s with Actions Runner Controller (ARC).</li>
+    <li><strong>Org governance</strong>: rulesets / branch protection, required workflows, CODEOWNERS, Dependabot, secret scanning, CodeQL.</li>
+    <li><strong>Least privilege</strong>: set <code>permissions:</code> explicitly, default <code>contents: read</code>.</li>
+  </ul>
+  <ul data-l="th">
+    <li><strong>Reusable workflow</strong> (<code>on: workflow_call</code>): template ทั้ง job เรียกใช้ด้วย <code>uses: org/platform-workflows/.github/workflows/build.yml@v3</code></li>
+    <li><strong>Composite action</strong>: รวมหลาย step ไว้ด้วยกัน <strong>JavaScript/Docker action</strong>: ใส่ logic เอง (JS action ตรงกับคำว่า "JavaScript" ในประกาศพอดี)</li>
+    <li><strong>Versioning</strong>: tag แบบ semver + tag major ที่ขยับตาม (<code>v3</code>) action ของคนอื่นให้ pin ด้วย commit SHA เต็ม</li>
+    <li><strong>OIDC</strong>: job ได้ token อายุสั้น AWS/Azure เชื่อถือ token นี้ ไม่ต้องเก็บ cloud key ไว้ใน secrets</li>
+    <li><strong>Environments</strong>: ต้องมีคนอนุมัติ, ตั้งเวลารอ, secret เฉพาะ env, กำหนด branch ที่ deploy ได้</li>
+    <li><strong>Runners</strong>: GitHub-hosted เทียบ self-hosted ถ้าขนาดใหญ่ใช้ runner ที่ scale อัตโนมัติบน k8s ด้วย Actions Runner Controller (ARC)</li>
+    <li><strong>การกำกับดูแลระดับ org</strong>: ruleset / branch protection, required workflow, CODEOWNERS, Dependabot, secret scanning, CodeQL</li>
+    <li><strong>Least privilege</strong>: กำหนด <code>permissions:</code> ชัดเจน ค่าเริ่มต้น <code>contents: read</code></li>
+  </ul>
+<pre><code><span class="cmt"># Caller (in an app team's repo): ~10 lines, everything else is the platform's</span>
+name: ci
+on: { push: { branches: [main] }, pull_request: {} }
+jobs:
+  build:
+    uses: org/platform-workflows/.github/workflows/container-build.yml@v3
+    with: { image: payments-api }
+    permissions: { contents: read, id-token: write, packages: write }</code></pre>
+<pre><code><span class="cmt"># Platform side: reusable workflow with OIDC to AWS (no stored keys)</span>
+on:
+  workflow_call:
+    inputs: { image: { type: string, required: true } }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, id-token: write }
+    steps:
+      - uses: actions/checkout@&lt;sha&gt;            <span class="cmt"># pin by SHA</span>
+      - uses: aws-actions/configure-aws-credentials@&lt;sha&gt;
+        with:
+          role-to-assume: arn:aws:iam::123456789012:role/gha-ecr-push
+          aws-region: ca-central-1
+      - uses: aws-actions/amazon-ecr-login@&lt;sha&gt;
+      - run: |
+          docker build -t "$REG/${{ inputs.image }}:${{ github.sha }}" .
+          docker push "$REG/${{ inputs.image }}:${{ github.sha }}"</code></pre>
+  <div class="callout"><span data-l="en">The IAM role's trust policy checks the token's <code>sub</code> claim (e.g. <code>repo:org/payments-api:ref:refs/heads/main</code>), so only that repo/branch can assume it. Azure does the same with a federated credential on an Entra app registration / managed identity.</span><span data-l="th">Trust policy ของ IAM role จะตรวจ claim <code>sub</code> ใน token (เช่น <code>repo:org/payments-api:ref:refs/heads/main</code>) จึงมีแค่ repo/branch นั้นที่ assume role ได้ ฝั่ง Azure ทำแบบเดียวกันด้วย federated credential บน Entra app registration / managed identity</span></div>
+  <div id="ck-gha"></div>
+</section>
+
+<!-- ───────────────────────────── Terraform ───────────────────────────── -->
+<section class="card" id="tf">
+  <span class="tag"><span data-l="en">Core skill</span><span data-l="th">ทักษะหลัก</span></span>
+  <h2><span data-l="en">Terraform and infrastructure as code</span><span data-l="th">Terraform และ Infrastructure as Code</span></h2>
+  <ul data-l="en">
+    <li><strong>Workflow</strong>: <code>init</code> → <code>plan</code> → <code>apply</code>. In CI: plan on PR (posted as a comment), apply on merge, with an approval gate for prod.</li>
+    <li><strong>State</strong> maps code to real resource IDs. Remote + locked: S3 backend (native lockfile, or DynamoDB lock on older setups), Azure Storage blob (lease lock), or Terraform Cloud.</li>
+    <li><strong>Modules</strong>: inputs (<code>variable</code>), outputs, versioned in a registry or Git tags. The platform team publishes the "approved" modules.</li>
+    <li><strong>Split state</strong> by blast radius: network / cluster / app-infra, per env. Read across with <code>terraform_remote_state</code> or data sources.</li>
+    <li><strong>Drift</strong>: scheduled <code>plan -detailed-exitcode</code> (exit 2 = changes) to catch console edits.</li>
+    <li><strong>Refactoring</strong>: <code>moved</code> blocks, <code>import</code> blocks, <code>terraform state mv</code>. Never hand-edit state.</li>
+    <li><strong>Loops</strong>: prefer <code>for_each</code> (stable keys) over <code>count</code> (index shifts destroy things).</li>
+    <li><strong>Quality gates</strong>: <code>fmt</code>, <code>validate</code>, tflint, checkov/tfsec/trivy, policy as code (OPA/Conftest, Sentinel).</li>
+    <li><strong>OpenTofu</strong>: the open-source fork after the 2023 license change. Know it exists.</li>
+  </ul>
+  <ul data-l="th">
+    <li><strong>Workflow</strong>: <code>init</code> → <code>plan</code> → <code>apply</code> ใน CI: plan ตอนเปิด PR (โพสต์เป็นคอมเมนต์), apply ตอน merge และมีขั้นอนุมัติก่อน prod</li>
+    <li><strong>State</strong> จับคู่โค้ดกับ ID ของ resource จริง ต้องเก็บแบบ remote + lock: S3 backend (lockfile ในตัว หรือ DynamoDB lock ในระบบเก่า), Azure Storage blob (lease lock) หรือ Terraform Cloud</li>
+    <li><strong>Module</strong>: input (<code>variable</code>), output, ทำ version ใน registry หรือ Git tag ทีม platform เป็นคนเผยแพร่ module ที่ "อนุมัติแล้ว"</li>
+    <li><strong>แยก state</strong> ตามขอบเขตความเสียหาย: network / cluster / app-infra แยกต่อ env อ่านข้ามกันด้วย <code>terraform_remote_state</code> หรือ data source</li>
+    <li><strong>Drift</strong>: รัน <code>plan -detailed-exitcode</code> ตามเวลา (exit 2 = มีการเปลี่ยน) เพื่อจับคนแก้ผ่าน console</li>
+    <li><strong>Refactor</strong>: ใช้ <code>moved</code> block, <code>import</code> block, <code>terraform state mv</code> ห้ามแก้ state ด้วยมือ</li>
+    <li><strong>Loop</strong>: ใช้ <code>for_each</code> (key คงที่) แทน <code>count</code> (index เลื่อนแล้วลบของทิ้ง)</li>
+    <li><strong>Quality gate</strong>: <code>fmt</code>, <code>validate</code>, tflint, checkov/tfsec/trivy, policy as code (OPA/Conftest, Sentinel)</li>
+    <li><strong>OpenTofu</strong>: fork แบบ open source หลังเปลี่ยน license ปี 2023 ควรรู้ว่ามีอยู่</li>
+  </ul>
+<pre><code>terraform {
+  required_version = "&gt;= 1.10"
+  required_providers {
+    aws = { source = "hashicorp/aws", version = "~&gt; 5.0" }
+  }
+  backend "s3" {
+    bucket       = "org-tfstate-prod"
+    key          = "network/terraform.tfstate"
+    region       = "ca-central-1"
+    use_lockfile = true      <span class="cmt"># S3-native locking</span>
+    encrypt      = true
+  }
+}
+
+module "vpc" {
+  source  = "git::https://github.com/org/tf-modules.git//vpc?ref=v2.4.0"
+  name    = "payments-prod"
+  cidr    = "10.40.0.0/16"
+  azs     = ["ca-central-1a", "ca-central-1b"]
+}
+
+resource "aws_ecr_repository" "svc" {
+  for_each             = toset(["payments-api", "ledger"])
+  name                 = each.key
+  image_tag_mutability = "IMMUTABLE"
+  image_scanning_configuration { scan_on_push = true }
+}</code></pre>
+  <div class="callout"><span data-l="en">Classic interview trap: "two people apply at once". Answer: remote state with locking, applies only from CI, and one pipeline concurrency group per state.</span><span data-l="th">คำถามกับดักยอดฮิต: "ถ้าสองคน apply พร้อมกัน?" ตอบ: remote state ที่มี lock, apply ได้จาก CI เท่านั้น และตั้ง concurrency group หนึ่งกลุ่มต่อหนึ่ง state</span></div>
+  <div id="ck-tf"></div>
+</section>
+
+<!-- ───────────────────────────── Go / Java / JS ───────────────────────────── -->
+<section class="card" id="go">
+  <span class="tag"><span data-l="en">Language</span><span data-l="th">ภาษาโปรแกรม</span></span>
+  <h2><span data-l="en">Go (or Java / JS) for platform services</span><span data-l="th">Go (หรือ Java / JS) สำหรับ platform service</span></h2>
+  <p data-l="en">They need you strong in <em>one</em>. If you're picking, pick Go: single static binary, fast startup, and the whole
+  cloud-native ecosystem (Kubernetes, ArgoCD, Terraform, Docker) is written in it.</p>
+  <p data-l="th">เขาต้องการให้เก่ง <em>หนึ่ง</em> ภาษา ถ้าต้องเลือกให้เลือก Go: build ออกมาเป็นไฟล์เดียว, start เร็ว และระบบนิเวศ
+  cloud-native ทั้งหมด (Kubernetes, ArgoCD, Terraform, Docker) เขียนด้วย Go</p>
+  <div class="grid2">
+    <div class="mini"><h3><span data-l="en">Go must-knows</span><span data-l="th">Go ที่ต้องรู้</span></h3>
+    <ul data-l="en">
+      <li>Modules (<code>go.mod</code>), packages, exported = Capitalized</li>
+      <li>Errors are values: <code>if err != nil</code>, wrap with <code>%w</code></li>
+      <li>Interfaces are implicit; small interfaces</li>
+      <li>Goroutines, channels, <code>context.Context</code> for cancel/timeout</li>
+      <li><code>net/http</code>, <code>encoding/json</code>, table-driven tests</li>
+      <li>Libs: cobra (CLI), client-go / controller-runtime, go-github</li>
+    </ul>
+    <ul data-l="th">
+      <li>Module (<code>go.mod</code>), package, ชื่อขึ้นต้นตัวใหญ่ = export</li>
+      <li>Error เป็นค่าธรรมดา: <code>if err != nil</code>, wrap ด้วย <code>%w</code></li>
+      <li>Interface เป็นแบบ implicit ควรเล็ก ๆ</li>
+      <li>Goroutine, channel, <code>context.Context</code> สำหรับ cancel/timeout</li>
+      <li><code>net/http</code>, <code>encoding/json</code>, table-driven test</li>
+      <li>Library: cobra (CLI), client-go / controller-runtime, go-github</li>
+    </ul></div>
+    <div class="mini"><h3><span data-l="en">Typical platform code</span><span data-l="th">โค้ด platform ที่เจอบ่อย</span></h3>
+    <ul data-l="en">
+      <li>CLI that scaffolds a new service from a template</li>
+      <li>Webhook bot: on PR, check conventions, comment</li>
+      <li>Kubernetes operator / ArgoCD plugin</li>
+      <li>Custom Terraform provider</li>
+      <li>Metrics exporter for pipeline durations</li>
+      <li>JS: custom GitHub Action (<code>@actions/core</code>, Octokit)</li>
+    </ul>
+    <ul data-l="th">
+      <li>CLI ที่สร้าง service ใหม่จาก template</li>
+      <li>Webhook bot: ตรวจ convention ตอนเปิด PR แล้วคอมเมนต์</li>
+      <li>Kubernetes operator / ArgoCD plugin</li>
+      <li>Terraform provider ที่เขียนเอง</li>
+      <li>Metrics exporter สำหรับเวลาของ pipeline</li>
+      <li>JS: GitHub Action ที่เขียนเอง (<code>@actions/core</code>, Octokit)</li>
+    </ul></div>
+  </div>
+<pre><code>// Tiny platform service: health + "which image is live" endpoint
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"net/http"
+	"os"
+	"time"
+)
+
+type info struct {
+	Service string `json:"service"`
+	Image   string `json:"image"`
+}
+
+func main() {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	mux.HandleFunc("GET /info", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		_ = ctx // pass to downstream calls so they stop when the client goes away
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(info{Service: "payments-api", Image: os.Getenv("IMAGE_TAG")})
+	})
+	log.Fatal(http.ListenAndServe(":8080", mux))
+}</code></pre>
+  <p class="small" data-l="en">Java side if asked: Spring Boot, Maven/Gradle caching in CI, JVM container memory flags. JS side: Node LTS, npm ci + cache, writing actions.</p>
+  <p class="small" data-l="th">ถ้าถูกถามฝั่ง Java: Spring Boot, cache Maven/Gradle ใน CI, flag หน่วยความจำของ JVM ใน container ฝั่ง JS: Node LTS, npm ci + cache, การเขียน action</p>
+  <div id="ck-go"></div>
+</section>
+
+<!-- ───────────────────────────── Cloud ───────────────────────────── -->
+<section class="card" id="cloud">
+  <span class="tag">Hybrid cloud</span>
+  <h2><span data-l="en">AWS and Azure side by side</span><span data-l="th">AWS เทียบ Azure</span></h2>
+  <div class="table-scroll">
+  <table>
+    <tr><th><span data-l="en">Concept</span><span data-l="th">แนวคิด</span></th><th>AWS</th><th>Azure</th></tr>
+    <tr><td><span data-l="en">Org / billing boundary</span><span data-l="th">ขอบเขตองค์กร / บิล</span></td><td>Organizations, accounts, SCPs</td><td>Management groups, subscriptions, Azure Policy</td></tr>
+    <tr><td>Identity</td><td>IAM roles + policies, IAM Identity Center</td><td>Entra ID, RBAC role assignments, managed identities</td></tr>
+    <tr><td><span data-l="en">CI without secrets</span><span data-l="th">CI แบบไม่เก็บ secret</span></td><td><span data-l="en">OIDC provider + role trust on <code>sub</code></span><span data-l="th">OIDC provider + trust ของ role บน <code>sub</code></span></td><td>Workload identity federation (federated credential)</td></tr>
+    <tr><td>Network</td><td>VPC, subnets, SG, NACL, Transit Gateway, PrivateLink</td><td>VNet, subnets, NSG, hub-spoke / Virtual WAN, Private Endpoint</td></tr>
+    <tr><td>Managed Kubernetes</td><td>EKS (IRSA / Pod Identity)</td><td>AKS (Workload Identity)</td></tr>
+    <tr><td>Container registry</td><td>ECR</td><td>ACR</td></tr>
+    <tr><td>Secrets</td><td>Secrets Manager, SSM Parameter Store, KMS</td><td>Key Vault</td></tr>
+    <tr><td>Logs / metrics</td><td><span data-l="en">CloudWatch, CloudTrail (audit)</span><span data-l="th">CloudWatch, CloudTrail (audit)</span></td><td>Azure Monitor, Log Analytics, Activity Log</td></tr>
+    <tr><td><span data-l="en">Object storage (TF state)</span><span data-l="th">Object storage (เก็บ TF state)</span></td><td>S3</td><td>Storage Account blob</td></tr>
+  </table>
+  </div>
+  <div class="callout"><span data-l="en">Bank context = regulated: least privilege, private endpoints, encryption at rest with customer keys, audit trails, separation of duties (the person who writes the change isn't the one who approves prod). Tie every answer back to that.</span><span data-l="th">บริบทธนาคาร = อยู่ใต้กฎระเบียบ: least privilege, private endpoint, เข้ารหัสข้อมูลด้วย key ของลูกค้า, audit trail, แบ่งแยกหน้าที่ (คนเขียนการเปลี่ยนแปลงไม่ใช่คนอนุมัติขึ้น prod) โยงทุกคำตอบกลับมาที่เรื่องนี้</span></div>
+  <div id="ck-cloud"></div>
+</section>
+
+<!-- ───────────────────────────── Platform / DevEx ───────────────────────────── -->
+<section class="card" id="platform">
+  <span class="tag"><span data-l="en">Mindset</span><span data-l="th">วิธีคิด</span></span>
+  <h2><span data-l="en">Platform engineering, DevEx and innersource</span><span data-l="th">Platform engineering, DevEx และ innersource</span></h2>
+  <ul data-l="en">
+    <li><strong>Platform as a product</strong>: devs are users. Roadmap, docs, feedback, adoption metrics. Don't force; make the right way the easy way.</li>
+    <li><strong>Golden paths</strong>: an opinionated template (repo + pipeline + Helm chart + dashboards) that gets a new service to prod in an hour.</li>
+    <li><strong>Internal developer portal</strong>: Backstage (software catalog, scaffolder templates, TechDocs).</li>
+    <li><strong>Innersource</strong>: platform repos open to every team. CONTRIBUTING.md, CODEOWNERS, good-first-issues, a trusted-committer role, fast PR review.</li>
+    <li><strong>Team Topologies</strong>: you're a <em>platform team</em> serving <em>stream-aligned</em> teams, sometimes acting as an <em>enabling team</em> (coaching).</li>
+    <li><strong>Measure</strong>: DORA metrics + developer satisfaction surveys (SPACE framework).</li>
+  </ul>
+  <ul data-l="th">
+    <li><strong>Platform as a product</strong>: dev คือผู้ใช้ มี roadmap, เอกสาร, รับ feedback, วัดการใช้งาน อย่าบังคับ ทำให้ทางที่ถูกเป็นทางที่ง่ายที่สุด</li>
+    <li><strong>Golden path</strong>: template สำเร็จรูป (repo + pipeline + Helm chart + dashboard) ที่พา service ใหม่ขึ้น prod ได้ในชั่วโมงเดียว</li>
+    <li><strong>Internal developer portal</strong>: Backstage (software catalog, scaffolder template, TechDocs)</li>
+    <li><strong>Innersource</strong>: repo ของ platform เปิดให้ทุกทีมช่วยแก้ มี CONTRIBUTING.md, CODEOWNERS, good-first-issue, บทบาท trusted committer และรีวิว PR เร็ว</li>
+    <li><strong>Team Topologies</strong>: คุณคือ <em>platform team</em> ที่บริการ <em>stream-aligned team</em> และบางครั้งเป็น <em>enabling team</em> (โค้ช)</li>
+    <li><strong>วัดผล</strong>: DORA metrics + แบบสำรวจความพึงพอใจของ dev (SPACE framework)</li>
+  </ul>
+  <div id="ck-platform"></div>
+</section>
+
+<!-- ───────────────────────────── Reliability ───────────────────────────── -->
+<section class="card" id="reliability">
+  <span class="tag"><span data-l="en">Continuous improvement</span><span data-l="th">พัฒนาอย่างต่อเนื่อง</span></span>
+  <h2><span data-l="en">Pipeline stability, performance, efficiency</span><span data-l="th">ความเสถียร ความเร็ว และประสิทธิภาพของ pipeline</span></h2>
+  <div class="grid2">
+    <div class="mini"><h3>DORA metrics</h3>
+    <ul data-l="en">
+      <li>Deployment frequency</li><li>Lead time for changes</li><li>Change failure rate</li><li>Time to restore service</li>
+    </ul>
+    <ul data-l="th">
+      <li>ความถี่ในการ deploy</li><li>เวลาตั้งแต่ commit ถึง production</li><li>อัตราการเปลี่ยนแปลงที่ทำให้พัง</li><li>เวลากู้คืนระบบ</li>
+    </ul>
+    <p class="small" data-l="en">First two = speed, last two = stability. Elite teams do well on both, which is the whole argument for automation.</p>
+    <p class="small" data-l="th">สองข้อแรก = ความเร็ว สองข้อหลัง = ความเสถียร ทีมเก่ง ๆ ทำได้ดีทั้งคู่ นี่คือเหตุผลหลักของการทำ automation</p></div>
+    <div class="mini"><h3><span data-l="en">Making pipelines faster</span><span data-l="th">ทำให้ pipeline เร็วขึ้น</span></h3>
+    <ul data-l="en">
+      <li>Cache deps (<code>actions/cache</code>, setup-* cache inputs)</li>
+      <li>Docker layer cache, BuildKit, multi-stage builds</li>
+      <li>Matrix + parallel jobs; only build what changed (path filters)</li>
+      <li>Bigger or warm self-hosted runners for heavy builds</li>
+      <li><code>concurrency:</code> with cancel-in-progress on PRs</li>
+    </ul>
+    <ul data-l="th">
+      <li>Cache dependency (<code>actions/cache</code>, input cache ของ setup-*)</li>
+      <li>Docker layer cache, BuildKit, multi-stage build</li>
+      <li>Matrix + job ขนาน, build เฉพาะส่วนที่เปลี่ยน (path filter)</li>
+      <li>Runner ที่ใหญ่ขึ้นหรือ self-hosted ที่อุ่นไว้สำหรับ build หนัก</li>
+      <li><code>concurrency:</code> กับ cancel-in-progress บน PR</li>
+    </ul></div>
+    <div class="mini"><h3><span data-l="en">Making pipelines stable</span><span data-l="th">ทำให้ pipeline เสถียร</span></h3>
+    <ul data-l="en">
+      <li>Track flaky tests, quarantine, fix owners</li>
+      <li>Pin versions (actions by SHA, base images by digest)</li>
+      <li>Retries only around network calls, never around tests</li>
+      <li>Alert on failure-rate and duration percentiles</li>
+    </ul>
+    <ul data-l="th">
+      <li>ติดตาม flaky test, กักไว้, กำหนดเจ้าของให้แก้</li>
+      <li>Pin version (action ด้วย SHA, base image ด้วย digest)</li>
+      <li>Retry เฉพาะตอนเรียก network ห้าม retry test</li>
+      <li>ตั้ง alert ที่อัตราล้มเหลวและ percentile ของเวลา</li>
+    </ul></div>
+    <div class="mini"><h3><span data-l="en">Supply-chain security</span><span data-l="th">ความปลอดภัยของ supply chain</span></h3>
+    <ul data-l="en">
+      <li>SBOM (Syft), image scan (Trivy/Grype)</li>
+      <li>Sign images (cosign / Sigstore), verify at admission</li>
+      <li>SLSA provenance / GitHub artifact attestations</li>
+      <li>Admission policy: Kyverno or OPA Gatekeeper</li>
+    </ul>
+    <ul data-l="th">
+      <li>SBOM (Syft), สแกน image (Trivy/Grype)</li>
+      <li>เซ็น image (cosign / Sigstore) แล้วตรวจตอน admission</li>
+      <li>SLSA provenance / GitHub artifact attestation</li>
+      <li>Admission policy: Kyverno หรือ OPA Gatekeeper</li>
+    </ul></div>
+  </div>
+  <div id="ck-reliability"></div>
+</section>
+
+<!-- ───────────────────────────── Plan ───────────────────────────── -->
+<section class="card" id="plan">
+  <span class="tag"><span data-l="en">Hands-on</span><span data-l="th">ลงมือทำ</span></span>
+  <h2><span data-l="en">4-week learning-by-doing plan</span><span data-l="th">แผนเรียนด้วยการลงมือทำ 4 สัปดาห์</span></h2>
+  <p class="small" data-l="en">Free stack: GitHub account, Docker, <code>kind</code> or <code>k3d</code> for a local cluster, Terraform, Go. Cloud free tiers for week 3.</p>
+  <p class="small" data-l="th">เครื่องมือฟรี: บัญชี GitHub, Docker, <code>kind</code> หรือ <code>k3d</code> สำหรับ cluster ในเครื่อง, Terraform, Go ใช้ free tier ของ cloud ในสัปดาห์ที่ 3</p>
+  <div id="ck-plan"></div>
+</section>
+
+<!-- ───────────────────────────── Interview ───────────────────────────── -->
+<section class="card" id="interview">
+  <span class="tag"><span data-l="en">Practice</span><span data-l="th">ฝึกซ้อม</span></span>
+  <h2><span data-l="en">Interview questions</span><span data-l="th">คำถามสัมภาษณ์</span></h2>
+  <p class="small"><span data-l="en">Answer out loud first, then open.</span><span data-l="th">ลองตอบออกเสียงก่อน แล้วค่อยกดเปิดดู</span></p>
+  <div id="qa"></div>
+</section>
+
+<footer><span data-l="en">Temp study page · not linked from the home page · progress stays in this browser</span><span data-l="th">หน้าเรียนชั่วคราว · ไม่มีลิงก์จากหน้าแรก · ความคืบหน้าเก็บในเบราว์เซอร์นี้</span></footer>
+</main>
+</div>
+
+<script>
+// Theme toggle. Same contract as every app on the origin: localStorage["theme"] is the plain string
+// "dark"/"light", never JSON.
+document.getElementById('themeBtn').addEventListener('click', function () {
+  var r = document.documentElement, t = r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  r.setAttribute('data-theme', t);
+  try { localStorage.setItem('theme', t); } catch (e) {}
+});
+// Language toggle. localStorage["lang"] = "th"/"en", shared with the apps.
+document.getElementById('langBtn').addEventListener('click', function () {
+  var r = document.documentElement, l = r.getAttribute('data-lang') === 'th' ? 'en' : 'th';
+  r.setAttribute('data-lang', l); r.lang = l;
+  try { localStorage.setItem('lang', l); } catch (e) {}
+});
+
+// Each entry: [English, Thai].
+var CHECKS = {
+  gitops: [
+    ['Explain push-based CD vs pull-based GitOps and why pull is safer', 'อธิบาย CD แบบ push เทียบ GitOps แบบ pull และทำไม pull ปลอดภัยกว่า'],
+    ['Install ArgoCD in a kind cluster and deploy a sample app from your own repo', 'ติดตั้ง ArgoCD ใน cluster kind แล้ว deploy แอปตัวอย่างจาก repo ของตัวเอง'],
+    ['Break the app with kubectl edit and watch selfHeal revert it', 'แก้แอปด้วย kubectl edit แล้วดู selfHeal ย้อนกลับให้'],
+    ['Write an AppProject that restricts a team to one namespace', 'เขียน AppProject ที่จำกัดทีมให้ใช้ได้แค่ namespace เดียว'],
+    ['Generate dev/staging/prod Applications with an ApplicationSet', 'สร้าง Application ของ dev/staging/prod ด้วย ApplicationSet'],
+    ['Promote an image tag from staging to prod with a PR', 'Promote image tag จาก staging ไป prod ด้วย PR']
+  ],
+  gha: [
+    ['Write a reusable workflow and call it from a second repo', 'เขียน reusable workflow แล้วเรียกใช้จากอีก repo หนึ่ง'],
+    ['Write a composite action and a small JavaScript action', 'เขียน composite action และ JavaScript action เล็ก ๆ'],
+    ['Set up OIDC from Actions to AWS (or Azure) with no stored keys', 'ตั้ง OIDC จาก Actions ไป AWS (หรือ Azure) โดยไม่เก็บ key'],
+    ['Add an environment with required reviewers before deploy', 'เพิ่ม environment ที่ต้องมีคนอนุมัติก่อน deploy'],
+    ['Pin all third-party actions by SHA and set least-privilege permissions', 'Pin action ของคนอื่นทั้งหมดด้วย SHA และตั้ง permissions แบบน้อยที่สุด']
+  ],
+  tf: [
+    ['Remote state in S3 (or Azure blob) with locking', 'เก็บ remote state ใน S3 (หรือ Azure blob) พร้อม lock'],
+    ['Write a module with variables, outputs and a README, tag v1.0.0', 'เขียน module ที่มี variable, output และ README แล้ว tag v1.0.0'],
+    ['Plan-on-PR / apply-on-merge pipeline in GitHub Actions', 'ทำ pipeline plan ตอน PR / apply ตอน merge ใน GitHub Actions'],
+    ['Refactor a resource with a moved block without destroying it', 'Refactor resource ด้วย moved block โดยไม่ถูกลบทิ้ง'],
+    ['Add tflint + checkov to the pipeline and fix what they find', 'เพิ่ม tflint + checkov ใน pipeline แล้วแก้สิ่งที่มันเจอ']
+  ],
+  go: [
+    ['Go tour done: structs, interfaces, errors, goroutines, context', 'ทำ Go tour จบ: struct, interface, error, goroutine, context'],
+    ['Build a cobra CLI that scaffolds a repo from a template', 'สร้าง CLI ด้วย cobra ที่สร้าง repo จาก template'],
+    ['Table-driven tests + go vet + golangci-lint in CI', 'Table-driven test + go vet + golangci-lint ใน CI'],
+    ['Ship it as a container with a multi-stage, distroless build', 'ทำเป็น container ด้วย multi-stage build แบบ distroless']
+  ],
+  cloud: [
+    ['Explain IAM role trust policy vs permission policy', 'อธิบาย trust policy เทียบ permission policy ของ IAM role'],
+    ['Explain Entra managed identity vs service principal', 'อธิบาย managed identity เทียบ service principal ใน Entra'],
+    ['Draw a hub-spoke network with private endpoints', 'วาด network แบบ hub-spoke ที่มี private endpoint'],
+    ['Stand up EKS or AKS with Terraform and point ArgoCD at it', 'สร้าง EKS หรือ AKS ด้วย Terraform แล้วให้ ArgoCD ชี้ไปที่มัน']
+  ],
+  platform: [
+    ['Read the Team Topologies summary (platform vs stream-aligned)', 'อ่านสรุป Team Topologies (platform เทียบ stream-aligned)'],
+    ['Try Backstage locally and create a scaffolder template', 'ลอง Backstage ในเครื่องและสร้าง scaffolder template'],
+    ['Write a CONTRIBUTING.md for a shared platform repo', 'เขียน CONTRIBUTING.md ให้ repo กลางของ platform']
+  ],
+  reliability: [
+    ['Name the 4 DORA metrics and how you would measure each from GitHub data', 'บอก DORA metrics ทั้ง 4 และวิธีวัดแต่ละตัวจากข้อมูลใน GitHub'],
+    ['Cut a slow workflow time in half with caching + parallel jobs', 'ลดเวลา workflow ที่ช้าลงครึ่งหนึ่งด้วย cache + job ขนาน'],
+    ['Sign an image with cosign and generate an SBOM with Syft', 'เซ็น image ด้วย cosign และสร้าง SBOM ด้วย Syft']
+  ],
+  plan: [
+    ['Week 1: GitHub Actions deep dive, reusable workflows, OIDC, build + push an image', 'สัปดาห์ 1: เจาะลึก GitHub Actions, reusable workflow, OIDC, build + push image'],
+    ['Week 2: Kubernetes basics, ArgoCD, Kustomize overlays, ApplicationSet, promotion PRs', 'สัปดาห์ 2: พื้นฐาน Kubernetes, ArgoCD, Kustomize overlay, ApplicationSet, PR สำหรับ promote'],
+    ['Week 3: Terraform modules + remote state, provision a cluster in AWS or Azure, plan/apply pipeline', 'สัปดาห์ 3: Terraform module + remote state, สร้าง cluster บน AWS หรือ Azure, pipeline plan/apply'],
+    ['Week 4: Go CLI or bot for the platform, supply-chain checks, write up the whole thing as a portfolio repo', 'สัปดาห์ 4: CLI หรือ bot ด้วย Go สำหรับ platform, ตรวจ supply chain, สรุปทั้งหมดเป็น repo portfolio'],
+    ['Prepare 3 STAR stories: a pipeline you sped up, an outage you fixed, a standard you got teams to adopt', 'เตรียมเรื่องเล่าแบบ STAR 3 เรื่อง: pipeline ที่ทำให้เร็วขึ้น, ระบบล่มที่แก้ได้, มาตรฐานที่ทำให้ทีมอื่นยอมใช้']
+  ]
+};
+
+// Each entry: [question EN, answer EN, question TH, answer TH].
+var QA = [
+  ['What is GitOps and how does ArgoCD implement it?',
+   'Desired state declared in Git, versioned, pulled by an agent, continuously reconciled. ArgoCD runs in the cluster, watches a repo path per Application, compares rendered manifests with live state, reports Sync/Health, and applies (auto-sync) with optional prune and selfHeal. CI never needs cluster credentials.',
+   'GitOps คืออะไร และ ArgoCD ทำ GitOps อย่างไร?',
+   'ประกาศสถานะที่ต้องการไว้ใน Git มี version ให้ agent ดึงไปใช้และ reconcile ตลอดเวลา ArgoCD รันอยู่ใน cluster คอยดู path ใน repo ของแต่ละ Application เทียบ manifest กับของจริง รายงาน Sync/Health และ apply ให้ (auto-sync) พร้อม prune และ selfHeal ได้ CI จึงไม่ต้องถือ credential ของ cluster เลย'],
+  ['How would you design CI/CD so 12 teams don\'t each maintain their own pipelines?',
+   'Versioned reusable workflows + composite actions in a platform repo, a golden-path template repo (or Backstage scaffolder) that wires them in, required workflows / rulesets for mandatory checks (scans, tests), OIDC roles per repo, and a config repo per team consumed by ArgoCD via ApplicationSets and AppProjects. Teams own app code and values; the platform owns the pipeline logic and upgrades it centrally via semver.',
+   'จะออกแบบ CI/CD อย่างไรให้ 12 ทีมไม่ต้องดูแล pipeline ของตัวเองคนละชุด?',
+   'ทำ reusable workflow + composite action ที่มี version ใน repo ของ platform, มี template repo แบบ golden path (หรือ Backstage scaffolder) ที่ต่อสิ่งเหล่านี้ไว้แล้ว, ใช้ required workflow / ruleset บังคับการตรวจที่จำเป็น (scan, test), OIDC role ต่อ repo และ config repo ต่อทีมที่ ArgoCD อ่านผ่าน ApplicationSet และ AppProject ทีมดูแลโค้ดและ values ของตัวเอง ส่วน platform ดูแล logic ของ pipeline และอัปเกรดจากส่วนกลางผ่าน semver'],
+  ['How do you promote a release from staging to prod in GitOps?',
+   'The image tag (or chart version) is bumped in the prod overlay via a PR, usually opened by automation after staging checks pass. Approval = PR review (separation of duties), ArgoCD syncs it. Rollback = git revert. Prefer folder-per-env on one branch over branch-per-env.',
+   'Promote release จาก staging ไป prod แบบ GitOps ทำอย่างไร?',
+   'อัปเดต image tag (หรือ version ของ chart) ใน overlay ของ prod ผ่าน PR ซึ่งปกติ automation เปิดให้หลัง staging ผ่านการตรวจ การอนุมัติ = รีวิว PR (แบ่งแยกหน้าที่) แล้ว ArgoCD sync ให้ Rollback = git revert ควรใช้โฟลเดอร์ต่อ env บน branch เดียว มากกว่า branch ต่อ env'],
+  ['How do you handle secrets in a GitOps repo?',
+   'Never plaintext. External Secrets Operator syncing from AWS Secrets Manager / Azure Key Vault (the Git repo only holds a reference), or Sealed Secrets / SOPS encrypted with KMS. Pods get cloud access via IRSA/Pod Identity or AKS Workload Identity rather than static keys.',
+   'จัดการ secret ใน GitOps repo อย่างไร?',
+   'ห้ามเป็น plaintext เด็ดขาด ใช้ External Secrets Operator ดึงจาก AWS Secrets Manager / Azure Key Vault (ใน Git มีแค่ตัวอ้างอิง) หรือ Sealed Secrets / SOPS ที่เข้ารหัสด้วย KMS ส่วน pod เข้าถึง cloud ผ่าน IRSA/Pod Identity หรือ AKS Workload Identity แทนการใช้ key ตายตัว'],
+  ['How does a GitHub Actions job authenticate to AWS without access keys?',
+   'permissions: id-token: write lets the job request an OIDC JWT from GitHub. AWS has an OIDC identity provider for token.actions.githubusercontent.com; an IAM role\'s trust policy allows AssumeRoleWithWebIdentity when aud = sts.amazonaws.com and sub matches repo:org/repo:ref:refs/heads/main (or an environment). Credentials are short-lived. Azure: federated credential on an app registration / managed identity.',
+   'GitHub Actions job ยืนยันตัวกับ AWS โดยไม่ใช้ access key ได้อย่างไร?',
+   'permissions: id-token: write ทำให้ job ขอ OIDC JWT จาก GitHub ได้ ฝั่ง AWS มี OIDC identity provider ของ token.actions.githubusercontent.com และ trust policy ของ IAM role อนุญาต AssumeRoleWithWebIdentity เมื่อ aud = sts.amazonaws.com และ sub ตรงกับ repo:org/repo:ref:refs/heads/main (หรือ environment) credential ที่ได้มีอายุสั้น ฝั่ง Azure ใช้ federated credential บน app registration / managed identity'],
+  ['What is Terraform state, and what goes wrong without remote locking?',
+   'State maps resources in code to real IDs and stores attributes for diffing. Local or unlocked shared state leads to two applies racing, corrupted state, or someone applying from a stale copy, which can destroy or duplicate resources. Fix: remote backend with locking and encryption, applies only from CI, concurrency group per state.',
+   'Terraform state คืออะไร และถ้าไม่มี remote lock จะเกิดอะไรขึ้น?',
+   'State จับคู่ resource ในโค้ดกับ ID จริงและเก็บค่าไว้ใช้คำนวณ diff ถ้าเก็บในเครื่องหรือแชร์แบบไม่มี lock จะเกิด apply ชนกัน, state เสีย หรือมีคน apply จากสำเนาเก่า ซึ่งอาจลบหรือสร้าง resource ซ้ำ วิธีแก้: remote backend ที่มี lock และเข้ารหัส, apply จาก CI เท่านั้น, concurrency group ต่อ state'],
+  ['count vs for_each?',
+   'count indexes by number, so removing an element in the middle shifts indices and Terraform destroys/recreates the rest. for_each keys by string, so adds/removes only affect that key. Use for_each for collections of distinct things.',
+   'count ต่างจาก for_each อย่างไร?',
+   'count อ้างอิงด้วยตัวเลข ถ้าลบตัวกลางออก index จะเลื่อน แล้ว Terraform จะลบและสร้างตัวที่เหลือใหม่ ส่วน for_each อ้างอิงด้วย key ที่เป็น string การเพิ่ม/ลบจึงกระทบแค่ key นั้น ใช้ for_each กับกลุ่มของที่แต่ละตัวแตกต่างกัน'],
+  ['Someone changed a security group in the console. How do you detect and handle it?',
+   'Scheduled terraform plan -detailed-exitcode (exit 2 = drift) that alerts or opens an issue. Then either revert by applying, or codify the change via PR. Prevent with SCPs / Azure Policy and read-only console roles for prod.',
+   'มีคนแก้ security group ผ่าน console จะตรวจจับและจัดการอย่างไร?',
+   'รัน terraform plan -detailed-exitcode ตามเวลา (exit 2 = drift) แล้วแจ้งเตือนหรือเปิด issue จากนั้นจะ apply เพื่อย้อนกลับ หรือเขียนการเปลี่ยนแปลงนั้นลงโค้ดผ่าน PR ก็ได้ ป้องกันด้วย SCP / Azure Policy และให้ role บน console ของ prod เป็นแบบอ่านอย่างเดียว'],
+  ['A pipeline went from 8 to 25 minutes. How do you investigate?',
+   'Look at per-job/step timings over time to find when and where it jumped, correlate with commits (new deps, cache key change, runner type). Usual fixes: restore cache hits, Docker layer cache, split/parallelize tests, path filters, bigger runners. Then add a duration alert so it doesn\'t silently regress again.',
+   'Pipeline จาก 8 นาทีกลายเป็น 25 นาที จะสืบหาสาเหตุอย่างไร?',
+   'ดูเวลาของแต่ละ job/step ย้อนหลังเพื่อหาว่ากระโดดตอนไหนและตรงไหน เทียบกับ commit (dependency ใหม่, cache key เปลี่ยน, ชนิด runner) วิธีแก้ที่พบบ่อย: ทำให้ cache กลับมา hit, Docker layer cache, แยก/รัน test ขนาน, path filter, runner ใหญ่ขึ้น แล้วตั้ง alert เรื่องเวลา จะได้ไม่ช้าลงเงียบ ๆ อีก'],
+  ['How do you get teams to adopt a new standard without forcing them?',
+   'Make it the easiest path: template + docs + migration PRs opened for them, office hours, a pilot team as champion, show metrics (faster builds, fewer incidents). Innersource the repo so teams can contribute what they need. Enforce only the non-negotiables (security scans) via required workflows.',
+   'ทำอย่างไรให้ทีมอื่นยอมใช้มาตรฐานใหม่โดยไม่ต้องบังคับ?',
+   'ทำให้เป็นทางที่ง่ายที่สุด: มี template + เอกสาร + เปิด PR ย้ายระบบให้เลย, จัด office hours, มีทีมนำร่องเป็นตัวอย่าง, แสดงตัวเลข (build เร็วขึ้น, incident น้อยลง) เปิด repo แบบ innersource ให้ทีมเพิ่มสิ่งที่ต้องการเองได้ บังคับเฉพาะสิ่งที่ต่อรองไม่ได้ (security scan) ผ่าน required workflow'],
+  ['ArgoCD shows an app as OutOfSync but nothing changed in Git. Why?',
+   'Something mutates the live object: a controller or webhook adds fields/defaults, HPA changes replicas, someone ran kubectl. Fix with ignoreDifferences for known-managed fields (e.g. spec.replicas under HPA), server-side diff, or selfHeal if it was a manual edit.',
+   'ArgoCD บอกว่าแอป OutOfSync ทั้งที่ Git ไม่มีอะไรเปลี่ยน เพราะอะไร?',
+   'มีบางอย่างแก้ object จริง: controller หรือ webhook เติม field/ค่า default, HPA เปลี่ยนจำนวน replica หรือมีคนรัน kubectl แก้ด้วย ignoreDifferences สำหรับ field ที่รู้ว่ามีคนอื่นดูแล (เช่น spec.replicas ภายใต้ HPA), server-side diff หรือ selfHeal ถ้าเป็นการแก้ด้วยมือ'],
+  ['Why Go for platform tooling?',
+   'Static single binary (easy to ship in containers and runners), fast startup, good concurrency, strong standard library for HTTP/JSON, and first-class client libraries because Kubernetes, ArgoCD, Terraform and most CNCF tools are written in Go, so you can reuse their packages and write operators/providers.',
+   'ทำไมใช้ Go เขียนเครื่องมือ platform?',
+   'Build ออกมาเป็นไฟล์เดียวแบบ static (ใส่ใน container และ runner ง่าย), start เร็ว, จัดการ concurrency ดี, standard library ด้าน HTTP/JSON แข็งแรง และมี client library ชั้นดี เพราะ Kubernetes, ArgoCD, Terraform และเครื่องมือ CNCF ส่วนใหญ่เขียนด้วย Go จึงนำ package ของมันมาใช้ต่อและเขียน operator/provider ได้']
+];
+
+function bi(tag, en, th) {
+  // Two sibling elements, one per language; CSS shows the active one.
+  var f = document.createDocumentFragment();
+  [['en', en], ['th', th]].forEach(function (p) {
+    var el = document.createElement(tag); el.setAttribute('data-l', p[0]); el.textContent = p[1]; f.appendChild(el);
+  });
+  return f;
+}
+
+var KEY = 'devopsStudy.done';
+var done = {};
+try { done = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { done = {}; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} }
+
+var total = 0;
+Object.keys(CHECKS).forEach(function (group) {
+  var host = document.getElementById('ck-' + group);
+  if (!host) return;
+  var h = document.createElement('h3');
+  h.appendChild(group === 'plan' ? bi('span', 'Checklist', 'เช็กลิสต์') : bi('span', 'Can you do this?', 'ทำสิ่งนี้ได้หรือยัง?'));
+  host.appendChild(h);
+  CHECKS[group].forEach(function (pair, i) {
+    var id = group + '-' + i; total++;
+    var row = document.createElement('div'); row.className = 'check' + (done[id] ? ' done' : '');
+    var box = document.createElement('input'); box.type = 'checkbox'; box.id = 'c-' + id; box.checked = !!done[id];
+    var lab = document.createElement('label'); lab.htmlFor = box.id; lab.appendChild(bi('span', pair[0], pair[1]));
+    box.addEventListener('change', function () {
+      if (box.checked) done[id] = 1; else delete done[id];
+      row.classList.toggle('done', box.checked); save(); updateBar();
+    });
+    row.appendChild(box); row.appendChild(lab); host.appendChild(row);
+  });
+});
+
+function updateBar() {
+  var n = 0;
+  Object.keys(CHECKS).forEach(function (g) { CHECKS[g].forEach(function (_, i) { if (done[g + '-' + i]) n++; }); });
+  document.getElementById('bar').style.width = (total ? (100 * n / total) : 0) + '%';
+  document.querySelectorAll('.pDone').forEach(function (el) { el.textContent = n; });
+  document.querySelectorAll('.pTotal').forEach(function (el) { el.textContent = total; });
+}
+updateBar();
+
+var qaHost = document.getElementById('qa');
+QA.forEach(function (q) {
+  var d = document.createElement('details'); d.className = 'qa';
+  var s = document.createElement('summary'); s.appendChild(bi('span', q[0], q[2]));
+  d.appendChild(s); d.appendChild(bi('p', q[1], q[3])); qaHost.appendChild(d);
+});
+</script>
+
+<script type="module">
+// Sign-in gate: same Firebase project and Google sign-in flow as admindepum.html (popup, falling back to
+// redirect where popups are blocked). Only one account may read: the owner's. The allowed address is stored
+// as a SHA-256 hash, not in plain text, so this public HTML file doesn't publish the owner's email.
+// It is still a client-side check, like the gate itself.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
+
+const app = initializeApp({
+  apiKey: 'AIzaSyCDciJLEz3jOkMSVMOUjEN6_jPkSdKpU_c',
+  authDomain: 'auth.pumbafluffycorgi.com',
+  projectId: 'pumgoda',
+  storageBucket: 'pumgoda.firebasestorage.app',
+  messagingSenderId: '675478948836',
+  appId: '1:675478948836:web:3ad94d736b6a677d8495f1',
+});
+const auth = getAuth(app);
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: 'select_account' });
+
+const ALLOWED_EMAIL_SHA256 = '970727907d7947e2c50f3c0d33a6490b5a3df9da074a07c4ed5a3347fae94b99';
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function isAllowed(user) {
+  if (!user || !user.email || !user.emailVerified) return false;
+  return (await sha256Hex(user.email.trim().toLowerCase())) === ALLOWED_EMAIL_SHA256;
+}
+
+const $ = (id) => document.getElementById(id);
+const th = () => document.documentElement.getAttribute('data-lang') === 'th';
+function status(en, thText, isErr) {
+  const el = $('gateStatus');
+  el.textContent = en ? (th() ? thText : en) : '';
+  el.classList.toggle('err', !!isErr);
+}
+
+try { await setPersistence(auth, browserLocalPersistence); }
+catch (e) { console.warn('Auth persistence unavailable:', e); }
+try { await getRedirectResult(auth); }
+catch (e) { status('Google sign-in returned an error: ' + (e.code || e.message), 'Google ส่งข้อผิดพลาดกลับมา: ' + (e.code || e.message), true); }
+
+$('signinBtn').addEventListener('click', async () => {
+  const btn = $('signinBtn');
+  btn.disabled = true;
+  status('Signing in…', 'กำลังเข้าสู่ระบบ…');
+  try {
+    await signInWithPopup(auth, provider);
+    status('');
+  } catch (e) {
+    const code = e && e.code;
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+      status('Sign-in was cancelled.', 'ยกเลิกการเข้าสู่ระบบแล้ว');
+    } else if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      try { await signInWithRedirect(auth, provider); return; }
+      catch (err) { status('Sign-in failed: ' + (err.code || err.message), 'เข้าสู่ระบบไม่สำเร็จ: ' + (err.code || err.message), true); }
+    } else {
+      status('Sign-in failed: ' + (code || e.message), 'เข้าสู่ระบบไม่สำเร็จ: ' + (code || e.message), true);
+    }
+  } finally {
+    btn.disabled = false;
+  }
+});
+$('signoutBtn').addEventListener('click', () => signOut(auth));
+$('deniedSignout').addEventListener('click', () => signOut(auth));
+
+onAuthStateChanged(auth, async (user) => {
+  const allowed = await isAllowed(user);
+  $('loading').classList.add('hidden');
+  $('gate').classList.toggle('hidden', !!user);
+  $('denied').classList.toggle('hidden', !user || allowed);
+  $('app').classList.toggle('hidden', !allowed);
+  $('signoutBtn').classList.toggle('hidden', !allowed);
+  $('who').classList.toggle('hidden', !allowed);
+  $('who').textContent = allowed ? (user.displayName || user.email || '') : '';
+  $('deniedWho').textContent = user && !allowed ? (user.email || '') : '';
+});
+</script>
+</body>
+</html>
