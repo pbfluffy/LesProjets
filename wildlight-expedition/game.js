@@ -2900,6 +2900,22 @@ function repeatUi() {
   }
   if (L) { L.hidden = !(B && B.spec.repeatable && run && run.wins); if (!L.hidden) L.innerHTML = runLogHtml(B.nowMsg); }
 }
+/* Keep the screen on while a repeat run is going (Screen Wake Lock, phones and tablets included), so the phone does not lock and freeze the fights. The browser drops the lock when the tab is hidden: it is asked for again when the game is back.
+   Checked every 2 s so every way a repeat run ends (a loss, a first clear, the stop button, leaving the fight) lets go of it. A browser without the API, or one that refuses (battery saver), is left alone. */
+let wakeLock = null;
+async function wakeSync() {
+  if (!navigator.wakeLock) return;
+  const want = repeatOn && !!B && !document.hidden;
+  try {
+    if (want && !wakeLock) {
+      const l = await navigator.wakeLock.request('screen');
+      if (!(repeatOn && B) || wakeLock) { l.release(); return; }
+      wakeLock = l; l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; });
+    } else if (!want && wakeLock) { const l = wakeLock; wakeLock = null; await l.release(); }
+  } catch (e) { wakeLock = null; }
+}
+setInterval(wakeSync, 2000);
+document.addEventListener('visibilitychange', wakeSync);
 function restartBattle() { const s = B.spec; clearTimeout(B.autoT); clearTimeout(B.fadeT); cancelAnimationFrame(B.raf); B = null; startBattle(s); }
 /* The end-of-run screen (Retreat, or Repeat switched off while waiting for the next fight). */
 function showRunSummary() {
