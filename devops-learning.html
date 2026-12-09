@@ -143,6 +143,15 @@ footer { text-align:center; color:var(--muted); font-size:.82rem; margin-top:28p
     <div id="gateStatus" role="status"></div>
   </div>
 </div>
+<div id="denied" class="gate hidden">
+  <div class="gate-card">
+    <div class="mark">🔒</div>
+    <h2><span data-l="en">Not allowed</span><span data-l="th">ไม่มีสิทธิ์เข้าถึง</span></h2>
+    <p class="small"><span data-l="en">This account can't read this page. Sign out and use the owner's Google account.</span><span data-l="th">บัญชีนี้อ่านหน้านี้ไม่ได้ ออกจากระบบแล้วใช้บัญชี Google ของเจ้าของ</span></p>
+    <p class="small" id="deniedWho"></p>
+    <button class="btn" id="deniedSignout" type="button"><span data-l="en">Sign out</span><span data-l="th">ออกจากระบบ</span></button>
+  </div>
+</div>
 
 <!-- ───────────── Study content (shown only when signed in) ───────────── -->
 <main id="app" class="hidden">
@@ -782,7 +791,9 @@ QA.forEach(function (q) {
 
 <script type="module">
 // Sign-in gate: same Firebase project and Google sign-in flow as admindepum.html (popup, falling back to
-// redirect where popups are blocked). Any signed-in Google account may read; there is no allow-list.
+// redirect where popups are blocked). Only one account may read: the owner's. The allowed address is stored
+// as a SHA-256 hash, not in plain text, so this public HTML file doesn't publish the owner's email.
+// It is still a client-side check, like the gate itself.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 
@@ -797,6 +808,16 @@ const app = initializeApp({
 const auth = getAuth(app);
 const provider = new GoogleAuthProvider();
 provider.setCustomParameters({ prompt: 'select_account' });
+
+const ALLOWED_EMAIL_SHA256 = '970727907d7947e2c50f3c0d33a6490b5a3df9da074a07c4ed5a3347fae94b99';
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+async function isAllowed(user) {
+  if (!user || !user.email || !user.emailVerified) return false;
+  return (await sha256Hex(user.email.trim().toLowerCase())) === ALLOWED_EMAIL_SHA256;
+}
 
 const $ = (id) => document.getElementById(id);
 const th = () => document.documentElement.getAttribute('data-lang') === 'th';
@@ -833,15 +854,18 @@ $('signinBtn').addEventListener('click', async () => {
   }
 });
 $('signoutBtn').addEventListener('click', () => signOut(auth));
+$('deniedSignout').addEventListener('click', () => signOut(auth));
 
-onAuthStateChanged(auth, (user) => {
+onAuthStateChanged(auth, async (user) => {
+  const allowed = await isAllowed(user);
   $('loading').classList.add('hidden');
-  const signedIn = !!user;
-  $('gate').classList.toggle('hidden', signedIn);
-  $('app').classList.toggle('hidden', !signedIn);
-  $('signoutBtn').classList.toggle('hidden', !signedIn);
-  $('who').classList.toggle('hidden', !signedIn);
-  $('who').textContent = signedIn ? (user.displayName || user.email || '') : '';
+  $('gate').classList.toggle('hidden', !!user);
+  $('denied').classList.toggle('hidden', !user || allowed);
+  $('app').classList.toggle('hidden', !allowed);
+  $('signoutBtn').classList.toggle('hidden', !allowed);
+  $('who').classList.toggle('hidden', !allowed);
+  $('who').textContent = allowed ? (user.displayName || user.email || '') : '';
+  $('deniedWho').textContent = user && !allowed ? (user.email || '') : '';
 });
 </script>
 </body>
