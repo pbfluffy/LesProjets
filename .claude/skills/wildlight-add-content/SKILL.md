@@ -8,14 +8,14 @@ Always copy the closest existing entry and follow it; read the matching CLAUDE.m
 ## Weapon (drop-only; every hero uses weapons of their own family)
 1. `WEAPONS` in `game.js`: `name`, `fam`, `hits` (damage shares per attack), `int` (seconds between attacks), flags (`pierce`, `shield`, `healMult`, `splash`, `behind`, `ranged`, `pose` = nearest existing picture, `starter`), `desc`; its crit in `WEAPON_CRIT`.
 2. Item icon `assets/items/<id>.png` (256x256). Hero pictures `assets/heroes/<hero>-<id>-idle.webp` and `-attack.webp`; add the id to `HERO_FILES` in `sprites.js` (until the pictures exist `pose` makes the game use the nearest one).
-3. Movement: a melee weapon without its own swing pictures gets a wind-up from `MELEE_CLASS` / `MELEE` in `game.js` (blade, thrust, punch or heavy: by its id, its `like` or its family; check `meleeTiming(id)` is not null) and `MPAR` in `sprites.js`; a short weapon (`dash: true`) goes in `DASH` in `motion()`, a weapon with swing pictures in `SEQ` / `HAND_EXTRA`; an extra wind-up (`W`) or impact (`I`) picture and its three armor layers go in `SWING_PIC` (`sprites.js`); the hit lands at `hitLag(id)` and the swing lasts `1 / swingRate(id)`.
+3. Movement: a melee weapon without its own swing pictures gets a wind-up from `MELEE_CLASS` / `MELEE` in `game.js` (blade, thrust, punch or heavy: by its id, its `like` or its family; check `meleeTiming(id)` is not null) and `MPAR` in `sprites.js`; a short weapon (`dash: true`) goes in `DASH` in `motion()` (its `int` is raised to `DASH_MIN_INT` 1.25 s automatically, with `hits` scaled by the same ratio, so write it in the old quick rhythm and check `hits` / `int` at runtime), a weapon with swing pictures in `SEQ` / `HAND_EXTRA`; an extra wind-up (`W`) or impact (`I`) picture and its three armor layers go in `SWING_PIC` (`sprites.js`); the hit lands at `hitLag(id)` and the swing lasts `1 / swingRate(id)`.
 4. Drops: add `[id, weight]` to the `drops` of the stages that should give it (about 13% of won fights drop something; chips and Forge text are generated).
 5. Sounds: synth entries in `SWING` / `IMPACT` (and `CAST` for ranged or magic) in `sfx.js` and a recorded mapping in `SMP` (and the weapon's swing group in `SWG`).
 6. Docs: weapon list in CLAUDE.md.
 
 ## Armor
 1. `ARMORS` in `game.js` (`name`, `tier`, `hp`, `dr`, `desc`; damage reduction is capped at 50%) and its `ARMOR_DROPS` entries per stage.
-2. Icon `assets/items/<id>.png`; layers `assets/armor/<hero>-<id>-<idle|attack>.webp` for all 8 heroes (see `wildlight-art`); add the id to `ARMOR_TIERS` in `sprites.js`.
+2. Icon `assets/items/<id>.png`; layers `assets/armor/<hero>-<id>-<weapon>-<pose>.webp` for every hero picture of all 9 heroes (see `wildlight-art`: since v66 a layer covers the whole body, the top AND the legs or skirt and feet, one layer per hero picture); add the id to `ARMOR_TIERS` in `sprites.js`.
 3. Saves: `newSave` / `hydrate` / `sanitizeArmor` already handle any id in `ARMOR_IDS`; check that an old save without it loads.
 
 ## Hero (the cast is 8 now: starter Milo + 7 hires)
