@@ -336,6 +336,10 @@ for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
    only the rhythm: a starting sword now swings every 1.5 s, a dagger every 0.9 s. Everything that reads a weapon (heroStats, arena.js, raid.js) uses this table. */
 const ATK_SLOW = 1.5, ATK_SLOW_HEAVY = 1.25;          // x1.5 for quick weapons, tapering to x1.25 from a 2 s swing on (a heavy weapon was already slow)
 for (const w of Object.values(WEAPONS)) { const f = ATK_SLOW - (ATK_SLOW - ATK_SLOW_HEAVY) * Math.max(0, Math.min(1, (w.int - 1.2) / 0.8)); w.int = Math.round(w.int * f * 1000) / 1000; w.hits = w.hits.map(h => Math.round(h * f * 1000) / 1000); }
+/* The quick dash weapons (daggers, kartars, twin blades, hand wraps) still swung every 0.9 to 1.0 s, with a swing picture that lasts 0.67 s (0.95 s for two hands): the hero was in mid-swing about three quarters of the time and looked frantic (Rook, Kaia).
+   Every dash weapon quicker than DASH_MIN_INT is slowed to that interval and its hits made as much bigger (same damage per second, the same trick as ATK_SLOW): the starting dagger now swings every 1.25 s and hits 1.4 times harder. */
+const DASH_MIN_INT = 1.25;
+for (const w of Object.values(WEAPONS)) if (w.dash && w.int < DASH_MIN_INT) { const r = DASH_MIN_INT / w.int; w.int = DASH_MIN_INT; w.hits = w.hits.map(h => Math.round(h * r * 1000) / 1000); }
 // every weapon has its own icon now (assets/items/<id>.webp); a weapon without one yet can be given `noicon: true` to show its `pose` weapon's icon, tinted (itemIcon), without requesting the missing file
 const MON_CRIT = { brushfang: 0.08, hornet: 0.10, mireadder: 0.08, frostwolf: 0.08, cinderbat: 0.10,
   beetle: 0.04, barkbear: 0.05, mossturtle: 0.04, icegolem: 0.05, snowyeti: 0.06, magmacrab: 0.05, sentinel: 0.05,
