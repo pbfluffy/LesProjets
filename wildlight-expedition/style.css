@@ -1207,3 +1207,9 @@ body.sheet-open{overflow:hidden}
 .rdbar{display:block;height:6px;border-radius:4px;background:#26352d;overflow:hidden;margin-top:2px}
 .rdbar>i{display:block;height:100%;background:#6fb4e8;border-radius:4px}
 .rdbar>i.k{background:#7ddc86}
+.rebirth{display:flex;align-items:center;gap:10px;margin:8px 0 2px;padding:9px 10px;border-radius:12px;background:#221d2b;border:1px solid #5a4a78}
+.rebirth.ready{border-color:#d8a64a;background:#2b2418;box-shadow:0 0 0 1px #d8a64a55}
+.rebirth div{flex:1;min-width:0}
+.rebirth b{display:block;color:#f3e7c4;font-size:14px}
+.rebirth small{display:block;color:var(--dim);font-size:11.5px;line-height:1.3;margin-top:2px}
+.rebirth .btn{flex:none;max-width:150px;white-space:normal}

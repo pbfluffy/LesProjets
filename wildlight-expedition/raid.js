@@ -135,7 +135,7 @@
   const roomVer = () => (arena() ? arena().REPLAY_VER : 0) + '.' + RAID_VER;
   const co = { rooms: [], timer: 0, started: {}, note: '', sig: '' };
   const myBackend = () => { const A = arena(); return A && A.backend && save.arena && save.arena.on ? A.backend() : null; };
-  const snapOf = id => { const h = save.heroes[id]; return { id, lvl: h.lvl, up: h.up, tr: Object.assign({ hp: 0, crit: 0, spd: 0 }, h.tr), weapon: h.weapon, grade: Math.max(0, heroGrade(id)), armor: h.armor, armorG: h.armorG || 0, row: rowOf(id) }; };
+  const snapOf = id => { const h = save.heroes[id]; return { id, lvl: h.lvl, rb: h.rb || 0, up: h.up, tr: Object.assign({ hp: 0, crit: 0, spd: 0 }, h.tr), weapon: h.weapon, grade: Math.max(0, heroGrade(id)), armor: h.armor, armorG: h.armorG || 0, row: rowOf(id) }; };
   /* A room document comes from another player: only what is plausible is used (like a friend's team in a duel). */
   function cleanRoom(r, me) {
     if (!r || typeof r !== 'object' || !me) return null;

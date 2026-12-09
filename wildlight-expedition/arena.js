@@ -22,13 +22,13 @@
   /* ---------------------------------- teams, stats, power ---------------------------------- */
   /* A snapshot of the player's party (front line first), small enough for a Firestore document. */
   function snapshot() {
-    return party().map(id => ({ id, lvl: save.heroes[id].lvl, up: save.heroes[id].up, tr: Object.assign({ hp: 0, crit: 0, spd: 0 }, save.heroes[id].tr), weapon: save.heroes[id].weapon,
+    return party().map(id => ({ id, lvl: save.heroes[id].lvl, rb: save.heroes[id].rb || 0, up: save.heroes[id].up, tr: Object.assign({ hp: 0, crit: 0, spd: 0 }, save.heroes[id].tr), weapon: save.heroes[id].weapon,
       grade: Math.max(0, heroGrade(id)), armor: save.heroes[id].armor, armorG: save.heroes[id].armorG || 0, row: rowOf(id) }));
   }
   const defenseTeam = () => (A().locked && A().locked.length ? A().locked : snapshot());
   /* The numbers of a hero from a snapshot (same formulas as heroStats / armorBonus, without reading the save). */
   function statsOf(s) {
-    const d = HERO[s.id], lm = lvMult(s.lvl), w = WEAPONS[s.weapon] || WEAPONS[d.start], g = Math.max(0, Math.min(GRADES.length - 1, s.grade | 0));
+    const d = HERO[s.id], lm = lvMult(s.lvl) * rbMult(s.rb), w = WEAPONS[s.weapon] || WEAPONS[d.start], g = Math.max(0, Math.min(GRADES.length - 1, s.grade | 0));
     const lv = k => (k === 'atk' ? s.up : (s.tr || {})[k]) | 0, bon = k => { const b = trPer(s.id, k) * trEff(lv(k)); return k === 'spd' ? Math.min(2, b) : b; };
     const Ar = ARMORS[s.armor] || ARMORS.garb, m = Ar.tier ? GRADES[Math.max(0, Math.min(GRADES.length - 1, s.armorG | 0))].mult : 1, um = (1 + bon('atk')) * GRADES[g].mult;
     return { maxHp: Math.round(d.hp * lm * (1 + Ar.hp * m) * (1 + bon('hp'))), atk: d.atk * lm * um, heal: 14 * lm * um, crit: Math.min(0.8, w.crit + CRIT.perGrade * g + bon('crit')), spd: 1 + bon('spd'), dr: Math.min(0.5, Ar.dr * m), w };
@@ -70,7 +70,7 @@
     rs.party = mine.map(s => s.id);
     for (const s of mine) {
       const h = rs.heroes[s.id]; if (!h) continue;
-      h.lvl = s.lvl; h.up = s.up; h.tr = Object.assign({ hp: 0, crit: 0, spd: 0 }, s.tr);
+      h.lvl = s.lvl; h.rb = s.rb || 0; h.up = s.up; h.tr = Object.assign({ hp: 0, crit: 0, spd: 0 }, s.tr);
       h.weapon = WEAPONS[s.weapon] ? s.weapon : HERO[s.id].start; h.armor = ARMORS[s.armor] ? s.armor : 'garb'; h.armorG = s.armorG || 0; h.row = s.row;
       const copies = Array(GRADES.length).fill(0); copies[Math.max(0, Math.min(GRADES.length - 1, s.grade | 0))] = 1; rs.items[h.weapon] = copies;                 // the grade the hero used
       if (!rs.hired.includes(s.id)) rs.hired.push(s.id);
