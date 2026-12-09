@@ -15,7 +15,7 @@ Always copy the closest existing entry and follow it; read the matching CLAUDE.m
 
 ## Armor
 1. `ARMORS` in `game.js` (`name`, `tier`, `hp`, `dr`, `desc`; damage reduction is capped at 50%) and its `ARMOR_DROPS` entries per stage.
-2. Icon `assets/items/<id>.png`; layers `assets/armor/<hero>-<id>-<weapon>-<pose>.webp` for every hero picture of all 9 heroes (see `wildlight-art`: since v66 a layer covers the whole body, the top AND the legs or skirt and feet, one layer per hero picture); add the id to `ARMOR_TIERS` in `sprites.js`.
+2. Icon `assets/items/<id>.png`; layers `assets/armor/<hero>-<id>-<weapon>-<pose>.webp` for every hero picture of all 9 heroes (see `wildlight-art`: since v66 a layer covers the whole body, the top AND the legs or skirt and feet, one layer per hero picture); add the id to `ARMOR_TIERS` in `sprites.js`. A **raid armor** (`raid: <token price>` in `ARMORS`, bought in the Raid tab, grades +10% each without end: `armGrade`, `armTop`, `armRow`) borrows an older tier's layers and icon with `look`, `tint` and `iconFilter` until it has pictures; use `armGrade(a, g)` / `armTag(a, g)` instead of `GRADES[g]` for any armor stat or label.
 3. Saves: `newSave` / `hydrate` / `sanitizeArmor` already handle any id in `ARMOR_IDS`; check that an old save without it loads.
 
 ## Hero (the cast is 8 now: starter Milo + 7 hires)

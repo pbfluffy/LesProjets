@@ -30,7 +30,7 @@
   function statsOf(s) {
     const d = HERO[s.id], lm = lvMult(s.lvl) * rbMult(s.rb), w = WEAPONS[s.weapon] || WEAPONS[d.start], g = Math.max(0, Math.min(GRADES.length - 1, s.grade | 0));
     const lv = k => (k === 'atk' ? s.up : (s.tr || {})[k]) | 0, bon = k => { const b = trPer(s.id, k) * trEff(lv(k)); return k === 'spd' ? Math.min(2, b) : b; };
-    const Ar = ARMORS[s.armor] || ARMORS.garb, m = Ar.tier ? GRADES[Math.max(0, Math.min(GRADES.length - 1, s.armorG | 0))].mult : 1, um = (1 + bon('atk')) * GRADES[g].mult;
+    const Ar = ARMORS[s.armor] || ARMORS.garb, m = Ar.tier ? armGrade(s.armor, s.armorG | 0).mult : 1, um = (1 + bon('atk')) * GRADES[g].mult;
     return { maxHp: Math.round(d.hp * lm * (1 + Ar.hp * m) * (1 + bon('hp'))), atk: d.atk * lm * um, heal: 14 * lm * um, crit: Math.min(0.8, w.crit + CRIT.perGrade * g + bon('crit')), spd: 1 + bon('spd'), dr: Math.min(0.5, Ar.dr * m), w };
   }
   function powerOf(s) {
