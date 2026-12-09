@@ -51,6 +51,7 @@
   const HERO_PNG = [];                 // every hero picture is a WebP now (the first three heroes used PNG before the simple-outfit redraw)
   /* Armor is drawn over the hero as a transparent layer with the same canvas as the hero pictures (idle and attack, one per tier). 'garb' is the base outfit: no layer. */
   const ARMOR_TIERS = ['leatherarmor', 'chainmail', 'platearmor'];
+  const lookOf = a => { const A = typeof ARMORS !== 'undefined' ? ARMORS[a] : null; return A && A.look ? A : null; };          // raid armor wears an older tier's layers, tinted (game.js ARMORS.look / .tint)
   const armorPath = (id, a, p, w) => `armor/${id}-${a}${w ? '-' + w : ''}-${p}.webp`;            // with w: the layer made for that weapon's picture
   /* The generic layers (no weapon in the name) fit the hero's FIRST weapon. The other weapons' attack pictures stand differently, so each has its own layers (v15 art);
      until a weapon's own layer exists the armor is left out during that attack instead of floating in the wrong place. */
@@ -95,6 +96,7 @@
      and the armor layers for them. Heroes are loaded when they are needed (hired, equipped, in a fight), not all at the start. */
   const gapped = (id, a, w, pose) => ARMOR_GAPS.has(id + ':' + a + ':' + w + ':' + pose);
   function heroArtPaths(id, weapon, armor) {
+    { const lk = lookOf(armor); if (lk) armor = lk.look; }
     const files = HERO_FILES[id] || [], out = [], ws = new Set(files.slice(0, 1));
     if (weapon && files.includes(weapon)) ws.add(weapon);
     for (const w of ws) {
@@ -153,6 +155,21 @@
       flashes.set(im, f);
     }
     return f;
+  }
+
+  const tints = new Map();
+  function tintOf(im, color) {                                       // the layer multiplied by a colour (same outline, new material colour), cached
+    let per = tints.get(color); if (!per) { per = new Map(); tints.set(color, per); }
+    let t = per.get(im);
+    if (!t) {
+      t = document.createElement('canvas'); t.width = im.naturalWidth; t.height = im.naturalHeight;
+      const g = t.getContext('2d');
+      g.drawImage(im, 0, 0);
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = color; g.fillRect(0, 0, t.width, t.height);
+      g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0);                 // keep the layer's own shape
+      per.set(im, t);
+    }
+    return t;
   }
 
   /* Draw `im` so its ground contact point (feetX/feetY fractions) lands on (x,y); returns scale. */
@@ -263,6 +280,7 @@
     kaia: { sp: 3.2, a: 0.015, sway: 0.7, bob: 0 },       // light on her feet, ready to spring
   };
   function drawHeroSprite(c, id, x, y, o) {
+    const lk = lookOf(o.armor); if (lk) o = Object.assign({}, o, { armor: lk.look });
     const m = meta.data && meta.data[id];
     if (!m) return false;
     const sw = o.swing || 0, ph = 1 - sw, extra = HAND_EXTRA[id + ':' + o.weapon];
@@ -311,7 +329,7 @@
     const putLayer = flash => {                                       // the armor, placed exactly like the hero picture
       if (!layer) return;
       const sc = (HEIGHT[id] * fs / m.figureH) / im.naturalHeight, dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
-      c.drawImage(flash ? flashOf(layer) : layer, -m.feetX * dw, -m.feetY * dh, dw, dh);
+      c.drawImage(flash ? flashOf(layer) : lk ? tintOf(layer, lk.tint) : layer, -m.feetX * dw, -m.feetY * dh, dw, dh);
     };
     if (mv && mv.ghost > 0.02) {                                      // a motion trail behind very fast attacks (with the armor, like the hero)
       c.save(); c.globalAlpha = mv.ghost; c.translate(-9, 0); stand(c, im, m, HEIGHT[id] * fs, 0, 0, false); putLayer(false); c.restore();

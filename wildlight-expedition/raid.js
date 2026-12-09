@@ -258,8 +258,14 @@
       const W = WEAPONS[id], who = HERO[WIELDER[W.fam]], own = save.items[id].reduce((x, y) => x + y, 0), can = tok >= W.legend;
       return `<div class="rdshop">${itemIcon(id, 'sm')}<div class="rdsinfo"><b>${esc(W.name)}</b><small>${esc(who.name.split(' ')[0])} · ${esc(FAMILY[W.fam])} · ${own ? 'you own ×' + own : 'not owned yet'} · crit ${Math.round(W.crit * 100)}%</small><p>${esc(W.desc)}</p></div><button class="btn ${can ? 'good' : 'alt'} small rdbuy" data-act="raidbuy" data-arg="${id}" ${can ? '' : 'disabled'} title="${can ? 'Buy one ' + GRADES[LEGEND_GRADE].name + ' copy' : 'You need ' + (W.legend - tok) + ' more Raid Tokens'}"><span class="rdgem"></span>${W.legend}</button></div>`;
     }).join('');
+    const arows = ARMOR_IDS.filter(isRaidArmor).map(a => {
+      const A = ARMORS[a], own = armorTotal(a), can = tok >= A.raid;
+      return `<div class="rdshop">${itemIcon(a, 'sm')}<div class="rdsinfo"><b>${esc(A.name)}</b><small>${own ? 'you own ×' + own : 'not owned yet'} · HP +${pct0(A.hp)}% · -${pct0(A.dr)}% damage</small><p>${esc(A.desc)}</p></div><button class="btn ${can ? 'good' : 'alt'} small rdbuy" data-act="raidbuyarmor" data-arg="${a}" ${can ? '' : 'disabled'} title="${can ? 'Buy one ' + esc(A.name) : 'You need ' + (A.raid - tok) + ' more Raid Tokens'}"><span class="rdgem"></span>${A.raid}</button></div>`;
+    }).join('');
     return `<div class="card rdshopcard"><h3>Legendary shop <small class="muted">${fmt(tok)} Raid Tokens</small></h3>${rows}
-      <p class="fine">Each purchase gives one ${GRADES[LEGEND_GRADE].name} copy (find it in the Forge; three copies merge into a Mythic one). Legendary weapons never drop. Their special effects work in stage fights and solo raids; friend duels and live co-op raids use only their damage numbers.</p></div>`;
+      <p class="fine">Each purchase gives one ${GRADES[LEGEND_GRADE].name} copy (find it in the Forge; three copies merge into a Mythic one). Legendary weapons never drop. Their special effects work in stage fights and solo raids; friend duels and live co-op raids use only their damage numbers.</p></div>
+      <div class="card rdshopcard"><h3>Raid armor <small class="muted">${fmt(tok)} Raid Tokens</small></h3>${arows}
+      <p class="fine">Each purchase gives one copy (find it in the Forge). Three copies of one grade merge into the next grade, +10% stronger each time, as far as you like; damage reduction stops at 50%. Raid armor never drops, and any hero can wear it.</p></div>`;
   }
   function view() {
     const r = fresh(), b = bossOf(r.boss), t = Math.min(r.tier || 0, TIERS.length - 1), hero = chosenHero(), T = TIERS[t], k = key(b.id, t), best = (r.best || {})[k];
@@ -269,7 +275,7 @@
     const helperSlot = hp ? `<button class="rdhero big" data-act="raidhelperpick">${heroFace(hp.snap.id)}<span>${esc(hp.merc ? HERO[hp.snap.id].name.split(' ')[0] : hp.name)}<small>${hp.merc ? 'Mercenary' : esc(HERO[hp.snap.id].name.split(' ')[0])} · Lv ${hp.snap.lvl} · tap to change</small></span></button>`
       : `<button class="rdhero big" data-act="raidhelperpick"><span class="rdwho"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c0-4.6 3.6-7.4 8-7.4s8 2.8 8 7.4z"/></svg></span><span>Choose a helper<small>Fighting alone · tap to choose</small></span></button>`;
     return `<div class="raidview">
-      <div class="card rdboss"><div class="row between"><h2>Raid boss</h2><span class="rdtok" title="Raid Tokens: spend them in the Legendary shop below"><span class="rdgem"></span>${fmt(r.tokens || 0)} Raid Tokens</span></div>
+      <div class="card rdboss"><div class="row between"><h2>Raid boss</h2><span class="rdtok" title="Raid Tokens: spend them in the shops below"><span class="rdgem"></span>${fmt(r.tokens || 0)} Raid Tokens</span></div>
         <div class="rdart"><img src="${window.monIdleUrl ? window.monIdleUrl(b.mon) : ''}" alt="${esc(b.name)}"><div><h3>${esc(b.name)} <small>${T.name}</small></h3><p class="sub">${esc(b.blurb)}</p>
           <p class="fine">Health ${fmt(bossHp(b, t))} · you have ${RAID_TIME} seconds · made for a hero around power ${T.rec} (yours: ${Math.round(powerLevel(hero))}).</p><p class="fine">${esc(b.weak)}.</p></div></div>
         <div class="rdtiers">${tiers}</div>
@@ -376,6 +382,12 @@
       if (!W || !W.legend || (r.tokens || 0) < W.legend) { snd('nope'); return; }
       r.tokens -= W.legend; save.items[id][LEGEND_GRADE] = (save.items[id][LEGEND_GRADE] || 0) + 1;
       snd('rlegend'); toast(`${W.name} bought. It is in your Forge.`); persist(); render();
+    },
+    raidbuyarmor(id) {
+      const A = ARMORS[id], r = fresh();
+      if (!A || !A.raid || (r.tokens || 0) < A.raid) { snd('nope'); return; }
+      r.tokens -= A.raid; const it = save.armors[id]; it[0] = (it[0] || 0) + 1;
+      snd('rlegend'); toast(`${A.name} bought. It is in your Forge.`); persist(); render();
     },
     raidfight() { snd('tap'); ui.pickHelper = false; start(); },
     async raidinvite(uid) {

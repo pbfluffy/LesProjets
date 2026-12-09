@@ -694,8 +694,22 @@ const ARMORS = {
   leatherarmor: { name: 'Leather armor', tier: 1, hp: 0.12, dr: 0.03, desc: 'Light and quiet: a little more health and a little less damage.' },
   chainmail:    { name: 'Chainmail', tier: 2, hp: 0.22, dr: 0.06, desc: 'Steel rings over the chest: much tougher than leather.' },
   platearmor:   { name: 'Plate armor', tier: 3, hp: 0.35, dr: 0.10, desc: 'Heavy plates and pauldrons: the best protection there is.' },
+  /* Raid armor: bought in the Raid tab with Raid Tokens (raid = the price of one copy), never dropped. A copy starts a little above a Mythic plate armor and three copies of one grade merge into the next,
+     +10% stronger each time (RAID_STEP), with no top grade (the ladder stops at RAID_TOP only to keep the save small). It wears an older tier's layers tinted (look, tint) and icon (iconFilter) until it has pictures of its own. */
+  hydrahide:    { name: 'Hydrahide', tier: 4, raid: 250, hp: 1.45, dr: 0.22, look: 'leatherarmor', tint: '#9fe3b0', iconFilter: 'sepia(0.6) hue-rotate(70deg) saturate(2.2)', desc: 'Hide of the Crownfang Hydra: the most health of the three, light on the shoulders.' },
+  hydrascale:   { name: 'Hydrascale Mail', tier: 5, raid: 300, hp: 1.25, dr: 0.28, look: 'chainmail', tint: '#6fd9d0', iconFilter: 'sepia(0.9) hue-rotate(115deg) saturate(2.6)', desc: 'Teal hydra scales sewn over chain: health and protection in balance.' },
+  crownfang:    { name: 'Crownfang Plate', tier: 6, raid: 350, hp: 1.05, dr: 0.34, look: 'platearmor', tint: '#f0869a', iconFilter: 'sepia(0.9) hue-rotate(305deg) saturate(2.8)', desc: 'Crimson plate with a fang crown: the most damage turned away (never more than 50%).' },
 };
-const ARMOR_IDS = Object.keys(ARMORS).filter(a => !ARMORS[a].starter);          // the pieces that drop and merge
+const ARMOR_IDS = Object.keys(ARMORS).filter(a => !ARMORS[a].starter);          // the pieces that merge (the plain ones drop; the raid ones are bought)
+const RAID_STEP = 1.1, RAID_TOP = 60;                                           // each raid-armor grade is 10% stronger than the one below; the ladder has no real end
+const isRaidArmor = a => !!(ARMORS[a] && ARMORS[a].raid);
+const armTop = a => isRaidArmor(a) ? RAID_TOP : GRADES.length - 1;              // the highest grade index of a piece
+const armGrade = (a, g) => {                                                    // name, stat multiplier and colour of grade g of a piece (raid armor: 'Raid', 'Raid +1', ... x1.1 each)
+  if (!isRaidArmor(a)) return GRADES[Math.max(0, Math.min(GRADES.length - 1, g | 0))];
+  g = Math.max(0, Math.min(RAID_TOP, g | 0));
+  return { name: g ? 'Raid +' + g : 'Raid', mult: Math.pow(RAID_STEP, g), color: `hsl(${(28 + g * 43) % 360} 85% 62%)` };
+};
+const armTag = (a, g) => { const G = armGrade(a, g); return `<span class="grade" style="--g:${G.color}">${G.name}</span>`; };
 const isArmor = id => !!ARMORS[id];
 const itemInfo = id => WEAPONS[id] || ARMORS[id];                               // a weapon or an armor (drops are either)
 const pct0 = x => Math.round(x * 100);
@@ -715,13 +729,16 @@ const FARM_CAP_MIN = 24 * 60;
 
 /* ---------------------------- save ---------------------------------- */
 const SAVE_KEY = 'wildlight-expedition-v1';
+const armRow = (a, from = []) => isRaidArmor(a)                                // raid armor keeps as many grades as you reached (at least one)
+  ? Array.from({ length: Math.max(1, Math.min(RAID_TOP + 1, Array.isArray(from) ? from.length : 1)) }, (_, g) => Math.max(0, Math.floor(Number(from[g])) || 0))
+  : gradeRow(from);
 const gradeRow = (from = []) => Array.from({ length: GRADES.length }, (_, g) => Math.max(0, Math.floor(Number(from[g])) || 0));          // a row of copies per grade; an older save has fewer grades, the new ones start at 0
 function newSave() {
   const heroes = {}, items = {};
   for (const id of HERO_ORDER) heroes[id] = { lvl: 1, xp: 0, rb: 0, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, paid: { gold: 0, lumber: 0 }, weapon: HERO[id].start, armor: 'garb', armorG: 0, sk: {} };
   for (const w of Object.keys(WEAPONS)) items[w] = gradeRow();       // items[weapon][grade] = how many copies you own
   const armors = {};
-  for (const a of ARMOR_IDS) armors[a] = gradeRow();                  // armors[armor][grade] = how many copies you own (worn ones included)
+  for (const a of ARMOR_IDS) armors[a] = armRow(a);                  // armors[armor][grade] = how many copies you own (worn ones included)
   items.pitchfork[0] = 1;                                                  // Milo starts with his pitchfork; every hero gets their basic weapon when hired
   return {
     gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
@@ -735,7 +752,7 @@ function newSave() {
 function sanitizeArmor(sv) {
   const used = {};
   for (const id of HERO_ORDER) {
-    const h = sv.heroes[id], a = h.armor, g = Math.max(0, Math.min(GRADES.length - 1, Number(h.armorG) || 0)), key = a + ':' + g;
+    const h = sv.heroes[id], a = h.armor, g = Math.max(0, Math.min(armTop(a), Number(h.armorG) || 0)), key = a + ':' + g;
     if (a !== 'garb' && (!ARMORS[a] || (used[key] || 0) >= ((sv.armors[a] || [])[g] || 0))) { h.armor = 'garb'; h.armorG = 0; continue; }
     h.armorG = a === 'garb' ? 0 : g;
     if (a !== 'garb') used[key] = (used[key] || 0) + 1;
@@ -823,7 +840,7 @@ function hydrate(rawIn) {
   }
   for (const w of Object.keys(WEAPONS)) base.items[w] = gradeRow(base.items[w]);
   base.pity = base.pity || {};
-  for (const a of ARMOR_IDS) base.armors[a] = gradeRow(base.armors[a]);
+  for (const a of ARMOR_IDS) base.armors[a] = armRow(a, base.armors[a]);
   sanitizeArmor(base);
   base.farmLog = Array.isArray(base.farmLog) ? base.farmLog.slice(0, 30) : [];
   return base;
@@ -834,7 +851,7 @@ function cleanSnapTeam(t) {
   return (Array.isArray(t) ? t : []).slice(0, 4).filter(s => s && typeof s === 'object' && HERO[s.id]).map(s => {
     const tr = s.tr && typeof s.tr === 'object' ? s.tr : {};
     return { id: s.id, lvl: n(s.lvl, 1, 9999), rb: n(s.rb, 0, 999), up: n(s.up, 0, 9999), tr: { hp: n(tr.hp, 0, 9999), crit: n(tr.crit, 0, 9999), spd: n(tr.spd, 0, 9999) },
-      weapon: typeof s.weapon === 'string' ? s.weapon.slice(0, 24) : '', grade: n(s.grade, 0, 9), armor: typeof s.armor === 'string' ? s.armor.slice(0, 24) : 'garb', armorG: n(s.armorG, 0, 9), row: s.row === 'back' ? 'back' : 'front' };
+      weapon: typeof s.weapon === 'string' ? s.weapon.slice(0, 24) : '', grade: n(s.grade, 0, 9), armor: typeof s.armor === 'string' ? s.armor.slice(0, 24) : 'garb', armorG: n(s.armorG, 0, RAID_TOP), row: s.row === 'back' ? 'back' : 'front' };
   });
 }
 let save = (() => {
@@ -1007,7 +1024,7 @@ const gradeTag = g => `<span class="grade" style="--g:${GRADES[g].color}">${GRAD
 
 /* What the hero's armor gives: hp = extra health share, dr = share of damage not taken (capped). */
 function armorBonus(id) {
-  const s = save.heroes[id], A = ARMORS[s.armor] || ARMORS.garb, m = A.tier ? GRADES[s.armorG || 0].mult : 1;
+  const s = save.heroes[id], A = ARMORS[s.armor] || ARMORS.garb, m = A.tier ? armGrade(s.armor, s.armorG || 0).mult : 1;
   return { hp: A.hp * m, dr: Math.min(0.5, A.dr * m) };
 }
 const wearers = (a, g) => HERO_ORDER.filter(id => save.heroes[id].armor === a && save.heroes[id].armorG === g);
@@ -1239,6 +1256,8 @@ const pctText = x => (x < 0.01 ? '<1%' : Math.round(x * 100) + '%');
 /* A weapon without its own icon yet shows the icon of the older weapon it is modelled on (data-fb), tinted so the two are told apart. */
 const itemIcon = (w, cls = '') => {
   if (!artIsReady()) return '';
+  const AR = ARMORS[w];
+  if (AR && AR.look) return `<img class="itemicon ${cls}" src="${assetSrc(`items/${AR.look}.webp`)}" alt="" style="filter:${AR.iconFilter || 'none'}" onerror="this.remove()">`;          // raid armor: the older tier's icon, tinted
   const fb = WEAPONS[w] && WEAPONS[w].noicon && WEAPONS[w].pose && WEAPONS[w].pose !== w ? WEAPONS[w].pose : '', hue = [...w].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 300, 0) + 30;
   if (fb) return `<img class="itemicon ${cls}" src="${assetSrc(`items/${fb}.webp`)}" alt="" style="filter:hue-rotate(${hue}deg) saturate(1.2)" onerror="this.remove()">`;       // no icon of its own yet: the older weapon's icon, tinted
   return `<img class="itemicon ${cls}" src="${assetSrc(`items/${w}.webp`)}" alt="" onerror="this.remove()">`;
@@ -1348,7 +1367,7 @@ function adventureCard(s) {
 /* ---- reasons to look at another tab: a small dot on its tab button (never on the tab you are on) ---- */
 function mergeReadyAny() {
   const top = GRADES.length - 1;
-  return Object.keys(WEAPONS).some(w => save.items[w].some((n, k) => k < top && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, k) => k < top && freeArmor(a, k) >= MERGE_N));
+  return Object.keys(WEAPONS).some(w => save.items[w].some((n, k) => k < top && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, k) => k < armTop(a) && freeArmor(a, k) >= MERGE_N));
 }
 const needsLevels = () => { const s = nextStage() || featuredStage(), c = difficulty(s).cls; return c === 'risky' || c === 'hard'; };       // the next adventure is not safe yet
 const canLevelAny = () => party().some(id => { return TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl && canAfford(trCost(id, k))); });          // some hero can afford a training level that its level allows
@@ -1557,7 +1576,7 @@ function autoEquip() {
     h.weapon = best;
   }
   const pool = [];
-  for (const a of ARMOR_IDS) (save.armors[a] || []).forEach((n, g) => { const m = GRADES[g].mult, A = ARMORS[a]; for (let i = 0; i < n; i++) pool.push({ a, g, v: (1 + A.hp * m) / (1 - Math.min(0.5, A.dr * m)) }); });
+  for (const a of ARMOR_IDS) (save.armors[a] || []).forEach((n, g) => { const m = armGrade(a, g).mult, A = ARMORS[a]; for (let i = 0; i < n; i++) pool.push({ a, g, v: (1 + A.hp * m) / (1 - Math.min(0.5, A.dr * m)) }); });
   pool.sort((x, y) => y.v - x.v);
   const order = [...party(), ...hired().filter(id => !inParty(id))];
   for (const id of HERO_ORDER) { save.heroes[id].armor = 'garb'; save.heroes[id].armorG = 0; }
@@ -1610,7 +1629,7 @@ function heroRow(id) {
     <canvas class="hrport" data-hero="${id}" data-scale="0.6" width="64" height="72"></canvas>
     <span class="hmain"><span class="hrow1"><b>${d.name}</b><em class="lvl">${lvTxt(id)}</em>${camp ? '<em class="tag lock">Camp</em>' : ''}</span>
       <span class="hrow2">${d.role}</span><span class="hrow3">HP <b>${st.maxHp}</b> · Damage <b>${heroDps(id).toFixed(1)}</b>/s</span></span>
-    <span class="hequip">${eq(s.weapon, w.name, GRADES[heroGrade(id)].color)}${eq(s.armor, A.name, A.tier ? GRADES[s.armorG].color : '#6b7a66')}</span><i class="chev">›</i></button>`;
+    <span class="hequip">${eq(s.weapon, w.name, GRADES[heroGrade(id)].color)}${eq(s.armor, A.name, A.tier ? armGrade(s.armor, s.armorG).color : '#6b7a66')}</span><i class="chev">›</i></button>`;
 }
 
 /* The lists a hero can choose from when a slot is open in the sheet. */
@@ -1626,12 +1645,12 @@ function weaponPickRows(id) {
 function armorPickRows(id) {
   const s = save.heroes[id], rows = [];
   const row = (a, g, act, note, on) => {
-    const A = ARMORS[a], m = A.tier ? GRADES[g].mult : 1;
+    const A = ARMORS[a], m = A.tier ? armGrade(a, g).mult : 1;
     rows.push(`<button class="weapon ${on ? 'on' : ''}" ${on ? 'disabled' : `data-act="${act}" data-arg="${id}:${a}:${g}"`}>${itemIcon(a, 'sm')}<span><b>${A.name}</b><small>${A.tier ? `HP +${pct0(A.hp * m)}% · -${pct0(Math.min(0.5, A.dr * m))}% damage.` : A.desc}</small></span>
-      <span class="wmeta">${A.tier ? gradeTag(g) : ''}<small>${note}</small></span></button>`);
+      <span class="wmeta">${A.tier ? armTag(a, g) : ''}<small>${note}</small></span></button>`);
   };
   row('garb', 0, 'equiparmor', s.armor === 'garb' ? 'worn' : '', s.armor === 'garb');
-  for (const a of ARMOR_IDS) for (let g = GRADES.length - 1; g >= 0; g--) {
+  for (const a of ARMOR_IDS) for (let g = (save.armors[a] || []).length - 1; g >= 0; g--) {
     if (!((save.armors[a] || [])[g] > 0)) continue;
     const mine = s.armor === a && s.armorG === g, free = freeArmor(a, g), other = wearers(a, g).filter(x => x !== id);
     if (mine) row(a, g, '', 'worn', true);
@@ -1717,7 +1736,7 @@ function heroSheet(id) {
       <div class="hslots">
         ${slot('weapon', s.weapon, 'Weapon', w.name, gradeTag(heroGrade(id)), `${FAMILY[d.family]} · Power +${s.up} · Crit ${Math.round(st.crit * 100)}%`, pickW)}
         ${pickW ? `<div class="weapons hpick">${weaponPickRows(id)}</div>` : ''}
-        ${slot('armor', s.armor, 'Armor', A.name, A.tier ? gradeTag(s.armorG) : '', A.tier ? `HP +${pct0(ab.hp)}% · -${pct0(ab.dr)}% damage` : 'No bonus: tap to choose armor', pickA)}
+        ${slot('armor', s.armor, 'Armor', A.name, A.tier ? armTag(s.armor, s.armorG) : '', A.tier ? `HP +${pct0(ab.hp)}% · -${pct0(ab.dr)}% damage` : 'No bonus: tap to choose armor', pickA)}
         ${pickA ? `<div class="weapons hpick">${armorPickRows(id)}</div>` : ''}
       </div>
       ${expBarHtml(id)}
@@ -1794,6 +1813,7 @@ function weaponDropsHtml(w) {                      // (also used by armor cards:
   return `<details class="drops wdrops" data-key="${key}" ${uiOpen.has(key) ? 'open' : ''}><summary><span>Where it drops</span><em>${n} stage${n === 1 ? '' : 's'}</em></summary>
     <div class="wdlist">${rows.join('')}</div><p class="fine">Chance per fight you win, on average. Later regions drop better grades. Tap a stage you have reached to fight there.</p></details>`;
 }
+const raidArmorNote = A => `<p class="fine">Raid armor: bought in the Raid tab for ${A.raid} Raid Tokens (it never drops). Merge three copies of one grade into the next: +10% stronger each time, and there is no top grade. Damage reduction stops at 50%.</p>`;
 const legendNote = W => `<p class="fine">Legendary: bought in the Raid tab for ${W.legend} Raid Tokens (it never drops). Merge three copies into a Mythic one.</p>`;
 function weaponCard(w) {
   const W = WEAPONS[w], items = save.items[w], total = items.reduce((a, b) => a + b, 0), who = WIELDER[W.fam], hero = HERO[who];
@@ -1828,29 +1848,29 @@ function weaponCard(w) {
 /* An armor in the Forge: grades owned with merge buttons, who wears each copy, and where it drops. Equipping is done on the Party tab. */
 function armorCard(a) {
   const A = ARMORS[a], items = save.armors[a], total = armorTotal(a);
-  const stat = (g) => `HP +${pct0(A.hp * GRADES[g].mult)}% · -${pct0(Math.min(0.5, A.dr * GRADES[g].mult))}% damage`;
+  const stat = (g) => `HP +${pct0(A.hp * armGrade(a, g).mult)}% · -${pct0(Math.min(0.5, A.dr * armGrade(a, g).mult))}% damage`;
   if (!total) {
     return `<article class="weaponcard locked"><div class="wport">${itemIcon(a)}</div>
-      <div class="winfo"><div class="wtop"><h4>${A.name}</h4><span class="pill lock"><i class="ico m lock sm"></i>Not found</span></div>
-        <p class="wdesc">${A.desc} <span class="wcrit">${stat(0)}</span></p>${weaponDropsHtml(a)}</div></article>`;
+      <div class="winfo"><div class="wtop"><h4>${A.name}</h4><span class="pill lock"><i class="ico m lock sm"></i>${A.raid ? 'Raid shop' : 'Not found'}</span></div>
+        <p class="wdesc">${A.desc} <span class="wcrit">${stat(0)}</span></p>${A.raid ? raidArmorNote(A) : weaponDropsHtml(a)}</div></article>`;
   }
-  const best = items.reduce((b, n, g) => (n > 0 ? g : b), 0), ready = items.some((n, g) => g < GRADES.length - 1 && freeArmor(a, g) >= MERGE_N);
+  const best = items.reduce((b, n, g) => (n > 0 ? g : b), 0), ready = items.some((n, g) => g < armTop(a) && freeArmor(a, g) >= MERGE_N);
   const rows = [];
-  for (let gr = 0; gr < GRADES.length; gr++) {
+  for (let gr = 0; gr < items.length; gr++) {
     const n = items[gr] || 0;
     if (!n) continue;
-    const last = gr === GRADES.length - 1, free = freeArmor(a, gr), can = !last && free >= MERGE_N, who = wearers(a, gr);
+    const last = gr >= armTop(a), free = freeArmor(a, gr), can = !last && free >= MERGE_N, who = wearers(a, gr);
     const pips = last ? '' : `<span class="pips" aria-label="${Math.min(free, MERGE_N)} of ${MERGE_N} free copies">${Array.from({ length: MERGE_N }, (_, i) => `<i class="${i < free ? 'on' : ''}"></i>`).join('')}</span>`;          // pips: the copies nobody wears (only those can merge)
-    rows.push(`<div class="mergerow ${can ? 'can' : ''}"><span class="mleft">${gradeTag(gr)}<b>×${n}</b><small>${who.length ? who.length + ' worn · ' : ''}${stat(gr)}</small></span>${
-      last ? '<small>Max grade</small>' : `${pips}<button class="btn ${can ? 'good' : 'alt'} small" data-act="merge" data-arg="${a}:${gr}" ${can ? '' : 'disabled'}>Merge → ${GRADES[gr + 1].name}</button>`}</div>${
+    rows.push(`<div class="mergerow ${can ? 'can' : ''}"><span class="mleft">${armTag(a, gr)}<b>×${n}</b><small>${who.length ? who.length + ' worn · ' : ''}${stat(gr)}</small></span>${
+      last ? '<small>Max grade</small>' : `${pips}<button class="btn ${can ? 'good' : 'alt'} small" data-act="merge" data-arg="${a}:${gr}" ${can ? '' : 'disabled'}>Merge → ${armGrade(a, gr + 1).name}</button>`}</div>${
       who.length ? `<p class="fine">Worn by ${who.map(id => HERO[id].name).join(', ')}.</p>` : ''}`);
   }
-  return `<article class="weaponcard ${ready ? 'ready' : ''}" style="--g:${GRADES[best].color}">
+  return `<article class="weaponcard ${ready ? 'ready' : ''}" style="--g:${armGrade(a, best).color}">
     <div class="wport">${itemIcon(a)}</div>
-    <div class="winfo"><div class="wtop"><h4>${A.name}</h4>${gradeTag(best)}</div>
+    <div class="winfo"><div class="wtop"><h4>${A.name}</h4>${armTag(a, best)}</div>
       <p class="wdesc">${A.desc}</p>
       <div class="mergelist">${rows.join('')}</div>
-      ${weaponDropsHtml(a)}</div></article>`;
+      ${A.raid ? raidArmorNote(A) : weaponDropsHtml(a)}</div></article>`;
 }
 /* The Forge shows every weapon and armor as a small tile (filter chips on top: Ready to merge, All, Armor, one per hero); a tap opens the full card (grades, merge,
    equip, where it drops) in a sheet. uiForge is only screen state (not saved). */
@@ -1865,7 +1885,7 @@ function forgeItems() {
   list.push({ id: 'garb', armor: true, garb: true, group: 'armor', total: 1, best: 0, ready: false, used: HERO_ORDER.filter(id => save.heroes[id].armor === 'garb').length });   // the plain outfit: always yours, lets a hero take armor off
   for (const a of ARMOR_IDS) {
     const items = save.armors[a], total = armorTotal(a);
-    list.push({ id: a, armor: true, group: 'armor', total, best: total ? items.reduce((b, n, g) => (n > 0 ? g : b), 0) : -1, ready: items.some((n, g) => g < top && freeArmor(a, g) >= MERGE_N),
+    list.push({ id: a, armor: true, group: 'armor', total, best: total ? items.reduce((b, n, g) => (n > 0 ? g : b), 0) : -1, ready: items.some((n, g) => g < armTop(a) && freeArmor(a, g) >= MERGE_N),
       used: HERO_ORDER.filter(id => save.heroes[id].armor === a).length });
   }
   return list;
@@ -1874,22 +1894,22 @@ const forgeShown = (it, f) => f === 'all' || (f === 'ready' && it.ready) || (f =
 /* Copies per grade, one coloured dot per grade you own ("2" in the Rare colour...): three of the SAME grade can merge, ×3 over three grades cannot. */
 function forgeDots(id) {
   const items = (isArmor(id) ? save.armors : save.items)[id] || [];
-  const d = items.map((n0, g) => { const n = isArmor(id) ? freeArmor(id, g) : n0; return n > 0 ? `<i class="fdot ${n >= MERGE_N && g < GRADES.length - 1 ? 'can' : ''}" style="--g:${GRADES[g].color}" title="${n} ${GRADES[g].name}${isArmor(id) ? ' not worn' : ''}">${n}</i>` : ''; }).join('');
+  const d = items.map((n0, g) => { const n = isArmor(id) ? freeArmor(id, g) : n0, G = isArmor(id) ? armGrade(id, g) : GRADES[g], top = isArmor(id) ? armTop(id) : GRADES.length - 1; return n > 0 ? `<i class="fdot ${n >= MERGE_N && g < top ? 'can' : ''}" style="--g:${G.color}" title="${n} ${G.name}${isArmor(id) ? ' not worn' : ''}">${n}</i>` : ''; }).join('');
   return d ? `<span class="fdots" aria-label="Copies per grade">${d}</span>` : '';
 }
 function forgeTile(it, hero) {                                  // hero = the hero filter in use: the check mark then means "this hero wears it"
   const info = itemInfo(it.id), has = it.total > 0, used = hero && it.armor ? (save.heroes[hero].armor === it.id ? 1 : 0) : (it.garb ? 0 : it.used);
-  return `<button class="ftile ${has ? '' : 'locked'} ${it.ready ? 'ready' : ''}" style="--g:${has ? GRADES[it.best].color : '#53635a'}" data-act="forgeopen" data-arg="${it.id}" aria-label="${info.name}">
+  return `<button class="ftile ${has ? '' : 'locked'} ${it.ready ? 'ready' : ''}" style="--g:${has ? (it.armor ? armGrade(it.id, it.best) : GRADES[it.best]).color : '#53635a'}" data-act="forgeopen" data-arg="${it.id}" aria-label="${info.name}">
     ${it.ready ? '<i class="fbadge">Merge</i>' : ''}${has && it.total > 1 ? `<i class="fcount">×${it.total}</i>` : ''}
     <span class="ficon">${itemIcon(it.id)}</span><b class="fname">${info.name}</b>${has && !it.garb ? forgeDots(it.id) : ''}
-    <span class="fmeta">${it.garb ? '<small>Starter</small>' : has ? gradeTag(it.best) : '<i class="ico m lock sm"></i>Not found'}${used ? '<em class="fworn" title="In use">✓</em>' : ''}</span></button>`;
+    <span class="fmeta">${it.garb ? '<small>Starter</small>' : has ? (it.armor ? armTag(it.id, it.best) : gradeTag(it.best)) : '<i class="ico m lock sm"></i>Not found'}${used ? '<em class="fworn" title="In use">✓</em>' : ''}</span></button>`;
 }
 /* The armor sheet also lists the heroes, so a piece can be put on from the Forge (the best copy nobody wears). */
 function armorWearRow(a) {
   const btns = hired().map(id => {
     const mine = save.heroes[id].armor === a;
     let g = a === 'garb' ? 0 : -1;                                // the plain garb never runs out
-    for (let k = GRADES.length - 1; k >= 0 && g < 0; k--) if (freeArmor(a, k) > 0) g = k;
+    for (let k = (save.armors[a] || []).length - 1; k >= 0 && g < 0; k--) if (freeArmor(a, k) > 0) g = k;
     const label = firstName(id);
     return mine ? `<button class="btn good small" disabled>✓ ${label}</button>`
       : `<button class="btn alt small" data-act="equiparmor" data-arg="${id}:${a}:${g}" ${g < 0 ? 'disabled' : ''}>${label}</button>`;
@@ -2069,7 +2089,7 @@ const actions = {
   mergeall() {                                                       // every merge that is possible, lowest grades first (armor: only copies nobody wears)
     let n = 0; const top = GRADES.length - 1;
     for (const w of Object.keys(WEAPONS)) { const it = save.items[w]; for (let g = 0; g < top; g++) while (it[g] >= MERGE_N) { it[g] -= MERGE_N; it[g + 1]++; n++; } }
-    for (const a of ARMOR_IDS) { const it = save.armors[a]; for (let g = 0; g < top; g++) while (freeArmor(a, g) >= MERGE_N) { it[g] -= MERGE_N; it[g + 1]++; n++; } }
+    for (const a of ARMOR_IDS) { const it = save.armors[a], at = armTop(a); for (let g = 0; g < at && g < it.length; g++) while (freeArmor(a, g) >= MERGE_N) { it[g] -= MERGE_N; it[g + 1] = (it[g + 1] || 0) + 1; n++; } }
     if (!n) return;
     snd('merge'); persist(); toast(`Merged ${n} time${n > 1 ? 's' : ''}.`); render();
   },
@@ -2184,10 +2204,10 @@ const actions = {
   },
   merge(arg) {
     const [w, gs] = arg.split(':'), gr = Number(gs), items = (isArmor(w) ? save.armors : save.items)[w];
-    if (!items || !(gr >= 0 && gr < GRADES.length - 1) || items[gr] < MERGE_N) return;
+    if (!items || !(gr >= 0 && gr < (isArmor(w) ? armTop(w) : GRADES.length - 1)) || !(items[gr] >= MERGE_N)) return;
     if (isArmor(w) && freeArmor(w, gr) < MERGE_N) { toast('Take the worn ones off first: only copies nobody wears can be merged.'); return; }
-    items[gr] -= MERGE_N; items[gr + 1]++; if (window.ach) ach.count('merges');
-    snd('merge'); persist(); toast(`Merged into a ${GRADES[gr + 1].name} ${itemInfo(w).name}!`); render();
+    items[gr] -= MERGE_N; items[gr + 1] = (items[gr + 1] || 0) + 1; if (window.ach) ach.count('merges');
+    snd('merge'); persist(); toast(`Merged into a ${(isArmor(w) ? armGrade(w, gr + 1) : GRADES[gr + 1]).name} ${itemInfo(w).name}!`); render();
   },
   equiparmor(arg) {
     const [id, a, gs] = arg.split(':'), g = Number(gs);
@@ -3059,7 +3079,7 @@ function defeatTips() {
   if (B.spec.enemies.includes('boar')) tips.push({ t: 'The Thornback Boar scrapes the ground before it charges the whole party. Heal up, or use Iron Guard or Bulwark when you see the warning.' });
   const unhired = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0];
   const lvlId = party().find(id => TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl && canAfford(trCost(id, k))));
-  const mergeReady = Object.keys(WEAPONS).some(w => save.items[w].some((n, g) => g < GRADES.length - 1 && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, g) => g < GRADES.length - 1 && freeArmor(a, g) >= MERGE_N));
+  const mergeReady = Object.keys(WEAPONS).some(w => save.items[w].some((n, g) => g < GRADES.length - 1 && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, g) => g < armTop(a) && freeArmor(a, g) >= MERGE_N));
   if (unhired && save.gold >= hireCost()) tips.push({ t: `You have enough gold to hire ${HERO[unhired].name}. A bigger party hits harder.`, btn: ['Open Party', '__party'] });
   else if (lvlId) tips.push({ t: `You can afford to train ${HERO[lvlId].name}.`, btn: ['Open Party', '__party'] });
   else if (mergeReady) tips.push({ t: 'Some of your weapons or armor can be merged into a stronger grade.', btn: ['Open Forge', '__forge'] });

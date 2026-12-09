@@ -6,7 +6,7 @@
   const S = () => save.stats;
   const maxHeroLevel = () => Math.max(...HERO_ORDER.filter(id => save.hired.includes(id)).map(id => save.heroes[id].lvl));
   const bestGradeOf = list => Math.max(-1, ...list.map(x => bestGradeAny(x)));
-  const bestGradeAny = id => { const a = (save.items[id] || save.armors[id] || []); for (let g = GRADES.length - 1; g >= 0; g--) if (a[g] > 0) return g; return -1; };
+  const bestGradeAny = id => { if (ARMORS[id] && ARMORS[id].raid) return -1; const a = (save.items[id] || save.armors[id] || []); for (let g = GRADES.length - 1; g >= 0; g--) if (a[g] > 0) return g; return -1; };
   const trainedTotal = () => HERO_ORDER.reduce((a, id) => a + trTotal(id), 0);
   const maxedStat = () => Math.max(0, ...HERO_ORDER.flatMap(id => TRAIN_KEYS.map(k => trLv(id, k))));
   const clearedN = () => Object.keys(STAGE).filter(k => save.cleared[k]).length;
