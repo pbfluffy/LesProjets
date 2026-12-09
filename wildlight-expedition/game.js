@@ -936,6 +936,13 @@ const LVL_GAIN = 0.01, FARM_EXP = 0.04;
 const LEVEL_CAP = 100, RB_GAIN = 0.5;
 const rbMult = n => 1 + RB_GAIN * Math.max(0, n || 0);
 const rbOf = id => (save.heroes[id] && save.heroes[id].rb) || 0;
+/* Hard mode: opens when any hero has been reborn once (hardUnlocked). A switch on the adventure card (save.hard, only for stages that are cleared) makes the stage fights harder and pays more:
+   monsters have HARD.hp times the health and HARD.dmg times the damage, a win pays HARD.reward times gold, lumber and EXP, and the gear it drops is one grade higher (up to the top grade).
+   HARD.need is how much more party power such a fight asks for (stageNeed, the Danger meter): measured by simulation like DANGER_NEED. Farming, the daily hunt, raids and the Arena are not affected. */
+const HARD = { hp: 2, dmg: 1.5, reward: 2, need: 1.65 };
+const hardUnlocked = () => HERO_ORDER.some(id => rbOf(id) >= 1);
+const hardFor = s => !!(save.hard && hardUnlocked() && s && save.cleared[s.id]);
+const hardStage = s => Object.assign({}, s, { dropGrade: Math.min(GRADES.length - 1, (s.dropGrade || 0) + 1) });          // the stage as a hard win drops it
 const lvTxt = id => 'Lv ' + save.heroes[id].lvl + (rbOf(id) ? ' ★' + rbOf(id) : '');                  // "Lv 40 ★2": level and rebirths
 const lvMult = L => Math.pow(1 + LVL_GAIN, Math.max(1, L) - 1);
 const expWin = rec => Math.round(10 + 4 * rec);
@@ -1264,7 +1271,7 @@ const partyPower = () => { const ids = party(); return ids.length ? ids.reduce((
    simulation (Milo, Bren, Tavi, Iona; plate armor and a weapon of the stage's drop grade; two training mixes: Power-heavy and Vitality-heavy) found the lowest party power that wins twice with at least 45% health left.
    Stages not listed (the early ones, below rec 14) need exactly `rec`. The Danger meter, the "needed power" text and the goal line use this, so Easy means a stage that the party really wins. */
 const DANGER_NEED = {glimmer:1.45,cairn:1.45,cinder:2.25,quarry:2.05,magmagate:2,obsidian:2.95,scrapheap:2,rustpit:1.75,gobmines:2.15,tunnels:2.6,kinghall:2.15,ridge:1.65,palisade:1.85,warcamp:1.8,banner:2.15,throne:2.25,drywash:3.5,obelisk:4.1,glassflats:3.2,buriedgate:3.3,tyrantpit:4.35,wreckbeach:3.15,lighthouse:3,smugglers:4.7,tidecave:4.3,krakenmaw:2.75,coldlanterns:3.05,chapelyard:3.4,hollowcrypt:4.15,boneorchard:2.8,mausoleum:3.6,glowvein:4,echohall:3.7,mirrorlake:2.5,geodecathedral:4.15,prismheart:2.4,scrapgate:3,boilerhall:3.25,gearwalk:3.75,assemblyline:3.65,wardensforge:3.05,scorchedstair:4.35,nestledge:4.05,bonebridge:3.15,hoardcavern:4.05,wyrmroost:3.05,shatteredlanding:2.85,fallinggarden:3.9,mirrorbridge:3.55,eventedge:2.9,starheart:4.15,moonglade:3.15,skyharbor:3.2,honeyhollow:3.2};
-const stageNeed = s => Math.round(s.rec * (DANGER_NEED[s.id] || 1));
+const stageNeed = s => Math.round(s.rec * (DANGER_NEED[s.id] || 1) * (hardFor(s) ? HARD.need : 1));
 function difficulty(s) {
   const lv = partyPower(), need = stageNeed(s), r = lv / need;
   const [cls, txt] = r >= 1.25 ? ['easy', 'Easy'] : r >= 0.95 ? ['fair', 'Fair fight'] : r >= 0.75 ? ['risky', 'Risky'] : ['hard', 'Too strong: level up first'];
@@ -1298,7 +1305,7 @@ function lootRow(s) {
   const total = (s.drops || []).reduce((a, [, w]) => a + w, 0), rate = dropRatePerWin(), arm = t.find(([x]) => isArmor(x));
   const picks = [arm, ...t.filter(p => p !== arm)].filter(Boolean).slice(0, 4);
   const icons = picks.map(([x, w]) => `<span class="lootitem" title="${itemInfo(x).name} · about ${pctText(rate * w / total)} per win">${itemIcon(x, 'sm')}${isArmor(x) ? '<i>armor</i>' : ''}</span>`).join('');
-  return `<div class="lootrow"><b>Loot</b><span class="lootlist">${icons}</span><small>${t.length > picks.length ? `+${t.length - picks.length}` : ''}${s.dropGrade ? gradeTag(s.dropGrade) : ''}</small></div>`;
+  return `<div class="lootrow"><b>Loot</b><span class="lootlist">${icons}</span><small>${t.length > picks.length ? `+${t.length - picks.length}` : ''}${(hardFor(s) ? hardStage(s) : s).dropGrade ? gradeTag((hardFor(s) ? hardStage(s) : s).dropGrade) : ''}</small></div>`;
 }
 /* A round face of a hero: the painted portrait (assets/ui/hero-<id>.webp) over the hero's initial, which shows while the picture is missing. */
 const heroFace = id => `<span class="face" style="--hc:${HERO_ACCENT[id]}" title="${HERO[id].name}"><b>${HERO[id].name.replace(/^Brother /, '')[0]}</b><img src="${assetSrc(`ui/hero-${id}.webp`)}" alt="" onerror="this.remove()"></span>`;
@@ -1310,9 +1317,10 @@ function partyMini() {
 function adventureCard(s) {
   const open = isUnlocked(s), cleared = !!save.cleared[s.id], farming = save.farm && save.farm.stage === s.id, prev = STAGES[stageNo(s) - 2];
   const reward = cleared
-    ? `<div class="advrew"><b>Each win</b>${resChip('gold', s.repeat.gold)}${resChip('lumber', s.repeat.lumber)}</div>`
+    ? `<div class="advrew"><b>Each win</b>${resChip('gold', s.repeat.gold * (hardFor(s) ? HARD.reward : 1))}${resChip('lumber', s.repeat.lumber * (hardFor(s) ? HARD.reward : 1))}</div>`
     : `<div class="advrew first"><b>First clear</b>${resChip('gold', firstGold(s))}${resChip('lumber', s.first.lumber)}${s.first.tower ? '<span class="advtower"><i class="ico m flame sm"></i>relights the watchtower</span>' : ''}</div>`;
-  const fight = s.boss && !cleared ? 'Challenge the boss' : cleared ? 'Fight again' : 'Fight';
+  const hardOn = hardFor(s), fight = (s.boss && !cleared ? 'Challenge the boss' : cleared ? 'Fight again' : 'Fight') + (hardOn ? ' (Hard)' : '');
+  const modeRow = open && cleared && hardUnlocked() ? `<div class="modesw" role="group" aria-label="Difficulty"><button type="button" class="${hardOn ? '' : 'on'}" data-act="hard" ${hardOn ? '' : 'disabled'}>Normal</button><button type="button" class="${hardOn ? 'on' : ''}" data-act="hard" ${hardOn ? 'disabled' : ''}>Hard</button></div>${hardOn ? `<p class="fine hardnote">Hard mode: monsters have x${HARD.hp} health and x${HARD.dmg} damage. Wins pay x${HARD.reward} gold, lumber and EXP, and the gear drops one grade higher.</p>` : ''}` : '';
   const cta = open
     ? `<div class="actions"><button class="btn primary big" data-act="fight" data-arg="${s.id}"><i class="ico m swords"></i>${fight}</button>${cleared ? `<button class="btn alt" data-act="farm" data-arg="${s.id}" ${farming ? 'disabled' : ''}><i class="ico m tent"></i>${farming ? 'Farming here' : 'Send party to farm'}</button>` : ''}</div>`
     : `<p class="advlock"><i class="ico m lock sm"></i>Clear ${prev ? prev.name : 'the stage before'} to open this adventure.</p>`;
@@ -1323,6 +1331,7 @@ function adventureCard(s) {
     </div>
     <div class="sbody">
       ${open ? difficultyHtml(s) : `<span class="rec mid">Needed power Lv <b>${stageNeed(s)}</b></span>`}
+      ${modeRow}
       ${cta}
       ${open && !cleared ? '<p class="fine">Clear it to send your party farming here.</p>' : ''}
       ${reward}
@@ -2186,8 +2195,10 @@ const actions = {
   fight(id) {
     const s = STAGE[id];
     if (!isUnlocked(s)) return;
-    withRegionArt(s.region, () => startBattle({ title: s.name, sky: s.sky, enemies: encounterFor(s), hpMult: partyScale(), power: s.power, bg: s.art || s.id, rec: s.rec, repeatable: true, stageId: s.id, eliteChance: !s.boss && s.rec >= CHAMP_MIN_REC ? champChance(s) : 0, onWin: () => stageWin(s) }));
+    const hard = hardFor(s);                                                            // chosen when the fight starts (a repeat run keeps it)
+    withRegionArt(s.region, () => startBattle({ title: s.name + (hard ? ' (Hard)' : ''), sky: s.sky, enemies: encounterFor(s), hpMult: partyScale() * (hard ? HARD.hp : 1), power: hard ? Object.assign({}, s.power, { dmg: s.power.dmg * HARD.dmg, arm: s.power.arm || s.power.dmg }) : s.power, bg: s.art || s.id, rec: s.rec, repeatable: true, stageId: s.id, eliteChance: !s.boss && s.rec >= CHAMP_MIN_REC ? champChance(s) : 0, onWin: () => stageWin(s, hard) }));
   },
+  hard() { if (!hardUnlocked()) return; save.hard = !save.hard; snd('toggle'); persist(); render(); },
   bonus() {
     if (dailyDone()) return;
     const m = dailyMonster(), s = STAGES.filter(isUnlocked).slice(-8).find(x => x.enemies.includes(m));
@@ -2245,7 +2256,7 @@ document.addEventListener('keydown', e => {
 });
 
 /* Stage wins return a structured result (what was earned) that showResult() turns into the reward screen. */
-function stageWin(s) {
+function stageWin(s, hard) {
   const r = { title: s.name, sub: 'Stage cleared', gold: 0, lumber: 0, first: false, tower: false, unlock: null, drop: null, again: true };
   if (!save.cleared[s.id]) {
     save.cleared[s.id] = true;
@@ -2260,14 +2271,16 @@ function stageWin(s) {
   }
   const nx = STAGES.find(x => x.req === s.id);                                           // the "Next stage" button on the victory card
   if (nx && isUnlocked(nx)) r.next = nx.id;
+  if (hard) { r.gold *= HARD.reward; r.lumber *= HARD.reward; r.hardMode = true; }                    // a hard win
   const ch = B && B.enemies && B.enemies.find(e => e.champ && e.dead);                     // a champion fell: +50% gold and lumber and one more drop roll
   if (ch) { r.gold += Math.round(r.gold * 0.5); r.lumber += Math.round(r.lumber * 0.5); r.champ = ch.champ.name; }
   const pg = typeof passiveGold === 'function' ? passiveGold() : 1; if (pg > 1) { r.gold = Math.round(r.gold * pg); r.hard = Math.round((pg - 1) * 100); }          // Milo's Hard Worker
   const sg = goldBonus(); if (sg > 0) { r.sickle = Math.round(r.gold * sg); r.gold += r.sickle; }          // the Golden Sickle
   save.gold += r.gold; save.lumber += r.lumber;
-  r.exp = stageExp(s); r.ups = awardExp(r.exp);
-  r.drop = rollManualDrop(s); r.dropGrade = s.dropGrade || 0;
-  if (ch && !r.drop) r.drop = rollManualDrop(s);                           // random weapon drop, on every win (see DROP)
+  r.exp = stageExp(s) * (hard ? HARD.reward : 1); r.ups = awardExp(r.exp);
+  const sd = hard ? hardStage(s) : s;
+  r.drop = rollManualDrop(sd); r.dropGrade = sd.dropGrade || 0;
+  if (ch && !r.drop) r.drop = rollManualDrop(sd);                           // random weapon drop, on every win (see DROP)
   persist();
   return r;
 }
@@ -3001,6 +3014,7 @@ function winHtml(r) {
       ${tiles ? `<div class="rtiles">${tiles}</div>` : ''}
       ${lvUpBar(r.ups)}
       ${r.drop ? dropCardHtml(r.drop, r.dropGrade) : ''}
+      ${r.hardMode ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Hard mode:</b> gold, lumber and EXP x${HARD.reward}, and the gear drops one grade higher.</span></div>` : ''}
       ${r.champ ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>${r.champ} champion defeated:</b> +50% gold and lumber, and one more drop roll.</span></div>` : ''}
       ${r.sickle ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Golden Sickle:</b> +${r.sickle} gold.</span></div>` : ''}
       ${r.hard ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Hard Worker:</b> Milo's passive paid +${r.hard}% gold.</span></div>` : ''}

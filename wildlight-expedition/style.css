@@ -1213,3 +1213,8 @@ body.sheet-open{overflow:hidden}
 .rebirth b{display:block;color:#f3e7c4;font-size:14px}
 .rebirth small{display:block;color:var(--dim);font-size:11.5px;line-height:1.3;margin-top:2px}
 .rebirth .btn{flex:none;max-width:150px;white-space:normal}
+.modesw{display:flex;gap:0;margin:8px 0 2px;border-radius:12px;overflow:hidden;border:1px solid #6b4b3a;background:#1c1512}
+.modesw button{flex:1;padding:8px 10px;background:transparent;color:var(--dim);border:0;font:700 14px system-ui,sans-serif}
+.modesw button.on{background:linear-gradient(#b5472f,#8d3320);color:#fff}
+.modesw button:first-child.on{background:linear-gradient(#3b5143,#2c3d35)}
+.hardnote{margin:4px 0 0;color:#e7a58f}
