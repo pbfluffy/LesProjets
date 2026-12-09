@@ -714,7 +714,7 @@ const SAVE_KEY = 'wildlight-expedition-v1';
 const gradeRow = (from = []) => Array.from({ length: GRADES.length }, (_, g) => Math.max(0, Math.floor(Number(from[g])) || 0));          // a row of copies per grade; an older save has fewer grades, the new ones start at 0
 function newSave() {
   const heroes = {}, items = {};
-  for (const id of HERO_ORDER) heroes[id] = { lvl: 1, xp: 0, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, paid: { gold: 0, lumber: 0 }, weapon: HERO[id].start, armor: 'garb', armorG: 0, sk: {} };
+  for (const id of HERO_ORDER) heroes[id] = { lvl: 1, xp: 0, rb: 0, up: 0, tr: { hp: 0, crit: 0, spd: 0 }, paid: { gold: 0, lumber: 0 }, weapon: HERO[id].start, armor: 'garb', armorG: 0, sk: {} };
   for (const w of Object.keys(WEAPONS)) items[w] = gradeRow();       // items[weapon][grade] = how many copies you own
   const armors = {};
   for (const a of ARMOR_IDS) armors[a] = gradeRow();                  // armors[armor][grade] = how many copies you own (worn ones included)
@@ -762,6 +762,7 @@ function hydrate(rawIn) {
       hh.tr = { hp: ci(t0.hp), crit: ci(t0.crit), spd: ci(t0.spd) };                                       // trained levels are whole numbers 0..10
       hh.up = Math.max(0, Math.floor(Number(hh.up)) || 0);
       hh.xp = Math.max(0, Math.floor(Number(hh.xp)) || 0);
+      hh.rb = Math.max(0, Math.min(999, Math.floor(Number(hh.rb)) || 0));                                    // rebirths (see LEVEL_CAP)
       if (!rp || typeof rp !== 'object') { let g = 0, l = 0; const T = hh.up + hh.tr.hp + hh.tr.crit + hh.tr.spd; for (let t = 0; t < Math.min(T, 400); t++) { const c = oldUpCost(t); g += c.gold; l += c.lumber; } hh.paid = { gold: g, lumber: l }; }          // an old save: its training is valued at what it cost then
       hh.paid = { gold: Math.max(0, Math.floor(Number(hh.paid.gold)) || 0), lumber: Math.max(0, Math.floor(Number(hh.paid.lumber)) || 0) };
       const sk0 = hh.sk && typeof hh.sk === 'object' && !Array.isArray(hh.sk) ? hh.sk : {}, S0 = window.SKILLS || {}; hh.sk = {};                  // skill ranks 0..5 (skills.js): only this hero's skills and the passive
@@ -828,7 +829,7 @@ function cleanSnapTeam(t) {
   const n = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0));
   return (Array.isArray(t) ? t : []).slice(0, 4).filter(s => s && typeof s === 'object' && HERO[s.id]).map(s => {
     const tr = s.tr && typeof s.tr === 'object' ? s.tr : {};
-    return { id: s.id, lvl: n(s.lvl, 1, 9999), up: n(s.up, 0, 9999), tr: { hp: n(tr.hp, 0, 9999), crit: n(tr.crit, 0, 9999), spd: n(tr.spd, 0, 9999) },
+    return { id: s.id, lvl: n(s.lvl, 1, 9999), rb: n(s.rb, 0, 999), up: n(s.up, 0, 9999), tr: { hp: n(tr.hp, 0, 9999), crit: n(tr.crit, 0, 9999), spd: n(tr.spd, 0, 9999) },
       weapon: typeof s.weapon === 'string' ? s.weapon.slice(0, 24) : '', grade: n(s.grade, 0, 9), armor: typeof s.armor === 'string' ? s.armor.slice(0, 24) : 'garb', armorG: n(s.armorG, 0, 9), row: s.row === 'back' ? 'back' : 'front' };
   });
 }
@@ -838,7 +839,7 @@ let save = (() => {
     /* Recovery: build 3dced340 could not read saves and put them under "-damaged" (and started a new game). Bring that save back when it has more progress than the current one. */
     try {
       const bak = JSON.parse(localStorage.getItem(SAVE_KEY + '-damaged') || 'null');
-      const prog = r => (r && typeof r === 'object' ? Object.keys(r.cleared || {}).length * 1000 + Object.values(r.heroes || {}).reduce((a, h) => a + ((h && Number(h.lvl)) || 0), 0) : -1);
+      const prog = r => (r && typeof r === 'object' ? Object.keys(r.cleared || {}).length * 1000 + Object.values(r.heroes || {}).reduce((a, h) => a + ((h && Number(h.lvl)) || 0) + 100 * ((h && Number(h.rb)) || 0), 0) : -1);
       if (bak && typeof bak === 'object' && prog(bak) > prog(raw)) { hydrate(bak); raw = bak; localStorage.setItem(SAVE_KEY, JSON.stringify(bak)); localStorage.removeItem(SAVE_KEY + '-damaged'); }
       else if (bak && typeof bak === 'object') localStorage.removeItem(SAVE_KEY + '-damaged');       // the current save is at least as far along: the backup is stale and must not come back later
     } catch (e) { /* keep the backup */ }
@@ -931,14 +932,22 @@ const encounterFor = s => {
    and the farm pays FARM_EXP of a win per minute away. Going from level L to L+1 takes expNeed(L), about 4 wins at a stage made for level L, so a hero who fights at the stage's pace is about at its level.
    A level is worth +1% of ALL the hero's stats on top of the last one (lvMult, no top level), and it is the cap of every trained stat (a stat can not pass the hero's level), skills unlock by level. */
 const LVL_GAIN = 0.01, FARM_EXP = 0.04;
+/* Level cap and rebirth: a hero stops at LEVEL_CAP (EXP is no longer earned there). A hero at the cap can be reborn: level, EXP and all training go back to the start (weapon, armor, skill ranks and gold stay), and every rebirth
+   adds RB_GAIN to the hero's stat multiplier for good (rbMult: +50% of the base stats per rebirth, added, not compounded), so the second climb to 100 reaches higher than the first. A save that is already above the cap keeps its level and can be reborn at once. */
+const LEVEL_CAP = 100, RB_GAIN = 0.5;
+const rbMult = n => 1 + RB_GAIN * Math.max(0, n || 0);
+const rbOf = id => (save.heroes[id] && save.heroes[id].rb) || 0;
+const lvTxt = id => 'Lv ' + save.heroes[id].lvl + (rbOf(id) ? ' ★' + rbOf(id) : '');                  // "Lv 40 ★2": level and rebirths
 const lvMult = L => Math.pow(1 + LVL_GAIN, Math.max(1, L) - 1);
 const expWin = rec => Math.round(10 + 4 * rec);
 const expNeed = L => 4 * expWin(L);
 /* Gives EXP to one hero and levels it up as far as it goes; returns { from, to } (levels). */
 function giveExp(id, amt) {
   const h = save.heroes[id], from = h.lvl; if (!h || !(amt > 0)) return { from, to: from };
+  if (h.lvl >= LEVEL_CAP) { h.xp = 0; return { from, to: h.lvl }; }                       // at the cap: no more EXP until the hero is reborn
   h.xp = (h.xp || 0) + amt;
-  while (h.xp >= expNeed(h.lvl)) { h.xp -= expNeed(h.lvl); h.lvl++; }
+  while (h.lvl < LEVEL_CAP && h.xp >= expNeed(h.lvl)) { h.xp -= expNeed(h.lvl); h.lvl++; }
+  if (h.lvl >= LEVEL_CAP) h.xp = 0;
   return { from, to: h.lvl };
 }
 /* EXP for the whole company: the party gets all of it, a hired hero resting in camp half (so a swapped-out hero does not fall far behind). Returns [{ id, exp, from, to }] and plays the level-up sound when someone rose. */
@@ -1000,7 +1009,7 @@ const goldBonus = () => legendSum('goldBonus'), skillHaste = () => legendSum('sk
 const partyAtk = () => { if (!legendOn() && B) return 0; let b = 0; for (const p of (B ? B.heroes.map(h => h.id) : save.party)) { const W = WEAPONS[(save.heroes[p] || {}).weapon]; if (W && W.partyAtk) b += W.partyAtk; } return b; };          // Gungnir: the whole party hits harder while it is held
 function heroStats(id) {
   const s = save.heroes[id], d = HERO[id];
-  const lm = lvMult(s.lvl), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult, ps = typeof passiveStat === 'function' ? passiveStat(id) : { atk: 1, crit: 0 };          // ps: hero passives (skills.js)
+  const lm = lvMult(s.lvl) * rbMult(s.rb), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult, ps = typeof passiveStat === 'function' ? passiveStat(id) : { atk: 1, crit: 0 };          // ps: hero passives (skills.js)
   return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um * ps.atk * (1 + partyAtk()), heal: 14 * lm * um,
     crit: Math.min(0.8, WEAPONS[s.weapon].crit + CRIT.perGrade * heroGrade(id) + trBonus(id, 'crit') + ps.crit), spd: 1 + trBonus(id, 'spd') };
 }
@@ -1501,7 +1510,7 @@ const heroDps = id => {
 
 /* The Party tab is a list of compact hero rows (portrait, name, level, HP, damage per second, weapon and armor icons); tapping a row opens that hero's sheet with the
    full details, the two equipment slots (tap a slot to see what the hero can put on there), level up, upgrades, camp and skills. uiHero is only screen state. */
-let uiHero = { open: null, slot: null, rt: null };
+let uiHero = { open: null, slot: null, rt: null, rb: null };
 const heroStatList = id => {
   const st = heroStats(id), w = WEAPONS[save.heroes[id].weapon], ab = armorBonus(id);
   const stats = [['HP', st.maxHp], ['Damage/s', heroDps(id).toFixed(1)]];
@@ -1552,7 +1561,7 @@ function formHtml() {
       <button type="button" class="btn alt small" data-act="formrow" data-arg="${id}">${lane === 'front' ? 'To back' : 'To front'}</button>
       <button type="button" class="btn alt small frest" data-act="formrest" data-arg="${id}" aria-label="Send ${HERO[id].name} to camp" ${act.length <= 1 ? 'disabled' : ''}>Rest in camp</button></div></div>`;
   const campCard = id => `<div class="fcard camp" style="--hc:${HERO_ACCENT[id]}">${heroFace(id)}
-      <div class="finfo"><b>${HERO[id].name}</b><small>Lv ${save.heroes[id].lvl} · HP ${fmt(hp(id))} · ${HERO[id].role.split(' · ')[1] || ''}</small></div>
+      <div class="finfo"><b>${HERO[id].name}</b><small>${lvTxt(id)} · HP ${fmt(hp(id))} · ${HERO[id].role.split(' · ')[1] || ''}</small></div>
       <div class="fbtns"><button type="button" class="btn good small" data-act="formadd" data-arg="${id}" aria-label="Add ${HERO[id].name} to the party" ${full ? 'disabled' : ''}>Add to party</button></div></div>`;
   const lane = (cls, title, sub, ids) => `<section class="flane ${cls}"><h3>${title}<small>${sub}</small></h3>${ids.length ? ids.map((id, i) => card(id, cls, i, ids.length)).join('') : '<p class="fempty">Nobody here.</p>'}</section>`;
   return `<div class="box formbox"><div class="sethead"><h2>Your party</h2><button type="button" class="setx" data-act="formclose" aria-label="Close">×</button></div>
@@ -1584,7 +1593,7 @@ function heroRow(id) {
   const eq = (icon, name, color) => `<span class="heq" style="--g:${color}" title="${name}">${itemIcon(icon, 'sm')}</span>`;
   return `<button class="hrow ${camp ? 'camp' : ''}" style="--hc:${HERO_ACCENT[id]}" data-act="heroopen" data-arg="${id}">
     <canvas class="hrport" data-hero="${id}" data-scale="0.6" width="64" height="72"></canvas>
-    <span class="hmain"><span class="hrow1"><b>${d.name}</b><em class="lvl">Lv ${s.lvl}</em>${camp ? '<em class="tag lock">Camp</em>' : ''}</span>
+    <span class="hmain"><span class="hrow1"><b>${d.name}</b><em class="lvl">${lvTxt(id)}</em>${camp ? '<em class="tag lock">Camp</em>' : ''}</span>
       <span class="hrow2">${d.role}</span><span class="hrow3">HP <b>${st.maxHp}</b> · Damage <b>${heroDps(id).toFixed(1)}</b>/s</span></span>
     <span class="hequip">${eq(s.weapon, w.name, GRADES[heroGrade(id)].color)}${eq(s.armor, A.name, A.tier ? GRADES[s.armorG].color : '#6b7a66')}</span><i class="chev">›</i></button>`;
 }
@@ -1634,9 +1643,18 @@ function showSpecInfo(id) {
 function closeSpecInfo() { const d = document.getElementById('spec-info'); if (d) d.remove(); }
 /* The Training card of a hero's sheet: four stats, one is the hero's specialty. */
 /* The hero's EXP bar: levels come from fights and farming, not from gold. */
+function rebirthHtml(id) {
+  const h = save.heroes[id], n = h.rb || 0, ask = uiHero.rb === id, at = h.lvl >= LEVEL_CAP;
+  if (!at && !n) return '';
+  const now = Math.round(RB_GAIN * n * 100), next = Math.round(RB_GAIN * (n + 1) * 100);
+  return `<div class="rebirth ${at ? 'ready' : ''}"><div><b>${n ? 'Reborn ' + n + (n > 1 ? ' times' : ' time') + ': +' + now + '% to all stats' : 'Rebirth'}</b>
+    <small>${at ? `${HERO[id].name.split(' ')[0]} is at the top level. Rebirth sends Level and all training back to the start (weapon, armor, skills and gold stay) and adds +${Math.round(RB_GAIN * 100)}% to all stats for good (+${next}% in total).` : `At level ${LEVEL_CAP} a hero can be reborn: back to level 1 with +${Math.round(RB_GAIN * 100)}% to all stats for good.`}</small></div>
+    ${at ? `<button type="button" class="btn ${ask ? 'danger' : 'primary'} small" data-act="rebirth" data-arg="${id}">${ask ? 'Tap again: reborn at level 1 (training is lost)' : 'Rebirth'}</button>` : ''}</div>`;
+}
 function expBarHtml(id) {
   const h = save.heroes[id], need = expNeed(h.lvl);
-  return `<div class="expbar"><div class="exptop"><b>Level ${h.lvl}</b><small>${fmt(h.xp || 0)} / ${fmt(need)} EXP</small></div>
+  if (h.lvl >= LEVEL_CAP) return `<div class="expbar"><div class="exptop"><b>Level ${h.lvl}</b><small>Top level</small></div><div class="expfill"><i style="width:100%"></i></div></div>${rebirthHtml(id)}`;
+  return `${rebirthHtml(id)}<div class="expbar"><div class="exptop"><b>Level ${h.lvl}</b><small>${fmt(h.xp || 0)} / ${fmt(need)} EXP</small></div>
     <div class="expfill"><i style="width:${Math.min(100, Math.round(100 * (h.xp || 0) / need))}%"></i></div>
     <small class="fine">Win fights and send the party farming to earn EXP. Each level adds 1% to all stats, lets you train every stat one level higher and unlocks skills.</small></div>`;
 }
@@ -1675,7 +1693,7 @@ function heroSheet(id) {
       <div class="hhead">
         <canvas class="hport" data-hero="${id}" width="240" height="260"></canvas>
         <div class="hinfo">
-          <div class="hname"><h3>${d.name}</h3><span class="lvl">Lv ${s.lvl}</span></div>
+          <div class="hname"><h3>${d.name}</h3><span class="lvl">${lvTxt(id)}</span></div>
           <p class="hrole">${d.role}</p>
           <div class="stats">${heroStatList(id).map(([k, v]) => `<span class="stat"><em>${k}</em><b>${v}</b></span>`).join('')}</div>
         </div>
@@ -2131,6 +2149,13 @@ const actions = {
   },
   specinfo(id) { if (HERO[id]) showSpecInfo(id); },
   specclose() { closeSpecInfo(); },
+  rebirth(id) {
+    const h = save.heroes[id]; if (!isHired(id) || !h || h.lvl < LEVEL_CAP) return;
+    if (uiHero.rb !== id) { uiHero.rb = id; render(); return; }                       // first tap asks, the second one does it
+    h.rb = (h.rb || 0) + 1; h.lvl = 1; h.xp = 0; h.up = 0; h.tr = { hp: 0, crit: 0, spd: 0 }; h.paid = { gold: 0, lumber: 0 };
+    uiHero.rb = null; uiHero.rt = null; snd('levelup'); persist();
+    toast(`${HERO[id].name.split(' ')[0]} is reborn! +${Math.round(RB_GAIN * h.rb * 100)}% to all stats.`); render();
+  },
   trainreset(id) {
     if (!isHired(id) || trTotal(id) === 0) return;
     if (uiHero.rt !== id) { uiHero.rt = id; render(); return; }                      // first tap asks, the second one does it
