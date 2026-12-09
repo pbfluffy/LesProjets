@@ -918,7 +918,6 @@ const party = () => save.party.filter((id, i, a) => HERO[id] && a.indexOf(id) ==
   .sort((a, b) => (rowOf(a[0]) === 'front' ? 0 : 1) - (rowOf(b[0]) === 'front' ? 0 : 1) || a[1] - b[1]).map(x => x[0]);
 const inParty = id => save.party.includes(id);
 const partySize = () => save.party.length;
-const sumLevels = () => party().reduce((a, id) => a + save.heroes[id].lvl, 0);
 /* Monsters are weaker (and packs smaller) for a smaller party, so the first fights are fair with one hero. */
 const partyScale = () => [1, 0.55, 0.8, 1, 1.7][partySize()] || 1;
 /* A smaller party faces a smaller pack: explicit waves if the stage has them, else half the pack for one hero and all but one for two. Bosses fight alone. */
@@ -1015,12 +1014,15 @@ function heroStats(id) {
 }
 
 /* ---------------------------- farming ------------------------------- */
-const farmMult = () => (1 + 0.06 * (sumLevels() - partySize())) * (0.4 + 0.2 * partySize());     // a bigger party gathers more
+/* What a farm yields depends on the stage you farm and on how many heroes gather, never on hero levels (so a rebirth or a low level does not change the income).
+   stageFarmScale(s) is what the old level formula gave a party of four at the stage's recommended level, 1 + 0.06 x (4 x rec - 4); the party size factor is 0.6x / 0.8x / 1x / 1.2x for 1 to 4 heroes (a bigger party gathers more). */
+const stageFarmScale = s => 1 + 0.24 * (s.rec - 1);
+const farmMult = s => stageFarmScale(s) * (0.4 + 0.2 * partySize());
 function farmGain() {
   if (!save.farm) return null;
   const st = STAGE[save.farm.stage];
   const mins = Math.max(0, Math.min(FARM_CAP_MIN, (Date.now() - save.farm.since) / 60000));
-  const m = farmMult();
+  const m = farmMult(st);
   return { mins, full: mins >= FARM_CAP_MIN, gold: Math.floor(mins * st.farm.gold * FARM_GOLD * m), lumber: Math.floor(mins * st.farm.lumber * m), exp: farmExp(st, mins) };
 }
 /* Pick one item (a weapon or an armor) from a stage's weighted drop table and add a copy of it at the stage's grade. */
@@ -1087,7 +1089,7 @@ const dailyStreak = () => (save.daily.date === today() ? (save.daily.streak || 1
 const dailyStreakBonus = () => Math.min(5, dailyStreak() - 1) * 0.1;
 function dailyStage() { const done = STAGES.filter(s => save.cleared[s.id]); return (done.length ? done : [STAGES[0]]).reduce((a, b) => (b.farm.gold > a.farm.gold ? b : a)); }
 function dailyReward() {
-  const s = dailyStage(), m = farmMult() * (1 + dailyStreakBonus());
+  const s = dailyStage(), m = farmMult(s) * (1 + dailyStreakBonus());
   return { gold: Math.round(s.farm.gold * DAILY_GOLD * 60 * DAILY_HOURS.gold * m), lumber: Math.round(s.farm.lumber * 60 * DAILY_HOURS.lumber * m), stage: s.id };
 }
 
@@ -1986,7 +1988,7 @@ function resetGame() {
 }
 
 /* ------------------------- resource information ---------------------------- */
-const perHour = (s, k) => fmt(s.farm[k] * (k === 'gold' ? FARM_GOLD : 1) * 60 * farmMult());
+const perHour = (s, k) => fmt(s.farm[k] * (k === 'gold' ? FARM_GOLD : 1) * 60 * farmMult(s));
 const RESOURCES = {
   gold: {
     name: 'Gold', what: 'The expedition\'s coin.',
