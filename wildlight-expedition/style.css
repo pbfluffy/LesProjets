@@ -950,6 +950,8 @@ body.sheet-open{overflow:hidden}
 .ftc small{font-size:10.5px;color:#a9b3a6;white-space:nowrap}
 .ftc.sel{border-style:solid;border-color:#f0c46a;background:#2a3224}
 .formbox>.btn.primary{width:100%}
+.keepbtn{margin:2px 0 10px;width:100%;justify-content:center}
+.keepbtn.on{border-color:#c4ae72;color:#f4dfb2;background:#2a3224}
 .rdhint{border-color:#8a6e3a;background:#232a20}
 .rdhint h3{margin:0 0 6px}
 .rdhint ul{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.45;color:#cfd6c6}
