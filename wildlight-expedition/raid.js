@@ -267,6 +267,14 @@
       <div class="card rdshopcard"><h3>Raid armor <small class="muted">${fmt(tok)} Raid Tokens</small></h3>${arows}
       <p class="fine">Each purchase gives one copy (find it in the Forge). Three copies of one grade merge into the next grade, +10% stronger each time, as far as you like; damage reduction stops at 50%. Raid armor never drops, and any hero can wear it.</p></div>`;
   }
+  /* A short how-it-works card, shown on the Raid tab until the player taps Got it (kept on this device, like the first-time tutorial). */
+  const HINT_KEY = 'wl-raidhint';
+  const hintOn = () => { try { return localStorage.getItem(HINT_KEY) !== '1'; } catch (e) { return false; } };
+  const hintHtml = () => `<div class="card rdhint"><h3>How raids work</h3>
+      <ul><li>One hero fights the boss before the clock runs out. Pick a helper or a friend to fight beside them.</li>
+      <li>A win pays Raid Tokens: the more time left, the more you get.</li>
+      <li>Spend tokens in the shops below. Raid armor never drops: three copies of one grade merge into the next, +10% stronger each time, with no end.</li></ul>
+      <button type="button" class="btn primary small" data-act="raidhintok">Got it</button></div>`;
   function view() {
     const r = fresh(), b = bossOf(r.boss), t = Math.min(r.tier || 0, TIERS.length - 1), hero = chosenHero(), T = TIERS[t], k = key(b.id, t), best = (r.best || {})[k];
     const tiers = TIERS.map((x, i) => { const open = tierOpen(b.id, i); return `<button class="rdtier ${i === t ? 'on' : ''}" data-act="raidtier" data-arg="${i}" ${open ? '' : 'disabled'}>${x.name}${open ? '' : ' 🔒'}</button>`; }).join('');
@@ -275,6 +283,7 @@
     const helperSlot = hp ? `<button class="rdhero big" data-act="raidhelperpick">${heroFace(hp.snap.id)}<span>${esc(hp.merc ? HERO[hp.snap.id].name.split(' ')[0] : hp.name)}<small>${hp.merc ? 'Mercenary' : esc(HERO[hp.snap.id].name.split(' ')[0])} · Lv ${hp.snap.lvl} · tap to change</small></span></button>`
       : `<button class="rdhero big" data-act="raidhelperpick"><span class="rdwho"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4 21c0-4.6 3.6-7.4 8-7.4s8 2.8 8 7.4z"/></svg></span><span>Choose a helper<small>Fighting alone · tap to choose</small></span></button>`;
     return `<div class="raidview">
+      ${hintOn() ? hintHtml() : ''}
       <div class="card rdboss"><div class="row between"><h2>Raid boss</h2><span class="rdtok" title="Raid Tokens: spend them in the shops below"><span class="rdgem"></span>${fmt(r.tokens || 0)} Raid Tokens</span></div>
         <div class="rdart"><img src="${window.monIdleUrl ? window.monIdleUrl(b.mon) : ''}" alt="${esc(b.name)}"><div><h3>${esc(b.name)} <small>${T.name}</small></h3><p class="sub">${esc(b.blurb)}</p>
           <p class="fine">Health ${fmt(bossHp(b, t))} · you have ${RAID_TIME} seconds · made for a hero around power ${T.rec} (yours: ${Math.round(powerLevel(hero))}).</p><p class="fine">${esc(b.weak)}.</p></div></div>
@@ -367,6 +376,7 @@
     return pollRooms();
   }
   Object.assign(actions, {
+    raidhintok() { try { localStorage.setItem(HINT_KEY, '1'); } catch (e) { /* ignore */ } snd('tap'); render(); },
     raidboard() { snd('tap'); bd.at = 0; publishBoard(true); refreshFriends().then(() => loadBoard(true)); render(); },
     raidpick() { snd('tap'); ui.pick = !ui.pick; ui.pickHelper = false; render(); },
     raidhero(id) { if (!heroOk(id)) return; R().hero = id; ui.pick = false; snd('tap'); persist(); render(); },

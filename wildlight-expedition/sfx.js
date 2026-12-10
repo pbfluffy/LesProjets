@@ -155,6 +155,9 @@
   const C5 = 523.25, D5 = 587.33, E5 = 659.25, G5 = 783.99, A5 = 880, C6 = 1046.5, D6 = 1174.7, E6 = 1318.5, G6 = 1568, C7 = 2093;
   const C4 = 261.63, D4 = 293.66, E4 = 329.63, G4 = 392, A4 = 440;
 
+  /* Raid armor merge: the normal merge, then a run of chimes that climbs the scale as the grade goes up (k = the grade reached): a higher grade sounds like more. */
+  const RISE = [C6, D6, E6, G6, A5 * 2, C7];
+  const rise = a => { const k = Math.max(1, ((a && a.k) | 0) || 1), n = Math.min(RISE.length, 1 + Math.ceil(k / 2)); for (let i = 0; i < n; i++) chime(RISE[i], 0.72 + i * 0.07, 0.08, 0.7); bell(RISE[n - 1] * (k >= 12 ? 2 : 1), 0.72 + n * 0.07, 0.1, 1.2); };
   const SOUNDS = {
     /* interface: wood and strings */
     tap: () => wood(520, 0, 0.24),
@@ -171,6 +174,7 @@
       [0, 0.24].forEach((at, i) => { taiko(at, 0.16); noise({ at, type: 'highpass', f: 2600, dur: 0.06, vol: 0.14 }); steel(i ? 600 : 520, at, 0.11, 1.1); steel(i ? 930 : 780, at + 0.01, 0.06, 0.9); });
       bell(C6, 0.5, 0.11, 1.3); chime(E6, 0.58, 0.09, 0.9); chime(G6, 0.66, 0.09, 1.1);
     },
+    rmerge: a => { SOUNDS.merge(); rise(a); },
     farm: () => { [0, 0.12, 0.24].forEach(at => noise({ at, type: 'lowpass', f: 480, dur: 0.08, vol: 0.24 })); noise({ at: 0.02, type: 'bandpass', f: 3000, q: 1.5, dur: 0.3, vol: 0.035 }); flute(E5, 0.36, 0.3, 0.11); flute(G5, 0.46, 0.4, 0.11); },
     retreat: () => { swish(0, 1700, 260, 0.35, 0.18); taiko(0.02, 0.18); },
     /* fights: steel, leather, drums, magic */
@@ -572,6 +576,7 @@
     hire: () => { smp('chain', { gain: 0.6 }); smp('coins', { gain: 0.7, at: 0.05 }); pluck(C5, 0, 0.1, 0.6); pluck(E5, 0.03, 0.1, 0.6); pluck(G5, 0.06, 0.1, 0.6); return true; },
     equip: () => { smp('unsheathe', { gain: 0.8, dur: 0.35 }); smp('cloth', { gain: 0.4, at: 0.05 }); return true; },
     merge: () => { smp('anvil', { gain: 0.9, dur: 0.45 }); smp('anvil', { gain: 0.9, at: 0.24, dur: 0.45, rate: 1.1 }); smp('gems', { gain: 0.7, at: 0.5 }); chime(E6, 0.58, 0.07, 0.9); chime(G6, 0.66, 0.07, 1.1); return true; },
+    rmerge: a => { SMP.merge(); rise(a); return true; },
     farm: () => { [0, 0.12, 0.24].forEach(at => smp('steps', { gain: 0.8, at })); flute(E5, 0.36, 0.3, 0.1); flute(G5, 0.46, 0.4, 0.1); return true; },
     retreat: () => { smp('cloth', { gain: 0.7, rate: 0.9 }); [0, 0.1].forEach(at => smp('steps', { gain: 0.6, at })); return true; },
     /* skills */
@@ -602,7 +607,7 @@
   const busOf = n => (UI_SOUNDS.includes(n) ? 'ui' : ENEMY_SOUNDS.includes(n) ? 'enemy' : ALERT_SOUNDS.includes(n) ? 'alert' : 'player');
   const PRI = { warn: 100, rwarn: 95, crit: 90, herodown: 90, renrage: 90, rtick: 85, victory: 80, defeat: 80, fanfare: 80, rlegend: 80, drop: 70, rtoken: 70, horn: 60, rhorn: 60 };
   const priOf = n => PRI[n] || (n.startsWith('skill_') ? 75 : busOf(n) === 'enemy' ? 30 : busOf(n) === 'ui' ? 40 : 50);
-  const DUR = { warn: 600, victory: 1400, defeat: 1500, fanfare: 2000, levelup: 1000, merge: 1000, drop: 600, horn: 800, rhorn: 1000, rwarn: 900, renrage: 1300, rtoken: 900, rlegend: 1800, rtick: 200, stun: 300, mdie: 400, crit: 300, wimpact: 250 };
+  const DUR = { warn: 600, victory: 1400, defeat: 1500, fanfare: 2000, levelup: 1000, merge: 1000, rmerge: 1700, drop: 600, horn: 800, rhorn: 1000, rwarn: 900, renrage: 1300, rtoken: 900, rlegend: 1800, rtick: 200, stun: 300, mdie: 400, crit: 300, wimpact: 250 };
   const CAP = { wimpact: [3, 160], crit: [2, 300], mhit: [2, 200] };           // [how many, within how many ms]
   /* sounds that tend to come in bursts: at most one per this many milliseconds (45 ms for an impact family, 80 ms for crit accents, 100 ms for incidental enemy attacks) */
   const GAP = { swing: 70, wimpact: 45, release: 70, cast: 70, healfx: 200, mwind: 100, mhit: 100, mshot: 100, mdie: 70, herodown: 250, crit: 80, hurt: 70, hurtcrit: 90, block: 90, tap: 40, tick: 30, star: 120, coins: 80, warn: 400, rtick: 600, stun: 150 };

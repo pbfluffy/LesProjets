@@ -950,6 +950,10 @@ body.sheet-open{overflow:hidden}
 .ftc small{font-size:10.5px;color:#a9b3a6;white-space:nowrap}
 .ftc.sel{border-style:solid;border-color:#f0c46a;background:#2a3224}
 .formbox>.btn.primary{width:100%}
+.rdhint{border-color:#8a6e3a;background:#232a20}
+.rdhint h3{margin:0 0 6px}
+.rdhint ul{margin:0 0 10px;padding-left:18px;font-size:13px;line-height:1.45;color:#cfd6c6}
+.rdhint li{margin:0 0 4px}
 
 /* ---- hero training card ---- */
 .train{margin:12px 0 4px;padding:10px;border-radius:12px;border:1px solid #4a5a4c;background:#1c2822}
