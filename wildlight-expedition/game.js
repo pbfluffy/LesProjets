@@ -1565,24 +1565,40 @@ function partyStrip() {
     <div><b>Your party · ${act.length} of ${MAX_PARTY}</b>
     <span>${next ? `Hire more heroes with gold: ${HERO[next].name} costs ${fmt(hireCost())}.` : 'Everyone has joined you.'}${camp > 0 ? ` ${camp} resting in camp.` : ''}</span><div class="pbtns">${hired().length > 1 ? '<button type="button" class="btn alt small posbtn" data-act="formation">Manage party</button>' : ''}<button type="button" class="btn alt small posbtn" data-act="autoequip">Auto-equip</button></div></div></div>`;
 }
-/* Auto-equip: each hero takes the best weapon they own, then the best armor pieces go to the front line first, then the rest of the party, then the camp. */
+/* Auto-equip. Heroes with "keep this gear" on (save.heroes[id].keep) are left alone: their weapon and armor stay and the armor they wear is not given to anyone else.
+   Weapons: each other hero takes the weapon of their family with the best score (weaponScore): damage per second with crits, a little extra for pierce and splash, healing for healers
+   and, for a hero in the front line, shields count as more health. A weapon is only swapped for a real gain (2%). Armor: the pieces are ranked by health bonus over damage taken, then given to the
+   front line first, then the back line, then the camp; inside each group tanks go first, then the hero with the most health of their own. */
+const keepGear = id => !!(save.heroes[id] && save.heroes[id].keep);
+function weaponScore(id, w) {
+  const h = save.heroes[id], keep = h.weapon, W = WEAPONS[w]; h.weapon = w;
+  try {
+    const st = heroStats(id), dps = heroDps(id) * (1 + (CRIT.hero - 1) * st.crit) * (1 + 0.15 * ((W.pierce || 0) + (W.splash || 0)));
+    const heal = W.heal ? st.heal * (W.healMult || 1) / 4 : 0;
+    return (dps + heal) / (rowOf(id) === 'front' && W.shield ? 1 - W.shield : 1);
+  } finally { h.weapon = keep; }
+}
 function autoEquip() {
-  const before = JSON.stringify(HERO_ORDER.map(id => [save.heroes[id].weapon, save.heroes[id].armor, save.heroes[id].armorG]));
-  for (const id of hired()) {
-    const h = save.heroes[id], cands = Object.keys(WEAPONS).filter(w => WEAPONS[w].fam === HERO[id].family && owned(w)), keep = h.weapon;
-    const value = w => { h.weapon = w; const v = heroDps(id) + (WEAPONS[w].heal ? heroStats(id).heal * (WEAPONS[w].healMult || 1) / 4 : 0); h.weapon = keep; return v; };
-    let best = keep, bv = value(keep) * 1.01;                                  // only change for a real gain
-    for (const w of cands) { const v = value(w); if (v > bv) { best = w; bv = v; } }
+  const sig = () => JSON.stringify(HERO_ORDER.map(id => [save.heroes[id].weapon, save.heroes[id].armor, save.heroes[id].armorG]));
+  const before = sig(), free = hired().filter(id => !keepGear(id));
+  for (const id of free) {
+    const h = save.heroes[id], keep = h.weapon, cands = Object.keys(WEAPONS).filter(w => WEAPONS[w].fam === HERO[id].family && owned(w));
+    let best = keep, bv = weaponScore(id, keep) * 1.02;                        // only change for a real gain
+    for (const w of cands) { const v = weaponScore(id, w); if (v > bv) { best = w; bv = v; } }
     h.weapon = best;
   }
   const pool = [];
-  for (const a of ARMOR_IDS) (save.armors[a] || []).forEach((n, g) => { const m = armGrade(a, g).mult, A = ARMORS[a]; for (let i = 0; i < n; i++) pool.push({ a, g, v: (1 + A.hp * m) / (1 - Math.min(0.5, A.dr * m)) }); });
+  for (const a of ARMOR_IDS) (save.armors[a] || []).forEach((n, g) => {
+    const worn = HERO_ORDER.filter(id => keepGear(id) && save.heroes[id].armor === a && save.heroes[id].armorG === g).length, m = armGrade(a, g).mult, A = ARMORS[a];
+    for (let i = 0; i < n - worn; i++) pool.push({ a, g, v: (1 + A.hp * m) / (1 - Math.min(0.5, A.dr * m)) });
+  });
   pool.sort((x, y) => y.v - x.v);
-  const order = [...party(), ...hired().filter(id => !inParty(id))];
-  for (const id of HERO_ORDER) { save.heroes[id].armor = 'garb'; save.heroes[id].armorG = 0; }
+  for (const id of free) { save.heroes[id].armor = 'garb'; save.heroes[id].armorG = 0; }
+  const own = id => heroStats(id).maxHp, tough = ids => ids.slice().sort((a, b) => (HERO[b].tank ? 1 : 0) - (HERO[a].tank ? 1 : 0) || own(b) - own(a));
+  const act = party().filter(id => free.includes(id)), order = [...tough(act.filter(id => rowOf(id) === 'front')), ...tough(act.filter(id => rowOf(id) === 'back')), ...tough(free.filter(id => !inParty(id)))];
   order.forEach((id, i) => { const p = pool[i]; if (p) { save.heroes[id].armor = p.a; save.heroes[id].armorG = p.g; } });
   sanitizeArmor(save);
-  return before !== JSON.stringify(HERO_ORDER.map(id => [save.heroes[id].weapon, save.heroes[id].armor, save.heroes[id].armorG]));
+  return before !== sig();
 }
 /* Party menu: who is in the party (add a hero from camp, rest one in camp), who stands in the front line (monsters' melee attacks hit the first hero there) and who in the back line (ranged monsters aim there). */
 let uiForm = { sel: null };                                        // the hero picked in the party menu (screen state, not saved)
@@ -1748,6 +1764,7 @@ function heroSheet(id) {
         ${slot('armor', s.armor, 'Armor', A.name, A.tier ? armTag(s.armor, s.armorG) : '', A.tier ? `HP +${pct0(ab.hp)}% · -${pct0(ab.dr)}% damage` : 'No bonus: tap to choose armor', pickA)}
         ${pickA ? `<div class="weapons hpick">${armorPickRows(id)}</div>` : ''}
       </div>
+      <button type="button" class="btn alt small keepbtn ${keepGear(id) ? 'on' : ''}" data-act="herokeep" data-arg="${id}" aria-pressed="${keepGear(id)}">${keepGear(id) ? '🔒 Auto-equip keeps this gear' : 'Auto-equip may change this gear'}</button>
       ${expBarHtml(id)}
       ${trainHtml(id)}
       ${campRow(id)}
@@ -2126,11 +2143,12 @@ const actions = {
     ensureArtFor([id]);
     snd('hire'); persist(); toast((inParty(id) ? `${d.name} joins your party` : `${d.name} waits in camp: your party is full`) + (save.heroes[id].lvl > 1 ? ` at Lv ${save.heroes[id].lvl}!` : '!')); render();
   },
+  herokeep(id) { const h = save.heroes[id]; if (!h || B) return; if (h.keep) delete h.keep; else h.keep = true; snd('tap'); persist(); render(); },
   autoequip() {
     if (B) return;
     const changed = autoEquip();
     ensureArtFor(hired());
-    persist(); toast(changed ? 'Best gear equipped: weapons by damage, armor to the front line first.' : 'Everyone already wears the best gear you own.'); render();
+    persist(); const kept = hired().filter(keepGear).length, tail = kept ? ` ${kept} kept their gear.` : ''; toast((changed ? 'Best gear equipped: weapons by damage and crits, armor to the front line first.' : 'Everyone already wears the best gear you own.') + tail); render();
   },
   formation() { if (!B) showFormation(); },
   formclose() { closeFormation(); },
