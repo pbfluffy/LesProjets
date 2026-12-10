@@ -4,7 +4,12 @@ Private production board for the owner's "Montreal French with Pumba" YouTube se
 a 10-day release strip, an editable episode table (status, release time in Montreal, upload day in Bangkok, link) and
 the upload plan (warns past 5 uploads a day, YouTube's limit for an unverified channel). Live: `/montreal-french/`.
 
-- **One static file, no build**: `index.html`. `deploy.yml` copies the folder.
+- **Static, no build**: `index.html`, plus the PWA files `manifest.webmanifest`, `sw.js` and `icons/` (Pumba on staircase
+  green). `deploy.yml` copies the folder and stamps the commit into `sw.js`'s `VERSION`, so each deploy refreshes the
+  installed app's cache. The service worker caches the page (network first), icons and the Firebase/Fonts CDN files;
+  never sign-in or Firestore traffic.
+- **Offline**: Firestore uses `persistentLocalCache` (IndexedDB, multi-tab), so the installed app opens with the last
+  schedule and queues edits made offline.
 - **Data**: one Firestore doc `montrealFrench/schedule` = `{ episodes: [...], updatedAt }`. The rule lets only `isOwner()`
   read or write it, so any other Google account gets "This account can't open this page". Edits save the whole list
   (single owner, so no merge conflicts to handle).
