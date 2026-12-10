@@ -219,6 +219,17 @@ service cloud.firestore {
                    && request.resource.data.payees.size() <= 20;
     }
 
+    // ── Montreal French — video release schedule (/montreal-french/) ─────────
+    // One doc, owner only: the page is a private production board for the owner's YouTube series.
+    match /montrealFrench/{docId} {
+      allow read:  if isOwner();
+      allow write: if isOwner()
+                   && docId == 'schedule'
+                   && request.resource.data.keys().hasOnly(['episodes', 'updatedAt'])
+                   && request.resource.data.episodes is list
+                   && request.resource.data.episodes.size() <= 60;
+    }
+
     // ── Stock Ranges — user watchlist ───────────────────────────────────────
     match /userStockRanges/{uid} {
       allow read:  if isUser(uid) || isAdmin();
