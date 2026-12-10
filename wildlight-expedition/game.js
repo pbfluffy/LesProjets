@@ -2096,11 +2096,11 @@ const actions = {
   forgeopen(id) { if (itemInfo(id)) { uiForge.open = id; render(); } },
   forgeclose() { uiForge.open = null; render(); },
   mergeall() {                                                       // every merge that is possible, lowest grades first (armor: only copies nobody wears)
-    let n = 0; const top = GRADES.length - 1;
+    let n = 0, rk = 0; const top = GRADES.length - 1;
     for (const w of Object.keys(WEAPONS)) { const it = save.items[w]; for (let g = 0; g < top; g++) while (it[g] >= MERGE_N) { it[g] -= MERGE_N; it[g + 1]++; n++; } }
-    for (const a of ARMOR_IDS) { const it = save.armors[a], at = armTop(a); for (let g = 0; g < at && g < it.length; g++) while (freeArmor(a, g) >= MERGE_N) { it[g] -= MERGE_N; it[g + 1] = (it[g + 1] || 0) + 1; n++; } }
+    for (const a of ARMOR_IDS) { const it = save.armors[a], at = armTop(a); for (let g = 0; g < at && g < it.length; g++) while (freeArmor(a, g) >= MERGE_N) { it[g] -= MERGE_N; it[g + 1] = (it[g + 1] || 0) + 1; n++; if (isRaidArmor(a)) rk = Math.max(rk, g + 1); } }
     if (!n) return;
-    snd('merge'); persist(); toast(`Merged ${n} time${n > 1 ? 's' : ''}.`); render();
+    snd(rk ? 'rmerge' : 'merge', { k: rk }); persist(); toast(`Merged ${n} time${n > 1 ? 's' : ''}.`); render();
   },
   sound() { if (window.sfx) window.sfx.togglePanel(); },
   claim() { claimFarm(false); render(); },
@@ -2230,7 +2230,7 @@ const actions = {
     if (!items || !(gr >= 0 && gr < (isArmor(w) ? armTop(w) : GRADES.length - 1)) || !(items[gr] >= MERGE_N)) return;
     if (isArmor(w) && freeArmor(w, gr) < MERGE_N) { toast('Take the worn ones off first: only copies nobody wears can be merged.'); return; }
     items[gr] -= MERGE_N; items[gr + 1] = (items[gr + 1] || 0) + 1; if (window.ach) ach.count('merges');
-    snd('merge'); persist(); toast(`Merged into a ${(isArmor(w) ? armGrade(w, gr + 1) : GRADES[gr + 1]).name} ${itemInfo(w).name}!`); render();
+    snd(isRaidArmor(w) ? 'rmerge' : 'merge', { k: gr + 1 }); persist(); toast(`Merged into a ${(isArmor(w) ? armGrade(w, gr + 1) : GRADES[gr + 1]).name} ${itemInfo(w).name}!`); render();
   },
   equiparmor(arg) {
     const [id, a, gs] = arg.split(':'), g = Number(gs);
