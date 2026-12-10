@@ -121,6 +121,8 @@ jobs:
           cp -r studio/. _site/studio/
           # Montreal French release schedule: static page, no build.
           mkdir -p _site/montreal-french && cp -r montreal-french/. _site/montreal-french/
+          # …and stamp the commit into its service worker, so each deploy replaces the installed app's offline cache.
+          sed -i "s/const VERSION = 'dev'/const VERSION = '${GITHUB_SHA::8}'/" _site/montreal-french/sw.js
           cp -r bill-splitter/dist/. _site/bill-splitter/
           cp -r nutritions-thailand/dist/. _site/nutritions-thailand/
           cp -r pumgoda/dist/. _site/pumgoda/

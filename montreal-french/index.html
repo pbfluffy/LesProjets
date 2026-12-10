@@ -3,6 +3,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Montreal French release schedule</title>
 <meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="MF Schedule">
+<meta name="theme-color" content="#a8432c">
 <script>
 // Shared site theme: localStorage["theme"] is the plain string "dark"/"light" (never JSON). No value = follow the system.
 try{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
@@ -98,7 +103,7 @@ a{color:var(--green)}
 // site owner (rule isOwner() in firestore.rules). Same Firebase project and Google sign-in flow as admindepum.html.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
-import { getFirestore, doc, onSnapshot, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, onSnapshot, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
 const fb = initializeApp({
   apiKey: 'AIzaSyCDciJLEz3jOkMSVMOUjEN6_jPkSdKpU_c',
   authDomain: 'auth.pumbafluffycorgi.com',
@@ -107,7 +112,13 @@ const fb = initializeApp({
   messagingSenderId: '675478948836',
   appId: '1:675478948836:web:3ad94d736b6a677d8495f1',
 });
-const auth = getAuth(fb), fs = getFirestore(fb), ref = doc(fs, 'montrealFrench', 'schedule');
+// Offline copy of the schedule (IndexedDB), so the installed app opens with the last data and queues edits made offline.
+// Falls back to memory only where IndexedDB is unavailable (some private windows).
+let fs;
+try { fs = initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (e) { console.warn('Offline cache unavailable:', e); fs = initializeFirestore(fb, { localCache: memoryLocalCache() }); }
+const auth = getAuth(fb), ref = doc(fs, 'montrealFrench', 'schedule');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker not registered:', e));
 const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
 const $ = (id) => document.getElementById(id);
 const ST=[['todo','To make','#9a8b80'],['script','Script ready','#c9893a'],['rendered','Rendered','#7a5bb0'],['uploaded','Uploaded','#2f7fb5'],['scheduled','Scheduled','#2f6f6a'],['live','Live','#3c9a4c']];
