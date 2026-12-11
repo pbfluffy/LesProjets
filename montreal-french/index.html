@@ -52,6 +52,17 @@ h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:26px;margin-bottom:14px}
 /* Phones (up to 700 px wide, so big phones too): always one card per row, status to the right of the title, so each
    card is one short line. Two columns plus the side status squeezed titles to a few letters per line. */
 @media(max-width:700px){.strip{gap:8px;grid-template-columns:minmax(0,1fr)}.door .info{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}.door .num{grid-row:1}.door .t{grid-row:2}.door .pill{grid-row:1/3;grid-column:2;align-self:center}.door .date{width:46px;padding:4px 0}.door .dn{font-size:22px}}
+/* Published episodes: folded away at the top of the calendar and of the episode list, so what is still to come keeps
+   the attention. Open/closed is remembered per list (localStorage mfPubOpen). */
+details.pub{grid-column:1/-1;border-radius:12px;background:color-mix(in srgb,var(--card) 88%,transparent);color:var(--ink)}
+details.pub>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:13px;font-weight:700;color:var(--mute);min-height:40px}
+details.pub>summary::-webkit-details-marker{display:none}details.pub>summary::before{content:"\25B8";transition:transform .15s}details.pub[open]>summary::before{transform:rotate(90deg)}
+details.pub>summary .cnt{background:color-mix(in srgb,var(--green) 22%,var(--card));color:var(--ink);border-radius:99px;padding:0 8px}
+.publist{display:flex;flex-direction:column;padding:0 8px 8px}
+.prow{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px}
+.prow .pd{color:var(--mute);font-size:12px;font-weight:700}.prow .pt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prow .pt b{font-weight:700;color:var(--mute);margin-right:6px}
+.prow .pw{font-size:13px;font-weight:700;color:var(--green)}a.prow:hover .pt{text-decoration:underline}
+#tbl details.pub{margin-bottom:12px;border:1px solid var(--line)}#tbl details.pub .elist{padding:4px 10px 12px}
 .door.isnext{outline:3px solid var(--amber);outline-offset:2px}
 .door .tag{position:absolute;top:-9px;right:10px;background:var(--amber);color:#2a1a08;font-size:11px;font-weight:800;letter-spacing:.06em;padding:1px 8px;border-radius:99px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:12px;opacity:.95}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -192,6 +203,10 @@ function ytCell(e){
 // Offered only for a private video whose dashboard release is in the future (YouTube refuses a past publishAt).
 const ytPushBtn=e=>e.release&&Date.parse(e.release)>Date.now()+5*6e4?`<div class="yt"><button class="btn sm" type="button" data-yt-push="${esc(e.id)}">Set on YouTube</button></div>`:'';
 const epLabel=e=>e.n?'Ep. '+e.n:'Intro';
+// Which "Published" folds are open (calendar / episode list); re-rendering keeps them as they were.
+let pubOpen={};try{pubOpen=JSON.parse(localStorage.getItem('mfPubOpen')||'{}')}catch(e){}
+document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.pub')){pubOpen[d.dataset.k]=d.open;localStorage.setItem('mfPubOpen',JSON.stringify(pubOpen))}},true);
+function pubFold(k,list,inner){return list.length?`<details class="pub" data-k="${k}"${pubOpen[k]?' open':''}><summary>Published <span class="cnt">${list.length}</span></summary>${inner}</details>`:''}
 const effective=e=>e.status==='scheduled'&&e.release&&Date.parse(e.release)<=Date.now()?'live':e.status;
 function render(){
   if(!loaded)return;
@@ -208,14 +223,16 @@ function render(){
   const live=eps.filter(e=>effective(e)==='live').length,sch=eps.filter(e=>effective(e)==='scheduled').length;
   const today=dayKey(now,BKK),upToday=eps.filter(e=>e.uploadedOn===today).length;
   document.getElementById('figs').innerHTML=`<div class="fig1"><b>${live}/${eps.length}</b><span>live</span></div><div class="fig1"><b>${sch}</b><span>scheduled, waiting</span></div><div class="fig1"><b>${upToday}/${LIMIT}</b><span>uploads today (Bangkok)</span></div>`;
-  document.getElementById('strip').innerHTML=eps.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
+  const pub=eps.filter(e=>effective(e)==='live'),rest=eps.filter(e=>effective(e)!=='live');
+  const prow=e=>{const r=Date.parse(e.release),link=/^https:\/\//.test(e.url||''),inner=`<span class="pd">${esc(fmt(r,MTL,{weekday:'short',day:'numeric',month:'short'}))}</span><span class="pt"><b>${epLabel(e)}</b>${esc(e.title)}</span><span class="pw">${link?'Watch ↗':''}</span>`;return link?`<a class="prow" href="${esc(e.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="prow">${inner}</div>`};
+  document.getElementById('strip').innerHTML=pubFold('strip',pub,`<div class="publist">${pub.map(prow).join('')}</div>`)+rest.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
     // Booked = scheduled or live: show the release time. YouTube's own time wins when the dashboard is connected.
     const yv=ytInfo[e.id],booked=['scheduled','live'].includes(effective(e))?(yv?.publishAt?Date.parse(yv.publishAt):r):null;
     return `<div class="door${isNx?' isnext':''}" style="--c:${s[2]}">${isNx?'<span class="tag">NEXT</span>':''}<div class="date"><span class="wd">${r?esc(fmt(r,MTL,{weekday:'short'})):'—'}</span><span class="dn">${r?esc(fmt(r,MTL,{day:'numeric'})):'?'}</span><span class="mo">${r?esc(fmt(r,MTL,{month:'short'})):''}</span></div><div class="info"><span class="num">${epLabel(e)}${booked?` · <span class="tm">${esc(fmt(booked,MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))} Montreal</span>`:''}</span><span class="t">${esc(e.title)}</span><span class="pill" style="--c:${s[2]}">${s[1]}</span></div></div>`}).join('');
   document.getElementById('legend').innerHTML=ST.map(s=>`<span><i style="background:${s[2]}"></i>${s[1]}</span>`).join('');
   // Episodes as cards: header (episode, phrase, status), then release date + time, Bangkok time and what YouTube says,
   // then upload day with an Open button, then the link. Cards wrap (one column on phones), so nothing is cut off.
-  document.getElementById('tbl').innerHTML=`<div class="elist">${eps.map(e=>{
+  const card=e=>{
     const r=e.release?Date.parse(e.release):null,eff=effective(e),s=SM[eff]||SM.todo,n=epLabel(e);
     const late=r&&r-now<48*36e5&&r>now&&!['scheduled','live'].includes(eff),link=/^https:\/\//.test(e.url||'');
     return `<article class="ecard" data-id="${esc(e.id)}" style="--c:${s[2]}">
@@ -228,7 +245,8 @@ function render(){
       <div class="eg"><label class="f"><span>Uploaded on (Bangkok)</span><input type="date" data-f="uploadedOn" value="${esc(e.uploadedOn||'')}"></label>
       <div class="f"><span>&nbsp;</span>${link?`<a class="btn sm ghost open" href="${esc(e.url)}" target="_blank" rel="noopener">Open video ↗</a>`:'<span class="meta">No video yet</span>'}</div></div>
       <label class="f"><span>Video link</span><input type="url" data-f="url" placeholder="https://youtu.be/…" value="${esc(e.url||'')}"></label>
-    </article>`}).join('')}</div>`;
+    </article>`};
+  document.getElementById('tbl').innerHTML=pubFold('tbl',pub,`<div class="elist">${pub.map(card).join('')}</div>`)+`<div class="elist">${rest.map(card).join('')}</div>`;
   // Upload plan: group by upload day; episodes not uploaded must be in before release day.
   const groups={};for(const e of eps){if(e.uploadedOn)(groups[e.uploadedOn]??=[]).push(e)}
   const pending=eps.filter(e=>!e.uploadedOn&&!['uploaded','scheduled','live'].includes(e.status));
