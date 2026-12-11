@@ -51,8 +51,9 @@ h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:26px;margin-bottom:14px}
 .door .num{font-size:12px;font-weight:700;color:var(--mute)}
 .door .t{font-size:14px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
 .door .pill{align-self:flex-start}
-/* One card per row (phones): status moves to the right of the title, so each card stays one short line. */
-@media(max-width:600px){.strip{gap:8px}.door .info{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}.door .num{grid-row:1}.door .t{grid-row:2}.door .pill{grid-row:1/3;grid-column:2;align-self:center}.door .date{width:46px;padding:4px 0}.door .dn{font-size:22px}}
+/* Phones (up to 700 px wide, so big phones too): always one card per row, status to the right of the title, so each
+   card is one short line. Two columns plus the side status squeezed titles to a few letters per line. */
+@media(max-width:700px){.strip{gap:8px;grid-template-columns:minmax(0,1fr)}.door .info{flex:1;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center}.door .num{grid-row:1}.door .t{grid-row:2}.door .pill{grid-row:1/3;grid-column:2;align-self:center}.door .date{width:46px;padding:4px 0}.door .dn{font-size:22px}}
 .door.isnext{outline:3px solid var(--amber);outline-offset:2px}
 .door .tag{position:absolute;top:-9px;right:10px;background:var(--amber);color:#2a1a08;font-size:11px;font-weight:800;letter-spacing:.06em;padding:1px 8px;border-radius:99px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin-top:12px;opacity:.95}.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -369,15 +370,15 @@ ytShowState();
 // (about 250 px each), so nothing important sits under the profile header or the reply box.
 // Fixed brand colours (not the theme), so the image looks the same whoever makes it.
 const FLY = {
-  post: { W: 1080, H: 1350, imgH: 600, panelY: 520, cast: 270, castBase: 600, titleY: 64, footY: 1350 - 140, cols: 2, rowMax: 82 },
-  story: { W: 1080, H: 1920, imgH: 930, panelY: 840, cast: 330, castBase: 940, titleY: 250, footY: 1920 - 330, cols: 2, rowMax: 104 },
+  post: { W: 1080, H: 1350, imgH: 600, panelY: 520, cast: 270, castBase: 600, titleY: 64, footY: 1350 - 44 - 144, cols: 2, rowMax: 82 },
+  story: { W: 1080, H: 1920, imgH: 930, panelY: 840, cast: 330, castBase: 940, titleY: 250, footY: 1920 - 256 - 144, cols: 2, rowMax: 104 },
 };
 const C = { brick: '#a8432c', dark: '#2a1a10', mute: '#8a6d5c', cream: '#fff8ef', green: '#2f6f6a', amber: '#f2b33d', white: '#fff8f0' };
 let flyFmt = 'post', flyBlob = null, flyUrl = '', flyArt = null;
 const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Could not load ' + src)); i.src = src; });
 function flyAssets() {
   flyArt ??= Promise.all([
-    Promise.all(['bg', 'gigi', 'bear', 'corgi', 'castor'].map((n) => loadImg(`flyer/${n}.${n === 'bg' ? 'jpg' : 'webp'}`))),
+    Promise.all(['bg', 'gigi', 'bear', 'corgi', 'castor'].map((n) => loadImg(`flyer/${n}.${n === 'bg' ? 'jpg' : 'webp'}`)).concat(loadImg('flyer/qr-playlist.svg'))),
     document.fonts.load('600 80px Fredoka'), document.fonts.load('700 30px "Nunito Sans"'), document.fonts.load('400 30px "Nunito Sans"'),
   ]).then(([imgs]) => imgs);
   return flyArt;
@@ -386,7 +387,7 @@ function flyAssets() {
 function fitSize(x, text, tpl, size, min, max) { for (; size > min; size -= 2) { x.font = tpl.replace('#', size); if (x.measureText(text).width <= max) break; } return size; }
 function clip(x, text, max) { if (x.measureText(text).width <= max) return text; while (text.length > 1 && x.measureText(text + '…').width > max) text = text.slice(0, -1); return text.trimEnd() + '…'; }
 async function drawFlyer(kind) {
-  const L = FLY[kind], [bg, ...cast] = await flyAssets();
+  const L = FLY[kind], [bg, ...rest] = await flyAssets(), qr = rest.pop(), cast = rest;
   const cv = document.createElement('canvas'); cv.width = L.W; cv.height = L.H; const x = cv.getContext('2d');
   x.fillStyle = C.brick; x.fillRect(0, 0, L.W, L.H);
   // Scenery: Mont-Royal, cropped to fill the top band.
@@ -430,11 +431,18 @@ async function drawFlyer(kind) {
     x.fillStyle = out ? C.green : nxt ? '#9a6a10' : C.mute; x.font = `700 ${Math.min(21, h * .34)}px "Nunito Sans"`; x.fillText(lab, tx, cy + h * .27);
     x.fillStyle = C.dark; x.font = `800 ${Math.min(L.cols === 1 ? 30 : 26, h * .42)}px "Nunito Sans"`; x.fillText(clip(x, e.title, tw), tx, cy + h * .7);
   });
-  // Footer bar.
-  x.fillStyle = C.brick; x.beginPath(); x.roundRect(pad, L.footY, L.W - pad * 2, 96, 26); x.fill();
-  x.textAlign = 'center'; x.fillStyle = C.white;
-  fs = fitSize(x, '▶  YouTube · Montreal French with Pumba', '600 #px Fredoka', 40, 24, L.W - pad * 2 - 60);
-  x.fillText('▶  YouTube · Montreal French with Pumba', L.W / 2, L.footY + 50);
+  // Footer: a QR code for the playlist (a picture can't hold a clickable link) and the channel address to type.
+  // flyer/qr-playlist.svg encodes https://www.youtube.com/playlist?list=PLIovfKOgkvZM (made with qrcode-generator,
+  // error level M); regenerate it if the playlist changes. In a story, Instagram's link sticker can be added on top.
+  const fh = 144, q = fh - 24;
+  x.fillStyle = C.brick; x.beginPath(); x.roundRect(pad, L.footY, L.W - pad * 2, fh, 28); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(pad + 12, L.footY + 12, q, q, 14); x.fill();
+  x.drawImage(qr, pad + 18, L.footY + 18, q - 12, q - 12);
+  const fx = pad + q + 40, fw = L.W - pad - 30 - fx;
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = C.white;
+  fitSize(x, 'Watch on YouTube ▶', '600 #px Fredoka', 46, 26, fw); x.fillText('Watch on YouTube ▶', fx, L.footY + 56);
+  x.fillStyle = C.amber; fitSize(x, 'youtube.com/@NitiPoE', '800 #px "Nunito Sans"', 36, 20, fw); x.fillText('youtube.com/@NitiPoE', fx, L.footY + 98);
+  x.fillStyle = C.white; fitSize(x, 'Scan the code for the full playlist', '600 #px "Nunito Sans"', 24, 16, fw); x.fillText('Scan the code for the full playlist', fx, L.footY + 128);
   return new Promise((ok) => cv.toBlob(ok, 'image/png'));
 }
 async function showFlyer() {
