@@ -957,11 +957,11 @@ const LVL_GAIN = 0.01, FARM_EXP = 0.04;
 const LEVEL_CAP = 100, RB_GAIN = 0.5;
 const rbMult = n => 1 + RB_GAIN * Math.max(0, n || 0);
 const rbOf = id => (save.heroes[id] && save.heroes[id].rb) || 0;
-/* Hard mode: opens when any hero has been reborn once (hardUnlocked). A switch on the adventure card (save.hard, only for stages that are cleared) makes the stage fights harder and pays more:
+/* Hard mode: opens when the story is finished, that is when The Hollow Star (ENDING_LAST) has been beaten once (hardUnlocked). A switch on the adventure card (save.hard, only for stages that are cleared) makes the stage fights harder and pays more:
    monsters have HARD.hp times the health and HARD.dmg times the damage, a win pays HARD.reward times gold, lumber and EXP, and the gear it drops is one grade higher (up to the top grade).
    HARD.need is how much more party power such a fight asks for (stageNeed, the Danger meter): measured by simulation like DANGER_NEED. Farming, the daily hunt, raids and the Arena are not affected. */
 const HARD = { hp: 2, dmg: 1.5, reward: 2, need: 1.65 };
-const hardUnlocked = () => HERO_ORDER.some(id => rbOf(id) >= 1);
+const hardUnlocked = () => !!save.cleared[ENDING_LAST];
 const hardFor = s => !!(save.hard && hardUnlocked() && s && save.cleared[s.id]);
 const hardStage = s => Object.assign({}, s, { dropGrade: Math.min(GRADES.length - 1, (s.dropGrade || 0) + 1) });          // the stage as a hard win drops it
 const lvTxt = id => 'Lv ' + save.heroes[id].lvl + (rbOf(id) ? ' ★' + rbOf(id) : '');                  // "Lv 40 ★2": level and rebirths
@@ -3207,7 +3207,7 @@ function endingPages() {
         <div class="rtiles endstats">${tile('Fights won', st.wins)}${tile('Monsters defeated', st.kills)}${tile('Bosses defeated', st.bosses)}</div>
         <p>Every road, every boss, and every hard-earned weapon: you did it together.</p>` },
     { bg: 'assets/ending.jpg', bgOp: 1, light: true, panel: true, tag: 'Wildlight Expedition', title: 'The End', more: 'Credits',
-      body: '<p>Thank you for playing.</p><p>The roads stay open: farm for treasure, merge your gear into something stronger, and test your party against friends in the Arena.</p>' },
+      body: '<p>Thank you for playing.</p><p>The roads stay open: farm for treasure, merge your gear into something stronger, and test your party against friends in the Arena.</p><p><b>Hard mode is now open:</b> switch any cleared adventure to Hard on the Map.</p>' },
     { bg: 'assets/ending.jpg', bgOp: 0.8, light: true, panel: true, tag: 'With thanks', title: 'Credits', credits: true, body: creditsHtml() },
   ];
 }
@@ -3258,7 +3258,7 @@ actions.endwatch = () => { snd('tap'); showEnding(); };
 actions.endnext = () => { if (!ending || ending.i >= ending.pages.length - 1) return; snd('tap'); ending.i++; drawEnding(); };
 actions.endclose = () => { snd('tap'); closeEnding(); };
 const endingCardHtml = () => `<div class="card endcard"><div class="row between"><h3>Journey complete</h3><span class="tag">${STORY_REGIONS.length} watchtowers lit</span></div>
-  <p class="sub">The Hollow Star has fallen and every watchtower burns. The roads stay open for farming, gear and the Arena.</p>
+  <p class="sub">The Hollow Star has fallen and every watchtower burns. The roads stay open for farming, gear and the Arena, and every cleared adventure can now be played on Hard.</p>
   <button class="btn alt small" data-act="endwatch">Watch the ending</button></div>`;
 
 actions.__party = () => { closeBattle(); actions.tab('party'); };
