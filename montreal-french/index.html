@@ -48,7 +48,7 @@ h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:26px;margin-bottom:14px}
 .door .dn{font-family:Fredoka;font-size:26px;font-weight:600}
 .door .mo{font-size:11px;color:var(--mute)}
 .door .info{display:flex;flex-direction:column;gap:3px;justify-content:center;min-width:0}
-.door .num{font-size:12px;font-weight:700;color:var(--mute)}
+.door .num{font-size:12px;font-weight:700;color:var(--mute)}.door .tm{color:var(--ink)}
 .door .t{font-size:14px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
 .door .pill{align-self:flex-start}
 /* Phones (up to 700 px wide, so big phones too): always one card per row, status to the right of the title, so each
@@ -211,7 +211,9 @@ function render(){
   const today=dayKey(now,BKK),upToday=eps.filter(e=>e.uploadedOn===today).length;
   document.getElementById('figs').innerHTML=`<div class="fig1"><b>${live}/${eps.length}</b><span>live</span></div><div class="fig1"><b>${sch}</b><span>scheduled, waiting</span></div><div class="fig1"><b>${upToday}/${LIMIT}</b><span>uploads today (Bangkok)</span></div>`;
   document.getElementById('strip').innerHTML=eps.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
-    return `<div class="door${isNx?' isnext':''}" style="--c:${s[2]}">${isNx?'<span class="tag">NEXT</span>':''}<div class="date"><span class="wd">${r?esc(fmt(r,MTL,{weekday:'short'})):'—'}</span><span class="dn">${r?esc(fmt(r,MTL,{day:'numeric'})):'?'}</span><span class="mo">${r?esc(fmt(r,MTL,{month:'short'})):''}</span></div><div class="info"><span class="num">${epLabel(e)}</span><span class="t">${esc(e.title)}</span><span class="pill" style="--c:${s[2]}">${s[1]}</span></div></div>`}).join('');
+    // Booked = scheduled or live: show the release time. YouTube's own time wins when the dashboard is connected.
+    const yv=ytInfo[e.id],booked=['scheduled','live'].includes(effective(e))?(yv?.publishAt?Date.parse(yv.publishAt):r):null;
+    return `<div class="door${isNx?' isnext':''}" style="--c:${s[2]}">${isNx?'<span class="tag">NEXT</span>':''}<div class="date"><span class="wd">${r?esc(fmt(r,MTL,{weekday:'short'})):'—'}</span><span class="dn">${r?esc(fmt(r,MTL,{day:'numeric'})):'?'}</span><span class="mo">${r?esc(fmt(r,MTL,{month:'short'})):''}</span></div><div class="info"><span class="num">${epLabel(e)}${booked?` · <span class="tm">${esc(fmt(booked,MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))} Montreal</span>`:''}</span><span class="t">${esc(e.title)}</span><span class="pill" style="--c:${s[2]}">${s[1]}</span></div></div>`}).join('');
   document.getElementById('legend').innerHTML=ST.map(s=>`<span><i style="background:${s[2]}"></i>${s[1]}</span>`).join('');
   // Episodes as cards: header (episode, phrase, status), then release date + time, Bangkok time and what YouTube says,
   // then upload day with an Open button, then the link. Cards wrap (one column on phones), so nothing is cut off.
