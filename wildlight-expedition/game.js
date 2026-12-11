@@ -1652,8 +1652,8 @@ function heroRow(id) {
   const eq = (icon, name, color) => `<span class="heq" style="--g:${color}" title="${name}">${itemIcon(icon, 'sm')}</span>`;
   return `<button class="hrow ${camp ? 'camp' : ''}" style="--hc:${HERO_ACCENT[id]}" data-act="heroopen" data-arg="${id}">
     <canvas class="hrport" data-hero="${id}" data-scale="0.6" width="64" height="72"></canvas>
-    <span class="hmain"><span class="hrow1"><b>${d.name}</b><em class="lvl">${lvTxt(id)}</em>${camp ? '<em class="tag lock">Camp</em>' : ''}</span>
-      <span class="hrow2">${d.role}</span><span class="hrow3">HP <b>${st.maxHp}</b> · Damage <b>${heroDps(id).toFixed(1)}</b>/s</span></span>
+    <span class="hmain"><span class="hrow1"><b>${d.name}</b><em class="lvl">${lvTxt(id)}</em></span>
+      <span class="hrow2"><span>${d.role}</span>${camp ? '<em class="tag lock">Camp</em>' : ''}</span><span class="hrow3">HP <b>${st.maxHp}</b> · Damage <b>${heroDps(id).toFixed(1)}</b>/s</span></span>
     <span class="hequip">${eq(s.weapon, w.name, GRADES[heroGrade(id)].color)}${eq(s.armor, A.name, A.tier ? armGrade(s.armor, s.armorG).color : '#6b7a66')}</span><i class="chev">›</i></button>`;
 }
 
@@ -1708,7 +1708,7 @@ function rebirthHtml(id) {
   const now = Math.round(RB_GAIN * n * 100), next = Math.round(RB_GAIN * (n + 1) * 100);
   return `<div class="rebirth ${at ? 'ready' : ''}"><div><b>${n ? 'Reborn ' + n + (n > 1 ? ' times' : ' time') + ': +' + now + '% to all stats' : 'Rebirth'}</b>
     <small>${at ? `${HERO[id].name.split(' ')[0]} is at the top level. Rebirth sends Level and all training back to the start (weapon, armor, skills and gold stay) and adds +${Math.round(RB_GAIN * 100)}% to all stats for good (+${next}% in total).` : `At level ${LEVEL_CAP} a hero can be reborn: back to level 1 with +${Math.round(RB_GAIN * 100)}% to all stats for good.`}</small></div>
-    ${at ? `<button type="button" class="btn ${ask ? 'danger' : 'primary'} small" data-act="rebirth" data-arg="${id}">${ask ? 'Tap again: reborn at level 1 (training is lost)' : 'Rebirth'}</button>` : ''}</div>`;
+    ${at ? `<button type="button" class="btn ${ask ? 'danger' : 'primary'} small" data-act="rebirth" data-arg="${id}">${ask ? 'Tap again to confirm: back to level 1, training is lost' : 'Rebirth'}</button>` : ''}</div>`;
 }
 function expBarHtml(id) {
   const h = save.heroes[id], need = expNeed(h.lvl);
