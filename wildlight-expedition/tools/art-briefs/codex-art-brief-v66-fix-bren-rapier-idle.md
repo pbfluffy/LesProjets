@@ -1,0 +1,26 @@
+# Art v66 FIX: Bren's rapier armor layers (idle and wind-up) show a "third arm" (generate bitmap images)
+
+The owner reported that Bren with the rapier looks like he has 3 arms. I checked: the bare pictures are fine (two arms), the ARMOR LAYERS are the problem. In Wildlight Expedition each armor (leatherarmor, chainmail, platearmor) is a transparent layer with only the armor pixels, drawn exactly over a hero picture. A layer can only ADD pixels: whatever the bare picture shows that the layer does not cover stays visible.
+
+## What is wrong (measured by looking at the overlays)
+Picture `C:\Temp\Game\assets\heroes\bren-rapier-idle.webp` (canvas 812 x 512): Bren in a fencing stance facing right, his REAR arm raised with the elbow up and a rolled linen sleeve and a brown mitten, his FRONT arm holding the rapier at the belt. The current layers `C:\Temp\Game\assets\armor\bren-<tier>-rapier-idle.webp` (tier = leatherarmor, chainmail, platearmor) were cut from an armored picture whose arms sit a little differently, so around the arms the bare picture shows through:
+- beside the raised arm: the rolled linen sleeve fold and the elbow of the bare picture stick out to the left of the armor sleeve;
+- under the raised arm and behind the belt: a skin-coloured elbow stub of the front arm (and a bit of rolled sleeve) shows to the left of the forearm bracer.
+Together this reads as a third arm. Look at it yourself: composite the bare picture and the current layer on a light background and zoom 4x on the arms (x 230 to 430, y 60 to 260 of the canvas).
+Second, smaller problem, `bren-rapier-attackW.webp` (the wind-up, rear arm raised behind him): the layer armors the torso and legs but the raised arm and its linen sleeve stay bare, which looks unfinished next to the armored torso. `bren-rapier-attack` is fine: do NOT touch it.
+
+## What to make
+For each of the three tiers, two NEW layers: `bren-<tier>-rapier-idle` and `bren-<tier>-rapier-attackW`. 6 layers.
+Method (the skill's armor-layer method): reference 1 = the plain picture `heroes\bren-rapier-<pose>.webp`; reference 2 = the same picture wearing the CURRENT layer; reference 3 = Bren's approved layer of the same tier over `heroes\bren-sword-idle.webp` (`armor\bren-<tier>-idle.webp`, the design to copy: leather = stitched brown leather with round pads and buckled straps, chainmail = steel ring-mesh with plain rounded steel pieces, plate = bright steel with gold trim, segmented). EDIT mode: keep the pose, face, hair, hands, mittens, rapier and every body part EXACTLY as in the plain picture; armor the picture the way the approved set does, with the arm armor following THIS picture's arms: the sleeve and pauldron/cop of the raised arm must cover its whole linen sleeve (fold, elbow and upper arm) and end at the same wrist cuff as the bare picture's mitten; the front arm's upper arm and elbow must be covered as well, so no bare linen sleeve and no skin of an upper arm or elbow shows beside the armor. Forearm skin below the bracer and the hands stay bare as in the approved set. The torso, belt and legs stay exactly as in the CURRENT layer (take those pixels from it so they do not change at all); only the arm pieces are new, and they must join the torso armor cleanly at the shoulders. Then cut the layer out with the skill's method (difference against the plain picture, hand-cleaned armor-only mask, same pose file for overlay and fit check). Only armor pixels are opaque; do not cover the face, hair, mittens, hands or the rapier. No ground shadow, no halo (check on dark and light), nothing outside the canvas.
+
+## FIRST: read
+The art skill `C:\Temp\Game\codex-skill-wildlight-art\SKILL.md` and its `references\workflows.md` (canvas numbers, armor-layer method, measurement table, honest "What is still imperfect"), scripts in `C:\Temp\Game\codex-skill-wildlight-art\scripts\`, and `C:\Temp\Game\codex-art-brief-v66-fix.md` (join problems fixed before: light specks, holes, heavy seams; do not repeat them).
+
+## Rules
+Use your built-in image generation tool: do NOT draw anything with code and do not fake images (code only to measure, crop, mask, composite, convert and save). Do NOT edit or overwrite any existing file (exclusive writes: if a file of your output name exists, stop and report). Scratch in `C:\Temp\Game\.art-scratch-v66-brenfix\`. If the image tool says its usage limit is reached, stop immediately and say so.
+
+## Output
+`C:\Temp\Game\assets\armor-v66-bren-rapier\bren-<tier>-rapier-<idle|attackW>.png|webp` (same file names as the current layers; PNG and WebP quality 92 with alpha, canvas 812 x 512). Contact sheet `C:\Temp\Game\assets-preview-v66-brenfix.html` (dark and light, feet line marked) with, per tier and pose: the plain picture, the OLD layer over it, the NEW layer over it, and a 4x crop of both arms for old and new next to each other.
+
+## Finish
+Files and sizes; the measurement table of the skill (one row per pose and tier; pixels changed outside the armor mask for the PNG and the composite; and NEW: count of bare-picture linen-sleeve and arm-skin pixels beyond the armor around the two arms, old layer versus new layer); and a section **What is still imperfect** filled in honestly.
