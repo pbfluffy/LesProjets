@@ -1010,3 +1010,8 @@ This replaces the "ending" and "Hard mode" rules in the sections above and the o
 - Players who already cleared the Beetle get no automatic ending (it only shows on a first clear) but the Map card and its "Watch the ending" button appear at once, and Hard mode is open. Players who beat The Hollow Star but not the Beetle yet lose the Normal / Hard switch until they clear the Beetle. `save.hard` is kept.
 - The achievement "Beyond the last star" (`ending`) still asks for The Hollow Star; only its description changed ("the boss at the end of the story").
 - Checked in the browser (phone size, 6-page ending): with everything cleared except Honeycomb Hollow and The Hollow Star, a fresh win over The Hollow Star shows no ending and Hard stays closed; a win over the Beetle opens the ending 2.8 s after the victory card and opens Hard.
+
+## Bren's rapier armor, redrawn (no more "third arm")
+- The six layers `armor/bren-<leatherarmor|chainmail|platearmor>-rapier-idle.webp` and `-rapier-attackW.webp` (812x512) were drawn again (brief `tools/art-briefs/codex-art-brief-v66-fix-bren-rapier-idle.md`). The old ones did not match the arms of the bare picture, so a bare sleeve or elbow showed beside the armor (idle) or the raised arm stayed bare (attackW).
+- The new layers cover the whole raised arm and the hand arm in every tier. The other rapier layer (`-rapier-attack`) and the layers of Bren's other weapons are unchanged.
+- Checked by looking: overlays of old and new over the rapier idle and attackW pictures, all three tiers, and a 4x crop of the arms; then a fight at phone size with Bren in plate and rapier. Old layers are kept outside the repo.
