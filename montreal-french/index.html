@@ -37,7 +37,7 @@ h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:26px;margin-bottom:14px}
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .fig1{background:rgba(255,255,255,.12);border-radius:14px;padding:12px 14px}
 .fig1 b{display:block;font-family:Fredoka;font-size:30px;line-height:1.1}.fig1 span{font-size:13px;opacity:.9}
-.strip{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;margin-top:26px}
+.strip{display:grid;grid-template-columns:repeat(var(--cols,10),minmax(0,1fr));gap:8px;margin-top:26px}
 .door{background:var(--card);color:var(--ink);border-radius:12px 12px 4px 4px;padding:10px 8px 12px;text-align:center;border-top:8px solid var(--c);position:relative}
 .door.isnext{outline:3px solid var(--amber);outline-offset:2px}
 .door .d{font-size:13px;color:var(--mute)}.door .n{font-family:Fredoka;font-size:26px;font-weight:600;line-height:1.1}
@@ -64,7 +64,7 @@ a{color:var(--green)}
 .btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
 .hidden{display:none!important}.whoami{display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:14px;margin-bottom:6px;opacity:.9}
 .err{color:var(--warn)}
-@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.figs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){.door.isnext{animation:glow 2.4s ease-in-out infinite}@keyframes glow{50%{outline-color:transparent}}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
@@ -130,6 +130,7 @@ const dayKey=(ms,tz)=>fmt(ms,tz,{year:'numeric',month:'2-digit',day:'2-digit'}).
 // Montreal wall time -> UTC ms, correct across daylight saving.
 function mtlToUtc(date,time){const [y,m,d]=date.split('-').map(Number),[h,mi]=time.split(':').map(Number);let g=Date.UTC(y,m-1,d,h+5,mi);for(let i=0;i<2;i++){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:MTL,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(g)).map(x=>[x.type,x.value]));const seen=Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute);g+=Date.UTC(y,m-1,d,h,mi)-seen}return g}
 let eps=[],loaded=false,save=()=>{};
+const epLabel=e=>e.n?'Ep. '+e.n:'Intro';
 const effective=e=>e.status==='scheduled'&&e.release&&Date.parse(e.release)<=Date.now()?'live':e.status;
 function render(){
   if(!loaded)return;
@@ -141,17 +142,17 @@ function render(){
   const nEl=document.getElementById('next');
   if(nx){const ms=Date.parse(nx.release)-now,d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);
     const ok=nx.status==='scheduled';
-    nEl.innerHTML=`<div class="lbl">Next release</div><div class="ep">Ep. ${nx.n}: ${esc(nx.title)}</div><div class="cd">${d?d+'d ':''}${h}h ${String(m).padStart(2,'0')}m</div><div class="when">${esc(fmt(Date.parse(nx.release),MTL,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))} Montreal · ${esc(fmt(Date.parse(nx.release),BKK,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} Bangkok</div>${ok?'':'<div class="when" style="color:var(--amber);font-weight:700">Not scheduled on YouTube yet</div>'}`}
+    nEl.innerHTML=`<div class="lbl">Next release</div><div class="ep">${epLabel(nx)}: ${esc(nx.title)}</div><div class="cd">${d?d+'d ':''}${h}h ${String(m).padStart(2,'0')}m</div><div class="when">${esc(fmt(Date.parse(nx.release),MTL,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))} Montreal · ${esc(fmt(Date.parse(nx.release),BKK,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} Bangkok</div>${ok?'':'<div class="when" style="color:var(--amber);font-weight:700">Not scheduled on YouTube yet</div>'}`}
   else nEl.innerHTML='<div class="lbl">Next release</div><div class="ep">Season complete</div>';
   const live=eps.filter(e=>effective(e)==='live').length,sch=eps.filter(e=>effective(e)==='scheduled').length;
   const today=dayKey(now,BKK),upToday=eps.filter(e=>e.uploadedOn===today).length;
   document.getElementById('figs').innerHTML=`<div class="fig1"><b>${live}/${eps.length}</b><span>live</span></div><div class="fig1"><b>${sch}</b><span>scheduled, waiting</span></div><div class="fig1"><b>${upToday}/${LIMIT}</b><span>uploads today (Bangkok)</span></div>`;
-  document.getElementById('strip').innerHTML=eps.map(e=>{const s=SM[effective(e)]||SM.todo;return `<div class="door${nx&&nx.id===e.id?' isnext':''}" style="--c:${s[2]}"><div class="d">${e.release?esc(fmt(Date.parse(e.release),MTL,{weekday:'short',day:'numeric'})):'—'}</div><div class="n">${e.n}</div><div class="t">${esc(e.title)}</div><div class="s">${s[1]}</div></div>`}).join('');
+  document.getElementById('strip').style.setProperty('--cols',eps.length);document.getElementById('strip').innerHTML=eps.map(e=>{const s=SM[effective(e)]||SM.todo;return `<div class="door${nx&&nx.id===e.id?' isnext':''}" style="--c:${s[2]}"><div class="d">${e.release?esc(fmt(Date.parse(e.release),MTL,{weekday:'short',day:'numeric'})):'—'}</div><div class="n">${e.n||'★'}</div><div class="t">${esc(e.title)}</div><div class="s">${s[1]}</div></div>`}).join('');
   document.getElementById('legend').innerHTML=ST.map(s=>`<span><i style="background:${s[2]}"></i>${s[1]}</span>`).join('');
   document.getElementById('tbl').innerHTML=`<table class="stack"><thead><tr><th>Episode</th><th>Status</th><th>Release (Montreal)</th><th>Time</th><th>Uploaded on (Bangkok)</th><th>Video</th></tr></thead><tbody>${eps.map(e=>{
     const r=e.release?Date.parse(e.release):null,eff=effective(e);
     const late=r&&r-now<48*36e5&&r>now&&!['scheduled','live'].includes(eff);
-    return `<tr data-id="${esc(e.id)}"><td class="ep"><b>Ep. ${e.n}: ${esc(e.title)}</b><small>${esc(e.phrase||'')}</small>${late?'<span class="flag">Releases within 48 h but not scheduled</span>':''}</td>
+    return `<tr data-id="${esc(e.id)}"><td class="ep"><b>${epLabel(e)}: ${esc(e.title)}</b><small>${esc(e.phrase||'')}</small>${late?'<span class="flag">Releases within 48 h but not scheduled</span>':''}</td>
     <td>${eff==='live'?`<span class="pill" style="--c:${SM.live[2]}">Live</span>`:`<select data-f="status" aria-label="Status of episode ${e.n}">${ST.filter(s=>s[0]!=='live').map(s=>`<option value="${s[0]}"${s[0]===e.status?' selected':''}>${s[1]}</option>`).join('')}</select>`}</td>
     <td><input type="date" data-f="rdate" value="${r?dayKey(r,MTL):''}" aria-label="Release date of episode ${e.n}"></td>
     <td><input type="time" data-f="rtime" value="${r?fmt(r,MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):'15:00'}" aria-label="Release time"><div class="t2">${r?esc(fmt(r,BKK,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+' BKK':''}</div></td>
@@ -160,8 +161,8 @@ function render(){
   // Upload plan: group by upload day; episodes not uploaded must be in before release day.
   const groups={};for(const e of eps){if(e.uploadedOn)(groups[e.uploadedOn]??=[]).push(e)}
   const pending=eps.filter(e=>!e.uploadedOn&&!['uploaded','scheduled','live'].includes(e.status));
-  let html=Object.keys(groups).sort().map(k=>{const g=groups[k],over=g.length>LIMIT;return `<div class="day"><h3>${esc(fmt(Date.parse(k+'T12:00:00Z'),'UTC',{weekday:'short',day:'numeric',month:'short'}))}</h3><div class="cap"${over?' style="color:var(--warn)"':''}>${g.length} of ${LIMIT} uploads${over?', over the daily limit':''}</div><ul>${g.map(e=>`<li>Ep. ${e.n}: ${esc(e.title)}</li>`).join('')}</ul></div>`}).join('');
-  if(pending.length)html+=`<div class="day"><h3>Still to upload</h3><div class="cap">Each must be scheduled before its release day</div><ul>${pending.map(e=>`<li>Ep. ${e.n}: ${esc(e.title)} · ${esc((SM[e.status]||SM.todo)[1])}${e.release?' · out '+esc(fmt(Date.parse(e.release),MTL,{day:'numeric',month:'short'})):''}</li>`).join('')}</ul></div>`;
+  let html=Object.keys(groups).sort().map(k=>{const g=groups[k],over=g.length>LIMIT;return `<div class="day"><h3>${esc(fmt(Date.parse(k+'T12:00:00Z'),'UTC',{weekday:'short',day:'numeric',month:'short'}))}</h3><div class="cap"${over?' style="color:var(--warn)"':''}>${g.length} of ${LIMIT} uploads${over?', over the daily limit':''}</div><ul>${g.map(e=>`<li>${epLabel(e)}: ${esc(e.title)}</li>`).join('')}</ul></div>`}).join('');
+  if(pending.length)html+=`<div class="day"><h3>Still to upload</h3><div class="cap">Each must be scheduled before its release day</div><ul>${pending.map(e=>`<li>${epLabel(e)}: ${esc(e.title)} · ${esc((SM[e.status]||SM.todo)[1])}${e.release?' · out '+esc(fmt(Date.parse(e.release),MTL,{day:'numeric',month:'short'})):''}</li>`).join('')}</ul></div>`;
   document.getElementById('plan').innerHTML=html||'<div class="state">Nothing planned yet.</div>';
 }
 function alertBox(t){const n=document.querySelector('.note');n.textContent=t;n.style.color='var(--warn)'}
@@ -176,6 +177,7 @@ setInterval(()=>{if(!document.activeElement||!document.activeElement.closest('#t
 
 // Season 1 plan, written once into an empty schedule (first sign-in). Releases: 15:00 Montreal (EST = 20:00 UTC).
 const SEASON1 = [
+  ['ep00', 0, 'Meet Pumba and friends', 'Bonjour!', 'rendered', '', ''],
   ['ep01', 1, 'At the dep', 'Bonjour-Hi!', 'scheduled', '2026-12-10', 'https://youtu.be/EjU_wvQ4ZAI'],
   ['ep02', 2, 'At the café', 'Pour emporter?', 'scheduled', '2026-12-10', 'https://youtu.be/zuF1QK_T6BE'],
   ['ep03', 3, 'Taking the métro', 'Je descends ici!', 'scheduled', '2026-12-10', 'https://youtu.be/yzBGZ7g9cO4'],
@@ -217,6 +219,10 @@ onAuthStateChanged(auth, (user) => {
     // Seed only when the server (not a cache) says the doc doesn't exist.
     if (!snap.exists() && !snap.metadata.fromCache) { eps = SEASON1.map((e) => ({ ...e })); save(); return; }
     if (!snap.exists()) return;
+    // Episodes added to SEASON1 after the schedule was first saved (the intro) are appended once, from the server copy.
+    const have = new Set((snap.data().episodes || []).map((e) => e.id));
+    const missing = SEASON1.filter((e) => !have.has(e.id));
+    if (missing.length && !snap.metadata.fromCache) { eps = [...(snap.data().episodes || []), ...missing.map((e) => ({ ...e }))]; save(); return; }
     $('gateWrap').classList.add('hidden'); $('app').classList.remove('hidden');
     $('who').textContent = user.displayName || '';
     loaded = true;

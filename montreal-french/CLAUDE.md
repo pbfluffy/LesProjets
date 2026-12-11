@@ -14,6 +14,7 @@ the upload plan (warns past 5 uploads a day, YouTube's limit for an unverified c
   read or write it, so any other Google account gets "This account can't open this page". Edits save the whole list
   (single owner, so no merge conflicts to handle).
 - On first sign-in with no doc (checked against the server, not a cache) the page writes the season 1 plan (`SEASON1`).
+  Entries added to `SEASON1` later (the intro, `ep00`, n 0, shown as "Intro") are appended once to a saved schedule.
 - "Live" is never stored: a scheduled episode shows as live once its release time has passed.
 - Release times are entered in Montreal time and stored as UTC ISO; `mtlToUtc()` handles daylight saving.
 - Follows the shared theme (`localStorage["theme"]` plain string); `noindex`.
