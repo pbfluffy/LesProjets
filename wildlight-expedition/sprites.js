@@ -125,8 +125,8 @@
   };
   const wanted = new Set();                                                    // a hero picture or layer missing when it is drawn: ask for it once
   const needHero = (id, weapon, armor) => { const k = id + '|' + weapon + '|' + armor; if (!wanted.has(k)) { wanted.add(k); window.ensureHeroArt(id, weapon, armor); } };
-  const healed = new Set();                                                    // a hero picture still missing when it is drawn: load it again once, then repaint the portraits
-  const heal = path => { if (healed.has(path) || imgs.has(path)) return; healed.add(path); loadTry(path, 2).then(ok => { if (ok && typeof paintPortraits === 'function') paintPortraits(); }); };
+  const healed = new Map();                                                    // path -> when it was last retried: a hero picture or layer still missing when it is drawn is loaded again (at most every 8 s), then the portraits repaint
+  const heal = path => { const now = Date.now(); if (imgs.has(path) || now - (healed.get(path) || 0) < 8000) return; healed.set(path, now); loadTry(path, 2).then(ok => { if (ok && typeof paintPortraits === 'function') paintPortraits(); }); };
   const get = path => imgs.get(path) || null;
 
   /* ------------------------------ helpers ----------------------------- */
@@ -323,9 +323,10 @@
     if (ARMOR_TIERS.includes(o.armor)) {
       const poseKey = hand && get(heroPath(id, pw, 'attack' + hand)) ? 'attack' + hand : kind;     // the right-hand / left-hand picture has its own layers
       layer = get(armorPath(id, o.armor, poseKey, armW(id, pw)));                                            // made for this weapon's picture
-      if (!layer && poseKey === kind && (kind === 'idle' || pw === files[0] || (BODY_SAME[id] || []).includes(pw))) layer = get(armorPath(id, o.armor, kind)) || get(armorPath(id, o.armor, 'idle'));       // the generic layer (first weapon; standing pictures)
+      const ownIdle = kind === 'idle' && (ARMOR_IDLE_FIT[id] || []).includes(armW(id, pw));                 // this standing picture has its own layers: the generic one does not fit its arms (it showed a bare arm and bracers hanging down), so wait for the right one
+      if (!layer && poseKey === kind && ((kind === 'idle' && !ownIdle) || pw === files[0] || (BODY_SAME[id] || []).includes(pw))) layer = get(armorPath(id, o.armor, kind)) || get(armorPath(id, o.armor, 'idle'));       // the generic layer (first weapon; standing pictures)
     }
-    if (!layer && ARMOR_TIERS.includes(o.armor)) needHero(id, o.weapon, o.armor);              // the armor layer may not have arrived yet
+    if (!layer && ARMOR_TIERS.includes(o.armor)) { needHero(id, o.weapon, o.armor); for (const p of heroArtPaths(id, o.weapon, o.armor)) if (p.startsWith('armor/')) heal(p); }              // the armor layer may not have arrived yet (or its load failed: try again)
     const putLayer = flash => {                                       // the armor, placed exactly like the hero picture
       if (!layer) return;
       const sc = (HEIGHT[id] * fs / m.figureH) / im.naturalHeight, dw = im.naturalWidth * sc, dh = im.naturalHeight * sc;
