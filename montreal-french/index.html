@@ -368,6 +368,10 @@ async function ytSync() {
       const set = (f, val) => { if (val !== undefined && e[f] !== val) { e[f] = val; changed = true; } };
       if (!videoIdOf(e.url)) set('url', 'https://youtu.be/' + v.id);
       if (!e.uploadedOn && v.snippet?.publishedAt) set('uploadedOn', dayKey(Date.parse(v.snippet.publishedAt), BKK));
+      // Already public: the planned time no longer matters, YouTube's publish time is the real release (e.g. the intro was
+      // published right away on the new channel while the table still planned 15:00), so the card shows Live, not a countdown.
+      const pub = st.privacyStatus === 'public' && Date.parse(v.snippet?.publishedAt || '');
+      if (pub && (!e.release || Date.parse(e.release) > Date.now())) { set('release', new Date(pub).toISOString()); if (['todo', 'script', 'rendered', 'uploaded'].includes(e.status)) set('status', 'scheduled'); }
       if (st.privacyStatus === 'public' || (st.privacyStatus === 'private' && st.publishAt)) {
         if (e.status !== 'scheduled') { set('status', 'scheduled'); if (st.publishAt) set('release', st.publishAt); }
       } else if (['todo', 'script', 'rendered'].includes(e.status)) set('status', 'uploaded');
