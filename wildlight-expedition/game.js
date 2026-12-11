@@ -377,7 +377,7 @@ const REGIONS = [
     pins: [[0.12, 0.71], [0.30, 0.63], [0.48, 0.67], [0.66, 0.55], [0.83, 0.46]], towerPos: [0.92, 0.37], exactPins: true, dropGrade: 5 },
   { id: 'starfall', name: 'Starfall Rift', stages: ['shatteredlanding', 'fallinggarden', 'mirrorbridge', 'eventedge', 'starheart'], tower: 'starheart', map: 'map/starfall.jpg',
     pins: [[0.10, 0.70], [0.28, 0.62], [0.47, 0.66], [0.65, 0.54], [0.82, 0.45]], towerPos: [0.91, 0.36], exactPins: true, dropGrade: 5 },
-  /* A bonus region after the ending (three stages, the Amberback Beetle last): not part of the story's watchtowers (STORY_REGIONS). */
+  /* The last region, open after The Hollow Star (three stages, the Amberback Beetle last, whose first clear is the ending): not part of the story's watchtowers (STORY_REGIONS). */
   { id: 'wilds', name: 'Wildlight Reach', stages: ['moonglade', 'skyharbor', 'honeyhollow'], tower: 'honeyhollow', map: 'map/wilds.jpg', bonus: true,
     pins: [[0.15, 0.70], [0.45, 0.60], [0.74, 0.52]], towerPos: [0.91, 0.38], exactPins: true, dropGrade: 5 },
 ];
@@ -957,7 +957,7 @@ const LVL_GAIN = 0.01, FARM_EXP = 0.04;
 const LEVEL_CAP = 100, RB_GAIN = 0.5;
 const rbMult = n => 1 + RB_GAIN * Math.max(0, n || 0);
 const rbOf = id => (save.heroes[id] && save.heroes[id].rb) || 0;
-/* Hard mode: opens when the story is finished, that is when The Hollow Star (ENDING_LAST) has been beaten once (hardUnlocked). A switch on the adventure card (save.hard, only for stages that are cleared) makes the stage fights harder and pays more:
+/* Hard mode: opens when the story is finished, that is when the Amberback Beetle (ENDING_LAST, the last stage of the game) has been beaten once (hardUnlocked). A switch on the adventure card (save.hard, only for stages that are cleared) makes the stage fights harder and pays more:
    monsters have HARD.hp times the health and HARD.dmg times the damage, a win pays HARD.reward times gold, lumber and EXP, and the gear it drops is one grade higher (up to the top grade).
    HARD.need is how much more party power such a fight asks for (stageNeed, the Danger meter): measured by simulation like DANGER_NEED. Farming, the daily hunt, raids and the Arena are not affected. */
 const HARD = { hp: 2, dmg: 1.5, reward: 2, need: 1.65 };
@@ -3188,10 +3188,10 @@ function showResult() {
   animateCounts(r);
 }
 /* ---------------------------------- the ending ----------------------------------
-   Beating The Hollow Star (stage 'starheart', the boss of the last region) for the first time opens a short story screen of four pages
+   Beating the Amberback Beetle (stage 'honeyhollow', the last stage of the game, in the Wildlight Reach that opens after The Hollow Star) for the first time opens a short story screen of six pages
    on top of the victory card; the Map tab keeps a "Journey complete" card with a button to watch it again. Nothing is saved for it: the ending
    is shown when the first clear happens (r.ending) and whenever the player asks (actions.endwatch). */
-const ENDING_LAST = 'starheart';
+const ENDING_LAST = 'honeyhollow';                                   // the last stage of the game: the Amberback Beetle, boss of the Wildlight Reach (it opens after The Hollow Star)
 let ending = null;                                                    // { i, pages } while the screen is open
 function endingPages() {
   const st = save.stats || {}, heroes = save.party.filter(id => HERO[id]);
@@ -3199,6 +3199,8 @@ function endingPages() {
   return [
     { bg: 'assets/bg/starheart.jpg', tag: 'Starfall Rift', title: 'The Hollow Star falls',
       body: '<p>Its cold eye closes. The great ring dims, and the falling stars slow in the dark.</p><p>For the first time in an age, the Rift is quiet.</p>' },
+    { bg: 'assets/bg/honeyhollow.jpg', tag: 'Wildlight Reach', title: 'The hive falls silent',
+      body: '<p>Beyond the Rift the moonlit Reach still hummed with danger. The Amberback Beetle\'s amber shell cracks, and the great hive goes still.</p><p>Now even the last wild corner of the world is safe.</p>' },
     { bg: 'assets/map/starfall.jpg', tag: 'The road home', title: `${STORY_REGIONS.length} watchtowers`,
       body: `<div class="endflames">${STORY_REGIONS.map((r, i) => `<i class="ico m flame" style="--d:${(0.5 + i * 0.16).toFixed(2)}s" title="${r.name}"></i>`).join('')}</div>
         <p>From the Pinewood Vale to the edge of the world, every watchtower burns again. The roads are open and the villages sleep without fear.</p>` },
@@ -3258,7 +3260,7 @@ actions.endwatch = () => { snd('tap'); showEnding(); };
 actions.endnext = () => { if (!ending || ending.i >= ending.pages.length - 1) return; snd('tap'); ending.i++; drawEnding(); };
 actions.endclose = () => { snd('tap'); closeEnding(); };
 const endingCardHtml = () => `<div class="card endcard"><div class="row between"><h3>Journey complete</h3><span class="tag">${STORY_REGIONS.length} watchtowers lit</span></div>
-  <p class="sub">The Hollow Star has fallen and every watchtower burns. The roads stay open for farming, gear and the Arena, and every cleared adventure can now be played on Hard.</p>
+  <p class="sub">The Hollow Star has fallen, the great hive is silent and every watchtower burns. The roads stay open for farming, gear and the Arena, and every cleared adventure can now be played on Hard.</p>
   <button class="btn alt small" data-act="endwatch">Watch the ending</button></div>`;
 
 actions.__party = () => { closeBattle(); actions.tab('party'); };
