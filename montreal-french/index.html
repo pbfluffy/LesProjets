@@ -331,17 +331,27 @@ async function ytSync() {
     const ch = await yt('channels?part=contentDetails&mine=true');
     const uploads = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
     if (!uploads) throw new Error('No YouTube channel on this Google account. Pick the channel\'s account when connecting.');
-    const found = {}; let page = '';
+    const found = {}, mine = new Set(); let page = '';
     for (let i = 0; i < 4; i++) {
       const pl = await yt(`playlistItems?part=snippet&maxResults=50&playlistId=${uploads}${page ? '&pageToken=' + page : ''}`);
       for (const it of pl.items || []) {
         const t = it.snippet?.title || '', n = epNumOf(t), id = it.snippet?.resourceId?.videoId;
+        if (id) mine.add(id);
         if (id && n !== null && t.startsWith(SERIES) && !(n in found)) found[n] = id; // newest upload wins
       }
       if (!(page = pl.nextPageToken)) break;
     }
-    // A link typed into the table wins over the title match.
-    for (const e of eps) { const id = videoIdOf(e.url); if (id) found[e.n] = id; }
+    // A link typed into the table wins over the title match, but only if it is a video of the connected channel.
+    // A link to another channel's video (the series moved from @NitiPoE to @PumbaFluffyDaily on 11 Dec 2026, and the old
+    // copies were made private) is replaced by the title match, or dropped if this channel doesn't have the episode yet.
+    let changed = false;
+    const reset = (e) => { e.url = ''; e.uploadedOn = ''; if (['uploaded', 'scheduled', 'live'].includes(e.status)) e.status = 'rendered'; changed = true; };
+    for (const e of eps) {
+      const id = videoIdOf(e.url); if (!id) continue;
+      if (mine.has(id)) found[e.n] = id;
+      else if (found[e.n]) { e.url = 'https://youtu.be/' + found[e.n]; e.uploadedOn = ''; changed = true; }
+      else if (mine.size) reset(e);
+    }
     const ids = [...new Set(Object.values(found))];
     const vids = {};
     for (let i = 0; i < ids.length; i += 50) {
@@ -350,7 +360,6 @@ async function ytSync() {
     }
     // 2. Fill the table from YouTube: links, upload day and status. A release time that differs is shown, not
     // overwritten, so a date planned here isn't lost; the row offers "Set on YouTube" or "Use YouTube's time".
-    let changed = false;
     for (const k of Object.keys(ytInfo)) delete ytInfo[k];
     for (const e of eps) {
       const v = vids[found[e.n]]; if (!v) continue;
@@ -487,7 +496,7 @@ async function drawFlyer(kind) {
     x.fillStyle = C.dark; x.font = `800 ${Math.min(L.cols === 1 ? 30 : 26, h * .42)}px "Nunito Sans"`; x.fillText(clip(x, e.title, tw), tx, cy + h * .7);
   });
   // Footer: a QR code for the playlist (a picture can't hold a clickable link) and the channel address to type.
-  // flyer/qr-playlist.svg encodes https://www.youtube.com/playlist?list=PLIovfKOgkvZM (made with qrcode-generator,
+  // flyer/qr-playlist.svg encodes https://www.youtube.com/playlist?list=PLfcmum8PTRj0 (made with qrcode-generator,
   // error level M); regenerate it if the playlist changes. In a story, Instagram's link sticker can be added on top.
   const fh = 144, q = fh - 24;
   x.fillStyle = C.brick; x.beginPath(); x.roundRect(pad, L.footY, L.W - pad * 2, fh, 28); x.fill();
@@ -496,7 +505,7 @@ async function drawFlyer(kind) {
   const fx = pad + q + 40, fw = L.W - pad - 30 - fx;
   x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = C.white;
   fitSize(x, 'Watch on YouTube ▶', '600 #px Fredoka', 46, 26, fw); x.fillText('Watch on YouTube ▶', fx, L.footY + 56);
-  x.fillStyle = C.amber; fitSize(x, 'youtube.com/@NitiPoE', '800 #px "Nunito Sans"', 36, 20, fw); x.fillText('youtube.com/@NitiPoE', fx, L.footY + 98);
+  x.fillStyle = C.amber; fitSize(x, 'youtube.com/@PumbaFluffyDaily', '800 #px "Nunito Sans"', 36, 20, fw); x.fillText('youtube.com/@PumbaFluffyDaily', fx, L.footY + 98);
   x.fillStyle = C.white; fitSize(x, 'Scan the code for the full playlist', '600 #px "Nunito Sans"', 24, 16, fw); x.fillText('Scan the code for the full playlist', fx, L.footY + 128);
   return new Promise((ok) => cv.toBlob(ok, 'image/png'));
 }
