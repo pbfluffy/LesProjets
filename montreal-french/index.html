@@ -12,8 +12,6 @@
 // Shared site theme: localStorage["theme"] is the plain string "dark"/"light" (never JSON). No value = follow the system.
 try{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
 </script>
-<!-- Google Identity Services: the popup that connects YouTube (token only, see the YouTube section of the script). -->
-<script src="https://accounts.google.com/gsi/client" async></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a friendly production board, clear and practical.
@@ -115,7 +113,7 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
   <div class="whoami"><span id="who"></span><button class="btn ghost" id="signoutBtn" type="button">Sign out</button></div>
   <h1>Montreal French with Pumba: release schedule</h1>
   <p class="sub">One episode a day at 3 PM Montreal time. Upload up to 5 a day, scheduled ahead.</p>
-  <div class="ytbar"><button class="btn sm" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><span class="msg" id="ytMsg">Not connected to YouTube. Connect to read the real release times and change them from here.</span></div>
+  <div class="ytbar"><button class="btn sm" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><span class="msg" id="ytMsg">Checking the YouTube connection…</span></div>
   <div class="top">
     <div class="next" id="next"><div class="lbl">Loading the schedule…</div></div>
     <div class="figs" id="figs"></div>
@@ -269,28 +267,39 @@ save = async () => {
   catch (err) { alertBox('Could not save: ' + (err.code || err.message)); }
 };
 // ---- YouTube connection (YouTube Data API v3, called straight from the page) ----
-// Google Identity Services gives a 1-hour access token in a popup; there is no server and no secret. The OAuth client
-// is a public "web" client in the pumgoda Cloud project (consent screen in testing mode, the owner as the only test
-// user), so the popup shows Google's "unverified app" notice once. The token is kept in sessionStorage only, so it
-// dies with the tab. Quota: 10,000 units a day; a sync costs about 4, a release-time change 50.
+// Access tokens come from the Worker montreal-french-youtube (workers/montreal-french-youtube), which keeps the owner's
+// long-lived refresh token, so the dashboard stays connected for months instead of an hour. The page asks it with the
+// owner's Firebase ID token whenever it needs a token (they last an hour) and retries once on a 401.
+// Connecting once: "Connect YouTube" gets Google's consent URL from the Worker and goes there; Google comes back to the
+// Worker, which redirects here with ?yt=connected. The consent shows Google's "unverified app" notice (scope not
+// verified; 100-user cap, fine for one owner). Quota: 10,000 units a day; a sync costs about 4, a release change 50.
 // Uploading stays in YouTube Studio: videos uploaded through an unaudited API project are locked to private.
-const YT_CLIENT_ID = '675478948836-iq2f6ols8c3vuvgnl9gr95a24qc2jhc2.apps.googleusercontent.com'; // public by design (web client, no secret)
-const YT_SCOPE = 'https://www.googleapis.com/auth/youtube';
+const YT_WORKER = 'https://montreal-french-youtube.pbfluffygaming.workers.dev';
 const YT_API = 'https://www.googleapis.com/youtube/v3/';
 const SERIES = 'Montreal French with Pumba';
-let ytToken = null, ytClient = null, ytBusy = false;
-try { const s = JSON.parse(sessionStorage.getItem('mfYtToken') || 'null'); if (s && s.exp > Date.now() + 6e4) ytToken = s; } catch (e) {}
+let ytToken = null, ytState = 'unknown', ytBusy = false; // ytState: unknown | connected | not_connected | error
 const ytMsg = (t, warn) => { $('ytMsg').textContent = t; $('ytMsg').style.color = warn ? 'var(--amber)' : ''; };
 function ytShowState() {
-  if (!YT_CLIENT_ID) { $('ytBtn').classList.add('hidden'); ytMsg('YouTube connection not set up yet (no OAuth client ID).'); return; }
-  $('ytBtn').classList.remove('hidden');
-  $('ytBtn').textContent = ytToken ? 'Refresh from YouTube' : 'Connect YouTube';
+  $('ytBtn').textContent = ytState === 'connected' ? 'Refresh from YouTube' : 'Connect YouTube';
+  $('ytOff').classList.toggle('hidden', ytState !== 'connected');
 }
-async function yt(path, opts = {}) {
-  if (!ytToken || ytToken.exp < Date.now()) { ytToken = null; sessionStorage.removeItem('mfYtToken'); ytShowState(); throw new Error('Not connected to YouTube (the connection lasts an hour). Connect again.'); }
+async function ytWorker(path) {
+  const id = await auth.currentUser.getIdToken();
+  const r = await fetch(YT_WORKER + path, { method: 'POST', headers: { Authorization: 'Bearer ' + id } });
+  return r.json().catch(() => ({ error: 'worker_' + r.status }));
+}
+// A fresh access token from the Worker; false (and the state saying why) when YouTube isn't connected.
+async function ytFreshToken() {
+  let b; try { b = await ytWorker('/token'); } catch (e) { b = { error: 'offline' }; }
+  if (b.access_token) { ytToken = { t: b.access_token, exp: Date.now() + (b.expires_in - 60) * 1000 }; ytState = 'connected'; }
+  else { ytToken = null; ytState = b.error === 'not_connected' ? 'not_connected' : 'error'; }
+  ytShowState(); return !!ytToken;
+}
+async function yt(path, opts = {}, retried = false) {
+  if ((!ytToken || ytToken.exp < Date.now()) && !(await ytFreshToken())) throw new Error(ytState === 'not_connected' ? 'YouTube is not connected. Press Connect YouTube.' : 'Could not reach the YouTube connection service. Try again.');
   const r = await fetch(YT_API + path, { ...opts, headers: { Authorization: 'Bearer ' + ytToken.t, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
   const body = await r.json().catch(() => ({}));
-  if (r.status === 401) { ytToken = null; sessionStorage.removeItem('mfYtToken'); ytShowState(); throw new Error('YouTube connection expired. Connect again.'); }
+  if (r.status === 401 && !retried) { ytToken = null; return yt(path, opts, true); }
   if (!r.ok) throw new Error(body.error?.message || ('YouTube error ' + r.status));
   return body;
 }
@@ -364,21 +373,28 @@ async function ytUseTheirs(epId) {
   const e = eps.find((x) => x.id === epId), v = ytInfo[epId]; if (!e || !v?.publishAt) return;
   e.release = v.publishAt; await save(); render();
 }
-$('ytBtn').addEventListener('click', () => {
-  if (ytToken) { ytSync(); return; }
-  if (!window.google?.accounts?.oauth2) { ytMsg('Google sign-in is still loading, try again in a moment.', true); return; }
-  ytClient ??= google.accounts.oauth2.initTokenClient({
-    client_id: YT_CLIENT_ID, scope: YT_SCOPE,
-    callback: (resp) => {
-      if (resp.error) { ytMsg('YouTube connection refused: ' + resp.error, true); return; }
-      ytToken = { t: resp.access_token, exp: Date.now() + (resp.expires_in - 60) * 1000 };
-      sessionStorage.setItem('mfYtToken', JSON.stringify(ytToken));
-      ytSync();
-    },
-    error_callback: (err) => { if (err?.type !== 'popup_closed') ytMsg('YouTube connection failed: ' + (err?.type || 'unknown'), true); },
-  });
-  ytClient.requestAccessToken();
+$('ytBtn').addEventListener('click', async () => {
+  if (ytState === 'connected') { ytSync(); return; }
+  ytMsg('Opening Google…');
+  try { const b = await ytWorker('/start'); if (!b.url) throw new Error(b.error || 'no link'); location.href = b.url; }
+  catch (err) { ytMsg('Could not start the YouTube connection: ' + err.message, true); }
 });
+$('ytOff').addEventListener('click', async () => {
+  if (!confirm('Disconnect YouTube? The dashboard will stop reading and changing release times until you connect again.')) return;
+  try { await ytWorker('/disconnect'); } catch (e) {}
+  ytToken = null; ytState = 'not_connected'; for (const k of Object.keys(ytInfo)) delete ytInfo[k];
+  ytShowState(); ytMsg('YouTube disconnected.'); render();
+});
+// Back from Google's consent page: the Worker adds ?yt=connected | refused | failed. Read it once and clean the URL.
+const ytBack = new URLSearchParams(location.search).get('yt');
+if (ytBack) history.replaceState(null, '', location.pathname);
+async function ytStart() {
+  if (ytBack === 'refused') ytMsg('YouTube access was not allowed.', true);
+  else if (ytBack === 'failed') ytMsg('Connecting YouTube failed. Press Connect YouTube to try again.', true);
+  if (await ytFreshToken()) ytSync();
+  else if (ytState === 'not_connected' && !ytBack) ytMsg('Not connected to YouTube. Connect once to read the real release times and change them from here.');
+  else if (ytState === 'error') ytMsg('Could not reach the YouTube connection service.', true);
+}
 $('tbl').addEventListener('click', (ev) => {
   const b = ev.target.closest('button'); if (!b) return;
   if (b.dataset.ytPush) ytPush(b.dataset.ytPush);
@@ -520,8 +536,8 @@ onAuthStateChanged(auth, (user) => {
     $('who').textContent = user.displayName || '';
     const first = !loaded;
     loaded = true;
-    // A YouTube connection still valid from earlier in this tab refreshes the YouTube column right away.
-    if (first && ytToken) setTimeout(ytSync, 0);
+    // Ask the Worker for a YouTube token and, when connected, refresh the YouTube lines right away.
+    if (first) setTimeout(ytStart, 0);
     eps = snap.exists() ? (snap.data().episodes || []).map((e) => ({ ...e })) : [];
     const t = $('tbl'); if (document.activeElement && t.contains(document.activeElement) && t.querySelector('.elist')) return;
     render();

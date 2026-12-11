@@ -12,6 +12,7 @@ asked or approved it.
 | Stock ranges quotes/alerts/cron | `stock-ranges/worker` | `stock-ranges-quotes` |
 | Village 77 | `village-77/worker` (no package.json) | `village-77` |
 | Pumgoda places lookup | `workers/pumgoda-places-lookup` | `pumgoda-places-lookup` |
+| Montreal French YouTube tokens | `workers/montreal-french-youtube` | `montreal-french-youtube` |
 | Single-file legacy Workers | `workers/*.js`, `studio/worklog-worker.js` | paste/deploy per its header comments |
 
 1. `cd` into the folder; `npm install` if it has a `package.json`.
