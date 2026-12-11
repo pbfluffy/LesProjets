@@ -22,7 +22,7 @@ description: Run, verify and ship changes to the private montreal-french release
 7. After the deploy, check `https://pumbafluffycorgi.com/montreal-french/` has the change (curl), then in the owner's Chrome:
    the service worker fetches the page with `cache: no-cache`, but an older installed worker can need two loads.
 
-YouTube connection: web OAuth client "Montreal French dashboard (YouTube)" in the pumgoda Cloud project (origins: the site and
+YouTube connection: tokens come from the Worker `montreal-french-youtube` (skill `deploy-worker`; fake its /token and /start in the test copy). Web OAuth client "Montreal French dashboard (YouTube)" in the pumgoda Cloud project (origins: the site and
 `http://localhost:5178`). The pumgoda consent screen is In production and shared by every app's Firebase sign-in: never move it
 back to testing. Never call `videos.update` without sending back every writable status field (it clears the rest).
 If the playlist changes, regenerate `flyer/qr-playlist.svg` with `qrcode-generator` (installed in `bill-splitter/node_modules`).

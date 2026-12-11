@@ -1,0 +1,12 @@
+name = "montreal-french-youtube"
+main = "worker.js"
+compatibility_date = "2026-06-05"
+
+# Holds the owner's YouTube refresh token (key "refresh"). See worker.js.
+[[kv_namespaces]]
+binding = "YT"
+id = "bb8e722f9bf84b938569b56366944425"
+
+# GOOGLE_CLIENT_SECRET is NOT set here. It's the client secret of the "Montreal French dashboard (YouTube)"
+# web OAuth client in the pumgoda Cloud project, stored as an encrypted secret:
+#   npx wrangler secret put GOOGLE_CLIENT_SECRET
