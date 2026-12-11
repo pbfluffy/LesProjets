@@ -125,7 +125,7 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 <header class="band hero"><div class="wrap">
   <div class="whoami"><button id="who" type="button" aria-expanded="false" aria-controls="whoCard" title="Show which account is signed in"></button><div class="whocard hidden" id="whoCard" role="dialog" aria-label="Signed-in account"><div><b>Signed in to this dashboard as</b><span id="whoEmail"></span></div><div><b>YouTube channel connected</b><span id="whoYt"></span></div></div><button class="btn ghost" id="signoutBtn" type="button">Sign out</button></div>
   <h1>Montreal French with Pumba: release schedule</h1>
-  <p class="sub">One episode a day at 3 PM Montreal time. Upload up to 5 a day, scheduled ahead.</p>
+  <p class="sub">One episode a day at 3 PM Montreal time. Upload up to 10 a day, scheduled ahead.</p>
   <div class="ytbar"><button class="btn sm" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><span class="msg" id="ytMsg">Checking the YouTube connection…</span></div>
   <div class="top">
     <div class="next" id="next"><div class="lbl">Loading the schedule…</div></div>
@@ -184,7 +184,8 @@ const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt
 const $ = (id) => document.getElementById(id);
 const ST=[['todo','To make','#9a8b80'],['script','Script ready','#c9893a'],['rendered','Rendered','#7a5bb0'],['uploaded','Uploaded','#2f7fb5'],['scheduled','Scheduled','#2f6f6a'],['live','Live','#3c9a4c']];
 const SM=Object.fromEntries(ST.map(s=>[s[0],s]));
-const MTL='America/Toronto',BKK='Asia/Bangkok',LIMIT=5;
+// LIMIT: YouTube refused the 11th upload within 24 h on @PumbaFluffyDaily (unverified channel, 2026-12-11), so 10 a day.
+const MTL='America/Toronto',BKK='Asia/Bangkok',LIMIT=10;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(ms,tz,o)=>new Intl.DateTimeFormat('en-GB',{timeZone:tz,...o}).format(new Date(ms));
 const dayKey=(ms,tz)=>fmt(ms,tz,{year:'numeric',month:'2-digit',day:'2-digit'}).split('/').reverse().join('-');
