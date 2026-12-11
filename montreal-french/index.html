@@ -12,6 +12,8 @@
 // Shared site theme: localStorage["theme"] is the plain string "dark"/"light" (never JSON). No value = follow the system.
 try{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
 </script>
+<!-- Google Identity Services: the popup that connects YouTube (token only, see the YouTube section of the script). -->
+<script src="https://accounts.google.com/gsi/client" async></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: a friendly production board, clear and practical.
@@ -62,6 +64,10 @@ a{color:var(--green)}
 .gate{max-width:460px;margin:40px auto;text-align:center}.gate p{color:var(--mute)}
 .btn{font:inherit;font-weight:700;min-height:44px;padding:10px 20px;border-radius:12px;border:0;background:var(--green);color:#fff;cursor:pointer}
 .btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:13px;border-radius:10px}
+.ytbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 18px;font-size:14px}
+.ytbar .msg{opacity:.92}
+.yt{font-size:12px;color:var(--mute);margin-top:4px}.yt.diff{color:var(--warn);font-weight:700}.yt .btn{margin-top:4px}
 .hidden{display:none!important}.whoami{display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:14px;margin-bottom:6px;opacity:.9}
 .err{color:var(--warn)}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:repeat(6,minmax(0,1fr))}}
@@ -79,6 +85,7 @@ a{color:var(--green)}
   <div class="whoami"><span id="who"></span><button class="btn ghost" id="signoutBtn" type="button">Sign out</button></div>
   <h1>Montreal French with Pumba: release schedule</h1>
   <p class="sub">One episode a day at 3 PM Montreal time. Upload up to 5 a day, scheduled ahead.</p>
+  <div class="ytbar"><button class="btn sm" id="ytBtn" type="button">Connect YouTube</button><span class="msg" id="ytMsg">Not connected to YouTube. Connect to read the real release times and change them from here.</span></div>
   <div class="top">
     <div class="next" id="next"><div class="lbl">Loading the schedule…</div></div>
     <div class="figs" id="figs"></div>
@@ -90,7 +97,7 @@ a{color:var(--green)}
 <section class="band"><div class="wrap">
   <h2>Episodes</h2>
   <div id="tbl"><div class="state">Loading…</div></div>
-  <p class="note">Changes save as you make them. Times show Montreal first, Bangkok underneath. "Live" is worked out from the release time once an episode is scheduled.</p>
+  <p class="note">Changes save as you make them. Times show Montreal first, Bangkok underneath. "Live" is worked out from the release time once an episode is scheduled. Editing a date here does not touch YouTube: when it differs from YouTube, use "Set on YouTube" under the time.</p>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Upload plan</h2>
@@ -130,6 +137,19 @@ const dayKey=(ms,tz)=>fmt(ms,tz,{year:'numeric',month:'2-digit',day:'2-digit'}).
 // Montreal wall time -> UTC ms, correct across daylight saving.
 function mtlToUtc(date,time){const [y,m,d]=date.split('-').map(Number),[h,mi]=time.split(':').map(Number);let g=Date.UTC(y,m-1,d,h+5,mi);for(let i=0;i<2;i++){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:MTL,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(g)).map(x=>[x.type,x.value]));const seen=Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute);g+=Date.UTC(y,m-1,d,h,mi)-seen}return g}
 let eps=[],loaded=false,save=()=>{};
+// What YouTube itself says about each episode's video, keyed by episode id (filled by ytSync, never stored).
+const ytInfo={};
+function ytCell(e){
+  const v=ytInfo[e.id];if(!v)return '';
+  if(v.privacy==='public')return '<div class="yt">YouTube: public</div>';
+  if(v.privacy!=='private')return `<div class="yt">YouTube: ${esc(v.privacy)}</div>`;
+  if(!v.publishAt)return '<div class="yt diff">YouTube: private, no release time</div>'+ytPushBtn(e);
+  const same=e.release&&Math.abs(Date.parse(e.release)-Date.parse(v.publishAt))<60e3;
+  const when=esc(fmt(Date.parse(v.publishAt),MTL,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}));
+  return same?`<div class="yt">YouTube: same ✓</div>`:`<div class="yt diff">YouTube: ${when} Montreal</div>`+ytPushBtn(e)+`<div class="yt"><button class="btn sm ghost" type="button" data-yt-theirs="${esc(e.id)}">Use YouTube's time</button></div>`;
+}
+// Offered only for a private video whose dashboard release is in the future (YouTube refuses a past publishAt).
+const ytPushBtn=e=>e.release&&Date.parse(e.release)>Date.now()+5*6e4?`<div class="yt"><button class="btn sm" type="button" data-yt-push="${esc(e.id)}">Set on YouTube</button></div>`:'';
 const epLabel=e=>e.n?'Ep. '+e.n:'Intro';
 const effective=e=>e.status==='scheduled'&&e.release&&Date.parse(e.release)<=Date.now()?'live':e.status;
 function render(){
@@ -155,7 +175,7 @@ function render(){
     return `<tr data-id="${esc(e.id)}"><td class="ep"><b>${epLabel(e)}: ${esc(e.title)}</b><small>${esc(e.phrase||'')}</small>${late?'<span class="flag">Releases within 48 h but not scheduled</span>':''}</td>
     <td>${eff==='live'?`<span class="pill" style="--c:${SM.live[2]}">Live</span>`:`<select data-f="status" aria-label="Status of episode ${e.n}">${ST.filter(s=>s[0]!=='live').map(s=>`<option value="${s[0]}"${s[0]===e.status?' selected':''}>${s[1]}</option>`).join('')}</select>`}</td>
     <td><input type="date" data-f="rdate" value="${r?dayKey(r,MTL):''}" aria-label="Release date of episode ${e.n}"></td>
-    <td><input type="time" data-f="rtime" value="${r?fmt(r,MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):'15:00'}" aria-label="Release time"><div class="t2">${r?esc(fmt(r,BKK,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+' BKK':''}</div></td>
+    <td><input type="time" data-f="rtime" value="${r?fmt(r,MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):'15:00'}" aria-label="Release time"><div class="t2">${r?esc(fmt(r,BKK,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+' BKK':''}</div>${ytCell(e)}</td>
     <td><input type="date" data-f="uploadedOn" value="${esc(e.uploadedOn||'')}" aria-label="Upload date of episode ${e.n}"></td>
     <td><input type="url" data-f="url" placeholder="https://youtu.be/…" value="${esc(e.url||'')}" aria-label="Video link of episode ${e.n}">${/^https:\/\//.test(e.url||'')?`<a href="${esc(e.url)}">Open</a>`:''}</td></tr>`}).join('')}</tbody></table>`;
   // Upload plan: group by upload day; episodes not uploaded must be in before release day.
@@ -195,6 +215,123 @@ save = async () => {
   try { await setDoc(ref, { episodes: eps.map(clean), updatedAt: serverTimestamp() }); }
   catch (err) { alertBox('Could not save: ' + (err.code || err.message)); }
 };
+// ---- YouTube connection (YouTube Data API v3, called straight from the page) ----
+// Google Identity Services gives a 1-hour access token in a popup; there is no server and no secret. The OAuth client
+// is a public "web" client in the pumgoda Cloud project (consent screen in testing mode, the owner as the only test
+// user), so the popup shows Google's "unverified app" notice once. The token is kept in sessionStorage only, so it
+// dies with the tab. Quota: 10,000 units a day; a sync costs about 4, a release-time change 50.
+// Uploading stays in YouTube Studio: videos uploaded through an unaudited API project are locked to private.
+const YT_CLIENT_ID = '675478948836-iq2f6ols8c3vuvgnl9gr95a24qc2jhc2.apps.googleusercontent.com'; // public by design (web client, no secret)
+const YT_SCOPE = 'https://www.googleapis.com/auth/youtube';
+const YT_API = 'https://www.googleapis.com/youtube/v3/';
+const SERIES = 'Montreal French with Pumba';
+let ytToken = null, ytClient = null, ytBusy = false;
+try { const s = JSON.parse(sessionStorage.getItem('mfYtToken') || 'null'); if (s && s.exp > Date.now() + 6e4) ytToken = s; } catch (e) {}
+const ytMsg = (t, warn) => { $('ytMsg').textContent = t; $('ytMsg').style.color = warn ? 'var(--amber)' : ''; };
+function ytShowState() {
+  if (!YT_CLIENT_ID) { $('ytBtn').classList.add('hidden'); ytMsg('YouTube connection not set up yet (no OAuth client ID).'); return; }
+  $('ytBtn').classList.remove('hidden');
+  $('ytBtn').textContent = ytToken ? 'Refresh from YouTube' : 'Connect YouTube';
+}
+async function yt(path, opts = {}) {
+  if (!ytToken || ytToken.exp < Date.now()) { ytToken = null; sessionStorage.removeItem('mfYtToken'); ytShowState(); throw new Error('Not connected to YouTube (the connection lasts an hour). Connect again.'); }
+  const r = await fetch(YT_API + path, { ...opts, headers: { Authorization: 'Bearer ' + ytToken.t, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  const body = await r.json().catch(() => ({}));
+  if (r.status === 401) { ytToken = null; sessionStorage.removeItem('mfYtToken'); ytShowState(); throw new Error('YouTube connection expired. Connect again.'); }
+  if (!r.ok) throw new Error(body.error?.message || ('YouTube error ' + r.status));
+  return body;
+}
+const videoIdOf = (url) => (String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/) || [])[1] || '';
+// Which episode a video title belongs to: "…, Ep. 4: …" is episode 4; "… (Start here)" is the intro (n 0).
+const epNumOf = (title) => { const m = title.match(/\bEp\.\s*(\d+)\b/); return m ? +m[1] : /start here/i.test(title) ? 0 : null; };
+async function ytSync() {
+  if (ytBusy) return; ytBusy = true; ytMsg('Reading your videos from YouTube…');
+  try {
+    // 1. The channel's uploads list includes private and scheduled videos when read as the owner.
+    const ch = await yt('channels?part=contentDetails&mine=true');
+    const uploads = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+    if (!uploads) throw new Error('No YouTube channel on this Google account. Pick the channel\'s account when connecting.');
+    const found = {}; let page = '';
+    for (let i = 0; i < 4; i++) {
+      const pl = await yt(`playlistItems?part=snippet&maxResults=50&playlistId=${uploads}${page ? '&pageToken=' + page : ''}`);
+      for (const it of pl.items || []) {
+        const t = it.snippet?.title || '', n = epNumOf(t), id = it.snippet?.resourceId?.videoId;
+        if (id && n !== null && t.startsWith(SERIES) && !(n in found)) found[n] = id; // newest upload wins
+      }
+      if (!(page = pl.nextPageToken)) break;
+    }
+    // A link typed into the table wins over the title match.
+    for (const e of eps) { const id = videoIdOf(e.url); if (id) found[e.n] = id; }
+    const ids = [...new Set(Object.values(found))];
+    const vids = {};
+    for (let i = 0; i < ids.length; i += 50) {
+      const v = await yt('videos?part=status,snippet&id=' + ids.slice(i, i + 50).join(','));
+      for (const it of v.items || []) vids[it.id] = it;
+    }
+    // 2. Fill the table from YouTube: links, upload day and status. A release time that differs is shown, not
+    // overwritten, so a date planned here isn't lost; the row offers "Set on YouTube" or "Use YouTube's time".
+    let changed = false;
+    for (const k of Object.keys(ytInfo)) delete ytInfo[k];
+    for (const e of eps) {
+      const v = vids[found[e.n]]; if (!v) continue;
+      const st = v.status || {};
+      ytInfo[e.id] = { id: v.id, title: v.snippet?.title || '', privacy: st.privacyStatus, publishAt: st.publishAt || '', status: st };
+      const set = (f, val) => { if (val !== undefined && e[f] !== val) { e[f] = val; changed = true; } };
+      if (!videoIdOf(e.url)) set('url', 'https://youtu.be/' + v.id);
+      if (!e.uploadedOn && v.snippet?.publishedAt) set('uploadedOn', dayKey(Date.parse(v.snippet.publishedAt), BKK));
+      if (st.privacyStatus === 'public' || (st.privacyStatus === 'private' && st.publishAt)) {
+        if (e.status !== 'scheduled') { set('status', 'scheduled'); if (st.publishAt) set('release', st.publishAt); }
+      } else if (['todo', 'script', 'rendered'].includes(e.status)) set('status', 'uploaded');
+    }
+    if (changed) await save();
+    const n = Object.keys(ytInfo).length, diff = eps.filter((e) => { const v = ytInfo[e.id]; return v && v.privacy === 'private' && (!v.publishAt || Math.abs(Date.parse(e.release) - Date.parse(v.publishAt)) >= 60e3); }).length;
+    ytMsg(`Connected. ${n} episode video${n === 1 ? '' : 's'} found on YouTube${diff ? `, ${diff} with a different release time` : ', all release times match'}. Read ${fmt(Date.now(), MTL, { hour: 'numeric', minute: '2-digit' })} Montreal.`, diff > 0);
+  } catch (err) { ytMsg(err.message, true); }
+  finally { ytBusy = false; ytShowState(); render(); }
+}
+// Change a scheduled video's release time on YouTube. Only for private videos with a future time.
+async function ytPush(epId) {
+  const e = eps.find((x) => x.id === epId), v = ytInfo[epId]; if (!e || !v) return;
+  const when = fmt(Date.parse(e.release), MTL, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  if (!confirm(`Change the release on YouTube?\n\n${v.title}\n\nGoes public: ${when} Montreal time`)) return;
+  // videos.update clears any writable status field that isn't sent, so send back every one YouTube gave us.
+  const keep = ['privacyStatus', 'license', 'embeddable', 'publicStatsViewable', 'selfDeclaredMadeForKids', 'containsSyntheticMedia'];
+  const status = Object.fromEntries(keep.filter((k) => k in v.status).map((k) => [k, v.status[k]]));
+  status.privacyStatus = 'private'; status.publishAt = new Date(Date.parse(e.release)).toISOString();
+  ytMsg('Saving the new release time on YouTube…');
+  try {
+    const r = await yt('videos?part=status', { method: 'PUT', body: JSON.stringify({ id: v.id, status }) });
+    ytInfo[epId] = { ...v, privacy: r.status?.privacyStatus, publishAt: r.status?.publishAt || '', status: r.status || v.status };
+    if (e.status !== 'scheduled') { e.status = 'scheduled'; await save(); }
+    ytMsg(`Saved on YouTube: ${epLabel(e)} goes public ${when} Montreal.`);
+  } catch (err) { ytMsg('Could not change it on YouTube: ' + err.message, true); }
+  render();
+}
+async function ytUseTheirs(epId) {
+  const e = eps.find((x) => x.id === epId), v = ytInfo[epId]; if (!e || !v?.publishAt) return;
+  e.release = v.publishAt; await save(); render();
+}
+$('ytBtn').addEventListener('click', () => {
+  if (ytToken) { ytSync(); return; }
+  if (!window.google?.accounts?.oauth2) { ytMsg('Google sign-in is still loading, try again in a moment.', true); return; }
+  ytClient ??= google.accounts.oauth2.initTokenClient({
+    client_id: YT_CLIENT_ID, scope: YT_SCOPE,
+    callback: (resp) => {
+      if (resp.error) { ytMsg('YouTube connection refused: ' + resp.error, true); return; }
+      ytToken = { t: resp.access_token, exp: Date.now() + (resp.expires_in - 60) * 1000 };
+      sessionStorage.setItem('mfYtToken', JSON.stringify(ytToken));
+      ytSync();
+    },
+    error_callback: (err) => { if (err?.type !== 'popup_closed') ytMsg('YouTube connection failed: ' + (err?.type || 'unknown'), true); },
+  });
+  ytClient.requestAccessToken();
+});
+$('tbl').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.ytPush) ytPush(b.dataset.ytPush);
+  else if (b.dataset.ytTheirs) ytUseTheirs(b.dataset.ytTheirs);
+});
+ytShowState();
 function gate(msg, showIn, showOut) {
   $('gateWrap').classList.remove('hidden'); $('app').classList.add('hidden');
   $('gateMsg').textContent = msg; $('signinBtn').classList.toggle('hidden', !showIn); $('deniedOut').classList.toggle('hidden', !showOut);
@@ -225,7 +362,10 @@ onAuthStateChanged(auth, (user) => {
     if (missing.length && !snap.metadata.fromCache) { eps = [...(snap.data().episodes || []), ...missing.map((e) => ({ ...e }))]; save(); return; }
     $('gateWrap').classList.add('hidden'); $('app').classList.remove('hidden');
     $('who').textContent = user.displayName || '';
+    const first = !loaded;
     loaded = true;
+    // A YouTube connection still valid from earlier in this tab refreshes the YouTube column right away.
+    if (first && ytToken) setTimeout(ytSync, 0);
     eps = snap.exists() ? (snap.data().episodes || []).map((e) => ({ ...e })) : [];
     const t = $('tbl'); if (document.activeElement && t.contains(document.activeElement) && t.querySelector('table')) return;
     render();
