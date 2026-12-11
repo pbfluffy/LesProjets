@@ -60,11 +60,24 @@ h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:26px;margin-bottom:14px}
 table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden}
 th,td{padding:10px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 th{font-size:13px;color:var(--mute);font-weight:700}
-td.ep b{font-family:Fredoka;font-weight:600}td.ep small{display:block;color:var(--mute);font-size:13px}
+/* Episode cards. */
+.elist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px}
+.ecard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:inset 0 5px 0 var(--c)}
+.eh{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding-top:4px}
+.et{min-width:0;display:flex;flex-direction:column;line-height:1.25}.et .num{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.et b{font-family:Fredoka;font-weight:600;font-size:19px}.et small{color:var(--mute);font-size:14px;font-style:italic}
+.es{flex:none}.es select{width:auto;min-height:38px;padding:4px 10px;border-radius:99px;font-weight:700;border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--card))}
+.eg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;align-items:end}
+.f{display:flex;flex-direction:column;gap:4px;min-width:0}.f>span:first-child{font-size:12px;font-weight:700;color:var(--mute)}
+.f .open{text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:44px}
+.meta{font-size:13px;color:var(--mute)}.ytl{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-top:-6px}.ytl:empty{display:none}.ytl>.yt{margin:0}.ytl>.yt:first-child{flex-basis:100%}.yt.ok{color:var(--green);font-weight:700}
+/* iOS draws date/time inputs centred and with a fixed minimum width, which pushed them past the card edge. */
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;text-align:left;display:block;min-width:0}
+input::-webkit-date-and-time-value{text-align:left}
 select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;width:100%}
 select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--amber);outline-offset:1px}
 .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;color:#fff;background:var(--c);white-space:nowrap}
-.flag{color:var(--warn);font-weight:700;font-size:13px}
+.flag{color:var(--warn);font-weight:700;font-size:13px;margin:0}
 .t2{font-size:13px;color:var(--mute);white-space:nowrap}
 a{color:var(--green)}
 .plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
@@ -89,9 +102,8 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .hidden{display:none!important}.whoami{display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:14px;margin-bottom:6px;opacity:.9}
 .err{color:var(--warn)}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}.figs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(prefers-reduced-motion:no-preference){.door.isnext{animation:glow 2.4s ease-in-out infinite}@keyframes glow{50%{outline-color:transparent}}}
-</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+</style></head><body>
 <section class="band" id="gateWrap"><div class="gate" id="gate">
   <h1>Montreal French schedule</h1>
   <p id="gateMsg">Checking sign-in…</p>
@@ -177,7 +189,7 @@ function ytCell(e){
   if(!v.publishAt)return '<div class="yt diff">YouTube: private, no release time</div>'+ytPushBtn(e);
   const same=e.release&&Math.abs(Date.parse(e.release)-Date.parse(v.publishAt))<60e3;
   const when=esc(fmt(Date.parse(v.publishAt),MTL,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}));
-  return same?`<div class="yt">YouTube: same ✓</div>`:`<div class="yt diff">YouTube: ${when} Montreal</div>`+ytPushBtn(e)+`<div class="yt"><button class="btn sm ghost" type="button" data-yt-theirs="${esc(e.id)}">Use YouTube's time</button></div>`;
+  return same?`<div class="yt ok">✓ Same time on YouTube</div>`:`<div class="yt diff">YouTube: ${when} Montreal</div>`+ytPushBtn(e)+`<div class="yt"><button class="btn sm ghost" type="button" data-yt-theirs="${esc(e.id)}">Use YouTube's time</button></div>`;
 }
 // Offered only for a private video whose dashboard release is in the future (YouTube refuses a past publishAt).
 const ytPushBtn=e=>e.release&&Date.parse(e.release)>Date.now()+5*6e4?`<div class="yt"><button class="btn sm" type="button" data-yt-push="${esc(e.id)}">Set on YouTube</button></div>`:'';
@@ -201,15 +213,22 @@ function render(){
   document.getElementById('strip').innerHTML=eps.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
     return `<div class="door${isNx?' isnext':''}" style="--c:${s[2]}">${isNx?'<span class="tag">NEXT</span>':''}<div class="date"><span class="wd">${r?esc(fmt(r,MTL,{weekday:'short'})):'—'}</span><span class="dn">${r?esc(fmt(r,MTL,{day:'numeric'})):'?'}</span><span class="mo">${r?esc(fmt(r,MTL,{month:'short'})):''}</span></div><div class="info"><span class="num">${epLabel(e)}</span><span class="t">${esc(e.title)}</span><span class="pill" style="--c:${s[2]}">${s[1]}</span></div></div>`}).join('');
   document.getElementById('legend').innerHTML=ST.map(s=>`<span><i style="background:${s[2]}"></i>${s[1]}</span>`).join('');
-  document.getElementById('tbl').innerHTML=`<table class="stack"><thead><tr><th>Episode</th><th>Status</th><th>Release (Montreal)</th><th>Time</th><th>Uploaded on (Bangkok)</th><th>Video</th></tr></thead><tbody>${eps.map(e=>{
-    const r=e.release?Date.parse(e.release):null,eff=effective(e);
-    const late=r&&r-now<48*36e5&&r>now&&!['scheduled','live'].includes(eff);
-    return `<tr data-id="${esc(e.id)}"><td class="ep"><b>${epLabel(e)}: ${esc(e.title)}</b><small>${esc(e.phrase||'')}</small>${late?'<span class="flag">Releases within 48 h but not scheduled</span>':''}</td>
-    <td>${eff==='live'?`<span class="pill" style="--c:${SM.live[2]}">Live</span>`:`<select data-f="status" aria-label="Status of episode ${e.n}">${ST.filter(s=>s[0]!=='live').map(s=>`<option value="${s[0]}"${s[0]===e.status?' selected':''}>${s[1]}</option>`).join('')}</select>`}</td>
-    <td><input type="date" data-f="rdate" value="${r?dayKey(r,MTL):''}" aria-label="Release date of episode ${e.n}"></td>
-    <td><input type="time" data-f="rtime" value="${r?fmt(r,MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):'15:00'}" aria-label="Release time"><div class="t2">${r?esc(fmt(r,BKK,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))+' BKK':''}</div>${ytCell(e)}</td>
-    <td><input type="date" data-f="uploadedOn" value="${esc(e.uploadedOn||'')}" aria-label="Upload date of episode ${e.n}"></td>
-    <td><input type="url" data-f="url" placeholder="https://youtu.be/…" value="${esc(e.url||'')}" aria-label="Video link of episode ${e.n}">${/^https:\/\//.test(e.url||'')?`<a href="${esc(e.url)}">Open</a>`:''}</td></tr>`}).join('')}</tbody></table>`;
+  // Episodes as cards: header (episode, phrase, status), then release date + time, Bangkok time and what YouTube says,
+  // then upload day with an Open button, then the link. Cards wrap (one column on phones), so nothing is cut off.
+  document.getElementById('tbl').innerHTML=`<div class="elist">${eps.map(e=>{
+    const r=e.release?Date.parse(e.release):null,eff=effective(e),s=SM[eff]||SM.todo,n=epLabel(e);
+    const late=r&&r-now<48*36e5&&r>now&&!['scheduled','live'].includes(eff),link=/^https:\/\//.test(e.url||'');
+    return `<article class="ecard" data-id="${esc(e.id)}" style="--c:${s[2]}">
+      <header class="eh"><div class="et"><span class="num">${n}</span><b>${esc(e.title)}</b>${e.phrase?`<small>“${esc(e.phrase)}”</small>`:''}</div>
+      <div class="es">${eff==='live'?`<span class="pill" style="--c:${SM.live[2]}">Live</span>`:`<select data-f="status" aria-label="Status of ${n}">${ST.filter(x=>x[0]!=='live').map(x=>`<option value="${x[0]}"${x[0]===e.status?' selected':''}>${x[1]}</option>`).join('')}</select>`}</div></header>
+      ${late?'<p class="flag">Releases within 48 h but not scheduled</p>':''}
+      <div class="eg"><label class="f"><span>Goes public (Montreal)</span><input type="date" data-f="rdate" value="${r?dayKey(r,MTL):''}"></label>
+      <label class="f"><span>Time</span><input type="time" data-f="rtime" value="${r?fmt(r,MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}):'15:00'}"></label></div>
+      ${r?`<div class="meta">Bangkok: ${esc(fmt(r,BKK,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</div>`:''}<div class="ytl">${ytCell(e)}</div>
+      <div class="eg"><label class="f"><span>Uploaded on (Bangkok)</span><input type="date" data-f="uploadedOn" value="${esc(e.uploadedOn||'')}"></label>
+      <div class="f"><span>&nbsp;</span>${link?`<a class="btn sm ghost open" href="${esc(e.url)}" target="_blank" rel="noopener">Open video ↗</a>`:'<span class="meta">No video yet</span>'}</div></div>
+      <label class="f"><span>Video link</span><input type="url" data-f="url" placeholder="https://youtu.be/…" value="${esc(e.url||'')}"></label>
+    </article>`}).join('')}</div>`;
   // Upload plan: group by upload day; episodes not uploaded must be in before release day.
   const groups={};for(const e of eps){if(e.uploadedOn)(groups[e.uploadedOn]??=[]).push(e)}
   const pending=eps.filter(e=>!e.uploadedOn&&!['uploaded','scheduled','live'].includes(e.status));
@@ -219,7 +238,7 @@ function render(){
 }
 function alertBox(t){const n=document.querySelector('.note');n.textContent=t;n.style.color='var(--warn)'}
 document.getElementById('tbl').addEventListener('change',ev=>{
-  const el=ev.target,tr=el.closest('tr');if(!tr||!el.dataset.f)return;
+  const el=ev.target,tr=el.closest('[data-id]');if(!tr||!el.dataset.f)return;
   const id=tr.dataset.id,e=eps.find(x=>x.id===id);if(!e)return;const f=el.dataset.f;
   if(f==='rdate'||f==='rtime'){const d=tr.querySelector('[data-f=rdate]').value,t=tr.querySelector('[data-f=rtime]').value||'15:00';if(!d)return;const iso=new Date(mtlToUtc(d,t)).toISOString();e.release=iso;save(id,{release:iso})}
   else{e[f]=el.value;save(id,{[f]:el.value})}
@@ -502,7 +521,7 @@ onAuthStateChanged(auth, (user) => {
     // A YouTube connection still valid from earlier in this tab refreshes the YouTube column right away.
     if (first && ytToken) setTimeout(ytSync, 0);
     eps = snap.exists() ? (snap.data().episodes || []).map((e) => ({ ...e })) : [];
-    const t = $('tbl'); if (document.activeElement && t.contains(document.activeElement) && t.querySelector('table')) return;
+    const t = $('tbl'); if (document.activeElement && t.contains(document.activeElement) && t.querySelector('.elist')) return;
     render();
   }, (err) => {
     // permission-denied = signed in with an account that isn't the owner's.

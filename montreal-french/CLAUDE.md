@@ -1,7 +1,7 @@
 # montreal-french (release schedule)
 
 Private production board for the owner's "Montreal French with Pumba" YouTube series: next release with countdown,
-a release calendar (one card per release day: date tile, episode, status pill; cards wrap; one per row up to 700 px wide), an editable episode table (status, release time in Montreal, upload day in Bangkok, link) and
+a release calendar (one card per release day: date tile, episode, status pill; cards wrap; one per row up to 700 px wide), editable episode cards (status, release date and time in Montreal, upload day in Bangkok, link; one column on phones) and
 the upload plan (warns past 5 uploads a day, YouTube's limit for an unverified channel). Live: `/montreal-french/`.
 
 - **Static, no build**: `index.html`, plus the PWA files `manifest.webmanifest`, `sw.js` and `icons/` (Pumba on staircase
