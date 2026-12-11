@@ -34,7 +34,9 @@ self.addEventListener('fetch', (event) => {
   if (req.mode === 'navigate' && ours) {
     event.respondWith((async () => {
       try {
-        const res = await fetch(req);
+        // no-cache = always ask the server (a 304 when unchanged). Plain fetch(req) let GitHub Pages' 10-minute
+        // max-age serve the old page from the HTTP cache, so a deploy took up to 10 minutes to show.
+        const res = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' });
         if (res.ok) (await caches.open(CACHE)).put('./', res.clone());
         return res;
       } catch {
