@@ -1071,3 +1071,7 @@ This replaces the "ending" and "Hard mode" rules in the sections above and the o
 ## Stars on the map signposts
 - Every cleared stage shows three small stars above its signpost plaque on the map canvas (`starRow` in `sprites.js`, called from `drawMap`): the best victory stars you won are gold, the rest are dark. Three gold stars also glow softly, because that is what opens farming. Stages not cleared yet show no stars.
 - `mapState` in `game.js` passes `stars` per pin (`starsOf`, or -1 when the stage is not cleared). Old saves that cleared a stage before stars existed show three dark stars until the stage is won again with 3 stars.
+
+## Party tab: the orange dot now explains itself
+- The orange dot on a tab button (`tabBadges`) means "something to do there". Before, opening the Party tab showed nothing that matched it. Now `partyNudges()` puts a card under the party strip with the same pulsing dot, a sentence and a button, using the same two tests as the dot: **hire** (enough gold for the next hero: "Go to Recruit" scrolls to the Recruit heading, `torecruit`, `#recruit`) and **train** (the next adventure is Risky or Too strong and a party hero can pay for a training level: "Open <hero>" opens the weakest such hero's sheet).
+- `canLevelHero(id)` is the per-hero part of `canLevelAny`. The Forge already explains its dot with its "N merges ready!" strip; the Arena tab was left as it was.
