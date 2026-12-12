@@ -953,8 +953,8 @@ const encounterFor = s => {
    A level is worth +1% of ALL the hero's stats on top of the last one (lvMult, no top level), and it is the cap of every trained stat (a stat can not pass the hero's level), skills unlock by level. */
 const LVL_GAIN = 0.01, FARM_EXP = 0.04;
 /* Level cap and rebirth: a hero stops at LEVEL_CAP (EXP is no longer earned there). A hero at the cap can be reborn: level, EXP and all training go back to the start (weapon, armor, skill ranks and gold stay), and every rebirth
-   adds RB_GAIN to the hero's stat multiplier for good (rbMult: +50% of the base stats per rebirth, added, not compounded), so the second climb to 100 reaches higher than the first. A save that is already above the cap keeps its level and can be reborn at once. */
-const LEVEL_CAP = 100, RB_GAIN = 0.5;
+   adds RB_GAIN to the hero's stat multiplier for good (rbMult: +100% of the base stats per rebirth, added, not compounded), so the second climb to 100 reaches higher than the first. A save that is already above the cap keeps its level and can be reborn at once. */
+const LEVEL_CAP = 100, RB_GAIN = 1;
 const rbMult = n => 1 + RB_GAIN * Math.max(0, n || 0);
 const rbOf = id => (save.heroes[id] && save.heroes[id].rb) || 0;
 /* Hard mode: opens when the story is finished, that is when the Amberback Beetle (ENDING_LAST, the last stage of the game) has been beaten once (hardUnlocked). A switch on the adventure card (save.hard, only for stages that are cleared) makes the stage fights harder and pays more:
@@ -1705,9 +1705,10 @@ function closeSpecInfo() { const d = document.getElementById('spec-info'); if (d
 function rebirthHtml(id) {
   const h = save.heroes[id], n = h.rb || 0, ask = uiHero.rb === id, at = h.lvl >= LEVEL_CAP;
   if (!at && !n) return '';
-  const now = Math.round(RB_GAIN * n * 100), next = Math.round(RB_GAIN * (n + 1) * 100);
+  const now = Math.round(RB_GAIN * n * 100), next = Math.round(RB_GAIN * (n + 1) * 100), m = rbMult(n);
+  const worth = n ? `<small class="rbnow">Rebirths multiply HP and damage by ${m.toFixed(1)}: HP ${heroStats(id).maxHp} instead of ${Math.round(heroStats(id).maxHp / m)}, damage ${heroDps(id).toFixed(1)}/s instead of ${(heroDps(id) / m).toFixed(1)}/s.</small>` : '';
   return `<div class="rebirth ${at ? 'ready' : ''}"><div><b>${n ? 'Reborn ' + n + (n > 1 ? ' times' : ' time') + ': +' + now + '% to all stats' : 'Rebirth'}</b>
-    <small>${at ? `${HERO[id].name.split(' ')[0]} is at the top level. Rebirth sends Level and all training back to the start (weapon, armor, skills and gold stay) and adds +${Math.round(RB_GAIN * 100)}% to all stats for good (+${next}% in total).` : `At level ${LEVEL_CAP} a hero can be reborn: back to level 1 with +${Math.round(RB_GAIN * 100)}% to all stats for good.`}</small></div>
+    <small>${at ? `${HERO[id].name.split(' ')[0]} is at the top level. Rebirth sends Level and all training back to the start (weapon, armor, skills and gold stay) and adds +${Math.round(RB_GAIN * 100)}% to all stats for good (+${next}% in total).` : `At level ${LEVEL_CAP} a hero can be reborn: back to level 1 with +${Math.round(RB_GAIN * 100)}% to all stats for good.`}</small>${worth}</div>
     ${at ? `<button type="button" class="btn ${ask ? 'danger' : 'primary'} small" data-act="rebirth" data-arg="${id}">${ask ? 'Tap again to confirm: back to level 1, training is lost' : 'Rebirth'}</button>` : ''}</div>`;
 }
 function expBarHtml(id) {
