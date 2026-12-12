@@ -11,7 +11,7 @@
     { title: 'Use skills in battle', text: 'Each hero has two skill buttons under the battlefield. Tap one for a strong move, or leave Auto on and they fire when ready.' },
     { title: 'Train your party', text: 'In the Party tab, spend gold to level heroes up, train their stats and hire new ones. Use Manage party to choose who fights and to put your sturdiest hero in front: it takes the melee hits.', hl: tab('party'), go: 'party' },
     { title: 'Gear from the Forge', text: 'Weapons and armor drop from your wins. Equip them in the Party tab. In the Forge, merge 3 copies of the same grade into a better one.', hl: tab('forge'), go: 'forge' },
-    { title: 'Farm while you are away', text: 'Clear an adventure, then send your party to farm it. They gather gold and lumber while you are gone, and rare drops can turn up.', hl: tab('map'), go: 'map' },
+    { title: 'Farm while you are away', text: 'Win an adventure with 3 stars (nobody falls, 60% health left), then send your party to farm it. They gather gold and lumber while you are gone, and rare drops can turn up.', hl: tab('map'), go: 'map' },
   ];
   let i = 0, root = null, ring = null, card = null, wasTab = null;
   /* game.js declares `save` and `actions` with let / const: shared by every script, but not properties of window */
