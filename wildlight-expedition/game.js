@@ -741,7 +741,7 @@ function newSave() {
   for (const a of ARMOR_IDS) armors[a] = armRow(a);                  // armors[armor][grade] = how many copies you own (worn ones included)
   items.pitchfork[0] = 1;                                                  // Milo starts with his pitchfork; every hero gets their basic weapon when hired
   return {
-    gold: 0, lumber: 0, cleared: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
+    gold: 0, lumber: 0, cleared: {}, stars: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
     stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0, raidFast: 0, raidClose: 0, raidCoop: 0, raidTokens: 0 }, ach: {}, stages7: true, expv: 1,
     raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'hydra', tier: 0, hero: '', helper: '', borrowed: {} },                // Raid Boss (raid.js)
@@ -765,10 +765,12 @@ function hydrate(rawIn) {
   if (raw && typeof raw === 'object') {
     /* a damaged or hand-edited save (cloud or local) must not crash the game: these fields have to be plain objects and the money a number */
     const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-    raw = Object.assign({}, raw, { heroes: obj(raw.heroes), cleared: obj(raw.cleared) });
+    raw = Object.assign({}, raw, { heroes: obj(raw.heroes), cleared: obj(raw.cleared), stars: obj(raw.stars) });
     for (const k of ['items', 'armors', 'crafted', 'recipes', 'pity', 'stats', 'ach']) if (raw[k] != null) raw[k] = obj(raw[k]);
     for (const k of ['gold', 'lumber', 'iron']) if (raw[k] != null && !Number.isFinite(Number(raw[k]))) delete raw[k]; else if (raw[k] != null) raw[k] = Number(raw[k]);
     Object.assign(base, raw);
+    const st0 = base.stars; base.stars = {};                                // best star rating per cleared stage, 1 to 3 (see farmOpen)
+    for (const id of Object.keys(st0)) if (STAGE[id] && base.cleared[id]) { const v = Math.max(0, Math.min(3, Math.floor(Number(st0[id])) || 0)); if (v) base.stars[id] = v; }
     const legacy = ['bren', 'tavi', 'iona'];                                // saves from before the roster: the heroes of the party were hired
     const oldParty = Array.isArray(raw.party) ? raw.party : legacy;
     base.hired = HERO_ORDER.filter(id => (Array.isArray(raw.hired) ? raw.hired : oldParty).includes(id));
@@ -930,6 +932,9 @@ const fitTiles = () => {
 }
 const today = () => new Date().toLocaleDateString('sv');
 const isUnlocked = s => !s.req || !!save.cleared[s.req];
+/* Farming opens for a stage once it has been won with 3 stars (nobody fell and the party kept 60% of its health, see starRating). save.stars[id] is the best rating, 1 to 3. A party already sent to farm keeps going. */
+const starsOf = s => (save.stars && save.stars[s.id]) || 0, farmOpen = s => !!save.cleared[s.id] && starsOf(s) >= 3;
+const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const hired = () => HERO_ORDER.filter(id => save.hired.includes(id));
 const isHired = id => save.hired.includes(id);
 /* the heroes in a fight, front row first (the first one takes the monsters' blows) */
@@ -1238,7 +1243,7 @@ function foesHtml(s) {
 function stagePill(s) {
   if (!isUnlocked(s)) return '<span class="pill lock"><i class="ico m lock sm"></i>Locked</span>';
   if (save.farm && save.farm.stage === s.id) return '<span class="pill farm"><i class="ico m tent sm"></i>Farming</span>';
-  if (save.cleared[s.id]) return '<span class="pill ok"><i class="ico m check sm"></i>Cleared</span>';
+  if (save.cleared[s.id]) return `<span class="pill ok"><i class="ico m check sm"></i>Cleared${starsOf(s) ? ' ' + starTxt(starsOf(s)) : ''}</span>`;
   return s.boss ? '<span class="pill boss">Boss</span>' : '<span class="pill new">New</span>';
 }
 /* The average share of won fights that drop a weapon. Every win without a drop makes the next drop more likely
@@ -1345,7 +1350,7 @@ function adventureCard(s) {
   const hardOn = hardFor(s), fight = (s.boss && !cleared ? 'Challenge the boss' : cleared ? 'Fight again' : 'Fight') + (hardOn ? ' (Hard)' : '');
   const modeRow = open && cleared && hardUnlocked() ? `<div class="modesw" role="group" aria-label="Difficulty"><button type="button" class="${hardOn ? '' : 'on'}" data-act="hard" ${hardOn ? '' : 'disabled'}>Normal</button><button type="button" class="${hardOn ? 'on' : ''}" data-act="hard" ${hardOn ? 'disabled' : ''}>Hard</button></div>${hardOn ? `<p class="fine hardnote">Hard mode: monsters have x${HARD.hp} health and x${HARD.dmg} damage. Wins pay x${HARD.reward} gold, lumber and EXP, and the gear drops one grade higher.</p>` : ''}` : '';
   const cta = open
-    ? `<div class="actions"><button class="btn primary big" data-act="fight" data-arg="${s.id}"><i class="ico m swords"></i>${fight}</button>${cleared ? `<button class="btn alt" data-act="farm" data-arg="${s.id}" ${farming ? 'disabled' : ''}><i class="ico m tent"></i>${farming ? 'Farming here' : 'Send party to farm'}</button>` : ''}</div>`
+    ? `<div class="actions"><button class="btn primary big" data-act="fight" data-arg="${s.id}"><i class="ico m swords"></i>${fight}</button>${cleared ? `<button class="btn alt" data-act="farm" data-arg="${s.id}" ${farming || !farmOpen(s) ? 'disabled' : ''}><i class="ico m ${farmOpen(s) ? 'tent' : 'lock'}"></i>${farming ? 'Farming here' : farmOpen(s) ? 'Send party to farm' : 'Farm: needs 3 stars'}</button>` : ''}</div>`
     : `<p class="advlock"><i class="ico m lock sm"></i>Clear ${prev ? prev.name : 'the stage before'} to open this adventure.</p>`;
   return `<article class="stagecard adv">
     <div class="banner" style="${stageBg(s)}">
@@ -1356,7 +1361,7 @@ function adventureCard(s) {
       ${open ? difficultyHtml(s) : `<span class="rec mid">Needed power Lv <b>${stageNeed(s)}</b></span>`}
       ${modeRow}
       ${cta}
-      ${open && !cleared ? '<p class="fine">Clear it to send your party farming here.</p>' : ''}
+      ${open && !farmOpen(s) ? `<p class="fine">${cleared ? `Best win: ${starTxt(starsOf(s))}. ` : ''}Win it with 3 stars (nobody falls and the party keeps 60% of its health) to send your party farming here.</p>` : ''}
       ${reward}
       ${lootRow(s)}
       ${open ? partyMini() : ''}
@@ -1418,8 +1423,8 @@ function farmRollText(g) {
 function farmStrip() {
   const cur = save.farm ? STAGE[save.farm.stage] : null;
   if (!cur) {
-    const any = STAGES.some(s => save.cleared[s.id]);
-    return `<div class="strip idle"><i class="ico m tent"></i><div><b>Your party is resting</b><span>${any ? 'Send them to farm a cleared stage and collect the loot later.' : 'Win your first fight to unlock farming.'}</span></div></div>`;
+    const any = STAGES.some(farmOpen);
+    return `<div class="strip idle"><i class="ico m tent"></i><div><b>Your party is resting</b><span>${any ? 'Send them to farm a stage you won with 3 stars and collect the loot later.' : 'Win a fight with 3 stars (nobody falls, 60% health left) to unlock farming there.'}</span></div></div>`;
   }
   const g = farmGain();
   return `<div class="strip">
@@ -2054,7 +2059,7 @@ const RESOURCES = {
     name: 'Gold', what: 'The expedition\'s coin.',
     get: () => [
       'Win fights by hand: every win pays a little (and gives EXP), and the first time you clear a stage it pays a big bonus.',
-      (() => { const open = STAGES.filter(s => save.cleared[s.id]), best = (open.length ? open : [STAGES[0]]).reduce((a, b) => (b.farm.gold > a.farm.gold ? b : a)); return `Send your party to farm a cleared stage and claim it later (up to 24 hours). Your best right now is ${best.name}: about ${perHour(best, 'gold')} per hour. Later areas pay much more.`; })(),
+      (() => { const open = STAGES.filter(farmOpen); if (!open.length) return 'Win a stage with 3 stars (nobody falls, 60% health left) and you can send your party to farm it and claim the gold later (up to 24 hours).'; const best = open.reduce((a, b) => (b.farm.gold > a.farm.gold ? b : a)); return `Send your party to farm a stage you won with 3 stars and claim it later (up to 24 hours). Your best right now is ${best.name}: about ${perHour(best, 'gold')} per hour. Later areas pay much more.`; })(),
       "Finish today's bonus hunt on the Map for extra.",
     ],
     use: () => [
@@ -2065,9 +2070,9 @@ const RESOURCES = {
   lumber: {
     name: 'Lumber', what: 'Strong timber from the old roads, what weapon upgrades are built from.',
     get: () => {
-      const cleared = STAGES.filter(s => save.cleared[s.id]), best = (cleared.length ? cleared : [STAGES[0]]).reduce((a, b) => (b.farm.lumber > a.farm.lumber ? b : a));
+      const cleared = STAGES.filter(farmOpen), best = cleared.length ? cleared.reduce((a, b) => (b.farm.lumber > a.farm.lumber ? b : a)) : null;
       return [
-        `Send your party to farm a cleared stage: your best right now is ${best.name}, about ${perHour(best, 'lumber')} per hour (up to 24 hours while you're away). Later areas pay much more.`,
+        best ? `Send your party to farm a stage you won with 3 stars: your best right now is ${best.name}, about ${perHour(best, 'lumber')} per hour (up to 24 hours while you're away). Later areas pay much more.` : 'Win a stage with 3 stars (nobody falls, 60% health left) and you can send your party to farm it for lumber (up to 24 hours).',
         'Winning fights and finishing the daily bonus hunt pay a little too.',
       ];
     },
@@ -2123,7 +2128,7 @@ const actions = {
   sound() { if (window.sfx) window.sfx.togglePanel(); },
   claim() { claimFarm(false); render(); },
   farm(id) {
-    if (!save.cleared[id]) return;
+    if (!STAGE[id] || !farmOpen(STAGE[id])) return;
     const prevGrade = save.farm ? (STAGE[save.farm.stage].dropGrade || 0) : 0;
     const found = save.farm ? claimFarm(true) : [];
     save.farm = { stage: id, since: Date.now() };
@@ -2273,7 +2278,7 @@ const actions = {
   region(id) { if (REGION[id]) { uiStage = stageFrontier(REGION[id]); render(); } },
   testunlock() {                                          // test period: open every area (the last one stays to fight for its first-clear reward)
     if (!devMode()) return;
-    STAGES.slice(0, -1).forEach(s => { save.cleared[s.id] = true; if (s.first.tower) save.towers[s.id] = true; });
+    STAGES.slice(0, -1).forEach(s => { save.cleared[s.id] = true; save.stars[s.id] = 3; if (s.first.tower) save.towers[s.id] = true; });
     persist(); toast('All areas unlocked.'); render();
   },
   testgold() { if (!devMode()) return; save.gold += 10000; save.lumber += 2000; persist(); toast('Added 10,000 gold and 2,000 lumber.'); render(); },
@@ -2324,6 +2329,9 @@ document.addEventListener('keydown', e => {
 /* Stage wins return a structured result (what was earned) that showResult() turns into the reward screen. */
 function stageWin(s, hard) {
   const r = { title: s.name, sub: 'Stage cleared', gold: 0, lumber: 0, first: false, tower: false, unlock: null, drop: null, again: true };
+  const hadFarm = !!save.cleared[s.id] && starsOf(s) >= 3, got = starRating();            // the best rating of each stage is kept; 3 stars open farming there
+  if (!save.stars) save.stars = {};
+  save.stars[s.id] = Math.max(starsOf(s), got);
   if (!save.cleared[s.id]) {
     save.cleared[s.id] = true;
     r.first = true; r.sub = 'First clear!'; uiStage = null;          // the map then shows the next adventure
@@ -2335,6 +2343,7 @@ function stageWin(s, hard) {
   } else {
     r.gold = s.repeat.gold; r.lumber = s.repeat.lumber;
   }
+  r.farmOpened = !hadFarm && got >= 3; r.farmNeeds = got < 3 && starsOf(s) < 3;
   const nx = STAGES.find(x => x.req === s.id);                                           // the "Next stage" button on the victory card
   if (nx && isUnlocked(nx)) r.next = nx.id;
   if (hard) { r.gold *= HARD.reward; r.lumber *= HARD.reward; r.hardMode = true; }                    // a hard win
@@ -3102,6 +3111,8 @@ function winHtml(r) {
       ${r.hard ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Hard Worker:</b> Milo's passive paid +${r.hard}% gold.</span></div>` : ''}
       ${r.tower ? `<div class="unlockbar"><i class="ico m flame"></i><span><b>The ${r.regionName} watchtower is relit!</b> ${r.unlock ? '' : "That's every watchtower: your journey is complete!"}</span></div>` : ''}
       ${r.unlock ? `<div class="unlockbar"><i class="ico m unlock"></i><span><b>New area open:</b> ${r.unlock}</span></div>` : ''}
+      ${r.farmOpened ? `<div class="unlockbar"><i class="ico m tent"></i><span><b>Farming unlocked:</b> ${r.title} can now be farmed from the Map.</span></div>` : ''}
+      ${r.farmNeeds ? '<div class="unlockbar"><i class="ico m lock"></i><span><b>Farming here:</b> win with 3 stars (nobody falls and the party keeps 60% of its health) to unlock it.</span></div>' : ''}
       ${runSumHtml()}
       ${winButtons(r)}
     </div></div>`;
