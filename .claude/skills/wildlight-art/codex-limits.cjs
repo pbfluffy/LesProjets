@@ -21,6 +21,15 @@ if (found.length) {
   const sec = same.map(x => x.r.secondary).filter(Boolean).sort((a, b) => b.used_percent - a.used_percent)[0]; if (sec) best.r = Object.assign({}, best.r, { secondary: sec });
 }
 if (!best) { console.log('No Codex usage found yet. Run any codex command once, then try again.'); process.exit(1); }
+// Picture making has its OWN limit (a 429 "usage_limit_reached" from image generation, window 24 h) that the 5-hour/weekly numbers do not show:
+// it only appears in the errors of runs that hit it. Look for such errors in the recent session files and keep the latest refill time that is still ahead.
+let imgReset = 0;
+for (const [mt, f] of files.slice(0, 40)) {
+  if (Date.now() - mt > 26 * 3600 * 1000) continue;
+  const txt = fs.readFileSync(f, 'utf8');
+  if (!txt.includes('image generation failed')) continue;
+  for (const m of txt.matchAll(/image generation failed[^]{0,400}?resets_at\\+":(\d+)/g)) imgReset = Math.max(imgReset, Number(m[1]));
+}
 const now = Date.now(), clock = t => new Date(t * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const day = t => new Date(t * 1000).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' });
 const left = t => { const m = Math.max(0, Math.round((t * 1000 - now) / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
@@ -31,6 +40,7 @@ let verdict, code = 0;
 if (pDone) { lines.push(`5-hour limit: the window has reset (it was ${p.used_percent}% used before). You can use Codex now.`); verdict = 'READY'; }
 else if (p.used_percent >= 100) { lines.push(`5-hour limit: FULL (100% used). Codex cannot make pictures until ${clock(p.resets_at)} (in ${left(p.resets_at)}).`); verdict = `WAIT until ${clock(p.resets_at)}`; code = 2; }
 else { lines.push(`5-hour limit: ${p.used_percent}% used, so ${Math.round(100 - p.used_percent)}% is left. It refills at ${clock(p.resets_at)} (in ${left(p.resets_at)}).`); verdict = p.used_percent >= 85 ? 'READY, but almost used up' : 'READY'; }
+if (imgReset * 1000 > now) { lines.unshift(`Picture making (image generation) is BLOCKED until ${clock(imgReset)} (in ${left(imgReset)}): it has its own daily limit that the numbers below do not show.`); verdict = `WAIT until ${clock(imgReset)} (pictures)`; code = 2; }
 if (s) lines.push(sDone ? 'Weekly limit: has reset.' : `Weekly limit: ${s.used_percent}% used. It refills ${day(s.resets_at)} at ${clock(s.resets_at)}.`);
 lines.push(`Verdict: ${verdict}.`);
 lines.push(`(Read from Codex's own files, last updated ${ageMin < 2 ? 'just now' : ageMin + ' min ago'}${ageMin > 20 ? '; it can be out of date, the usage page is the truth' : ''}. The usage page may show a slightly different weekly number.)`);
