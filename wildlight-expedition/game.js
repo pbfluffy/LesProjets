@@ -1453,7 +1453,8 @@ function mapState(r) {
   return {
     map: r.map,
     pins: r.stages.map((id, i) => ({ id, x: r.pins[i][0], y: r.pins[i][1], n: stageNo(STAGE[id]),
-      state: save.cleared[id] ? 'cleared' : isUnlocked(STAGE[id]) ? 'open' : 'locked' })),
+      state: save.cleared[id] ? 'cleared' : isUnlocked(STAGE[id]) ? 'open' : 'locked',
+      stars: save.cleared[id] ? starsOf(STAGE[id]) : -1 })),            // best victory stars (3 = farming is open); -1 = not cleared yet, no stars shown
     tower: { x: r.towerPos[0], y: r.towerPos[1], lit: !!save.cleared[r.tower] },
     farming: save.farm ? save.farm.stage : null,
     home: r.home,
