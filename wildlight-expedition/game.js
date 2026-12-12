@@ -1375,7 +1375,8 @@ function mergeReadyAny() {
   return Object.keys(WEAPONS).some(w => save.items[w].some((n, k) => k < top && n >= MERGE_N)) || ARMOR_IDS.some(a => save.armors[a].some((n, k) => k < armTop(a) && freeArmor(a, k) >= MERGE_N));
 }
 const needsLevels = () => { const s = nextStage() || featuredStage(), c = difficulty(s).cls; return c === 'risky' || c === 'hard'; };       // the next adventure is not safe yet
-const canLevelAny = () => party().some(id => { return TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl && canAfford(trCost(id, k))); });          // some hero can afford a training level that its level allows
+const canLevelHero = id => TRAIN_KEYS.some(k => trLv(id, k) < save.heroes[id].lvl && canAfford(trCost(id, k)));          // this hero can afford a training level that its level allows
+const canLevelAny = () => party().some(canLevelHero);
 /* What the next hero costs: it depends on how many heroes you already have, not on which hero you pick (the 1st hire 200, then more each time). HERO[id].hire only sets the order the Party tab suggests. */
 const HIRE_PRICES = [200, 500, 1200, 3000, 8000, 20000, 50000, 150000];
 const hireCost = () => HIRE_PRICES[Math.min(HIRE_PRICES.length - 1, Math.max(0, hired().length - 1))];
@@ -1801,13 +1802,28 @@ function recruitCard(id) {
   </article>`;
 }
 
+/* The orange dot on the Party tab button says "something to do here"; this card is the same dot with the sentence, at the top of the tab
+   (same tests as tabBadges: a weak party that can pay for training, or enough gold to hire). */
+function partyNudges() {
+  const card = (title, text, btn, act, arg) => `<div class="nudge"><i class="ndot" aria-hidden="true"></i><div><b>${title}</b><span>${text}</span></div><button type="button" class="btn good small" data-act="${act}" ${arg ? `data-arg="${arg}"` : ''}>${btn}</button></div>`;
+  let h = '';
+  if (needsLevels() && canLevelAny()) {
+    const id = party().filter(canLevelHero).sort((a, b) => powerLevel(a) - powerLevel(b))[0];
+    h += card(`${firstName(id)} can train`, `The next adventure is too strong for the party. You have the gold to train: open ${firstName(id)} and tap a Train button.`, `Open ${firstName(id)}`, 'heroopen', id);
+  }
+  if (canHireNow()) {
+    const next = HERO_ORDER.filter(x => !isHired(x)).sort((a, b) => HERO[a].hire - HERO[b].hire)[0];
+    h += card(`You can hire ${HERO[next].name}`, `Hiring costs ${fmt(hireCost())} gold and you have ${fmt(save.gold)}. The Recruit cards are at the bottom of this tab: tap Hire on one.`, 'Go to Recruit', 'torecruit');
+  }
+  return h;
+}
 function renderParty() {
   const act = party(), camp = hired().filter(id => !inParty(id));
-  let h = partyStrip();
+  let h = partyStrip() + partyNudges();
   h += `<h2 class="sec">Party <small>${act.length} of ${MAX_PARTY} · tap a hero</small></h2><div class="hlist">` + act.map(heroRow).join('') + '</div>';
   if (camp.length) h += `<h2 class="sec">In camp <small>resting: they still earn half the EXP and keep their gear</small></h2><div class="hlist">` + camp.map(heroRow).join('') + '</div>';
   const rec = HERO_ORDER.filter(id => !isHired(id)).sort((a, b) => HERO[a].hire - HERO[b].hire);
-  if (rec.length) h += `<h2 class="sec">Recruit <small>pay with gold</small></h2><div class="cgrid">` + rec.map(recruitCard).join('') + '</div>';
+  if (rec.length) h += `<h2 class="sec" id="recruit">Recruit <small>pay with gold</small></h2><div class="cgrid">` + rec.map(recruitCard).join('') + '</div>';
   if (uiHero.open && isHired(uiHero.open)) h += heroSheet(uiHero.open);
   return h;
 }
@@ -2106,6 +2122,7 @@ const actions = {
   pickstage(id) { if (STAGE[id]) { uiStage = id; render(); const c = document.querySelector('.stagecard.adv'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
   heroopen(id) { if (isHired(id)) { uiHero = { open: id, slot: null }; render(); } },
   heroclose() { uiHero.open = null; uiHero.slot = null; render(); },
+  torecruit() { const e = document.getElementById('recruit'); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'start' }); },       // the Party tab's "Go to Recruit" button
   heroslot(k) { uiHero.slot = uiHero.slot === k ? null : k; render(); },
   takearmor(arg) {                                                   // wear a copy another hero wears: they go back to the plain garb
     const [id, a, gs] = arg.split(':'), g = Number(gs);
