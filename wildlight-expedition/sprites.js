@@ -448,8 +448,29 @@
     c.restore();
   }
 
+  /* Three small stars centred on (cx, cy): `n` filled gold, the rest dark outlines. Three gold stars (farming open) shine softly. */
+  function starRow(c, n, cx, cy, t) {
+    const R = 3.4, GAP = 7.6;
+    c.save();
+    if (n >= 3) { c.globalCompositeOperation = 'lighter'; glow(c, cx, cy, 13 + Math.sin(t * 4), '255,214,110', 0.26 + 0.08 * Math.sin(t * 4)); c.globalCompositeOperation = 'source-over'; }
+    c.lineJoin = 'round';
+    for (let i = 0; i < 3; i++) {
+      const x = cx + (i - 1) * GAP, y = cy - (i === 1 ? 1.2 : 0), on = i < n;
+      c.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? R * 0.45 : R;
+        c[k ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r);
+      }
+      c.closePath();
+      c.lineWidth = 1.6; c.strokeStyle = 'rgba(20,14,10,.9)'; c.stroke();
+      c.fillStyle = on ? '#ffd45a' : 'rgba(92,80,70,.85)'; c.fill();
+      if (on) { c.lineWidth = 0.6; c.strokeStyle = '#fff3b8'; c.stroke(); }
+    }
+    c.restore();
+  }
+
   /* Draws one region's map on a 360 x 150 canvas.
-     st = { map: 'map/mire.jpg', pins: [{ x, y, n, state: 'locked' | 'open' | 'cleared', id }], tower: { x, y, lit },
+     st = { map: 'map/mire.jpg', pins: [{ x, y, n, state: 'locked' | 'open' | 'cleared', id, stars: -1 (none shown) | 0..3 }], tower: { x, y, lit },
             farming: stage id | null, home: 'Village' | undefined, more: bool (dim distant towers: the road goes on) }
      x / y are fractions of the map. */
   function drawMap(c, st, t) {
@@ -502,6 +523,7 @@
         c.beginPath(); c.arc(px, py - 6, 8, 0, Math.PI * 2); c.fill();
       }
       label(c, String(p.n), px, baseY - 0.665 * MH + 4, 12);   // the number sits on the signpost plaque
+      if (p.stars >= 0) starRow(c, p.stars, px, baseY - 0.665 * MH - 11, t);   // cleared stage: best stars above the plaque (3 = open for farming)
     }
 
     // the party's camp where they are farming
