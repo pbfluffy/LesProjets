@@ -1354,13 +1354,18 @@ function partyMini() {
   return `<button class="pmini" data-act="tab" data-arg="party"><span class="pminis">${act.map(heroFace).join('')}</span>
     <span class="pmtxt"><b>Your party</b><small>${act.map(firstName).join(', ')}</small></span><i class="chev">›</i></button>`;
 }
+/* What the Hard run changes on this stage, as small chips on the adventure card. */
+function hardStatsHtml(s) {
+  const c = (l, v) => `<span class="wchip"><em>${l}</em><b>${v}</b></span>`, g = hardStage(s).dropGrade || 0;
+  return `<div class="hardstats"><b>Hard run</b><div class="wstats">${c('Monster health', 'x' + HARD.hp)}${c('Monster damage', 'x' + HARD.dmg)}${c('Gold, lumber, EXP', 'x' + HARD.reward)}${c('Gear grade', GRADES[g].name)}${c('Drop chance', 'x' + HARD.dropChance + ' (' + pctText(dropRatePerWin()) + ' per win)')}${c('Per drop', HARD.dropAmount + ' copies')}${c('Farming', 'x' + HARD.reward + ' pay, x' + HARD.farmGear + ' gear')}</div></div>`;
+}
 function adventureCard(s) {
   const open = isUnlocked(s), cleared = !!prog().cleared[s.id], farming = farmingIn(s.id), prev = STAGES[stageNo(s) - 2];
   const reward = cleared
     ? `<div class="advrew"><b>Each win</b>${resChip('gold', s.repeat.gold * (hardFor(s) ? HARD.reward : 1))}${resChip('lumber', s.repeat.lumber * (hardFor(s) ? HARD.reward : 1))}</div>`
     : `<div class="advrew first"><b>First clear</b>${resChip('gold', firstGold(s) * (hardFor(s) ? HARD.reward : 1))}${resChip('lumber', s.first.lumber * (hardFor(s) ? HARD.reward : 1))}${s.first.tower && !hardFor(s) ? '<span class="advtower"><i class="ico m flame sm"></i>relights the watchtower</span>' : ''}</div>`;
   const hardOn = hardFor(s), fight = (s.boss && !cleared ? 'Challenge the boss' : cleared ? 'Fight again' : 'Fight') + (hardOn ? ' (Hard)' : '');
-  const modeRow = '';                                                    // the Normal / Hard switch is on the Map now (hardSwitchHtml)
+  const modeRow = hardOn ? hardStatsHtml(s) : '';                         // the Normal / Hard switch is on the Map (hardSwitchHtml); a Hard run shows its numbers here
   const cta = open
     ? `<div class="actions"><button class="btn primary big" data-act="fight" data-arg="${s.id}"><i class="ico m swords"></i>${fight}</button>${cleared ? `<button class="btn alt" data-act="farm" data-arg="${s.id}" ${farming || !farmOpen(s) ? 'disabled' : ''}><i class="ico m ${farmOpen(s) ? 'tent' : 'lock'}"></i>${farming ? 'Farming here' : farmOpen(s) ? 'Send party to farm' : 'Farm: needs 3 stars'}</button>` : ''}</div>`
     : `<p class="advlock"><i class="ico m lock sm"></i>Clear ${prev ? prev.name : 'the stage before'} to open this adventure.</p>`;
@@ -3183,7 +3188,7 @@ function winButtons(r) {
   const rep = r.again && B.spec.repeatable ? '<button class="btn alt" data-act="__repeat">∞ Repeat</button>' : '';
   const row = again && rep ? `<div class="brow">${again}${rep}</div>` : again + rep;
   if (!nx) return `<div class="rbtns"><button class="btn primary" data-act="__close">Back to the village</button>${row}</div>`;
-  return `<div class="rbtns"><button class="btn primary nextbtn ${d.cls}" data-act="__next" data-arg="${nx.id}"><span class="ntxt"><b>Next stage</b><small>${nx.name} · ${hint}</small></span><i class="nchev" aria-hidden="true">›</i></button>${row}<button class="btn alt" data-act="__close">Back to the village</button></div>`;
+  return `<div class="rbtns"><button class="btn primary nextbtn ${d.cls}" data-act="__next" data-arg="${nx.id}"><span class="ntxt"><b>Next stage</b><small>${nx.name}${hardMode() ? ' (Hard)' : ''} · ${hint}</small></span><i class="nchev" aria-hidden="true">›</i></button>${row}<button class="btn alt" data-act="__close">Back to the village</button></div>`;
 }
 function defeatTips() {
   const tips = [];

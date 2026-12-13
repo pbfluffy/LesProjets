@@ -1263,3 +1263,6 @@ body.sheet-open{overflow:hidden}
 .modesw button:first-child.on{background:linear-gradient(#3b5143,#2c3d35)}
 .hardnote{margin:4px 0 0;color:#e7a58f}
 .modesw.big{margin:0 0 8px}
+.hardstats{margin:8px 0 2px;padding:8px 10px;border-radius:12px;background:#2a1a15;border:1px solid #6b4b3a}
+.hardstats>b{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#e7a58f}
+.hardstats .wstats{margin-top:5px}
