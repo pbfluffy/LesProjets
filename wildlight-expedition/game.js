@@ -745,7 +745,7 @@ function newSave() {
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
     hardP: { cleared: {}, stars: {} },                                          // the Hard run keeps its own map progress (see HARD)
     stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0, raidFast: 0, raidClose: 0, raidCoop: 0, raidTokens: 0 }, ach: {}, stages7: true, expv: 1,
-    raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'hydra', tier: 0, hero: '', helper: '', borrowed: {} },                // Raid Boss (raid.js)
+    raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'hydra', tier: 0, hero: '', helper: '', borrowed: {}, auto: false },                // Raid Boss (raid.js)
     arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null, hist: [] },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
   };
 }
@@ -829,7 +829,7 @@ function hydrate(rawIn) {
       .map(h => ({ foe: String(h.foe || 'Friend').slice(0, 20), w: h.w === 'w' ? 'w' : 'l', hp: Math.max(0, Math.min(100, Math.round(Number(h.hp)) || 0)), fh: Math.max(0, Math.min(100, Math.round(Number(h.fh)) || 0)), at: Number(h.at) || 0, p: h.p ? 1 : 0,
         seed: Number.isInteger(h.seed) && h.seed >= 0 && h.seed < 4294967296 ? h.seed : null, mine: cleanSnapTeam(h.mine), ft: cleanSnapTeam(h.ft), v: String(h.v || '').slice(0, 12) })) };       // seed + both teams + build = the replay
   const rd0 = base.raid && typeof base.raid === 'object' && !Array.isArray(base.raid) ? base.raid : {}, rdObj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {}), rdKeys = o => { const out = {}; for (const [k, v] of Object.entries(rdObj(o))) if (/^[a-z0-9_]{1,20}:\d$/.test(k)) out[k] = v; return out; };
-  base.raid = { tokens: Math.max(0, Math.floor(Number(rd0.tokens)) || 0), week: typeof rd0.week === 'string' ? rd0.week.slice(0, 10) : '', tries: Math.max(0, Math.floor(Number(rd0.tries)) || 0),
+  base.raid = { auto: !!rd0.auto, tokens: Math.max(0, Math.floor(Number(rd0.tokens)) || 0), week: typeof rd0.week === 'string' ? rd0.week.slice(0, 10) : '', tries: Math.max(0, Math.floor(Number(rd0.tries)) || 0),
     boss: typeof rd0.boss === 'string' ? rd0.boss.slice(0, 20) : 'hydra', tier: Math.max(0, Math.min(9, Math.floor(Number(rd0.tier)) || 0)), hero: typeof rd0.hero === 'string' && HERO[rd0.hero] ? rd0.hero : '',
     best: Object.fromEntries(Object.entries(rdKeys(rd0.best)).map(([k, v]) => [k, { dmg: Math.max(0, Math.min(1, Number(rdObj(v).dmg) || 0)), time: Math.max(0, Math.min(999, Number(rdObj(v).time) || 0)) }])),
     claimed: Object.fromEntries(Object.entries(rdKeys(rd0.claimed)).map(([k, v]) => [k, Object.fromEntries(Object.entries(rdObj(v)).filter(([m, x]) => /^[ds]\d{1,3}$/.test(m) && x).map(([m]) => [m, 1]))])),

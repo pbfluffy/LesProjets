@@ -1194,6 +1194,12 @@ body.sheet-open{overflow:hidden}
 .rdwho svg{width:24px;height:24px;fill:#7f9480}
 .rdpick{grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
 .rdfight{width:100%;padding:14px;font-size:17px}
+.rdauto{display:block;width:100%;margin:8px 0 0;padding:10px 12px;text-align:left;border-radius:12px;border:1px solid #3f5247;background:#1b2822;color:#d8cfae;font:inherit}
+.rdauto b{display:block;font-size:14px;color:#f3deb0}
+.rdauto small{display:block;margin-top:2px;color:var(--dim);font-size:12px;line-height:1.35}
+.rdauto.on{border-color:#7fb08f;background:#22382d}
+.rdauto.on b{color:#9fe0b0}
+.rdautonote .btn{margin-left:8px;vertical-align:middle}
 .rdlist{display:flex;flex-direction:column;gap:4px}
 .rdms{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#1a2620;font-size:13.5px;color:#d9e0d0}
 .rdms > span:first-child{flex:1}
