@@ -112,6 +112,18 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 #who{font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:6px 8px;cursor:pointer;opacity:.9;text-decoration:underline dotted;text-underline-offset:4px}#who:hover{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
 .whocard{position:absolute;top:calc(100% + 4px);right:0;z-index:20;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 8px 24px #0004;text-align:left;min-width:240px;max-width:min(360px,90vw);line-height:1.5}.whocard b{display:block;font-size:12px;color:var(--mute);font-weight:600}.whocard div+div{margin-top:8px}.whocard span{overflow-wrap:anywhere}
 .err{color:var(--warn)}
+/* Montreal events: real festival and holiday dates next to the episode that celebrates them, so an episode never goes
+   out before or after the event it talks about. Kept by hand in EVENTS (checked against organiser listings 2026-12-13). */
+.evlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px}
+.ev{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px 12px 18px;display:flex;flex-direction:column;gap:4px;box-shadow:inset 5px 0 0 var(--c)}
+.ev .evh{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.ev b{font-family:Fredoka;font-weight:600;font-size:18px;line-height:1.2}
+.ev .when{font-size:14px;font-weight:700}.ev .where{font-size:13px;color:var(--mute)}
+.ev .ep{font-size:14px;margin-top:4px}.ev .ep span{color:var(--mute)}
+.ev .why{font-size:13px;color:var(--mute)}.ev .why a{font-weight:700}
+.evfilter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.evfilter button{background:transparent;color:var(--ink);border:1px solid var(--line)}.evfilter button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.door .evc{font-size:11px;font-weight:700;color:#2a1a08;background:var(--amber);border-radius:99px;padding:0 7px;align-self:flex-start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.door.isnext{animation:glow 2.4s ease-in-out infinite}@keyframes glow{50%{outline-color:transparent}}}
 </style></head><body>
@@ -139,6 +151,12 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
   <h2>Episodes</h2>
   <div id="tbl"><div class="state">Loading…</div></div>
   <p class="note">Changes save as you make them. Times show Montreal first, Bangkok underneath. "Live" is worked out from the release time once an episode is scheduled. Editing a date here does not touch YouTube: when it differs from YouTube, use "Set on YouTube" under the time.</p>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Montreal events</h2>
+  <div class="evfilter" role="group" aria-label="Which events"><button class="btn sm" type="button" data-evf="all" aria-pressed="true">All</button><button class="btn sm" type="button" data-evf="check" aria-pressed="false">To check</button><button class="btn sm" type="button" data-evf="festival" aria-pressed="false">Festivals</button><button class="btn sm" type="button" data-evf="holiday" aria-pressed="false">Holidays</button></div>
+  <div class="evlist" id="events"></div>
+  <p class="note">Real dates of Montreal (and nearby) festivals and holidays, with the episode that goes out for each. "Check date" means the 2027 date isn't announced yet: look again when it is. Dates checked 13 Dec 2026.</p>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Upload plan</h2>
@@ -210,6 +228,62 @@ const epLabel=e=>e.n?'Ep. '+e.n:'Intro';
 let pubOpen={};try{pubOpen=JSON.parse(localStorage.getItem('mfPubOpen')||'{}')}catch(e){}
 document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.pub')){pubOpen[d.dataset.k]=d.open;localStorage.setItem('mfPubOpen',JSON.stringify(pubOpen))}},true);
 function pubFold(k,list,inner){return list.length?`<details class="pub" data-k="${k}"${pubOpen[k]?' open':''}><summary>Published <span class="cnt">${list.length}</span></summary>${inner}</details>`:''}
+// Montreal events vs our episodes (storyboard-data.cjs in the series folder). ok = the episode falls inside the event;
+// moved = it was on the wrong day and was moved on 2026-12-13; check = the 2027 date isn't announced yet.
+// [name, kind, start, end, where, episode, episode title, episode date, state, note, source]
+const EVENTS=[
+  ['Christmas Eve: le réveillon','holiday','2026-12-24','2026-12-24','Everywhere',11,'Christmas Eve: le réveillon','2026-12-24','ok'],
+  ['Christmas','holiday','2026-12-25','2026-12-25','Everywhere',12,'Christmas morning','2026-12-25','ok'],
+  ["New Year's Eve",'holiday','2026-12-31','2026-12-31','Everywhere',15,"New Year's Eve countdown",'2026-12-31','ok'],
+  ["New Year's Day",'holiday','2027-01-01','2027-01-01','Everywhere',16,"New Year's Day visit",'2027-01-01','ok'],
+  ['Igloofest','festival','2027-01-14','2027-02-06','Jacques-Cartier Pier, Old Port (Thu to Sat nights)',44,'Igloofest night','2027-01-29','ok','','https://www.bonjourquebec.com/en/listing/events/igloofest-montreal/0nyj'],
+  ['Winterlude (Bal de Neige)','festival','2027-01-29','2027-02-15','Ottawa, Rideau Canal',59,'Skating the Rideau Canal','2027-02-13','ok','','https://www.canada.ca/winterlude'],
+  ['Groundhog Day: Fred la marmotte','holiday','2027-02-02','2027-02-02',"Val-d'Espoir, Gaspésie",48,'Groundhog Day: Fred la marmotte','2027-02-02','ok'],
+  ['Carnaval de Québec','festival','2027-02-05','2027-02-14','Québec City',52,'Québec Winter Carnival','2027-02-06','moved','Was 30 Jan, before the Carnival opens; swapped with the Ice Hotel trip.','https://carnaval.qc.ca/en/'],
+  ['Saint-Valentin','holiday','2027-02-14','2027-02-14','Everywhere',60,'Saint-Valentin','2027-02-14','ok'],
+  ['Montréal en Lumière','festival','2027-02-18','2027-02-28','Quartier des spectacles',72,'Montréal en Lumière','2027-02-26','ok','','https://www.bonjourquebec.com/en/listing/events/montreal-en-lumiere/0ooy'],
+  ['Nuit blanche','festival','2027-02-27','2027-02-27','Downtown, all night',73,'Nuit blanche, all night long','2027-02-27','check','27 Feb is the expected date (last Saturday of Montréal en Lumière), not yet official.','https://sortirauquebec.com/en/listing/festival/nuit-blanche-a-montreal/'],
+  ["St. Patrick's Day parade",'festival','2027-03-17','2027-03-17','Sainte-Catherine Street',91,"St. Patrick's parade",'2027-03-17','check',"The parade is on a Sunday near 17 Mar (2026: Sun 22 Mar). If 2027 is Sun 21 Mar, move Ep. 91 there or call it St. Patrick's Day.",'https://mtl.org/en/what-to-do/festivals-and-events/st-patrick-s-parade'],
+  ['Good Friday','holiday','2027-03-26','2027-03-26','Long weekend',100,'Good Friday: the long weekend','2027-03-26','ok'],
+  ['Easter','holiday','2027-03-28','2027-03-28','Everywhere',102,'Easter egg hunt','2027-03-28','ok'],
+  ['Easter Monday','holiday','2027-03-29','2027-03-29','Long weekend',103,'Easter Monday off','2027-03-29','ok'],
+  ["Poisson d'avril",'holiday','2027-04-01','2027-04-01','Everywhere',106,"Poisson d'avril!",'2027-04-01','ok'],
+  ['Earth Day','holiday','2027-04-22','2027-04-22','Everywhere',127,'Earth Day clean-up','2027-04-22','ok'],
+  ["Mother's Day",'holiday','2027-05-09','2027-05-09','Everywhere',144,"Mother's Day",'2027-05-09','ok'],
+  ['Grand Prix du Canada (F1)','festival','2027-05-21','2027-05-23','Circuit Gilles-Villeneuve and downtown',156,'Grand Prix long weekend','2027-05-21','moved','Was 11 Jun; the Grand Prix moved to May from 2026.','https://www.ctvnews.ca/montreal/sports/article/montreal-to-host-formula-1-sprint-race-in-2027/'],
+  ["Patriots' Day",'holiday','2027-05-24','2027-05-24','Long weekend',159,"Patriots' Day",'2027-05-24','ok'],
+  ['Les Francos de Montréal','festival','2027-06-11','2027-06-19','Quartier des spectacles (free outdoor shows)',177,'Les Francos: free shows','2027-06-11','moved','New episode in the old Grand Prix slot.','https://placedesarts.com/en/theme/francos-montreal'],
+  ["Father's Day",'holiday','2027-06-20','2027-06-20','Everywhere',186,"Father's Day barbecue",'2027-06-20','ok'],
+  ['Fête nationale (Saint-Jean)','holiday','2027-06-24','2027-06-24','Everywhere in Québec',190,'Fête nationale: la Saint-Jean','2027-06-24','ok'],
+  ['Montreal Jazz Festival','festival','2027-06-25','2027-07-04','Quartier des spectacles',192,'Jazz festival','2027-06-26','ok','','https://www.bonjourquebec.com/en/listing/events/festival-international-de-jazz-de-montreal/0rgm'],
+  ['Canada Day and Moving Day','holiday','2027-07-01','2027-07-01','Everywhere',197,'Moving Day (and Canada Day)','2027-07-01','ok'],
+  ["L'International des Feux (fireworks)",'festival','2027-07-01','2027-08-06','La Ronde, seen from the Jacques-Cartier Bridge',219,'Fireworks over the river','2027-07-23','check','2027 dates not out. In 2026 the shows were on Thursdays (and a few Sundays): if so, Fri 23 Jul has none and Thu 22 Jul would.','https://www.sixflags.com/laronde/events/linternational-des-feux'],
+  ['Osheaga','festival','2027-07-30','2027-08-01','Parc Jean-Drapeau',233,'Music festival night','2027-08-06','ok','Our festival week is a week later and never names Osheaga, so it fits any August festival.'],
+  ['Fierté Montréal (Pride)','festival','2027-07-30','2027-08-08','The Village; parade on the last Sunday',235,'Pride parade','2027-08-08','moved','Was Tue 10 Aug, after the festival; the parade is its last day. Festival dates still to be confirmed.','https://www.bonjourquebec.com/en/listing/events/festival-fierte-montreal/0ogk'],
+  ['ItalfestMTL (Little Italy)','festival','2027-08-06','2027-08-15','Saint-Laurent Blvd, Little Italy',236,'Little Italy festival','2027-08-09','check','2027 dates not out; in 2026 it ran 7 to 16 Aug, so 9 Aug should fall inside.','https://www.mtl.org/fr/quoi-faire/festivals-et-evenements/italfest-semaine-italienne-de-montreal'],
+  ['Labour Day','holiday','2027-09-06','2027-09-06','Long weekend',264,'Labour Day: last summer picnic','2027-09-06','ok'],
+  ['Thanksgiving (Action de grâce)','holiday','2027-10-11','2027-10-11','Long weekend',299,'Thanksgiving dinner','2027-10-11','ok'],
+  ['Halloween','holiday','2027-10-31','2027-10-31','Everywhere',319,'Halloween night','2027-10-31','ok'],
+  ['Remembrance Day','holiday','2027-11-11','2027-11-11','Everywhere',330,'Remembrance Day','2027-11-11','ok'],
+  ['German Christmas market','festival','2027-11-26','2027-12-23','Old Québec',346,'Christmas market in Québec City','2027-11-27','check','2027 dates not out; it usually opens the last weekend of November.'],
+];
+const EVS={ok:['Same day','#2f6f6a'],moved:['Moved to match','#2f7fb5'],check:['Check date','#c9893a']};
+let evFilter='all';
+const evDay=d=>fmt(Date.parse(d+'T12:00:00Z'),'UTC',{weekday:'short',day:'numeric',month:'short'});
+function renderEvents(){
+  const today=dayKey(Date.now(),MTL);
+  const list=EVENTS.filter(x=>x[3]>=today&&(evFilter==='all'||(evFilter==='check'?x[8]==='check':x[1]===evFilter)));
+  document.getElementById('events').innerHTML=list.length?list.map(([name,kind,a,b,where,ep,title,on,st,note,src])=>{const s=EVS[st];
+    return `<article class="ev" style="--c:${s[1]}"><div class="evh"><b>${esc(name)}</b><span class="pill" style="--c:${s[1]}">${s[0]}</span></div>
+    <div class="when">${a===b?esc(evDay(a)):esc(evDay(a))+' to '+esc(evDay(b))}</div><div class="where">${esc(where)}</div>
+    <div class="ep"><span>Our episode:</span> Ep. ${ep} ${esc(title)}, ${esc(evDay(on))}</div>
+    ${note||src?`<div class="why">${esc(note||'')}${src?` <a href="${esc(src)}" target="_blank" rel="noopener">Dates ↗</a>`:''}</div>`:''}</article>`}).join(''):'<div class="state">Nothing here.</div>';
+}
+document.querySelector('.evfilter').addEventListener('click',ev=>{const b=ev.target.closest('[data-evf]');if(!b)return;evFilter=b.dataset.evf;
+  for(const x of document.querySelectorAll('[data-evf]'))x.setAttribute('aria-pressed',x===b);renderEvents()});
+renderEvents();
+// Events on a given Montreal day (the amber chip on the calendar cards).
+const eventsOn=d=>EVENTS.filter(x=>x[2]<=d&&d<=x[3]).map(x=>x[0]);
 const effective=e=>e.status==='scheduled'&&e.release&&Date.parse(e.release)<=Date.now()?'live':e.status;
 function render(){
   if(!loaded)return;
@@ -231,7 +305,7 @@ function render(){
   document.getElementById('strip').innerHTML=pubFold('strip',pub,`<div class="publist">${pub.map(prow).join('')}</div>`)+rest.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
     // Booked = scheduled or live: show the release time. YouTube's own time wins when the dashboard is connected.
     const yv=ytInfo[e.id],booked=['scheduled','live'].includes(effective(e))?(yv?.publishAt?Date.parse(yv.publishAt):r):null;
-    return `<div class="door${isNx?' isnext':''}" style="--c:${s[2]}">${isNx?'<span class="tag">NEXT</span>':''}<div class="date"><span class="wd">${r?esc(fmt(r,MTL,{weekday:'short'})):'—'}</span><span class="dn">${r?esc(fmt(r,MTL,{day:'numeric'})):'?'}</span><span class="mo">${r?esc(fmt(r,MTL,{month:'short'})):''}</span></div><div class="info"><span class="num">${epLabel(e)}${booked?` · <span class="tm">${esc(fmt(booked,MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))} Montreal</span>`:''}</span><span class="t">${esc(e.title)}</span><span class="pill" style="--c:${s[2]}">${s[1]}</span></div></div>`}).join('');
+    return `<div class="door${isNx?' isnext':''}" style="--c:${s[2]}">${isNx?'<span class="tag">NEXT</span>':''}<div class="date"><span class="wd">${r?esc(fmt(r,MTL,{weekday:'short'})):'—'}</span><span class="dn">${r?esc(fmt(r,MTL,{day:'numeric'})):'?'}</span><span class="mo">${r?esc(fmt(r,MTL,{month:'short'})):''}</span></div><div class="info"><span class="num">${epLabel(e)}${booked?` · <span class="tm">${esc(fmt(booked,MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))} Montreal</span>`:''}</span><span class="t">${esc(e.title)}</span>${r?eventsOn(dayKey(r,MTL)).slice(0,1).map(n=>`<span class="evc" title="${esc(n)}">${esc(n)}</span>`).join(''):''}<span class="pill" style="--c:${s[2]}">${s[1]}</span></div></div>`}).join('');
   document.getElementById('legend').innerHTML=ST.map(s=>`<span><i style="background:${s[2]}"></i>${s[1]}</span>`).join('');
   // Episodes as cards: header (episode, phrase, status), then release date + time, Bangkok time and what YouTube says,
   // then upload day with an Open button, then the link. Cards wrap (one column on phones), so nothing is cut off.
