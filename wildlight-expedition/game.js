@@ -206,9 +206,9 @@ const WEAPONS = {
     desc: 'Odin\'s spear: the monster behind the first takes 80%, and the whole party deals 5% more damage while it is held.' },
   vajra: { name: 'Vajra', fam: 'fist', hits: [1.0, 1.0], int: 1.4, splash: 0.3, stunChance: 0.15, like: 'gauntlets', pose: 'gauntlets', legend: 350,
     desc: 'Two thunderbolt rods: two blows per attack, a shockwave for 30% on the others, and a 15% chance to stun the target for 1.5 seconds.' },
-  kalifangs: { name: 'Fangs of Kali', fam: 'kartar', hits: [0.8, 0.8], int: 0.75, dash: true, killCd: 0.2, like: 'dagger', pose: 'kartar', legend: 300,
-    desc: 'Black fang-shaped kartars: the usual two-step flurry, and every kill takes 20% off the cooldown of every skill.' },
-  /* Phase 2 of the Raid shop: nine more. Effects: lifeHit (Excalibur heals 3% of max health per attack), nthCrit (Failnaught: every 4th arrow is a sure crit), stunChance on a ranged hit (Caduceus), goldBonus (Golden Sickle: more gold from won stages),
+  kalifangs: { name: 'Fangs of Kali', fam: 'kartar', hits: [0.8, 0.8], int: 0.75, dash: true, killCd: 0.35, like: 'dagger', pose: 'kartar', legend: 300,
+    desc: 'Black fang-shaped kartars: the usual two-step flurry, and every kill takes 35% off the cooldown of every skill ("Kali\'s thirst!" shows when it happens).' },
+  /* Phase 2 of the Raid shop: nine more. Effects: lifeHit (Excalibur heals 3% of max health per attack), nthCrit (Failnaught: every 4th arrow is a sure crit; Tiger Claw: every 3rd flurry), stunChance on a ranged hit (Caduceus), goldBonus (Golden Sickle: more gold from won stages),
      execute (Misericorde: monsters under that share of health take double), skillHaste (Thoth: skills recharge faster), pierce 1 (Gae Bolg ignores armor). noicon: until the picture exists, the older weapon's icon is shown tinted. */
   excalibur: { name: 'Excalibur', fam: 'sword', hits: [1.65], int: 1.1, splash: 0.3, lifeHit: 0.03, like: 'sword', pose: 'sword', legend: 400,
     desc: 'The king\'s sword: a bright blade whose swing also hits the other monsters for 30%, and every attack heals the wielder for 3% of their health.' },
@@ -226,8 +226,8 @@ const WEAPONS = {
     desc: 'A barbed spear that ignores all armor, and the monster behind the first takes 60%.' },
   cestus: { name: 'Cestus of Entellus', fam: 'fist', hits: [3.3], int: 2.4, stunChance: 0.4, like: 'gauntlets', pose: 'knuckles', legend: 300,
     desc: 'Huge, heavy boxing gloves: one very slow, very hard blow with a 40% chance to stun the target for 1.5 seconds.' },
-  tigerclaw: { name: 'Tiger Claw', fam: 'kartar', hits: [0.75, 0.75], int: 0.7, dash: true, like: 'dagger', pose: 'kartar', legend: 300,
-    desc: 'Kartars with four claws each: a very fast flurry and the best crit chance of any kartar (35%).' },
+  tigerclaw: { name: 'Tiger Claw', fam: 'kartar', hits: [0.75, 0.75], int: 0.7, dash: true, nthCrit: 3, like: 'dagger', pose: 'kartar', legend: 300,
+    desc: 'Kartars with four claws each: a very fast flurry, the best crit chance of any kartar (35%), and every third flurry is a "Rend": both strikes are sure crits.' },
 };
 const LEGEND_GRADE = 4;                  // a purchase gives one Legendary copy (merge three for a Mythic one)
 const legendOn = () => !!B && !(B.spec && (B.spec.coop || B.spec.duel));          // the legendary effects: not in duels or live co-op raids (both phones must play the same fight)
@@ -2766,10 +2766,12 @@ function fireHero(h, st, w) {
   if (typeof passiveFire === 'function') passiveFire(h, t, lag + 0.05);                                                                    // Tobin's Pressure Point                                                          // a short weapon first steps in twice, then strikes
   if (lag) later(lag - 0.05, () => snd('swing', wid)); else snd(w.ranged ? (w.fam === 'bow' ? 'release' : 'cast') : 'swing', wid);                      // every weapon has its own swing, shot or cast
   if (!w.ranged) {
+    const rend = w.nthCrit && legendOn() && ((h.shotN = (h.shotN || 0) + 1) % w.nthCrit === 0), cm = rend ? 1 : st.crit;          // Tiger Claw: every 3rd flurry is a sure crit
+    if (rend) later(lag - 0.02, () => { if (!B || B.over || h.dead) return; floater(h.x + 10, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 6, 'Rend!', '#ffb347', true); B.fx.push({ k: 'burst', x: t.x, y: t.y - 26, kind: 'spark', n: 8, life: 0.45, c: '#ffb347' }); });
     w.hits.forEach((m, i) => {
       later(lag + i * gap, () => {
         if (t.dead) return;
-        hitEnemy(t, st.atk * m, i, w.pierce, st.crit, wid);
+        hitEnemy(t, st.atk * m, i, w.pierce, cm, wid);
         if (w.behind) { const o = aliveE().find(x => x !== t); if (o) { B.mute = true; hitEnemy(o, st.atk * m * w.behind, i, w.pierce, st.crit, wid); B.mute = false; } }       // a spear reaches past the first monster
         if (w.splash) for (const o of aliveE()) if (o !== t) hitEnemy(o, st.atk * m * w.splash, i, w.pierce, st.crit, wid);
         if (aliveE().length === 0 && B && !B.over) endBattle('win');
@@ -2806,6 +2808,7 @@ function legendKill(wid) {
   const W = WEAPONS[wid]; if (!W || !(W.killHaste || W.killCd) || !legendOn()) return;
   const h = B.heroes.find(x => !x.dead && save.heroes[x.id].weapon === wid); if (!h) return;
   if (W.killHaste) h.killHaste = W.killHaste;
+  floater(h.x + 10, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 6, W.killHaste ? 'Bloodlust!' : 'Kali\'s thirst!', W.killHaste ? '#ff8a8a' : '#e6a0ff', true); B.fx.push({ k: 'burst', x: h.x, y: h.y - 30, kind: 'spark', n: 10, life: 0.5, c: W.killHaste ? '#ff8a8a' : '#e6a0ff' });
   if (W.killCd && B.skillCd && typeof SKILLS !== 'undefined') for (const k of Object.keys(B.skillCd)) if (SKILLS[k]) B.skillCd[k] = Math.max(0, B.skillCd[k] - SKILLS[k].cd * W.killCd);
 }
 function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the weapon that hit (for the sound)
