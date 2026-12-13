@@ -720,7 +720,7 @@ const pct0 = x => Math.round(x * 100);
    autoPerHour: gear found per hour of farming (a rate, not a chance: 0.5 = one every 2 hours, up to 24 hours), worked out when you claim. */
 const DROP = { manual: 0.13, pity: 0.15, autoPerHour: 0.5 };           // farming: half a weapon or armor per hour away, steady (was an independent 30% roll per full hour, so a few hours could bring nothing)
 const farmEvery = () => +(1 / DROP.autoPerHour).toFixed(1);                // hours away per gear find, for the texts
-const farmDue = mins => Math.min(24, Math.max(0, mins) / 60) * DROP.autoPerHour;   // the gear a trip has earned so far (fractions count)
+const farmDue = (mins, hard) => Math.min(24, Math.max(0, mins) / 60) * DROP.autoPerHour * (hard ? HARD.farmGear : 1);   // the gear a trip has earned so far (fractions count)
 const FARM_GOLD = 0.3;                                                  // idle farming pays this share of a stage's farm.gold (was 0.5; lumber is unchanged)
 const DAILY_GOLD = 0.5;                                                 // the daily bounty keeps the old share
 
@@ -743,6 +743,7 @@ function newSave() {
   return {
     gold: 0, lumber: 0, cleared: {}, stars: {}, towers: {}, pity: {}, party: ['milo'], hired: ['milo'],
     items, armors, heroes, farm: null, daily: { date: '', done: false }, tab: 'map',
+    hardP: { cleared: {}, stars: {} },                                          // the Hard run keeps its own map progress (see HARD)
     stats: { wins: 0, kills: 0, bosses: 0, drops: 0, merges: 0, skills: 0, duels: 0, duelWins: 0, raidFast: 0, raidClose: 0, raidCoop: 0, raidTokens: 0 }, ach: {}, stages7: true, expv: 1,
     raid: { tokens: 0, week: '', best: {}, claimed: {}, kills: {}, tries: 0, boss: 'hydra', tier: 0, hero: '', helper: '', borrowed: {} },                // Raid Boss (raid.js)
     arena: { on: false, code: '', name: '', marks: 0, day: '', first: false, vs: {}, locked: null, hist: [] },                // friend duels (arena.js)                // play counters and achievements (achievements.js)
@@ -770,6 +771,10 @@ function hydrate(rawIn) {
     for (const k of ['gold', 'lumber', 'iron']) if (raw[k] != null && !Number.isFinite(Number(raw[k]))) delete raw[k]; else if (raw[k] != null) raw[k] = Number(raw[k]);
     Object.assign(base, raw);
     const st0 = base.stars; base.stars = {};                                // best star rating per cleared stage, 1 to 3 (see farmOpen)
+    const hp0 = obj(raw.hardP), hc0 = obj(hp0.cleared), hs0 = obj(hp0.stars);                   // the Hard run's own progress, same rules
+    base.hardP = { cleared: {}, stars: {} };
+    for (const id of Object.keys(hc0)) if (STAGE[id] && hc0[id]) base.hardP.cleared[id] = true;
+    for (const id of Object.keys(hs0)) if (STAGE[id] && base.hardP.cleared[id]) { const v = Math.max(0, Math.min(3, Math.floor(Number(hs0[id])) || 0)); if (v) base.hardP.stars[id] = v; }
     for (const id of Object.keys(st0)) if (STAGE[id] && base.cleared[id]) { const v = Math.max(0, Math.min(3, Math.floor(Number(st0[id])) || 0)); if (v) base.stars[id] = v; }
     const legacy = ['bren', 'tavi', 'iona'];                                // saves from before the roster: the heroes of the party were hired
     const oldParty = Array.isArray(raw.party) ? raw.party : legacy;
@@ -931,9 +936,10 @@ const fitTiles = () => {
   if (document.body) start(); else addEventListener('DOMContentLoaded', start);
 }
 const today = () => new Date().toLocaleDateString('sv');
-const isUnlocked = s => !s.req || !!save.cleared[s.req];
+const normalUnlocked = s => !s.req || !!save.cleared[s.req];               // the daily hunt and its art follow the normal run, whatever run is on screen
+const isUnlocked = s => !s.req || !!prog().cleared[s.req];
 /* Farming opens for a stage once it has been won with 3 stars (nobody fell and the party kept 60% of its health, see starRating). save.stars[id] is the best rating, 1 to 3. A party already sent to farm keeps going. */
-const starsOf = s => (save.stars && save.stars[s.id]) || 0, farmOpen = s => !!save.cleared[s.id] && starsOf(s) >= 3;
+const starsOf = s => (prog().stars && prog().stars[s.id]) || 0, farmOpen = s => !!prog().cleared[s.id] && starsOf(s) >= 3;
 const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 const hired = () => HERO_ORDER.filter(id => save.hired.includes(id));
 const isHired = id => save.hired.includes(id);
@@ -962,12 +968,17 @@ const LVL_GAIN = 0.01, FARM_EXP = 0.04;
 const LEVEL_CAP = 100, RB_GAIN = 1;
 const rbMult = n => 1 + RB_GAIN * Math.max(0, n || 0);
 const rbOf = id => (save.heroes[id] && save.heroes[id].rb) || 0;
-/* Hard mode: opens when the story is finished, that is when the Amberback Beetle (ENDING_LAST, the last stage of the game) has been beaten once (hardUnlocked). A switch on the adventure card (save.hard, only for stages that are cleared) makes the stage fights harder and pays more:
-   monsters have HARD.hp times the health and HARD.dmg times the damage, a win pays HARD.reward times gold, lumber and EXP, and the gear it drops is one grade higher (up to the top grade).
-   HARD.need is how much more party power such a fight asks for (stageNeed, the Danger meter): measured by simulation like DANGER_NEED. Farming, the daily hunt, raids and the Arena are not affected. */
-const HARD = { hp: 2, dmg: 1.5, reward: 2, need: 1.65 };
+/* Hard run: opens when the story is finished, that is when the Amberback Beetle (ENDING_LAST, the last stage of the game) has been beaten once (hardUnlocked). A switch on the Map (save.hard) starts a second trip through every adventure from the first one,
+   with its own progress (save.hardP: cleared and stars, kept apart from the normal ones): clear a stage to open the next, win it with 3 stars to farm it. In a Hard run monsters have HARD.hp times the health and HARD.dmg times the damage; wins and farming pay
+   HARD.reward times gold, lumber and EXP; gear drops one grade higher, HARD.dropChance times as often (and HARD.farmGear times as often when farming), and HARD.dropAmount copies at a time.
+   HARD.need is how much more party power such a fight asks for (stageNeed, the Danger meter): measured by simulation like DANGER_NEED. The daily hunt, raids and the Arena are not affected. */
+const HARD = { hp: 2, dmg: 1.5, reward: 2, need: 1.65, dropChance: 1.5, dropAmount: 2, farmGear: 1.5 };
 const hardUnlocked = () => !!save.cleared[ENDING_LAST];
-const hardFor = s => !!(save.hard && hardUnlocked() && s && save.cleared[s.id]);
+const hardMode = () => !!(save.hard && hardUnlocked());
+const hardFor = s => !!(hardMode() && s);
+const prog = () => (hardMode() && save.hardP) || save;                                    // where the stage progress of the run you are playing is kept ({cleared, stars})
+const farmingIn = id => !!(save.farm && save.farm.stage === id && !!save.farm.hard === hardMode());   // the party is farming this stage in the run you are looking at
+const HARD_NOTE = () => `Hard run: a second trip through every adventure, starting again at the first. Win one to open the next, and win it with 3 stars to farm it. Monsters have x${HARD.hp} health and x${HARD.dmg} damage. Wins and farming pay x${HARD.reward} gold, lumber and EXP. Gear drops one grade higher, x${HARD.dropChance} as often, ${HARD.dropAmount} copies at a time.`;
 const hardStage = s => Object.assign({}, s, { dropGrade: Math.min(GRADES.length - 1, (s.dropGrade || 0) + 1) });          // the stage as a hard win drops it
 const lvTxt = id => 'Lv ' + save.heroes[id].lvl + (rbOf(id) ? ' ★' + rbOf(id) : '');                  // "Lv 40 ★2": level and rebirths
 const lvMult = L => Math.pow(1 + LVL_GAIN, Math.max(1, L) - 1);
@@ -1055,31 +1066,31 @@ function farmGain() {
   if (!save.farm) return null;
   const st = STAGE[save.farm.stage];
   const mins = Math.max(0, Math.min(FARM_CAP_MIN, (Date.now() - save.farm.since) / 60000));
-  const m = farmMult(st);
-  return { mins, full: mins >= FARM_CAP_MIN, gold: Math.floor(mins * st.farm.gold * FARM_GOLD * m), lumber: Math.floor(mins * st.farm.lumber * m), exp: farmExp(st, mins) };
+  const m = farmMult(st), hard = !!save.farm.hard, hd = hard ? HARD.reward : 1;
+  return { mins, hard, full: mins >= FARM_CAP_MIN, gold: Math.floor(mins * st.farm.gold * FARM_GOLD * m * hd), lumber: Math.floor(mins * st.farm.lumber * m * hd), exp: farmExp(st, mins) * hd };
 }
 /* Pick one item (a weapon or an armor) from a stage's weighted drop table and add a copy of it at the stage's grade. */
-function dropWeapon(s) {
+function dropWeapon(s, k = 1) {
   const table = s.drops || [], total = table.reduce((a, [, wt]) => a + wt, 0);
   let r = Math.random() * total, pick = table[table.length - 1][0];
   for (const [w, wt] of table) { if ((r -= wt) < 0) { pick = w; break; } }
-  (isArmor(pick) ? save.armors : save.items)[pick][s.dropGrade || 0]++;
+  (isArmor(pick) ? save.armors : save.items)[pick][s.dropGrade || 0] += k;
   if (window.ach) ach.count('drops');
   return pick;
 }
-function rollManualDrop(s) {
+function rollManualDrop(s, hard) {
   const pity = save.pity[s.id] || 0;
-  if (Math.random() < Math.min(1, DROP.manual + pity * DROP.pity)) {
+  if (Math.random() < Math.min(1, DROP.manual * (hard ? HARD.dropChance : 1) + pity * DROP.pity)) {
     save.pity[s.id] = 0;
-    return dropWeapon(s);
+    return dropWeapon(s, hard ? HARD.dropAmount : 1);
   }
   save.pity[s.id] = pity + 1;
   return null;
 }
 /* Steady, not streaky: a trip earns farmDue(mins) finds, the whole number is certain and the fraction is one roll (3 hours = 1 or 2 finds, 24 hours = exactly 12), so a few hours away never come back empty by bad luck. */
-function rollAutoDrops(s, mins) {
-  const found = [], due = farmDue(mins), n = Math.floor(due) + (Math.random() < due - Math.floor(due) ? 1 : 0);
-  for (let i = 0; i < n; i++) found.push(dropWeapon(s));
+function rollAutoDrops(s, mins, hard) {
+  const found = [], due = farmDue(mins, hard), n = Math.floor(due) + (Math.random() < due - Math.floor(due) ? 1 : 0), sd = hard ? hardStage(s) : s, k = hard ? HARD.dropAmount : 1;
+  for (let i = 0; i < n; i++) { const p = dropWeapon(sd, k); for (let j = 0; j < k; j++) found.push(p); }          // a Hard find is k copies of the same piece
   return found;
 }
 const dropNames = (list, grade = 0) => Object.entries(list.reduce((m, w) => (m[w] = (m[w] || 0) + 1, m), {}))
@@ -1091,8 +1102,8 @@ function claimFarm(quiet) {
   const g = farmGain();
   if (!g) return [];
   save.gold += g.gold; save.lumber += g.lumber;
-  const st = STAGE[save.farm.stage], found = rollAutoDrops(st, g.mins), ups = awardExp(g.exp);
-  const entry = { at: Date.now(), stage: st.id, mins: Math.floor(g.mins), gold: g.gold, lumber: g.lumber, exp: g.exp, found, grade: st.dropGrade || 0 };
+  const st = STAGE[save.farm.stage], found = rollAutoDrops(st, g.mins, g.hard), ups = awardExp(g.exp);
+  const entry = { at: Date.now(), stage: st.id, mins: Math.floor(g.mins), gold: g.gold, lumber: g.lumber, exp: g.exp, found, grade: (g.hard ? hardStage(st) : st).dropGrade || 0, hard: g.hard };
   lastFarmUps = ups;
   const logged = logFarm(entry);
   save.farm.since = Date.now();
@@ -1104,7 +1115,7 @@ function claimFarm(quiet) {
 /* ---------------------------- daily hunt ---------------------------- */
 function dailyPool() {                                                   // the monsters of the newest areas you can enter
   const pool = [];
-  for (const s of STAGES.filter(isUnlocked).slice(-8)) for (const m of s.enemies) if (!pool.includes(m)) pool.push(m);
+  for (const s of STAGES.filter(normalUnlocked).slice(-8)) for (const m of s.enemies) if (!pool.includes(m)) pool.push(m);
   return pool;
 }
 function dailyMonster() {
@@ -1174,7 +1185,7 @@ function render() {
   startMapLoop();
   const chipRow = $('.regions'), chipOn = chipRow && chipRow.querySelector('.on');      // keep the active region chip in view
   if (chipOn) chipRow.scrollLeft = chipOn.offsetLeft - (chipRow.clientWidth - chipOn.offsetWidth) / 2;
-  if (typeof window.ensureRegion === 'function') { window.ensureRegion(featuredStage().region); window.ensureRegion(selStage().region); const ds = STAGES.filter(isUnlocked).slice(-8).find(x => x.enemies.includes(dailyMonster())); if (ds) window.ensureRegion(ds.region); }        // the next fight's art, ahead of time, the art of the adventure you are looking at and of the daily bounty's monster
+  if (typeof window.ensureRegion === 'function') { window.ensureRegion(featuredStage().region); window.ensureRegion(selStage().region); const ds = STAGES.filter(normalUnlocked).slice(-8).find(x => x.enemies.includes(dailyMonster())); if (ds) window.ensureRegion(ds.region); }        // the next fight's art, ahead of time, the art of the adventure you are looking at and of the daily bounty's monster
 }
 
 /* ------------------------------ map --------------------------------- */
@@ -1225,7 +1236,7 @@ const artIsReady = () => artState('units') === 'ready';
 const monSrc = m => (typeof window.monIdleUrl === 'function' ? window.monIdleUrl(m) : assetSrc(`monsters/${m}-idle.png`));
 const monArtReady = m => { const s = STAGES.find(x => x.enemies.includes(m)); return !s || (window.regionArt && window.regionArt[s.region] === 'ready'); };
 const resChip = (kind, n) => `<span class="res"><i class="ico ${kind}"></i><b>${fmt(n)}${kind === 'exp' ? ' EXP' : ''}</b></span>`;
-const nextStage = () => STAGES.find(s => isUnlocked(s) && !save.cleared[s.id]) || null;
+const nextStage = () => STAGES.find(s => isUnlocked(s) && !prog().cleared[s.id]) || null;
 const featuredStage = () => nextStage() || (save.farm && STAGE[save.farm.stage]) || STAGES[STAGES.length - 1];
 const stageNo = s => STAGES.indexOf(s) + 1;
 const foeCounts = s => encounterFor(s).reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {});
@@ -1242,17 +1253,18 @@ function foesHtml(s) {
 }
 function stagePill(s) {
   if (!isUnlocked(s)) return '<span class="pill lock"><i class="ico m lock sm"></i>Locked</span>';
-  if (save.farm && save.farm.stage === s.id) return '<span class="pill farm"><i class="ico m tent sm"></i>Farming</span>';
-  if (save.cleared[s.id]) return `<span class="pill ok"><i class="ico m check sm"></i>Cleared${starsOf(s) ? ' ' + starTxt(starsOf(s)) : ''}</span>`;
+  if (farmingIn(s.id)) return '<span class="pill farm"><i class="ico m tent sm"></i>Farming</span>';
+  if (prog().cleared[s.id]) return `<span class="pill ok"><i class="ico m check sm"></i>Cleared${starsOf(s) ? ' ' + starTxt(starsOf(s)) : ''}</span>`;
   return s.boss ? '<span class="pill boss">Boss</span>' : '<span class="pill new">New</span>';
 }
 /* The average share of won fights that drop a weapon. Every win without a drop makes the next drop more likely
    (DROP.pity), so this is 1 / (average number of wins until a drop) and a bit above the plain DROP.manual. */
 function dropRatePerWin() {
   let expected = 0, survive = 1;
+  const base = DROP.manual * (hardMode() ? HARD.dropChance : 1);
   for (let k = 0; k < 40 && survive > 1e-9; k++) {
     expected += survive;
-    survive *= 1 - Math.min(1, DROP.manual + DROP.pity * k);
+    survive *= 1 - Math.min(1, base + DROP.pity * k);
   }
   return 1 / expected;
 }
@@ -1278,12 +1290,12 @@ function dropsHtml(s) {                         // folded by default
   }).join('');
   return `<details class="drops" data-key="${key}" ${uiOpen.has(key) ? 'open' : ''}><summary><span>Possible weapon and armor drops</span><em>${s.drops.length}</em></summary>
     <div class="dropgrid">${chips}</div>
-    <p class="fine">Chances are per fight you win, on average (every win without a drop makes the next one more likely). Farming finds a weapon or an armor about every ${farmEvery()} hours away, a steady rate (up to 24 hours, so about ${Math.round(farmDue(1440))} for a full day).</p></details>`;
+    <p class="fine">Chances are per fight you win, on average (every win without a drop makes the next one more likely). Farming finds a weapon or an armor about every ${hardMode() ? +(1 / (DROP.autoPerHour * HARD.farmGear)).toFixed(1) : farmEvery()} hours away, a steady rate (up to 24 hours, so about ${Math.round(farmDue(1440, hardMode()))} for a full day).${hardMode() ? ` On a Hard run each find is ${HARD.dropAmount} copies.` : ''}</p></details>`;
 }
 /* ---- the adventure card: the stage you are looking at (the next one by default; tap a pin on the map or a stop on the road to look at another) ---- */
 let uiStage = null;
 const selStage = () => (uiStage && STAGE[uiStage]) || featuredStage();
-const stageFrontier = r => (!regionUnlocked(r) ? r.stages[0] : r.stages.find(id => isUnlocked(STAGE[id]) && !save.cleared[id]) || r.stages[r.stages.length - 1]);
+const stageFrontier = r => (!regionUnlocked(r) ? r.stages[0] : r.stages.find(id => isUnlocked(STAGE[id]) && !prog().cleared[id]) || r.stages[r.stages.length - 1]);
 
 /* How dangerous: the party's average level against the level the stage was balanced for (the bar's tick is the recommended level). */
 /* Power level of a hero: the level a hero with starter gear and no training would need to be as strong (sqrt of damage x effective health, so weapon grade, armor and training count).
@@ -1343,12 +1355,12 @@ function partyMini() {
     <span class="pmtxt"><b>Your party</b><small>${act.map(firstName).join(', ')}</small></span><i class="chev">›</i></button>`;
 }
 function adventureCard(s) {
-  const open = isUnlocked(s), cleared = !!save.cleared[s.id], farming = save.farm && save.farm.stage === s.id, prev = STAGES[stageNo(s) - 2];
+  const open = isUnlocked(s), cleared = !!prog().cleared[s.id], farming = farmingIn(s.id), prev = STAGES[stageNo(s) - 2];
   const reward = cleared
     ? `<div class="advrew"><b>Each win</b>${resChip('gold', s.repeat.gold * (hardFor(s) ? HARD.reward : 1))}${resChip('lumber', s.repeat.lumber * (hardFor(s) ? HARD.reward : 1))}</div>`
-    : `<div class="advrew first"><b>First clear</b>${resChip('gold', firstGold(s))}${resChip('lumber', s.first.lumber)}${s.first.tower ? '<span class="advtower"><i class="ico m flame sm"></i>relights the watchtower</span>' : ''}</div>`;
+    : `<div class="advrew first"><b>First clear</b>${resChip('gold', firstGold(s) * (hardFor(s) ? HARD.reward : 1))}${resChip('lumber', s.first.lumber * (hardFor(s) ? HARD.reward : 1))}${s.first.tower && !hardFor(s) ? '<span class="advtower"><i class="ico m flame sm"></i>relights the watchtower</span>' : ''}</div>`;
   const hardOn = hardFor(s), fight = (s.boss && !cleared ? 'Challenge the boss' : cleared ? 'Fight again' : 'Fight') + (hardOn ? ' (Hard)' : '');
-  const modeRow = open && cleared && hardUnlocked() ? `<div class="modesw" role="group" aria-label="Difficulty"><button type="button" class="${hardOn ? '' : 'on'}" data-act="hard" ${hardOn ? '' : 'disabled'}>Normal</button><button type="button" class="${hardOn ? 'on' : ''}" data-act="hard" ${hardOn ? 'disabled' : ''}>Hard</button></div>${hardOn ? `<p class="fine hardnote">Hard mode: monsters have x${HARD.hp} health and x${HARD.dmg} damage. Wins pay x${HARD.reward} gold, lumber and EXP, and the gear drops one grade higher.</p>` : ''}` : '';
+  const modeRow = '';                                                    // the Normal / Hard switch is on the Map now (hardSwitchHtml)
   const cta = open
     ? `<div class="actions"><button class="btn primary big" data-act="fight" data-arg="${s.id}"><i class="ico m swords"></i>${fight}</button>${cleared ? `<button class="btn alt" data-act="farm" data-arg="${s.id}" ${farming || !farmOpen(s) ? 'disabled' : ''}><i class="ico m ${farmOpen(s) ? 'tent' : 'lock'}"></i>${farming ? 'Farming here' : farmOpen(s) ? 'Send party to farm' : 'Farm: needs 3 stars'}</button>` : ''}</div>`
     : `<p class="advlock"><i class="ico m lock sm"></i>Clear ${prev ? prev.name : 'the stage before'} to open this adventure.</p>`;
@@ -1393,13 +1405,13 @@ function tabBadges() {
 
 /* ---- the road: the stops of the region you are looking at, tap one to see it ---- */
 function journeyRow(s, sel) {
-  const open = isUnlocked(s), cleared = !!save.cleared[s.id];
+  const open = isUnlocked(s), cleared = !!prog().cleared[s.id];
   return `<button class="jrow ${open ? '' : 'locked'} ${cleared ? 'done' : ''} ${sel ? 'on' : ''}" data-act="pickstage" data-arg="${s.id}">
     <span class="jnode">${cleared ? '✓' : open ? stageNo(s) : '<i class="ico m lock sm"></i>'}</span>
     <span class="jinfo"><b>${s.name}${s.boss ? ' <em>boss</em>' : ''}</b><small>${open ? `${foesText(s)} · Lv ${s.rec}` : 'Locked'}</small></span>${stagePill(s)}</button>`;
 }
 function journeyHtml(r, sel) {
-  const boss = STAGE[r.tower], lit = !!save.cleared[r.tower];
+  const boss = STAGE[r.tower], lit = !!prog().cleared[r.tower];
   return `<h2 class="sec">${r.name} <small>${regionCleared(r)} of ${r.stages.length} cleared</small></h2>
     <div class="journey">${r.stages.map(id => journeyRow(STAGE[id], STAGE[id] === sel)).join('')}</div>
     <p class="note">${lit ? `The ${r.name} watchtower is lit.` : `Beat the boss at ${boss.name} to relight the ${r.name} watchtower.`}</p>`;
@@ -1416,10 +1428,10 @@ function dailyCard() {
 
 /* The gear a farming trip has earned so far (farmDue: the whole number is certain, worked out when the loot is claimed). */
 function farmRollText(g) {
-  const n = Math.floor(farmDue(g.mins));
-  if (g.full) return `Gear found: ${n} ready. Claim them!`;
-  const next = Math.max(1, Math.ceil(((n + 1) / DROP.autoPerHour) * 60 - g.mins));
-  return `Gear: about 1 every ${farmEvery()} h · ${n} earned · next in ${next} min`;
+  const rate = DROP.autoPerHour * (g.hard ? HARD.farmGear : 1), n = Math.floor(farmDue(g.mins, g.hard)), each = g.hard ? `, ${HARD.dropAmount} copies each` : '';
+  if (g.full) return `Gear found: ${n} ready${each}. Claim them!`;
+  const next = Math.max(1, Math.ceil(((n + 1) / rate) * 60 - g.mins));
+  return `Gear: about 1 every ${+(1 / rate).toFixed(1)} h${each} · ${n} earned · next in ${next} min`;
 }
 function farmStrip() {
   const cur = save.farm ? STAGE[save.farm.stage] : null;
@@ -1429,7 +1441,7 @@ function farmStrip() {
   }
   const g = farmGain();
   return `<div class="strip">
-    <div class="shead"><i class="ico m tent"></i><b>Farming at ${cur.name}</b><span class="muted" id="farm-time"></span></div>
+    <div class="shead"><i class="ico m tent"></i><b>Farming at ${cur.name}${save.farm.hard ? ' (Hard)' : ''}</b><span class="muted" id="farm-time"></span></div>
     <div class="gains" id="farm-gain">${resChip('gold', g.gold)}${resChip('lumber', g.lumber)}</div>
     <div class="bar"><i id="farm-bar" style="width:${(g.mins / FARM_CAP_MIN * 100).toFixed(1)}%"></i></div>
     <button class="btn good" data-act="claim" id="claim-btn">Claim</button>
@@ -1439,7 +1451,7 @@ function farmStrip() {
 /* ------------------------------- regions ------------------------------ */
 // The map shows one region at a time (a painted map per region): the region of the adventure you are looking at (the next stage by default; a region chip, a flag on the map or a stop on the road picks another).
 const regionUnlocked = r => isUnlocked(STAGE[r.stages[0]]);
-const regionCleared = r => r.stages.filter(id => save.cleared[id]).length;
+const regionCleared = r => r.stages.filter(id => prog().cleared[id]).length;
 function currentRegion() { return REGION[selStage().region]; }          // the region of the adventure you are looking at
 function regionChips() {
   const cur = currentRegion();
@@ -1454,10 +1466,10 @@ function mapState(r) {
   return {
     map: r.map,
     pins: r.stages.map((id, i) => ({ id, x: r.pins[i][0], y: r.pins[i][1], n: stageNo(STAGE[id]),
-      state: save.cleared[id] ? 'cleared' : isUnlocked(STAGE[id]) ? 'open' : 'locked',
-      stars: save.cleared[id] ? starsOf(STAGE[id]) : -1 })),            // best victory stars (3 = farming is open); -1 = not cleared yet, no stars shown
-    tower: { x: r.towerPos[0], y: r.towerPos[1], lit: !!save.cleared[r.tower] },
-    farming: save.farm ? save.farm.stage : null,
+      state: prog().cleared[id] ? 'cleared' : isUnlocked(STAGE[id]) ? 'open' : 'locked',
+      stars: prog().cleared[id] ? starsOf(STAGE[id]) : -1 })),            // best victory stars (3 = farming is open); -1 = not cleared yet, no stars shown
+    tower: { x: r.towerPos[0], y: r.towerPos[1], lit: !!prog().cleared[r.tower] },
+    farming: save.farm && !!save.farm.hard === hardMode() ? save.farm.stage : null,
     home: r.home,
     more: r !== REGIONS[REGIONS.length - 1],
   };
@@ -1473,6 +1485,12 @@ function recBadge(s) {
   return `<span class="rec ${cls}">Needed Lv <b>${stageNeed(s)}</b><i>·</i>Party power Lv <b>${Math.floor(lv)}</b><em>${txt}</em></span>`;
 }
 
+/* The Normal / Hard run switch above the map (after the ending). The Hard run counts its own cleared stages. */
+function hardSwitchHtml() {
+  if (!hardUnlocked()) return '';
+  const on = hardMode(), n = STAGES.filter(s => save.hardP.cleared[s.id]).length;
+  return `<div class="modesw big" role="group" aria-label="Normal run or Hard run"><button type="button" class="${on ? '' : 'on'}" data-act="hard" ${on ? '' : 'disabled'}>Normal run</button><button type="button" class="${on ? 'on' : ''}" data-act="hard" ${on ? 'disabled' : ''}>Hard run${n ? ' · ' + n + '/' + STAGES.length : ''}</button></div>${on ? `<p class="fine hardnote">${HARD_NOTE()}</p>` : ''}`;
+}
 function renderMap() {
   // art.js paints the map on a canvas (animated); the SVG is the fallback when drawMap is missing.
   const map = typeof drawMap === 'function'
@@ -1483,13 +1501,13 @@ function renderMap() {
 
   // Groups (.vg) keep the phone order (map, adventure, camp, bounty, road, notes); on a wide screen two columns (.vcol): map and adventure on the left, camp, bounty and road on the right.
   const sel = selStage(), reg = REGION[sel.region], next = nextStage();
-  const title = sel === next ? 'Next adventure' : save.cleared[sel.id] ? 'Replay or farm' : 'Adventure';
-  let h = `<div class="vgrid"><div class="vcol"><div class="vg o1">${map}${regionChips()}</div>`;
+  const title = sel === next ? (hardMode() ? 'Next adventure (Hard)' : 'Next adventure') : prog().cleared[sel.id] ? 'Replay or farm' : 'Adventure';
+  let h = `<div class="vgrid"><div class="vcol"><div class="vg o1">${hardSwitchHtml()}${map}${regionChips()}</div>`;
   h += `<div class="vg o2"><h2 class="sec">${title}</h2>${adventureCard(sel)}</div></div>`;
   h += `<div class="vcol"><div class="vg o4">${farmStrip()}${farmLogCard()}</div><div class="vg o5">${dailyCard()}${window.pwaCard ? window.pwaCard() : ''}</div><div class="vg o6">${journeyHtml(reg, sel)}</div>`;   // pwaCard: "Install the game" (pwa.js)
   h += '<div class="vg o7">';
   if (window.ach) h += ach.card();
-  if (!next) h += save.cleared[ENDING_LAST] ? endingCardHtml() : '<p class="note">Every watchtower is lit.</p>';
+  if (!next) h += hardMode() ? '<p class="note">You cleared every adventure on the Hard run. Win them with 3 stars to farm the best loot.</p>' : save.cleared[ENDING_LAST] ? endingCardHtml() : '<p class="note">Every watchtower is lit.</p>';
   if (devMode()) h += `<div class="card testtools"><div class="row between"><h3>Test tools</h3><span class="tag">Test period</span></div>
     <p class="sub">Want to start over? This wipes your progress and begins a brand-new game.</p>
     <button class="btn danger" data-act="resetask">Reset game data</button>
@@ -2167,9 +2185,9 @@ const actions = {
   claim() { claimFarm(false); render(); },
   farm(id) {
     if (!STAGE[id] || !farmOpen(STAGE[id])) return;
-    const prevGrade = save.farm ? (STAGE[save.farm.stage].dropGrade || 0) : 0;
+    const prevGrade = save.farm ? ((save.farm.hard ? hardStage(STAGE[save.farm.stage]) : STAGE[save.farm.stage]).dropGrade || 0) : 0;
     const found = save.farm ? claimFarm(true) : [];
-    save.farm = { stage: id, since: Date.now() };
+    save.farm = { stage: id, since: Date.now(), hard: hardMode() };
     snd('farm');
     persist();
     toast(`${found.length ? `Your party found: ${dropNames(found, prevGrade)}! ` : ''}Party sent to ${STAGE[id].name}.`);
@@ -2307,16 +2325,16 @@ const actions = {
     const hard = hardFor(s);                                                            // chosen when the fight starts (a repeat run keeps it)
     withRegionArt(s.region, () => startBattle({ title: s.name + (hard ? ' (Hard)' : ''), sky: s.sky, enemies: encounterFor(s), hpMult: partyScale() * (hard ? HARD.hp : 1), power: hard ? Object.assign({}, s.power, { dmg: s.power.dmg * HARD.dmg, arm: s.power.arm || s.power.dmg }) : s.power, bg: s.art || s.id, rec: s.rec, repeatable: true, stageId: s.id, eliteChance: !s.boss && s.rec >= CHAMP_MIN_REC ? champChance(s) : 0, onWin: () => stageWin(s, hard) }));
   },
-  hard() { if (!hardUnlocked()) return; save.hard = !save.hard; snd('toggle'); persist(); render(); },
+  hard() { if (!hardUnlocked()) return; save.hard = !save.hard; uiStage = null; snd('toggle'); persist(); render(); },
   bonus() {
     if (dailyDone()) return;
-    const m = dailyMonster(), s = STAGES.filter(isUnlocked).slice(-8).find(x => x.enemies.includes(m));
+    const m = dailyMonster(), s = STAGES.filter(normalUnlocked).slice(-8).find(x => x.enemies.includes(m));
     withRegionArt(s.region, () => startBattle({ title: `Bonus hunt: ${MON[m].name}`, sky: s.sky, enemies: [m], hpMult: (MON[m].boss ? 1 : 1.5) * partyScale(), power: s.power, bg: s.art || s.id, rec: s.rec, onWin: () => bonusWin(m) }));
   },
   region(id) { if (REGION[id]) { uiStage = stageFrontier(REGION[id]); render(); } },
   testunlock() {                                          // test period: open every area (the last one stays to fight for its first-clear reward)
     if (!devMode()) return;
-    STAGES.slice(0, -1).forEach(s => { save.cleared[s.id] = true; save.stars[s.id] = 3; if (s.first.tower) save.towers[s.id] = true; });
+    const P = prog(); STAGES.slice(0, -1).forEach(s => { P.cleared[s.id] = true; P.stars[s.id] = 3; if (s.first.tower && !hardMode()) save.towers[s.id] = true; });
     persist(); toast('All areas unlocked.'); render();
   },
   testgold() { if (!devMode()) return; save.gold += 10000; save.lumber += 2000; persist(); toast('Added 10,000 gold and 2,000 lumber.'); render(); },
@@ -2367,21 +2385,22 @@ document.addEventListener('keydown', e => {
 /* Stage wins return a structured result (what was earned) that showResult() turns into the reward screen. */
 function stageWin(s, hard) {
   const r = { title: s.name, sub: 'Stage cleared', gold: 0, lumber: 0, first: false, tower: false, unlock: null, drop: null, again: true };
-  const hadFarm = !!save.cleared[s.id] && starsOf(s) >= 3, got = starRating();            // the best rating of each stage is kept; 3 stars open farming there
-  if (!save.stars) save.stars = {};
-  save.stars[s.id] = Math.max(starsOf(s), got);
-  if (!save.cleared[s.id]) {
-    save.cleared[s.id] = true;
+  const P = hard ? save.hardP : save, stars0 = (P.stars && P.stars[s.id]) || 0;            // a Hard win counts on the Hard run's own map
+  const hadFarm = !!P.cleared[s.id] && stars0 >= 3, got = starRating();            // the best rating of each stage is kept; 3 stars open farming there
+  if (!P.stars) P.stars = {};
+  P.stars[s.id] = Math.max(stars0, got);
+  if (!P.cleared[s.id]) {
+    P.cleared[s.id] = true;
     r.first = true; r.sub = 'First clear!'; uiStage = null;          // the map then shows the next adventure
     r.gold = firstGold(s); r.lumber = s.first.lumber;
-    if (s.first.tower) { save.towers[s.id] = true; r.tower = true; r.regionName = regionOf(s).name; }
-    if (s.id === ENDING_LAST) r.ending = true;                          // the last boss: the ending screen follows the victory card
+    if (s.first.tower && !hard) { save.towers[s.id] = true; r.tower = true; r.regionName = regionOf(s).name; }
+    if (s.id === ENDING_LAST && !hard) r.ending = true;                          // the last boss: the ending screen follows the victory card
     const nxt = STAGES.find(x => x.req === s.id);
     if (nxt) r.unlock = nxt.name;
   } else {
     r.gold = s.repeat.gold; r.lumber = s.repeat.lumber;
   }
-  r.farmOpened = !hadFarm && got >= 3; r.farmNeeds = got < 3 && starsOf(s) < 3;
+  r.farmOpened = !hadFarm && got >= 3; r.farmNeeds = got < 3 && P.stars[s.id] < 3;
   const nx = STAGES.find(x => x.req === s.id);                                           // the "Next stage" button on the victory card
   if (nx && isUnlocked(nx)) r.next = nx.id;
   if (hard) { r.gold *= HARD.reward; r.lumber *= HARD.reward; r.hardMode = true; }                    // a hard win
@@ -2392,8 +2411,9 @@ function stageWin(s, hard) {
   save.gold += r.gold; save.lumber += r.lumber;
   r.exp = stageExp(s) * (hard ? HARD.reward : 1); r.ups = awardExp(r.exp);
   const sd = hard ? hardStage(s) : s;
-  r.drop = rollManualDrop(sd); r.dropGrade = sd.dropGrade || 0;
-  if (ch && !r.drop) r.drop = rollManualDrop(sd);                           // random weapon drop, on every win (see DROP)
+  r.drop = rollManualDrop(sd, hard); r.dropGrade = sd.dropGrade || 0;
+  if (ch && !r.drop) r.drop = rollManualDrop(sd, hard);
+  if (r.drop && hard) r.dropN = HARD.dropAmount;                                          // a Hard drop is several copies                           // random weapon drop, on every win (see DROP)
   persist();
   return r;
 }
@@ -2986,7 +3006,7 @@ const newRun = () => ({ wins: 0, gold: 0, lumber: 0, exp: 0, ups: 0, drops: [] }
 function addRun(r) {
   if (!run) run = newRun();
   run.wins++; run.gold += r.gold; run.lumber += r.lumber; run.exp += r.exp || 0; run.ups += lvUps(r.ups).length;
-  if (r.drop) run.drops.push([r.drop, r.dropGrade]);
+  if (r.drop) for (let i = 0; i < (r.dropN || 1); i++) run.drops.push([r.drop, r.dropGrade]);
 }
 /* The loot of a run or a trip as small chips: the item's picture and its name (with the grade and a count). list = [[id, grade], ...]; HTML, not text. */
 function dropsText(list) {
@@ -3059,7 +3079,7 @@ function farmLogCard() {
   const rows = L.map(e => {
     const s = STAGE[e.stage] || { name: e.stage };
     const when = new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    return `<li><div class="fl-top"><b>${s.name}</b><small>${when} · out ${fmtDur(e.mins)}</small></div>
+    return `<li><div class="fl-top"><b>${s.name}${e.hard ? ' (Hard)' : ''}</b><small>${when} · out ${fmtDur(e.mins)}</small></div>
       <div class="fl-got">${resChip('gold', e.gold)}${resChip('lumber', e.lumber)}${e.exp ? resChip('exp', e.exp) : ''}${e.found.length ? `<span class="fl-find">Found: ${dropsChips(e.found, e.grade)}</span>` : ''}</div></li>`;
   }).join('');
   return `<details class="card farmlog" data-key="farmlog" ${uiOpen.has('farmlog') ? 'open' : ''}><summary><span>Farm log</span><em>${L.length} trip${L.length > 1 ? 's' : ''}</em></summary>
@@ -3078,10 +3098,10 @@ function awayReport(force) {
   let seen = 0; try { seen = Number(localStorage.getItem(SEEN_KEY)) || 0; } catch (e) { /* ignore */ }
   const away = seen ? (Date.now() - seen) / 60000 : 0;
   if (!force && (away < AWAY_MIN || g.mins < AWAY_FARM_MIN)) return;
-  const st = STAGE[save.farm.stage], m = Math.floor(g.mins), rolls = Math.floor(farmDue(g.mins));
+  const st = STAGE[save.farm.stage], m = Math.floor(g.mins), rolls = Math.floor(farmDue(g.mins, g.hard));
   const d = document.createElement('div');
   d.className = 'result dialog'; d.id = 'away-report';
-  d.innerHTML = `<div class="box"><h2>Welcome back!</h2><p class="note">Your party has been farming at <b>${st.name}</b> for ${fmtDur(m)}.</p>
+  d.innerHTML = `<div class="box"><h2>Welcome back!</h2><p class="note">Your party has been farming at <b>${st.name}${g.hard ? ' (Hard)' : ''}</b> for ${fmtDur(m)}.</p>
     <div class="rtiles"><div class="rtile"><i class="ico gold"></i><b>+${fmt(g.gold)}</b><small>Gold waiting</small></div><div class="rtile"><i class="ico lumber"></i><b>+${fmt(g.lumber)}</b><small>Lumber waiting</small></div>${g.exp ? `<div class="rtile"><i class="ico exp"></i><b>+${fmt(g.exp)}</b><small>EXP waiting</small></div>` : ''}</div>
     <p class="note">${rolls > 0 ? `That is at least ${rolls} weapon${rolls > 1 ? 's' : ''} or armor to collect (about one every ${farmEvery()} hours away).` : `You find a weapon or armor about every ${farmEvery()} hours away.`}${g.full ? ' Your camp is full: collect it and send the party out again.' : ''}</p>
     <div class="stack"><button class="btn primary" data-act="awaycollect">Collect</button><button class="btn alt" data-act="awaylater">Later</button></div></div>`;
@@ -3097,7 +3117,7 @@ function showFarmReport(e, ups) {
   snd(e.found.length ? 'drop' : 'coins');
   const d = document.createElement('div');
   d.className = 'result dialog'; d.id = 'farm-report';
-  d.innerHTML = `<div class="box"><h2>Farm report</h2><p class="note">${STAGE[e.stage].name} · out for ${fmtDur(e.mins)}</p>
+  d.innerHTML = `<div class="box"><h2>Farm report</h2><p class="note">${STAGE[e.stage].name}${e.hard ? ' (Hard)' : ''} · out for ${fmtDur(e.mins)}</p>
     <div class="rtiles"><div class="rtile"><i class="ico gold"></i><b>+${fmt(e.gold)}</b><small>Gold</small></div><div class="rtile"><i class="ico lumber"></i><b>+${fmt(e.lumber)}</b><small>Lumber</small></div>${e.exp ? `<div class="rtile"><i class="ico exp"></i><b>+${fmt(e.exp)}</b><small>EXP</small></div>` : ''}</div>
     ${lvUpBar(ups)}
     ${e.found.length ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Weapons found:</b> ${dropsChips(e.found, e.grade)}</span></div>` : `<p class="note">No weapons or armor this time. You find one about every ${farmEvery()} hours away, so long trips pay best, and fighting by hand has the best chance.</p>`}
@@ -3120,12 +3140,12 @@ function heroesRow() {
       <div class="vbar"><i class="${pct < 35 ? 'low' : ''}" style="width:${pct}%"></i></div></div>`;
   }).join('')}</div>`;
 }
-function dropCardHtml(w, g) {
+function dropCardHtml(w, g, cnt = 1) {
   const W = itemInfo(w), n = (isArmor(w) ? save.armors : save.items)[w][g], ready = g < GRADES.length - 1 && n >= MERGE_N, next = GRADES[g + 1] && GRADES[g + 1].name;
   const pips = Array.from({ length: MERGE_N }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
   return `<div class="dropcard" style="--g:${GRADES[g].color}">
     <div class="vport big">${itemIcon(w)}</div>
-    <div class="dinfo2"><small>${isArmor(w) ? 'New armor!' : 'New weapon!'}</small><b>${W.name}</b>
+    <div class="dinfo2"><small>${isArmor(w) ? 'New armor!' : 'New weapon!'}${cnt > 1 ? ' x' + cnt : ''}</small><b>${W.name}</b>
       <div class="dline">${gradeTag(g)}<span class="pips">${pips}</span></div>
       <p>${next ? (ready ? `You have ${n} ${GRADES[g].name} copies: merge them into a ${next} ${W.name}.` : `${n} of ${MERGE_N} copies toward a ${next} ${W.name}.`) : `A ${GRADES[g].name} ${W.name}!`}</p>
       ${ready ? '<button class="btn good small" data-act="__forge">Open Forge</button>' : ''}</div></div>`;
@@ -3142,8 +3162,8 @@ function winHtml(r) {
       ${heroesRow()}
       ${tiles ? `<div class="rtiles">${tiles}</div>` : ''}
       ${lvUpBar(r.ups)}
-      ${r.drop ? dropCardHtml(r.drop, r.dropGrade) : ''}
-      ${r.hardMode ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Hard mode:</b> gold, lumber and EXP x${HARD.reward}, and the gear drops one grade higher.</span></div>` : ''}
+      ${r.drop ? dropCardHtml(r.drop, r.dropGrade, r.dropN) : ''}
+      ${r.hardMode ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Hard run:</b> gold, lumber and EXP x${HARD.reward}; gear one grade higher, x${HARD.dropChance} as often, ${HARD.dropAmount} copies at a time.</span></div>` : ''}
       ${r.champ ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>${r.champ} champion defeated:</b> +50% gold and lumber, and one more drop roll.</span></div>` : ''}
       ${r.sickle ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Golden Sickle:</b> +${r.sickle} gold.</span></div>` : ''}
       ${r.hard ? `<div class="unlockbar"><i class="ico m swords"></i><span><b>Hard Worker:</b> Milo's passive paid +${r.hard}% gold.</span></div>` : ''}

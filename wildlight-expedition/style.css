@@ -1262,3 +1262,4 @@ body.sheet-open{overflow:hidden}
 .modesw button.on{background:linear-gradient(#b5472f,#8d3320);color:#fff}
 .modesw button:first-child.on{background:linear-gradient(#3b5143,#2c3d35)}
 .hardnote{margin:4px 0 0;color:#e7a58f}
+.modesw.big{margin:0 0 8px}
