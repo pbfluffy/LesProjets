@@ -1678,8 +1678,8 @@ function weaponStatChips(id, x) {
   const W = WEAPONS[x], f = weaponFacts(id, x), now = weaponFacts(id, save.heroes[id].weapon), diff = f.dps - now.dps, pc = v => Math.round(v * 100) + '%';
   const chip = (label, val, cls) => `<span class="wchip ${cls || ''}">${label ? `<em>${label}</em>` : ''}<b>${val}</b></span>`;
   const out = [chip('Damage', f.dps.toFixed(1) + '/s'), save.heroes[id].weapon === x ? '' : chip('', (diff >= 0 ? '+' : '') + diff.toFixed(1) + ' vs now', diff >= 0.05 ? 'up' : diff <= -0.05 ? 'dn' : ''),
-    chip('Crit', pc(f.crit)), chip('Every', f.every.toFixed(2).replace(/0$/, '') + ' s'),
-    chip('Hit', f.hits > 1 ? `${f.hits}×${Math.round(f.hit)}` : String(Math.round(f.hit)))];
+    chip('Crit', pc(f.crit)), chip('Attacks', (1 / f.every).toFixed(2) + ' per sec'),
+    chip('Each attack', f.hits > 1 ? `${f.hits} hits of ${Math.round(f.hit)}` : Math.round(f.hit) + ' damage')];
   if (f.heal) out.push(chip('Heals', String(Math.round(f.heal))));
   const fx = [W.ranged && 'Ranged', W.splash && `Hits the others for ${pc(W.splash)}`, W.behind && `Hits the one behind for ${pc(W.behind)}`, W.pierce && `Ignores ${pc(W.pierce)} armor`, W.shield && `You take ${pc(W.shield)} less damage`,
     W.curse && `You take ${pc(W.curse)} more damage`, W.stunChance && `${pc(W.stunChance)} chance to stun`].filter(Boolean);
