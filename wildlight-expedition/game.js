@@ -972,13 +972,18 @@ const rbOf = id => (save.heroes[id] && save.heroes[id].rb) || 0;
    with its own progress (save.hardP: cleared and stars, kept apart from the normal ones): clear a stage to open the next, win it with 3 stars to farm it. In a Hard run monsters have HARD.hp times the health and HARD.dmg times the damage; wins and farming pay
    HARD.reward times gold, lumber and EXP; gear drops one grade higher, HARD.dropChance times as often (and HARD.farmGear times as often when farming), and HARD.dropAmount copies at a time.
    HARD.need is how much more party power such a fight asks for (stageNeed, the Danger meter): measured by simulation like DANGER_NEED. The daily hunt, raids and the Arena are not affected. */
-const HARD = { hp: 2, dmg: 1.5, reward: 2, need: 1.65, dropChance: 1.5, dropAmount: 2, farmGear: 1.5 };
+const HARD = { hp: 2, dmg: 1.5, reward: 2, need: 1.65, dropChance: 1.5, dropAmount: 2, farmGear: 1.5, floorNeed: 65, floorStep: 1, liftPow: 0.77, bossPow: 1.12, liftHp: 1.25 };
+/* A Hard run is played with the party that finished the story, so the early stages would be a walk. They get a floor: stage n asks for at least HARD.floorNeed + HARD.floorStep x (n - 1) party power (the Danger meter's "needed power"),
+   and the monsters are scaled to match: the lift L is that floor over the stage's own Hard need, and monster health is multiplied by L^liftHp and damage by L^(2 - liftHp) on top of the Hard x2 / x1.5
+   (the need grows roughly like the square root of health x damage; liftPow 0.77 was found by simulation: a party with power a bit above the floor wins the first Hard stages with about 40 to 90% health left). From the stage where its own Hard need passes the floor on, L is 1 and nothing changes. */
+const hardLift = s => Math.max(1, (HARD.floorNeed + HARD.floorStep * (STAGES.indexOf(s))) / (s.rec * (DANGER_NEED[s.id] || 1) * HARD.need));
+const hardMult = s => { const L = hardLift(s), p = HARD.liftPow * (s.enemies.length === 1 ? HARD.bossPow : 1); return { hp: HARD.hp * Math.pow(L, p * HARD.liftHp), dmg: HARD.dmg * Math.pow(L, p * (2 - HARD.liftHp)), lift: L }; };          // a stage with one monster (a boss) gets a stronger lift: it is easier than a pack at the same need
 const hardUnlocked = () => !!save.cleared[ENDING_LAST];
 const hardMode = () => !!(save.hard && hardUnlocked());
 const hardFor = s => !!(hardMode() && s);
 const prog = () => (hardMode() && save.hardP) || save;                                    // where the stage progress of the run you are playing is kept ({cleared, stars})
 const farmingIn = id => !!(save.farm && save.farm.stage === id && !!save.farm.hard === hardMode());   // the party is farming this stage in the run you are looking at
-const HARD_NOTE = () => `Hard run: a second trip through every adventure, starting again at the first. Win one to open the next, and win it with 3 stars to farm it. Monsters have x${HARD.hp} health and x${HARD.dmg} damage. Wins and farming pay x${HARD.reward} gold, lumber and EXP. Gear drops one grade higher, x${HARD.dropChance} as often, ${HARD.dropAmount} copies at a time.`;
+const HARD_NOTE = () => `Hard run: a second trip through every adventure, starting again at the first. Win one to open the next, and win it with 3 stars to farm it. Monsters have at least x${HARD.hp} health and x${HARD.dmg} damage, much more on the early stages (they ask for at least power Lv ${HARD.floorNeed}). Wins and farming pay x${HARD.reward} gold, lumber and EXP. Gear drops one grade higher, x${HARD.dropChance} as often, ${HARD.dropAmount} copies at a time.`;
 const hardStage = s => Object.assign({}, s, { dropGrade: Math.min(GRADES.length - 1, (s.dropGrade || 0) + 1) });          // the stage as a hard win drops it
 const lvTxt = id => 'Lv ' + save.heroes[id].lvl + (rbOf(id) ? ' ★' + rbOf(id) : '');                  // "Lv 40 ★2": level and rebirths
 const lvMult = L => Math.pow(1 + LVL_GAIN, Math.max(1, L) - 1);
@@ -1311,7 +1316,7 @@ const partyPower = () => { const ids = party(); return ids.length ? ids.reduce((
    simulation (Milo, Bren, Tavi, Iona; plate armor and a weapon of the stage's drop grade; two training mixes: Power-heavy and Vitality-heavy) found the lowest party power that wins twice with at least 45% health left.
    Stages not listed (the early ones, below rec 14) need exactly `rec`. The Danger meter, the "needed power" text and the goal line use this, so Easy means a stage that the party really wins. */
 const DANGER_NEED = {glimmer:1.45,cairn:1.45,cinder:2.25,quarry:2.05,magmagate:2,obsidian:2.95,scrapheap:2,rustpit:1.75,gobmines:2.15,tunnels:2.6,kinghall:2.15,ridge:1.65,palisade:1.85,warcamp:1.8,banner:2.15,throne:2.25,drywash:3.5,obelisk:4.1,glassflats:3.2,buriedgate:3.3,tyrantpit:4.35,wreckbeach:3.15,lighthouse:3,smugglers:4.7,tidecave:4.3,krakenmaw:2.75,coldlanterns:3.05,chapelyard:3.4,hollowcrypt:4.15,boneorchard:2.8,mausoleum:3.6,glowvein:4,echohall:3.7,mirrorlake:2.5,geodecathedral:4.15,prismheart:2.4,scrapgate:3,boilerhall:3.25,gearwalk:3.75,assemblyline:3.65,wardensforge:3.05,scorchedstair:4.35,nestledge:4.05,bonebridge:3.15,hoardcavern:4.05,wyrmroost:3.05,shatteredlanding:2.85,fallinggarden:3.9,mirrorbridge:3.55,eventedge:2.9,starheart:4.15,moonglade:3.15,skyharbor:3.2,honeyhollow:3.2};
-const stageNeed = s => Math.round(s.rec * (DANGER_NEED[s.id] || 1) * (hardFor(s) ? HARD.need : 1));
+const stageNeed = s => Math.round(s.rec * (DANGER_NEED[s.id] || 1) * (hardFor(s) ? HARD.need * hardLift(s) : 1));
 function difficulty(s) {
   const lv = partyPower(), need = stageNeed(s), r = lv / need;
   const [cls, txt] = r >= 1.25 ? ['easy', 'Easy'] : r >= 0.95 ? ['fair', 'Fair fight'] : r >= 0.75 ? ['risky', 'Risky'] : ['hard', 'Too strong: level up first'];
@@ -1356,8 +1361,8 @@ function partyMini() {
 }
 /* What the Hard run changes on this stage, as small chips on the adventure card. */
 function hardStatsHtml(s) {
-  const c = (l, v) => `<span class="wchip"><em>${l}</em><b>${v}</b></span>`, g = hardStage(s).dropGrade || 0;
-  return `<div class="hardstats"><b>Hard run</b><div class="wstats">${c('Monster health', 'x' + HARD.hp)}${c('Monster damage', 'x' + HARD.dmg)}${c('Gold, lumber, EXP', 'x' + HARD.reward)}${c('Gear grade', GRADES[g].name)}${c('Drop chance', 'x' + HARD.dropChance + ' (' + pctText(dropRatePerWin()) + ' per win)')}${c('Per drop', HARD.dropAmount + ' copies')}${c('Farming', 'x' + HARD.reward + ' pay, x' + HARD.farmGear + ' gear')}</div></div>`;
+  const c = (l, v) => `<span class="wchip"><em>${l}</em><b>${v}</b></span>`, g = hardStage(s).dropGrade || 0, hm = hardMult(s), x = v => 'x' + (v >= 10 ? Math.round(v) : +v.toFixed(1));
+  return `<div class="hardstats"><b>Hard run</b><div class="wstats">${c('Monster health', x(hm.hp))}${c('Monster damage', x(hm.dmg))}${c('Gold, lumber, EXP', 'x' + HARD.reward)}${c('Gear grade', GRADES[g].name)}${c('Drop chance', 'x' + HARD.dropChance + ' (' + pctText(dropRatePerWin()) + ' per win)')}${c('Per drop', HARD.dropAmount + ' copies')}${c('Farming', 'x' + HARD.reward + ' pay, x' + HARD.farmGear + ' gear')}</div></div>`;
 }
 function adventureCard(s) {
   const open = isUnlocked(s), cleared = !!prog().cleared[s.id], farming = farmingIn(s.id), prev = STAGES[stageNo(s) - 2];
@@ -2328,7 +2333,7 @@ const actions = {
     const s = STAGE[id];
     if (!isUnlocked(s)) return;
     const hard = hardFor(s);                                                            // chosen when the fight starts (a repeat run keeps it)
-    withRegionArt(s.region, () => startBattle({ title: s.name + (hard ? ' (Hard)' : ''), sky: s.sky, enemies: encounterFor(s), hpMult: partyScale() * (hard ? HARD.hp : 1), power: hard ? Object.assign({}, s.power, { dmg: s.power.dmg * HARD.dmg, arm: s.power.arm || s.power.dmg }) : s.power, bg: s.art || s.id, rec: s.rec, repeatable: true, stageId: s.id, eliteChance: !s.boss && s.rec >= CHAMP_MIN_REC ? champChance(s) : 0, onWin: () => stageWin(s, hard) }));
+    withRegionArt(s.region, () => startBattle({ title: s.name + (hard ? ' (Hard)' : ''), sky: s.sky, enemies: encounterFor(s), hpMult: partyScale() * (hard ? hardMult(s).hp : 1), power: hard ? Object.assign({}, s.power, { dmg: s.power.dmg * hardMult(s).dmg, arm: s.power.arm || s.power.dmg }) : s.power, bg: s.art || s.id, rec: s.rec, repeatable: true, stageId: s.id, eliteChance: !s.boss && s.rec >= CHAMP_MIN_REC ? champChance(s) : 0, onWin: () => stageWin(s, hard) }));
   },
   hard() { if (!hardUnlocked()) return; save.hard = !save.hard; uiStage = null; snd('toggle'); persist(); render(); },
   bonus() {
