@@ -55,18 +55,18 @@
   const armorPath = (id, a, p, w) => `armor/${id}-${a}${w ? '-' + w : ''}-${p}.webp`;            // with w: the layer made for that weapon's picture
   /* The generic layers (no weapon in the name) fit the hero's FIRST weapon. The other weapons' attack pictures stand differently, so each has its own layers (v15 art);
      until a weapon's own layer exists the armor is left out during that attack instead of floating in the wrong place. */
-  const ARMOR_FIT = { bren: ['twin', 'great', 'falchion', 'saber', 'rapier', 'buckler'], tavi: ['shortbow', 'longbow', 'crossbow', 'recurve', 'repeater', 'stormbow'], iona: ['heartwood', 'stormstaff', 'frostwand', 'moonstaff', 'bloomstaff', 'emberstaff'],
+  const ARMOR_FIT = { bren: ['twin', 'great', 'falchion', 'saber', 'rapier', 'buckler', 'muramasa'], tavi: ['shortbow', 'longbow', 'crossbow', 'recurve', 'repeater', 'stormbow'], iona: ['heartwood', 'stormstaff', 'frostwand', 'moonstaff', 'bloomstaff', 'emberstaff'],
     milo: ['woodaxe', 'shovel', 'hoe', 'scythe', 'mallet'], rook: ['twindaggers', 'maingauche', 'stiletto', 'kukri', 'triple', 'assassin'], elric: ['grimoire', 'spark', 'frosttome', 'missile', 'tempest', 'solar'],
     maren: ['halberd', 'banner', 'pike', 'trident', 'glaive', 'lance'], tobin: ['gauntlets', 'knuckles', 'beads', 'claws', 'thunder', 'sunfist', 'vajra'] };
   /* Standing pictures that need their own layers (the generic idle layers do not fit), and layers still to be made (the armor is left out of that picture until they exist; no file is requested).
      ARMOR_GAPS lists layers that do not exist yet (none now): add "hero:armor:weapon:pose" there when a weapon is added before its layers are made. */
-  const ARMOR_IDLE_FIT = { bren: ['rapier', 'saber', 'great', 'twin', 'falchion', 'buckler'], tavi: ['repeater', 'crossbow'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar', 'grimoire'], tobin: ['beads', 'claws', 'thunder', 'sunfist', 'gauntlets', 'vajra'] };       // saber, great, twin, falchion, buckler, crossbow, grimoire and gauntlets were missing: their standing pictures were drawn with the first weapon's generic layer (a floating bracer, armor off the arm); their own layers existed
+  const ARMOR_IDLE_FIT = { bren: ['rapier', 'saber', 'great', 'twin', 'falchion', 'buckler', 'muramasa'], tavi: ['repeater', 'crossbow'], milo: ['mallet'], rook: ['triple'], elric: ['tempest', 'solar', 'grimoire'], tobin: ['beads', 'claws', 'thunder', 'sunfist', 'gauntlets', 'vajra'] };       // saber, great, twin, falchion, buckler, crossbow, grimoire and gauntlets were missing: their standing pictures were drawn with the first weapon's generic layer (a floating bracer, armor off the arm); their own layers existed
   /* Weapons whose pictures show the hero's body exactly like the first weapon's (only the weapon is different): they use the generic attack layers too (Kaia's six other Kartars). */
   /* the armor layers of a weapon whose picture shows the body like the hero's first weapon are the first weapon's layers (also the right / left hand ones) */
   const armW = (id, w) => ((BODY_SAME[id] || []).includes(w) && (HERO_FILES[id] || [])[0]) || LEGEND_BODY[w] || w;
   const BODY_SAME = { kaia: ['hookkartar', 'splitkartar', 'serratedkartar', 'venomkartar', 'moonkartar', 'shadowkartar', 'kalifangs', 'tigerclaw'], iona: ['asclepius', 'caduceus'], rook: ['kris', 'misericorde'], maren: ['gungnir'], bren: ['excalibur'], tavi: ['failnaught'], elric: ['thoth'] };
   /* The legendary weapons (Raid shop) are drawn on the body of an older weapon of the hero and use that weapon's armor layers (those whose base is the hero's first weapon are in BODY_SAME). */
-  const LEGEND_BODY = { muramasa: 'saber', gandiva: 'longbow', mjolnir: 'mallet', voynich: 'grimoire', goldensickle: 'scythe', gaebolg: 'trident', cestus: 'knuckles' };
+  const LEGEND_BODY = { gandiva: 'longbow', mjolnir: 'mallet', voynich: 'grimoire', goldensickle: 'scythe', gaebolg: 'trident', cestus: 'knuckles' };
   const ARMOR_GAPS = new Set([]);
   const armorFitPaths = () => {
     const out = [];
