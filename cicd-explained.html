@@ -131,6 +131,35 @@ del{color:var(--no);text-decoration:none}ins{color:var(--ok);text-decoration:non
 :root[data-theme=dark] .b5{border-color:var(--lime)}
 .sim-ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .sim-ctl button:focus-visible{outline-color:var(--coral)}
+/* Terraform basics. The code and terminal panes keep fixed dark colors in both themes, like a real editor. */
+.tfg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;margin-top:18px;align-items:start}
+@media(max-width:900px){.tfg{grid-template-columns:minmax(0,1fr)}}
+.tfcode,.tfterm{background:#0b1f1b;color:#e9f2ee;border-radius:14px;overflow:hidden}
+.tfbar{background:#06342d;color:#bfe0d5;font:600 13px ui-monospace,Consolas,monospace;padding:8px 14px}
+.tfcode pre,.tfterm pre{margin:0;padding:12px 0;overflow-x:auto;font:13.5px/1.6 ui-monospace,Consolas,monospace}
+.tfcode pre span{display:block;padding:0 14px;transition:background .2s}
+.tfcode pre span.lit{background:#1f5c50;box-shadow:inset 4px 0 var(--lime)}
+.tfterm pre{padding:12px 14px;white-space:pre-wrap;min-height:190px}
+.tfterm .a{color:#8ee59f}.tfterm .d{color:#ffb3a6}.tfterm .c{color:var(--lime);font-weight:700}.tfterm .m{color:#9fb8b0}
+.tfb{display:grid;gap:8px}
+.tfb button{display:block;width:100%;text-align:start;background:var(--bg);color:var(--ink);border:2px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:400;min-height:0}
+.tfb button b{font:600 15px ui-monospace,Consolas,monospace;color:var(--g)}
+:root[data-theme=dark] .tfb button b{color:var(--lime)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .tfb button b{color:var(--lime)}}
+.tfb button small{color:var(--mut);margin-inline-start:6px}
+.tfb button p{margin:4px 0 0;font-size:15px}
+.tfb button .tfa{display:none;font-size:14px;color:var(--mut);margin-top:4px}
+.tfb button.on{border-color:var(--g);box-shadow:0 0 0 3px var(--lime)}
+.tfb button.on .tfa{display:block}
+.tfcmd button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.tfrun{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;margin-top:12px}
+@media(max-width:900px){.tfrun{grid-template-columns:minmax(0,1fr)}}
+.tfx{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.tfx p{margin:0 0 10px}
+.tfx .an{background:var(--lime);color:#0a2e27;border-radius:10px;padding:10px 12px;font-size:15px}
+.tfx .an b{display:block;font-size:13px;color:#2a5a4f}
+#tf h3{margin-top:26px}
+.tfrules{margin:10px 0 0;padding-left:22px}.tfrules li{margin-bottom:8px;max-width:80ch}
 @media(prefers-reduced-motion:reduce){.st{transition:none}.st.on{transform:none}.vs{transition:none}}
 @media(max-width:600px){table{font-size:14px}td:first-child{white-space:normal}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:400}.stack td:empty{display:none}}
 </style>
@@ -171,6 +200,7 @@ del{color:var(--no);text-decoration:none}ins{color:var(--ok);text-decoration:non
     <a href="#sim" data-t="n0">Watch a release</a>
     <a href="#job" data-t="n1">The job, line by line</a>
     <a href="#words" data-t="n2">Words decoded</a>
+    <a href="#tf" data-tf="nav">Terraform basics</a>
     <a href="#you" data-t="n3">What you bring, what to learn</a>
   </nav>
 </div>
@@ -215,7 +245,28 @@ del{color:var(--no);text-decoration:none}ins{color:var(--ok);text-decoration:non
 </div>
 </section>
 
-<section class="band alt" id="you">
+<section class="band alt" id="tf">
+<div class="in">
+  <h2 data-tf="h">Terraform basics: one file, four commands</h2>
+  <p data-tf="p"></p>
+  <div class="tfg">
+    <div class="tfcode"><div class="tfbar">main.tf</div><pre id="tfsrc"></pre></div>
+    <div class="tfb" id="tfblocks"></div>
+  </div>
+  <h3 data-tf="ch">The four commands</h3>
+  <p data-tf="cp"></p>
+  <div class="sim-ctl tfcmd" id="tfcmd"></div>
+  <div class="tfrun">
+    <div class="tfterm" aria-live="polite"><div class="tfbar">terminal</div><pre id="tfout"></pre></div>
+    <div class="tfx"><p id="tfexp"></p><div class="an"><b data-t="an">In sysadmin terms</b><span id="tfan"></span></div></div>
+  </div>
+  <h3 data-tf="rh">House rules worth knowing early</h3>
+  <ul class="tfrules" id="tfrules"></ul>
+  <p class="note" data-tf="note"></p>
+</div>
+</section>
+
+<section class="band" id="you">
 <div class="in">
   <h2 data-t="yh">A sysadmin already has half of this role; the other half is writing it all down as code</h2>
   <div class="two">
@@ -337,6 +388,7 @@ function render(lang){
   play.textContent=timer?t.ui.pause:t.ui.play;
   show(cur);
   draw();
+  tfDraw();
   try{localStorage.setItem('lang',L)}catch(e){}
 }
 
@@ -493,6 +545,82 @@ $('rg').onclick=()=>go(fresh,GOOD);
 $('rb').onclick=()=>go(fresh,BAD);
 $('rd').onclick=()=>go(()=>Object.assign(st,{act:-1,bad:-1,argo:'ok',srv:st.srv.map(()=>st.git),log:[]}),DRIFT);
 $('rt').onclick=()=>go(fresh,TF);
+
+/* ---- Terraform basics ----
+   Code, commands and terminal output stay in English (that is what people really type and read);
+   only the explanations switch language. Each code line is tagged with the block it belongs to,
+   so clicking a block card lights up its lines. */
+const TFSRC=[
+ ['pv','provider "aws" {'],['pv','  region = "ap-southeast-1"'],['pv','}'],['',''],
+ ['va','variable "server_count" {'],['va','  default = 3'],['va','}'],['',''],
+ ['re','resource "aws_instance" "app" {'],['re','  count         = var.server_count'],['re','  ami           = "ami-0123456789abcdef0"'],['re','  instance_type = "t3.small"'],['re','  tags = {'],['re','    Name = "app-${count.index}"'],['re','  }'],['re','}'],['',''],
+ ['ou','output "server_ips" {'],['ou','  value = aws_instance.app[*].private_ip'],['ou','}']
+];
+const TFB=['pv','va','re','ou','st'],TFBN=['provider','variable','resource','output','state'];
+const TFC=['init','plan','apply','destroy'];
+// Terminal lines: [class, text]; c = the command typed, a = add, d = destroy, m = muted
+const TFO={
+ init:[['c','$ terraform init'],['','Initializing the backend...'],['','Initializing provider plugins...'],['m','- Installing hashicorp/aws...'],['a','Terraform has been successfully initialized!']],
+ plan:[['c','$ terraform plan'],['a','  + aws_instance.app[0]   t3.small  "app-0"'],['a','  + aws_instance.app[1]   t3.small  "app-1"'],['a','  + aws_instance.app[2]   t3.small  "app-2"'],['',''],['','Plan: 3 to add, 0 to change, 0 to destroy.'],['m','(nothing has been built)']],
+ apply:[['c','$ terraform apply'],['','Plan: 3 to add, 0 to change, 0 to destroy.'],['','Do you want to perform these actions? yes'],['m','aws_instance.app[0]: Creating...'],['m','aws_instance.app[1]: Creating...'],['m','aws_instance.app[2]: Creating...'],['m','aws_instance.app[0]: Creation complete after 32s'],['a','Apply complete! Resources: 3 added, 0 changed, 0 destroyed.'],['',''],['','Outputs:'],['','server_ips = ["10.0.1.11", "10.0.1.12", "10.0.1.13"]']],
+ destroy:[['c','$ terraform destroy'],['d','  - aws_instance.app[0]'],['d','  - aws_instance.app[1]'],['d','  - aws_instance.app[2]'],['','Plan: 0 to add, 0 to change, 3 to destroy.'],['','Do you really want to destroy all resources? yes'],['d','Destroy complete! Resources: 3 destroyed.']]
+};
+const TFT={
+en:{nav:'Terraform basics',h:'Terraform basics: one file, four commands',
+ p:'Terraform reads text files (.tf) that describe what you want, then builds it in the cloud. You write the end result, not the clicks to get there. The file below creates 3 servers on AWS. Click each part to see what it means.',
+ ch:'The four commands',cp:'Click a command to see what it prints and what it really does.',rh:'House rules worth knowing early',
+ note:'Example code and output, shortened. IDs and IP addresses are made up.',pick:'Pick a command above.',
+ B:[['where','Which cloud to talk to, and which region. Terraform downloads a plugin for that cloud.','Like choosing which vCenter or domain you connect to.'],
+  ['a setting','A value you can change without touching the rest, like the number of servers.','Like a parameter in a PowerShell script.'],
+  ['the thing to build','3 virtual servers of size t3.small, named app-0, app-1 and app-2.','A server build sheet, except it builds the server itself.'],
+  ['what you get back','Information Terraform prints after building, here the new servers\' IP addresses.','The handover note with the IPs you would send to the app team.'],
+  ['the memory','Not in the file: terraform.tfstate is Terraform\'s own record of what it built, with the real cloud IDs. Every plan compares the code, the state and the real cloud.','Your CMDB or asset inventory, kept up to date by itself.']],
+ C:{init:['Run once per folder. Downloads the provider plugins and connects to the shared state storage. Changes nothing in the cloud.','Like installing the modules or RSAT tools before running a script.'],
+  plan:['A dry run. Compares the code with the state and the real cloud, then lists what it would add (+), change (~) or destroy (-). Nothing is built.','Like -WhatIf in PowerShell, or the impact list on a change request.'],
+  apply:['Shows the plan again, waits for "yes", then builds. It creates the servers in parallel and records them in the state file.','Carrying out the approved change.'],
+  destroy:['Removes everything this folder built. Mostly for temporary test environments; in production it is usually blocked.','Decommissioning, all in one go.']},
+ R:['Always read the plan before apply. ~ means change in place and -/+ means delete and rebuild: look twice at those.',
+  'Don\'t change Terraform-managed things in the console. The next plan will try to undo your change (drift).',
+  'The state file is Terraform\'s memory. Keep it in shared remote storage (an S3 bucket or Azure Storage) with locking, never on a laptop, and treat it as sensitive: it can contain passwords.',
+  'Never put secrets in .tf files. Pull them from a vault such as AWS Secrets Manager or Azure Key Vault.',
+  'Patterns you repeat become modules: one tested "web server" module that every team reuses.',
+  'In this kind of job, terraform apply usually runs from the pipeline after review, not from someone\'s laptop.']},
+th:{nav:'พื้นฐาน Terraform',h:'พื้นฐาน Terraform: ไฟล์เดียว คำสั่งสี่คำ',
+ p:'Terraform อ่านไฟล์ข้อความ (.tf) ที่บอกว่าอยากได้อะไร แล้วไปสร้างบนคลาวด์ให้ คุณเขียนผลลัพธ์ที่ต้องการ ไม่ใช่ขั้นตอนการคลิก ไฟล์ด้านล่างสร้างเซิร์ฟเวอร์ 3 เครื่องบน AWS คลิกแต่ละส่วนเพื่อดูว่าหมายถึงอะไร',
+ ch:'คำสั่งหลักสี่คำ',cp:'คลิกคำสั่งเพื่อดูว่ามันแสดงผลอะไร และทำอะไรจริง ๆ',rh:'กฎที่ควรรู้ตั้งแต่แรก',
+ note:'โค้ดและผลลัพธ์เป็นตัวอย่างแบบย่อ ID และ IP เป็นค่าสมมติ',pick:'เลือกคำสั่งด้านบน',
+ B:[['ที่ไหน','บอกว่าจะคุยกับคลาวด์ไหน และ region ไหน Terraform จะดาวน์โหลดปลั๊กอินของคลาวด์นั้นมาใช้','เหมือนการเลือกว่าจะเชื่อมต่อ vCenter หรือโดเมนไหน'],
+  ['ค่าที่ปรับได้','ค่าที่เปลี่ยนได้โดยไม่ต้องแตะส่วนอื่น เช่น จำนวนเซิร์ฟเวอร์','เหมือนพารามิเตอร์ในสคริปต์ PowerShell'],
+  ['สิ่งที่จะสร้าง','เซิร์ฟเวอร์เสมือน 3 เครื่อง ขนาด t3.small ชื่อ app-0, app-1 และ app-2','build sheet ของเซิร์ฟเวอร์ ที่สร้างเครื่องให้เองได้'],
+  ['ผลที่ได้กลับมา','ข้อมูลที่ Terraform แสดงหลังสร้างเสร็จ ในที่นี้คือ IP ของเซิร์ฟเวอร์ใหม่','เหมือนบันทึกส่งมอบงานพร้อม IP ที่คุณส่งให้ทีมแอป'],
+  ['ความจำ','ไม่ได้อยู่ในไฟล์นี้: terraform.tfstate คือบันทึกของ Terraform ว่าสร้างอะไรไปแล้ว พร้อม ID จริงบนคลาวด์ ทุกครั้งที่ plan จะเทียบโค้ด state และคลาวด์จริง','เหมือน CMDB หรือทะเบียนทรัพย์สิน ที่อัปเดตตัวเองได้']],
+ C:{init:['รันครั้งเดียวต่อโฟลเดอร์ ดาวน์โหลดปลั๊กอิน provider และเชื่อมต่อที่เก็บ state กลาง ไม่ได้เปลี่ยนอะไรบนคลาวด์','เหมือนติดตั้งโมดูลหรือ RSAT ก่อนรันสคริปต์'],
+  plan:['ซ้อมแห้ง เทียบโค้ดกับ state และคลาวด์จริง แล้วบอกว่าจะเพิ่ม (+) แก้ (~) หรือลบ (-) อะไร ยังไม่มีอะไรถูกสร้าง','เหมือน -WhatIf ใน PowerShell หรือรายการผลกระทบใน change request'],
+  apply:['แสดง plan อีกรอบ รอคำว่า "yes" แล้วจึงสร้างจริง สร้างหลายเครื่องพร้อมกัน และบันทึกลงไฟล์ state','การลงมือทำ change ที่อนุมัติแล้ว'],
+  destroy:['ลบทุกอย่างที่โฟลเดอร์นี้สร้างไว้ ใช้กับ environment ทดสอบชั่วคราวเป็นหลัก ใน production มักถูกบล็อกไว้','การปลดระวางเครื่อง ทั้งหมดในครั้งเดียว']},
+ R:['อ่าน plan ทุกครั้งก่อน apply เครื่องหมาย ~ คือแก้ไขในที่ และ -/+ คือลบแล้วสร้างใหม่ ต้องดูให้ดีเป็นพิเศษ',
+  'อย่าแก้สิ่งที่ Terraform ดูแลผ่านคอนโซล plan ครั้งต่อไปจะพยายามแก้กลับ (drift)',
+  'ไฟล์ state คือความจำของ Terraform เก็บไว้ที่ remote กลาง (S3 bucket หรือ Azure Storage) พร้อมระบบล็อก ไม่เก็บในโน้ตบุ๊ก และถือเป็นข้อมูลลับ เพราะอาจมีรหัสผ่านอยู่ข้างใน',
+  'ห้ามใส่ secret ในไฟล์ .tf ให้ดึงจาก vault เช่น AWS Secrets Manager หรือ Azure Key Vault',
+  'รูปแบบที่ใช้ซ้ำกลายเป็น module: เช่น module "web server" ที่ทดสอบแล้วหนึ่งตัว ให้ทุกทีมใช้ร่วมกัน',
+  'ในงานแบบนี้ terraform apply มักรันจาก pipeline หลังผ่านการรีวิว ไม่ได้รันจากโน้ตบุ๊กของใคร']}
+};
+let tfBlock='re',tfCmd='';
+$('tfsrc').innerHTML=TFSRC.map(([b,t])=>`<span data-b="${b}">${esc(t)||' '}</span>`).join('');
+function tfDraw(){
+  const t=TFT[L];
+  document.querySelectorAll('[data-tf]').forEach(e=>e.textContent=t[e.dataset.tf]);
+  $('tfblocks').innerHTML=TFB.map((b,i)=>`<button data-b="${b}" class="${b===tfBlock?'on':''}" aria-pressed="${b===tfBlock}"><b>${TFBN[i]}</b><small>${esc(t.B[i][0])}</small><p>${esc(t.B[i][1])}</p><span class="tfa">${esc(t.B[i][2])}</span></button>`).join('');
+  document.querySelectorAll('#tfsrc span').forEach(s=>s.classList.toggle('lit',s.dataset.b===tfBlock));
+  $('tfcmd').innerHTML=TFC.map(c=>`<button class="b5${c===tfCmd?' on':''}" data-c="${c}" aria-pressed="${c===tfCmd}">terraform ${c}</button>`).join('');
+  $('tfout').innerHTML=tfCmd?TFO[tfCmd].map(([c,x])=>`<span class="${c}">${esc(x)}</span>`).join('\n'):`<span class="m">${esc(t.pick)}</span>`;
+  $('tfexp').textContent=tfCmd?t.C[tfCmd][0]:'';
+  $('tfan').textContent=tfCmd?t.C[tfCmd][1]:'';
+  $('tfrules').innerHTML=t.R.map(x=>`<li>${esc(x)}</li>`).join('');
+  $('tfexp').parentElement.style.visibility=tfCmd?'visible':'hidden';
+}
+$('tfblocks').onclick=e=>{const b=e.target.closest('button');if(b){tfBlock=b.dataset.b;tfDraw()}};
+$('tfcmd').onclick=e=>{const b=e.target.closest('button');if(b){tfCmd=b.dataset.c;tfDraw()}};
 
 let saved='en';try{saved=localStorage.getItem('lang')||'en'}catch(e){}
 render(saved==='th'?'th':'en');
