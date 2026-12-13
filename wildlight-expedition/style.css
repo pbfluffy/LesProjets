@@ -117,6 +117,13 @@ button:focus-visible{outline:2px solid #f6d28d;outline-offset:3px}
 .grade{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:.2px;color:#14211b;background:var(--g,#c9d3c3);box-shadow:0 0 0 1px #0006 inset,0 0 8px color-mix(in srgb,var(--g,#c9d3c3) 45%,transparent)}
 .tag.drop{background:#3b3320;color:#f6d58a;border:1px solid #6b5a2c}
 .weapon > span:first-child{flex:1;min-width:0}
+.wstats{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.wchip{display:inline-flex;align-items:baseline;gap:4px;padding:2px 7px;border-radius:8px;background:#1b2822;border:1px solid #3f5247;font-size:11px;color:#d8cfae;white-space:nowrap}
+.wchip em{font-style:normal;color:var(--dim)}
+.wchip b{font-weight:700;color:#f3deb0}
+.wchip.up b{color:#8fe0a0}
+.wchip.dn b{color:#f0907f}
+.wchip.fxc{background:#2e2a1a;border-color:#6d6340;color:#e8d8a2;white-space:normal}
 .wmeta{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:0 0 auto}
 .wmeta small{color:var(--dim);font-size:11px}
 .mergelist{display:flex;flex-direction:column;gap:6px;margin:8px 0 10px}
