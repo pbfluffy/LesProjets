@@ -35,7 +35,7 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const parse = s => { try { const o = JSON.parse(s); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } };
   const busy = () => typeof B !== 'undefined' && !!B;                    // a fight is running
-  const stageCount = s => Object.keys((s && s.cleared) || {}).length;
+  const stageCount = s => Object.keys((s && s.cleared) || {}).length + Object.keys((s && s.hardP && s.hardP.cleared) || {}).length;          // normal and Hard run stages
   const partyOf = s => (s && Array.isArray(s.party) ? s.party : ['bren', 'tavi', 'iona']);   // saves from before hiring had the full party
   const levelSum = s => partyOf(s).reduce((a, id) => a + (((s && s.heroes) || {})[id] || { lvl: 1 }).lvl, 0);
 
