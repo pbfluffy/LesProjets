@@ -1665,14 +1665,34 @@ function heroRow(id) {
 }
 
 /* The lists a hero can choose from when a slot is open in the sheet. */
+/* What this hero would get from a weapon: the same maths as the hero row, with this hero's level, training and the best grade of that weapon they own (the weapon is swapped for a moment, like weaponScore does). */
+function weaponFacts(id, x) {
+  const h = save.heroes[id], keep = h.weapon, W = WEAPONS[x]; h.weapon = x;
+  try {
+    const st = heroStats(id);
+    return { dps: heroDps(id), crit: st.crit, every: W.int / st.spd, hit: st.atk * W.hits[0], hits: W.hits.length, heal: W.heal ? st.heal * (W.healMult || 1) : 0 };
+  } finally { h.weapon = keep; }
+}
+/* The numbers and the effect of each weapon as small chips; the other weapons also show how their damage per second compares with the one in hand. */
+function weaponStatChips(id, x) {
+  const W = WEAPONS[x], f = weaponFacts(id, x), now = weaponFacts(id, save.heroes[id].weapon), diff = f.dps - now.dps, pc = v => Math.round(v * 100) + '%';
+  const chip = (label, val, cls) => `<span class="wchip ${cls || ''}">${label ? `<em>${label}</em>` : ''}<b>${val}</b></span>`;
+  const out = [chip('Damage', f.dps.toFixed(1) + '/s'), save.heroes[id].weapon === x ? '' : chip('', (diff >= 0 ? '+' : '') + diff.toFixed(1) + ' vs now', diff >= 0.05 ? 'up' : diff <= -0.05 ? 'dn' : ''),
+    chip('Crit', pc(f.crit)), chip('Every', f.every.toFixed(2).replace(/0$/, '') + ' s'),
+    chip('Hit', f.hits > 1 ? `${f.hits}×${Math.round(f.hit)}` : String(Math.round(f.hit)))];
+  if (f.heal) out.push(chip('Heals', String(Math.round(f.heal))));
+  const fx = [W.ranged && 'Ranged', W.splash && `Hits the others for ${pc(W.splash)}`, W.behind && `Hits the one behind for ${pc(W.behind)}`, W.pierce && `Ignores ${pc(W.pierce)} armor`, W.shield && `You take ${pc(W.shield)} less damage`,
+    W.curse && `You take ${pc(W.curse)} more damage`, W.stunChance && `${pc(W.stunChance)} chance to stun`].filter(Boolean);
+  return `<span class="wstats">${out.join('')}</span>${fx.length ? `<span class="wstats fx">${fx.map(t => `<span class="wchip fxc">${t}</span>`).join('')}</span>` : ''}`;
+}
 function weaponPickRows(id) {
   const d = HERO[id], s = save.heroes[id];
   return Object.keys(WEAPONS).filter(x => WEAPONS[x].fam === d.family && owned(x)).map(x => {
     const n = save.items[x].reduce((a, b) => a + b, 0);
     return `<button class="weapon ${s.weapon === x ? 'on' : ''}" data-act="equip" data-arg="${id}:${x}">
-      ${itemIcon(x, 'sm')}<span><b>${WEAPONS[x].name}</b><small>${WEAPONS[x].desc} Crit ${Math.round(WEAPONS[x].crit * 100)}%.</small></span>
+      ${itemIcon(x, 'sm')}<span><b>${WEAPONS[x].name}</b><small>${WEAPONS[x].desc}</small>${weaponStatChips(id, x)}</span>
       <span class="wmeta">${gradeTag(bestGrade(x))}<small>${n > 1 ? `${n} owned` : ''}</small></span></button>`;
-  }).join('') + '<p class="fine">A hero always wields the best grade they own. Merge copies in the Forge.</p>';
+  }).join('') + '<p class="fine">Numbers are for this hero with the best grade of each weapon they own. A hero always wields the best grade they own. Merge copies in the Forge.</p>';
 }
 function armorPickRows(id) {
   const s = save.heroes[id], rows = [];
