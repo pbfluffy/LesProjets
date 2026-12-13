@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Temp page, deployed like temp.html. Theme and language follow the origin-wide keys
+     localStorage["theme"] ("dark"/"light", plain string) and localStorage["lang"] ("en"/"th"). -->
+<script>try{var t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
+<title>CI/CD platform job explained</title>
+<meta name="claude:search" content="A plain-language explainer of a CI/CD and DevOps platform engineer job, written for system administrators who don't code, switchable between English and Thai. Step through an animated delivery pipeline from a code change to GitHub, automated tests, ArgoCD and the AWS or Azure cloud, watch ArgoCD undo a manual change, and run a simulated release (good change, failing test, manual edit, or adding a server with Terraform) with a live log. Includes a glossary that maps GitHub, ArgoCD, GitOps and Terraform to familiar sysadmin tools.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--bg:light-dark(#fff,#0b1714);--ink:light-dark(#10201c,#e9f2ee);--soft:light-dark(#eef5f1,#13241f);--line:light-dark(#d5e3dc,#24413a);--mut:light-dark(#4b5f58,#a9bdb5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.55 Inter,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,"Noto Sans Thai",sans-serif;font-weight:700;line-height:1.05;margin:0}
+:lang(th) h1,:lang(th) h2,:lang(th) h3{line-height:1.35}
+:lang(th) body{line-height:1.7}
+h1{font-size:clamp(32px,5vw,50px)}
+h2{font-size:clamp(26px,3.4vw,38px);margin-bottom:12px}
+h3{font-size:19px;line-height:1.2}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.hero{background:var(--g);color:#fff}
+.hero p.lead{color:#d6e8df;font-size:18px;margin-top:14px}
+.top{display:flex;justify-content:flex-end;margin-bottom:14px}
+.lang{display:flex;border:2px solid #4c8f82;border-radius:99px;padding:3px;gap:3px}
+.lang button{background:transparent;color:#fff;border-radius:99px;min-height:40px;padding:0 16px}
+.lang button[aria-pressed=true]{background:var(--lime);color:#0a2e27}
+nav.scroll{display:flex;gap:8px;margin-top:20px;overflow-x:auto;padding-bottom:4px}
+nav a{flex:none;color:var(--lime);border:1px solid #2b6d61;border-radius:99px;padding:8px 14px;text-decoration:none;font-size:14px}
+nav a:hover{background:#0b5c50}
+
+.pipe{margin-top:28px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+@media(max-width:900px){.pipe{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){.pipe{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.st{background:#0b5c50;border:2px solid #1b7566;border-radius:14px;padding:12px 10px;text-align:center;cursor:pointer;transition:background .25s,border-color .25s,transform .25s;color:#fff;font:inherit;min-height:44px}
+.st svg{width:58px;height:46px;display:block;margin:2px auto 8px}
+.st b{display:block;font-size:15px;line-height:1.25}
+.st small{display:block;color:#bfe0d5;font-size:13px;margin-top:4px}
+.st .n{display:inline-block;width:24px;height:24px;border-radius:50%;background:#00463c;font-size:13px;line-height:24px;margin-bottom:4px}
+.st.on{background:var(--lime);border-color:#fff;color:#0a2e27;transform:translateY(-4px)}
+.st.on small{color:#2a5a4f}.st.on .n{background:var(--g);color:#fff}
+.st.done{border-color:var(--lime)}
+.st.bad{background:var(--coral);border-color:#fff;color:#2a0d07}.st.bad small{color:#4a1b12}
+.st:focus-visible,button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ground{margin-top:12px;border-radius:14px;background:#06342d;border:2px dashed #2b6d61;padding:12px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.ground.on{border-color:var(--lime);background:#0b5c50}
+.ground b{color:var(--lime)}
+.ground span{color:#cfe4dc;font-size:15px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+button{font:600 15px Inter,"Noto Sans Thai",sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:0;cursor:pointer}
+.b1{background:var(--lime);color:#0a2e27}
+.b2{background:transparent;color:#fff;border:2px solid #4c8f82}
+.b3{background:var(--coral);color:#2a0d07}
+.say{margin-top:18px;background:#fff;color:#10201c;border-radius:14px;padding:18px 20px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+@media(max-width:700px){.say{grid-template-columns:minmax(0,1fr)}}
+.say h3{margin-bottom:6px}
+.say p{margin:0;max-width:none}
+.say .an{background:#e6f5c8;border-radius:10px;padding:12px 14px;font-size:15.5px}
+.say .an b{display:block;font-size:13px;color:#2a5a4f;margin-bottom:2px}
+
+.alt{background:var(--soft)}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;margin-top:18px}
+.role{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.role q{display:block;color:var(--mut);font-size:14.5px;quotes:none;margin-bottom:8px}
+.role p{margin:0}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;margin-top:16px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mut);font-weight:600}
+td:first-child{font-weight:600;white-space:nowrap}
+td:last-child{color:var(--g)}
+:root[data-theme=dark] td:last-child{color:var(--lime)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) td:last-child{color:var(--lime)}}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.col{border-radius:14px;padding:18px 20px}
+.col.have{background:var(--g);color:#fff}
+.col.learn{background:var(--lime);color:#0a2e27}
+.col ul{margin:10px 0 0;padding-left:20px}.col li{margin-bottom:6px}
+.note{font-size:14px;color:var(--mut);margin-top:12px}
+.big{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.big div{flex:1 1 200px;border-top:3px solid var(--g);padding-top:10px}
+:root[data-theme=dark] .big div{border-color:var(--lime)}
+.big b{display:block;font:700 22px "Inter Tight","Noto Sans Thai",sans-serif}
+:root{--ok:light-dark(#1a7f37,#6fdc8c);--no:light-dark(#c0392b,#ff8a75)}
+.sim{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:18px}
+@media(max-width:1000px){.sim{grid-template-columns:minmax(0,1fr)}.logb{order:-1}#vlog{max-height:170px}}
+#vs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:700px){#vs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:440px){#vs{grid-template-columns:minmax(0,1fr)}}
+.vs{border:2px solid var(--line);border-radius:14px;padding:12px;background:var(--bg);transition:border-color .3s,box-shadow .3s;min-height:150px}
+.vs.on{border-color:var(--g);box-shadow:0 0 0 3px var(--lime)}
+.vs.bad{border-color:var(--coral);box-shadow:0 0 0 3px #ffd6cf}
+.vh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.vh svg{width:34px;height:28px;color:var(--g);flex:none}
+:root[data-theme=dark] .vh svg{color:var(--lime)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .vh svg{color:var(--lime)}}
+.scr{font-size:14.5px}
+.mut{color:var(--mut)}
+.cd{display:grid;font:13.5px/1.5 ui-monospace,Consolas,monospace;background:var(--soft);border-radius:8px;padding:8px 10px;margin-top:6px}
+.cd span:first-child{color:var(--mut)}
+del{color:var(--no);text-decoration:none}ins{color:var(--ok);text-decoration:none}
+.hi{background:var(--lime);color:#0a2e27;border-radius:4px;padding:0 4px;width:fit-content}
+.chip{display:inline-block;border-radius:99px;padding:3px 10px;font-size:13.5px;font-weight:600;margin-top:8px}
+.chip.g{background:#d9f2e1;color:#0d5a2a}.chip.y{background:#fff3c4;color:#5a4500}.chip.r{background:var(--coral);color:#2a0d07}
+.pr{font-weight:600}
+.tl{list-style:none;margin:0;padding:0}.tl li{display:flex;gap:8px;padding:2px 0}
+.tl i{font-style:normal;width:1.2em;text-align:center;font-weight:700;flex:none}
+.tl .t0{color:var(--mut)}.tl .t2 i{color:var(--ok)}.tl .t3{color:var(--no);font-weight:600}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.srvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
+.sv.n{border:2px dashed var(--g);background:transparent}
+.vs.wide{grid-column:1/-1;min-height:0}
+.sv{background:var(--soft);border-radius:8px;padding:6px 4px;text-align:center}
+.sv small{display:block;color:var(--mut);font-size:13px}.sv b{font-size:15px}
+.sv.x{background:var(--coral);color:#2a0d07}.sv.x small{color:#4a1b12}.sv.x b{font-size:13px}
+.logb{background:var(--g);color:#fff;border-radius:14px;padding:16px 18px}
+.logb h3{color:var(--lime);margin-bottom:8px}
+#vlog{margin:0;padding-left:22px;max-height:440px;overflow:auto}
+#vlog li{margin-bottom:8px}#vlog li.r{color:#ffb3a6}
+#vlog li.i{color:#bfe0d5;list-style:none;margin-left:-22px}
+.b4{background:var(--g);color:#fff}
+.b5{background:transparent;color:var(--ink);border:2px solid var(--g)}
+:root[data-theme=dark] .b5{border-color:var(--lime)}
+.sim-ctl{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.sim-ctl button:focus-visible{outline-color:var(--coral)}
+@media(prefers-reduced-motion:reduce){.st{transition:none}.st.on{transform:none}.vs{transition:none}}
+@media(max-width:600px){table{font-size:14px}td:first-child{white-space:normal}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:400}.stack td:empty{display:none}}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+<div class="in">
+  <div class="top">
+    <div class="lang" role="group" aria-label="Language / ภาษา">
+      <button id="l-en" aria-pressed="true">English</button>
+      <button id="l-th" aria-pressed="false">ไทย</button>
+    </div>
+  </div>
+  <h1 data-t="h1">A change goes in on one side, and a working app comes out on the other, with no one clicking by hand</h1>
+  <p class="lead" data-t="lead">That conveyor belt is what this team builds and runs for the whole company. Press Play to follow one change along it, or click any box.</p>
+
+  <div class="pipe" id="pipe"></div>
+  <div class="ground" id="ground">
+    <svg width="46" height="30" viewBox="0 0 46 30" aria-hidden="true"><rect x="2" y="16" width="42" height="12" rx="2" fill="#2b6d61"/><rect x="6" y="4" width="14" height="12" rx="2" fill="#e6f5c8"/><rect x="24" y="8" width="14" height="8" rx="2" fill="#bfe0d5"/></svg>
+    <b data-t="gb">Underneath it all: Terraform</b>
+    <span data-t="gs">writes the servers, networks and firewalls as recipe files, so the ground the apps land on is built the same way every time.</span>
+  </div>
+
+  <div class="ctl">
+    <button class="b1" id="play">Play</button>
+    <button class="b2" id="prev" data-t="back">Back</button>
+    <button class="b2" id="next" data-t="next">Next step</button>
+    <button class="b3" id="drift" data-t="drift">Someone changes a server by hand</button>
+  </div>
+
+  <div class="say" aria-live="polite">
+    <div><h3 id="sh"></h3><p id="sp"></p></div>
+    <div class="an"><b data-t="an">In sysadmin terms</b><span id="sa"></span></div>
+  </div>
+
+  <nav class="scroll" aria-label="Sections">
+    <a href="#sim" data-t="n0">Watch a release</a>
+    <a href="#job" data-t="n1">The job, line by line</a>
+    <a href="#words" data-t="n2">Words decoded</a>
+    <a href="#you" data-t="n3">What you bring, what to learn</a>
+  </nav>
+</div>
+</header>
+
+<section class="band" id="sim">
+<div class="in">
+  <h2 data-t="sh2">Watch a release happen: one small fix, from laptop to live servers</h2>
+  <p data-t="sp2">Pick a scenario. Each box shows what is happening at that stage, and the log beside it tells the story in plain words.</p>
+  <div class="sim-ctl">
+    <button class="b4" id="rg" data-t="rg">Run a good change</button>
+    <button class="b3" id="rb" data-t="rb">Run a broken change</button>
+    <button class="b5" id="rd" data-t="rd">Edit a server by hand</button>
+    <button class="b5" id="rt" data-t="rt">Add a server with Terraform</button>
+  </div>
+  <div class="sim">
+    <div id="vs" aria-live="polite"></div>
+    <div class="logb"><h3 data-t="logh">What is happening</h3><ol id="vlog"></ol></div>
+  </div>
+  <p class="note" data-t="snote">A simulation with made-up example data.</p>
+</div>
+</section>
+
+<section class="band alt" id="job">
+<div class="in">
+  <h2 data-t="jh">The job is to run the conveyor belt, not to ship the products on it</h2>
+  <p data-t="jp">Other teams (the "delivery teams") write the company's apps. This team builds the shared machinery those teams use to test and release their apps safely. Each part of the work, in plain words:</p>
+  <div class="roles" id="roles"></div>
+</div>
+</section>
+
+<section class="band" id="words">
+<div class="in">
+  <h2 data-t="wh">Most of these tools are things you already know, with new names</h2>
+  <p data-t="wp">The big shift: instead of logging in and clicking, everything is written down as text files, kept in one place with full history, and applied automatically.</p>
+  <div class="scroll">
+  <table class="stack">
+    <thead><tr><th data-t="t1">Term</th><th data-t="t2">What it is</th><th data-t="t3">Closest thing you know</th></tr></thead>
+    <tbody id="gl"></tbody>
+  </table>
+  </div>
+</div>
+</section>
+
+<section class="band alt" id="you">
+<div class="in">
+  <h2 data-t="yh">A sysadmin already has half of this role; the other half is writing it all down as code</h2>
+  <div class="two">
+    <div class="col have"><h3 data-t="hv">You likely already bring</h3><ul id="have"></ul></div>
+    <div class="col learn"><h3 data-t="ln">The bridge to build</h3><ul id="learn"></ul></div>
+  </div>
+  <div class="big">
+    <div><b>AWS + Azure</b><span data-t="k2s">hybrid cloud, both at once</span></div>
+    <div><b>Innersourcing</b><span data-t="k3s">shared code any team in the company can reuse and improve</span></div>
+  </div>
+  <p class="note" data-t="note">The "you bring / bridge" lists are a general suggestion for a sysadmin moving into this kind of role.</p>
+</div>
+</section>
+
+<script>
+{
+const ic={
+ dev:'<svg viewBox="0 0 58 46"><rect x="9" y="6" width="40" height="26" rx="3" fill="currentColor" opacity=".9"/><rect x="13" y="10" width="32" height="18" fill="#00463c"/><path d="M18 15l4 4-4 4M25 23h8" stroke="#e6f5c8" stroke-width="2" fill="none"/><path d="M3 36h52l-4 5H7z" fill="currentColor"/></svg>',
+ git:'<svg viewBox="0 0 58 46"><circle cx="17" cy="10" r="5" fill="currentColor"/><circle cx="17" cy="36" r="5" fill="currentColor"/><circle cx="41" cy="20" r="5" fill="currentColor"/><path d="M17 15v16M41 25c0 8-12 6-20 9" stroke="currentColor" stroke-width="3" fill="none"/></svg>',
+ ci:'<svg viewBox="0 0 58 46"><circle cx="22" cy="23" r="11" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="5 3.6"/><circle cx="22" cy="23" r="4" fill="currentColor"/><path d="M37 24l6 6 11-13" stroke="currentColor" stroke-width="4" fill="none"/></svg>',
+ pkg:'<svg viewBox="0 0 58 46"><path d="M29 4l20 9v20l-20 9-20-9V13z" fill="currentColor" opacity=".9"/><path d="M9 13l20 9 20-9M29 22v20" stroke="#00463c" stroke-width="2" fill="none"/></svg>',
+ argo:'<svg viewBox="0 0 58 46"><path d="M45 23a16 16 0 1 1-5-11.5" stroke="currentColor" stroke-width="4" fill="none"/><path d="M42 4v9h-9" stroke="currentColor" stroke-width="4" fill="none"/><path d="M22 23l5 5 9-10" stroke="currentColor" stroke-width="3.5" fill="none"/></svg>',
+ cloud:'<svg viewBox="0 0 58 46"><path d="M15 36a9 9 0 0 1 0-18 13 13 0 0 1 25-3 10 10 0 0 1 3 21z" fill="currentColor"/><rect x="20" y="24" width="7" height="7" fill="#00463c"/><rect x="30" y="24" width="7" height="7" fill="#00463c"/></svg>'
+};
+ic.tf='<svg viewBox="0 0 58 46"><path d="M8 6l13 7.5v15L8 21z" fill="currentColor"/><path d="M24 15l13 7.5v15L24 30z" fill="currentColor"/><path d="M40 22.5l13-7.5v15l-13 7.5z" fill="currentColor" opacity=".55"/><path d="M24 33l13 7.5V46L24 46z" fill="currentColor" opacity=".8"/></svg>';
+const IC=['dev','git','ci','pkg','argo','cloud','tf'];
+
+const T={
+en:{
+ ui:{h1:'A change goes in on one side, and a working app comes out on the other, with no one clicking by hand',lead:'That conveyor belt is what this team builds and runs for the whole company. Press Play to follow one change along it, or click any box.',gb:'Underneath it all: Terraform',gs:'writes the servers, networks and firewalls as recipe files, so the ground the apps land on is built the same way every time.',back:'Back',next:'Next step',drift:'Someone changes a server by hand',an:'In sysadmin terms',n1:'The job, line by line',n2:'Words decoded',n3:'What you bring, what to learn',jh:'The job is to run the conveyor belt, not to ship the products on it',jp:'Other teams (the "delivery teams") write the company\'s apps. This team builds the shared machinery those teams use to test and release their apps safely. Each part of the work, in plain words:',wh:'Most of these tools are things you already know, with new names',wp:'The big shift: instead of logging in and clicking, everything is written down as text files, kept in one place with full history, and applied automatically.',t1:'Term',t2:'What it is',t3:'Closest thing you know',yh:'A sysadmin already has half of this role; the other half is writing it all down as code',hv:'You likely already bring',ln:'The bridge to build',k2s:'hybrid cloud, both at once',k3s:'shared code any team in the company can reuse and improve',note:'The "you bring / bridge" lists are a general suggestion for a sysadmin moving into this kind of role.',play:'Play',pause:'Pause',step:'Step',n0:'Watch a release',sh2:'Watch a release happen: one small fix, from laptop to live servers',sp2:'Pick a scenario. Each box shows what is happening at that stage, and the log beside it tells the story in plain words.',rg:'Run a good change',rb:'Run a broken change',rd:'Edit a server by hand',rt:'Add a server with Terraform',logh:'What is happening',snote:'A simulation with made-up example data.'},
+ S:[
+ {t:'Write a change',s:'Developer',h:'1. A developer changes something',p:'A developer fixes a bug or adds a feature. Nothing reaches a server yet: the change only exists on their laptop as edited text files.',a:'Like preparing a new config file or script on your own machine before a change window.'},
+ {t:'Store and approve',s:'GitHub',h:'2. The change is saved in GitHub and reviewed',p:'The change is uploaded to GitHub, the central place where all code lives with its full history. A teammate reviews it and clicks Approve before it can be merged.',a:'A file share with perfect version history, plus a change request that needs a second person\'s sign-off (like a CAB approval).'},
+ {t:'Build and test',s:'CI · GitHub Actions',h:'3. Robots build it and run the checks (this is the "CI")',p:'As soon as the change arrives, automatic jobs build the app and run hundreds of tests and security scans. If anything fails, the change is blocked and the developer is told why.',a:'A scheduled task or build server that runs your checklist scripts automatically, every single time, before anything is allowed through.'},
+ {t:'Package and record',s:'GitOps repo',h:'4. The finished app is packaged, and the "should be" list is updated',p:'The app is sealed into a package (a container image). Then a file in Git is updated to say "production should now run version 2.4". That file is the single source of truth: what is written there is what should be running.',a:'A golden build image, plus a master inventory file that says exactly what version belongs on which environment.'},
+ {t:'Deploy',s:'CD · ArgoCD',h:'5. ArgoCD notices and rolls it out (this is the "CD")',p:'ArgoCD constantly compares the "should be" file with what is actually running. It sees the new version and deploys it. Nobody logs in to a server.',a:'Like Group Policy, SCCM or Puppet: an agent that keeps pushing the approved settings until reality matches the policy.'},
+ {t:'Running',s:'AWS · Azure',h:'6. The app runs in the cloud',p:'The new version is live in AWS or Azure, on servers and networks that Terraform built. If something goes wrong, rolling back means changing one line in Git back to the old version.',a:'Your production servers, except they were built from a recipe file rather than by hand, so dev, test and prod are identical.'}
+ ],
+ D1:{h:'Uh-oh: production no longer matches Git',p:'Someone logged into a server and changed a setting by hand. What is running is now different from what Git says should be running.',a:'Classic configuration drift. Watch the next step.'},
+ D2:{h:'Drift caught: ArgoCD puts it back',p:'ArgoCD notices that reality no longer matches what Git says, flags it, and restores the approved version within minutes. To make a real change, you go through Git like everyone else.',a:'Configuration drift, fixed automatically. The same reason you enforce settings with Group Policy instead of trusting manual tweaks.'},
+ R:['Build and keep running the conveyor belt above (steps 2 to 5) that many teams share.','Write recipe files that create servers, networks and permissions, instead of building them by hand in a console.','Write small programs and tools that glue the platform together, like you would with PowerShell or Bash, but bigger.','Make the belt deliver safely into both clouds: accounts, access rights, networks, secrets.','Teach and help the app teams use the belt properly: documentation, templates, answering questions.','Find out why builds fail or run slowly, fix it, and make the belt faster and more reliable. Much like tuning and monitoring servers.'],
+ G:[
+ ['Continuous Integration: every change is automatically built and tested the moment it is saved.','Automated pre-change checks that run every time'],
+ ['Continuous Delivery or Deployment: tested changes are released automatically.','Automated change window, run by a tool, not a person'],
+ ['The chain of automatic steps a change goes through.','A runbook that executes itself'],
+ ['Git tracks every version of every text file; GitHub is the website that hosts it, with reviews and permissions.','File server + version history + change approvals'],
+ ['Automated jobs that run inside GitHub when something changes.','Task Scheduler or a build server'],
+ ['The rule that Git is the single source of truth for what should run; tools make reality match it.','A golden configuration that is enforced'],
+ ['The tool that watches Git and makes the Kubernetes clusters match it.','Group Policy, SCCM, Puppet or DSC'],
+ ['Describes cloud servers, networks and firewalls in text files, then creates them.','A build sheet that builds the server for you'],
+ ['Running infrastructure from text files instead of clicks.','Scripting your server builds, taken all the way'],
+ ['An app sealed with everything it needs to run, so it behaves the same everywhere.','A golden VM template, but much lighter'],
+ ['The system that runs and restarts containers across many servers (ArgoCD deploys into it).','A cluster manager like a VMware cluster with HA'],
+ ['Sharing code inside the company the way open-source projects do, so any team can reuse and improve it.','A shared script library everyone contributes to']
+ ],
+ H:['Troubleshooting under pressure, including on-call','Linux and Windows servers, networking, DNS, firewalls','Scripting in PowerShell or Bash','Access rights, security hygiene, change management','Working with many teams and their tickets'],
+ L:['Git and GitHub: commits, branches, pull requests','GitHub Actions: writing a simple pipeline file','Terraform: create one cloud server from a file','Containers, Kubernetes basics, then ArgoCD','One language properly (Go is a common choice for platform tools)']
+},
+th:{
+ ui:{h1:'โค้ดที่แก้ไขเข้าไปทางหนึ่ง แอปที่พร้อมใช้งานออกมาอีกทาง โดยไม่มีใครต้องคลิกเอง',lead:'สายพานลำเลียงนี้คือสิ่งที่ทีมนี้สร้างและดูแลให้ทั้งองค์กร กด "เล่น" เพื่อติดตามการแก้ไขหนึ่งรายการไปตลอดสาย หรือคลิกกล่องไหนก็ได้',gb:'ข้างใต้ทั้งหมด: Terraform',gs:'เขียนเซิร์ฟเวอร์ เครือข่าย และไฟร์วอลล์เป็นไฟล์สูตร ทำให้พื้นที่ที่แอปไปลงถูกสร้างแบบเดียวกันทุกครั้ง',back:'ย้อนกลับ',next:'ขั้นต่อไป',drift:'มีคนแก้เซิร์ฟเวอร์ด้วยมือ',an:'เทียบกับงาน sysadmin',n1:'งานนี้ ทีละบรรทัด',n2:'แปลศัพท์',n3:'สิ่งที่คุณมี สิ่งที่ต้องเรียน',jh:'งานนี้คือการดูแลสายพาน ไม่ใช่การผลิตสินค้าที่วางบนสายพาน',jp:'ทีมอื่น (เรียกว่า "delivery teams") เป็นคนเขียนแอปขององค์กร ทีมนี้สร้างเครื่องมือกลางที่ทีมเหล่านั้นใช้ทดสอบและปล่อยแอปอย่างปลอดภัย แต่ละส่วนของงาน แปลเป็นภาษาง่าย ๆ:',wh:'เครื่องมือส่วนใหญ่คือสิ่งที่คุณรู้จักอยู่แล้ว แค่เปลี่ยนชื่อ',wp:'สิ่งที่เปลี่ยนไปมากที่สุด: แทนที่จะล็อกอินแล้วคลิก ทุกอย่างถูกเขียนเป็นไฟล์ข้อความ เก็บไว้ที่เดียวพร้อมประวัติครบ และนำไปใช้โดยอัตโนมัติ',t1:'คำศัพท์',t2:'คืออะไร',t3:'สิ่งที่ใกล้เคียงที่คุณรู้จัก',yh:'sysadmin มีครึ่งหนึ่งของงานนี้อยู่แล้ว อีกครึ่งคือการเขียนทุกอย่างเป็นโค้ด',hv:'สิ่งที่คุณน่าจะมีอยู่แล้ว',ln:'สิ่งที่ต้องเรียนเพิ่ม',k2s:'ไฮบริดคลาวด์ ใช้ทั้งสองพร้อมกัน',k3s:'โค้ดที่แชร์กัน ทุกทีมในองค์กรนำไปใช้และปรับปรุงได้',note:'รายการ "สิ่งที่คุณมี / สิ่งที่ต้องเรียน" เป็นคำแนะนำทั่วไปสำหรับ sysadmin ที่อยากย้ายมาทำงานแบบนี้',play:'เล่น',pause:'หยุดชั่วคราว',step:'ขั้นที่',n0:'ดูการปล่อยเวอร์ชัน',sh2:'ดูการปล่อยเวอร์ชันแบบจำลอง: การแก้ไขเล็ก ๆ หนึ่งจุด จากโน้ตบุ๊กถึงเซิร์ฟเวอร์ที่ใช้งานจริง',sp2:'เลือกสถานการณ์ แต่ละกล่องแสดงสิ่งที่เกิดขึ้นในขั้นนั้น และบันทึกข้าง ๆ เล่าเรื่องเป็นภาษาง่าย ๆ',rg:'ปล่อยการแก้ไขที่ดี',rb:'ปล่อยการแก้ไขที่มีบั๊ก',rd:'แก้เซิร์ฟเวอร์ด้วยมือ',rt:'เพิ่มเซิร์ฟเวอร์ด้วย Terraform',logh:'กำลังเกิดอะไรขึ้น',snote:'เป็นการจำลอง ข้อมูลเป็นตัวอย่าง'},
+ S:[
+ {t:'เขียนการแก้ไข',s:'นักพัฒนา',h:'1. นักพัฒนาแก้ไขบางอย่าง',p:'นักพัฒนาแก้บั๊กหรือเพิ่มฟีเจอร์ ตอนนี้ยังไม่มีอะไรไปถึงเซิร์ฟเวอร์ การแก้ไขยังอยู่แค่ในโน้ตบุ๊กของเขาในรูปไฟล์ข้อความ',a:'เหมือนการเตรียมไฟล์คอนฟิกหรือสคริปต์ใหม่ในเครื่องตัวเองก่อนถึงช่วง change window'},
+ {t:'เก็บและอนุมัติ',s:'GitHub',h:'2. การแก้ไขถูกเก็บใน GitHub และมีคนรีวิว',p:'การแก้ไขถูกอัปโหลดขึ้น GitHub ซึ่งเป็นที่เก็บโค้ดทั้งหมดพร้อมประวัติครบ เพื่อนร่วมทีมรีวิวแล้วกด Approve ก่อน จึงจะรวม (merge) เข้าไปได้',a:'เหมือนไฟล์แชร์ที่มีประวัติทุกเวอร์ชัน บวกกับ change request ที่ต้องมีคนที่สองเซ็นอนุมัติ (คล้าย CAB)'},
+ {t:'บิลด์และทดสอบ',s:'CI · GitHub Actions',h:'3. ระบบอัตโนมัติบิลด์และตรวจสอบ (นี่คือ "CI")',p:'ทันทีที่การแก้ไขเข้ามา งานอัตโนมัติจะบิลด์แอป แล้วรันเทสต์และสแกนความปลอดภัยหลายร้อยรายการ ถ้ามีอะไรไม่ผ่าน การแก้ไขจะถูกบล็อกและแจ้งนักพัฒนาว่าเพราะอะไร',a:'เหมือน Task Scheduler หรือ build server ที่รันสคริปต์เช็กลิสต์ของคุณอัตโนมัติทุกครั้ง ก่อนจะยอมให้อะไรผ่านไป'},
+ {t:'แพ็กและบันทึก',s:'GitOps repo',h:'4. แอปถูกแพ็ก และรายการ "ควรเป็น" ถูกอัปเดต',p:'แอปถูกปิดผนึกเป็นแพ็กเกจ (container image) จากนั้นไฟล์ใน Git ถูกแก้ให้บอกว่า "production ควรรันเวอร์ชัน 2.4" ไฟล์นี้คือแหล่งความจริงเดียว: อะไรเขียนไว้ตรงนั้น คือสิ่งที่ควรรันอยู่',a:'เหมือน golden image บวกไฟล์ inventory หลักที่ระบุชัดว่าเวอร์ชันไหนต้องอยู่ environment ไหน'},
+ {t:'ดีพลอย',s:'CD · ArgoCD',h:'5. ArgoCD เห็นแล้วนำไปติดตั้ง (นี่คือ "CD")',p:'ArgoCD คอยเทียบไฟล์ "ควรเป็น" กับสิ่งที่รันอยู่จริงตลอดเวลา เมื่อเห็นเวอร์ชันใหม่ก็ดีพลอยให้เอง ไม่มีใครต้องล็อกอินเข้าเซิร์ฟเวอร์',a:'เหมือน Group Policy, SCCM หรือ Puppet: agent ที่คอยบังคับใช้ค่าที่อนุมัติแล้ว จนสภาพจริงตรงกับนโยบาย'},
+ {t:'ทำงานอยู่',s:'AWS · Azure',h:'6. แอปทำงานบนคลาวด์',p:'เวอร์ชันใหม่ใช้งานจริงบน AWS หรือ Azure บนเซิร์ฟเวอร์และเครือข่ายที่ Terraform สร้าง ถ้ามีปัญหา การ rollback ก็แค่แก้บรรทัดเดียวใน Git กลับเป็นเวอร์ชันเดิม',a:'เซิร์ฟเวอร์ production ของคุณ แต่สร้างจากไฟล์สูตรแทนการทำมือ ทำให้ dev, test และ prod เหมือนกันทุกอย่าง'}
+ ],
+ D1:{h:'แย่แล้ว: production ไม่ตรงกับ Git',p:'มีคนล็อกอินเข้าเซิร์ฟเวอร์แล้วแก้ค่าด้วยมือ ตอนนี้สิ่งที่รันอยู่ต่างจากที่ Git บอกว่าควรรัน',a:'configuration drift แบบคลาสสิก ดูขั้นต่อไป'},
+ D2:{h:'จับ drift ได้: ArgoCD แก้กลับให้',p:'ArgoCD เห็นว่าสภาพจริงไม่ตรงกับที่ Git บอก จึงแจ้งเตือนและคืนค่าเวอร์ชันที่อนุมัติภายในไม่กี่นาที ถ้าจะเปลี่ยนจริง ต้องผ่าน Git เหมือนทุกคน',a:'configuration drift ที่ถูกแก้อัตโนมัติ เหตุผลเดียวกับที่คุณบังคับค่าด้วย Group Policy แทนการเชื่อใจการแก้ด้วยมือ'},
+ R:['สร้างและดูแลสายพานด้านบน (ขั้นที่ 2 ถึง 5) ที่หลายทีมใช้ร่วมกัน ให้ทำงานได้ตลอด','เขียนไฟล์สูตรที่สร้างเซิร์ฟเวอร์ เครือข่าย และสิทธิ์การเข้าถึง แทนการสร้างด้วยมือในหน้าคอนโซล','เขียนโปรแกรมและเครื่องมือเล็ก ๆ ที่เชื่อมแพลตฟอร์มเข้าด้วยกัน คล้ายกับที่คุณใช้ PowerShell หรือ Bash แต่ใหญ่กว่า','ทำให้สายพานส่งงานเข้าคลาวด์ทั้งสองได้อย่างปลอดภัย: บัญชี สิทธิ์การเข้าถึง เครือข่าย และ secrets','สอนและช่วยทีมพัฒนาแอปให้ใช้สายพานอย่างถูกต้อง: เอกสาร เทมเพลต และตอบคำถาม','หาสาเหตุที่บิลด์ล้มเหลวหรือช้า แก้ไข และทำให้สายพานเร็วและเสถียรขึ้น คล้ายการจูนและมอนิเตอร์เซิร์ฟเวอร์'],
+ G:[
+ ['Continuous Integration: ทุกการแก้ไขถูกบิลด์และทดสอบอัตโนมัติทันทีที่บันทึก','การตรวจสอบก่อน change ที่รันอัตโนมัติทุกครั้ง'],
+ ['Continuous Delivery หรือ Deployment: การแก้ไขที่ผ่านการทดสอบแล้วถูกปล่อยใช้งานอัตโนมัติ','change window อัตโนมัติ ทำโดยเครื่องมือ ไม่ใช่คน'],
+ ['ลำดับขั้นตอนอัตโนมัติที่การแก้ไขต้องผ่าน','runbook ที่รันตัวเองได้'],
+ ['Git เก็บทุกเวอร์ชันของไฟล์ข้อความ ส่วน GitHub คือเว็บที่เก็บ Git พร้อมระบบรีวิวและสิทธิ์','ไฟล์เซิร์ฟเวอร์ + ประวัติเวอร์ชัน + การอนุมัติ change'],
+ ['งานอัตโนมัติที่รันใน GitHub เมื่อมีการเปลี่ยนแปลง','Task Scheduler หรือ build server'],
+ ['หลักที่ว่า Git คือแหล่งความจริงเดียวว่าอะไรควรรัน และเครื่องมือจะทำให้สภาพจริงตรงตามนั้น','golden configuration ที่ถูกบังคับใช้'],
+ ['เครื่องมือที่เฝ้าดู Git แล้วทำให้คลัสเตอร์ Kubernetes ตรงตามนั้น','Group Policy, SCCM, Puppet หรือ DSC'],
+ ['อธิบายเซิร์ฟเวอร์ เครือข่าย และไฟร์วอลล์บนคลาวด์เป็นไฟล์ข้อความ แล้วสร้างให้','build sheet ที่สร้างเซิร์ฟเวอร์ให้เอง'],
+ ['การจัดการโครงสร้างพื้นฐานด้วยไฟล์ข้อความแทนการคลิก','การเขียนสคริปต์สร้างเซิร์ฟเวอร์แบบเต็มรูปแบบ'],
+ ['แอปที่ถูกแพ็กพร้อมทุกอย่างที่ต้องใช้ จึงทำงานเหมือนกันทุกที่','VM template แต่เบากว่ามาก'],
+ ['ระบบที่รันและรีสตาร์ต container บนเซิร์ฟเวอร์หลายเครื่อง (ArgoCD ดีพลอยเข้าไปในนี้)','ตัวจัดการคลัสเตอร์ คล้าย VMware cluster ที่มี HA'],
+ ['การแชร์โค้ดภายในบริษัทแบบโปรเจกต์โอเพนซอร์ส ให้ทุกทีมนำไปใช้และปรับปรุงได้','ไลบรารีสคริปต์กลางที่ทุกคนช่วยกันเขียน']
+ ],
+ H:['แก้ปัญหาภายใต้แรงกดดัน รวมถึงงาน on-call','เซิร์ฟเวอร์ Linux และ Windows, เครือข่าย, DNS, ไฟร์วอลล์','เขียนสคริปต์ PowerShell หรือ Bash','สิทธิ์การเข้าถึง ความปลอดภัย และ change management','ทำงานกับหลายทีมและ ticket ของพวกเขา'],
+ L:['Git และ GitHub: commit, branch, pull request','GitHub Actions: เขียนไฟล์ pipeline ง่าย ๆ','Terraform: สร้างเซิร์ฟเวอร์บนคลาวด์หนึ่งเครื่องจากไฟล์','Container, พื้นฐาน Kubernetes แล้วต่อด้วย ArgoCD','ภาษาโปรแกรมหนึ่งภาษาให้คล่อง (Go เป็นตัวเลือกที่นิยมสำหรับเครื่องมือแพลตฟอร์ม)']
+}};
+// Topic labels and glossary terms stay in English in both languages
+const RQ=['CI/CD platform: GitHub + ArgoCD','Infrastructure as code: Terraform','Platform tooling: Go, Java, JavaScript','Cloud: AWS + Azure','Helping teams adopt DevOps','Pipeline reliability and speed'];
+const GT=['CI','CD','Pipeline','Git / GitHub','GitHub Actions','GitOps','ArgoCD','Terraform','Infrastructure as code','Container / image','Kubernetes','Innersourcing'];
+
+const $=id=>document.getElementById(id);
+const pipe=$('pipe'),gr=$('ground'),sh=$('sh'),sp=$('sp'),sa=$('sa'),play=$('play');
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let L='en',cur=0,timer=null,drift=0,els=[];
+
+function say(o){sh.textContent=o.h;sp.textContent=o.p;sa.textContent=o.a}
+function show(k){
+  drift++;cur=k;
+  els.forEach((e,j)=>{e.classList.toggle('on',j===k);e.classList.toggle('done',j<k);e.classList.remove('bad')});
+  gr.classList.toggle('on',k===5);
+  say(T[L].S[k]);
+}
+function stop(){clearInterval(timer);timer=null;play.textContent=T[L].ui.play}
+
+function render(lang){
+  L=lang;const t=T[L];
+  document.documentElement.lang=L;
+  $('l-en').setAttribute('aria-pressed',L==='en');$('l-th').setAttribute('aria-pressed',L==='th');
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t.ui[e.dataset.t]);
+  pipe.innerHTML=t.S.map((s,k)=>`<button class="st" data-k="${k}" aria-label="${esc(t.ui.step)} ${k+1}: ${esc(s.t)}"><span class="n">${k+1}</span>${ic[IC[k]]}<b>${esc(s.t)}</b><small>${esc(s.s)}</small></button>`).join('');
+  els=[...pipe.children];
+  els.forEach(e=>e.onclick=()=>{stop();show(+e.dataset.k)});
+  $('roles').innerHTML=RQ.map((q,i)=>`<div class="role"><q>${esc(q)}</q><p>${esc(t.R[i])}</p></div>`).join('');
+  $('gl').innerHTML=GT.map((g,i)=>`<tr><td data-l="${esc(t.ui.t1)}">${esc(g)}</td><td data-l="${esc(t.ui.t2)}">${esc(t.G[i][0])}</td><td data-l="${esc(t.ui.t3)}">${esc(t.G[i][1])}</td></tr>`).join('');
+  $('have').innerHTML=t.H.map(x=>`<li>${esc(x)}</li>`).join('');
+  $('learn').innerHTML=t.L.map(x=>`<li>${esc(x)}</li>`).join('');
+  play.textContent=timer?t.ui.pause:t.ui.play;
+  show(cur);
+  draw();
+  try{localStorage.setItem('lang',L)}catch(e){}
+}
+
+play.onclick=()=>{
+  if(timer){stop();return}
+  if(cur>=5)show(0);
+  play.textContent=T[L].ui.pause;
+  timer=setInterval(()=>{if(cur>=5){stop();return}show(cur+1)},3200);
+};
+$('next').onclick=()=>{stop();show(Math.min(5,cur+1))};
+$('prev').onclick=()=>{stop();show(Math.max(0,cur-1))};
+$('l-en').onclick=()=>render('en');
+$('l-th').onclick=()=>render('th');
+$('drift').onclick=()=>{
+  stop();show(5);const id=drift;
+  els[5].classList.remove('on');els[5].classList.add('bad');
+  say(T[L].D1);
+  setTimeout(()=>{if(id!==drift)return;els[5].classList.remove('bad');els[4].classList.add('on');say(T[L].D2);
+    setTimeout(()=>{if(id!==drift)return;els[4].classList.remove('on');els[5].classList.add('on')},1600)},2200);
+};
+
+/* ---- simulated workflow ---- */
+const SIM={
+en:{dev:'Developer laptop',gh:'GitHub',ci:'Automatic checks',pk:'Package + Git',ar:'ArgoCD',cl:'Cloud servers',waiting:'Waiting…',prT:'#142 Fix login timeout',open:'Open, waiting for review',ok:'Approved by a teammate',tests:['Build the app','Run 312 tests','Security scan'],img:'Package',gs:'Git says',rn:'Running',ins:'In sync',oos:'Out of sync',syn:'Syncing…',hand:'edited by hand',blocked:'Blocked',idle:'Pick a scenario to start.',
+ l1:'The developer changes the login timeout from 5 to 30 seconds and saves it.',
+ l2:'The change is sent to GitHub as a pull request (a change request).',
+ l3:'A teammate reviews it and clicks Approve. The change is merged.',
+ l4:'Robot: the app builds without errors.',
+ l5:'Robot: all 312 tests pass.',
+ l6:'Robot: the security scan finds no problems.',
+ l7:'The app is sealed into a package: version 2.4.',
+ l8:'One line in production.yaml changes from 2.3 to 2.4. That one line is the whole deployment order.',
+ l9:'ArgoCD notices: Git says 2.4, but the servers run 2.3. Out of sync.',
+ l10:'ArgoCD starts the rollout. Nobody logs in to a server.',
+ l11:'Servers update one at a time, so the app never goes down.',
+ l12:'Done. All servers run 2.4 and match Git again.',
+ f1:'Robot: 1 of 312 tests fails. The change is blocked.',
+ f2:'The developer gets the error report. Production is untouched and still runs 2.3.',
+ d1:'Someone logs in to a server and changes a setting by hand.',
+ d2:'ArgoCD notices: this server no longer matches Git. Out of sync.',
+ d3:'ArgoCD puts the approved version back.',
+ d4:'Back in sync. The manual change is gone; real changes go through Git.',
+ eng:'Platform engineer laptop',tfT:'Terraform (builds the servers)',creating:'creating…',empty:'empty',prT2:'#143 Add a 4th server',ttests:['Check the file (validate)','terraform plan','Security policy check'],applying:'Applying…',applied:'Apply complete: 1 added',
+ t1:'A platform engineer changes one line in servers.tf: 3 servers become 4. No console, no clicking.',
+ t2:'The change goes to GitHub as a pull request, exactly like app code.',
+ t3:'Robot runs terraform plan, a preview of what will change: 1 to add, 0 to change, 0 to destroy.',
+ t4:'A teammate reads the plan and approves. Nothing has been built yet.',
+ t5:'terraform apply runs: it creates the server, its network and its firewall rules in Azure.',
+ t6:'The new server is ready, built exactly like the others. It has no app yet.',
+ t7:'ArgoCD sees a server without the app and installs the version Git asks for.',
+ t8:'Done: 4 identical servers. To undo, change 4 back to 3 and Terraform removes it.'},
+th:{dev:'โน้ตบุ๊กนักพัฒนา',gh:'GitHub',ci:'การตรวจสอบอัตโนมัติ',pk:'แพ็กเกจ + Git',ar:'ArgoCD',cl:'เซิร์ฟเวอร์บนคลาวด์',waiting:'รออยู่…',prT:'#142 แก้ timeout การล็อกอิน',open:'เปิดอยู่ รอรีวิว',ok:'เพื่อนร่วมทีมอนุมัติแล้ว',tests:['บิลด์แอป','รันเทสต์ 312 รายการ','สแกนความปลอดภัย'],img:'แพ็กเกจ',gs:'Git บอกว่า',rn:'ที่รันอยู่',ins:'ตรงกัน',oos:'ไม่ตรงกัน',syn:'กำลังซิงก์…',hand:'ถูกแก้ด้วยมือ',blocked:'ถูกบล็อก',idle:'เลือกสถานการณ์เพื่อเริ่ม',
+ l1:'นักพัฒนาเปลี่ยน timeout การล็อกอินจาก 5 เป็น 30 วินาที แล้วบันทึก',
+ l2:'การแก้ไขถูกส่งขึ้น GitHub เป็น pull request (คำขอเปลี่ยนแปลง)',
+ l3:'เพื่อนร่วมทีมรีวิวแล้วกด Approve การแก้ไขถูก merge',
+ l4:'หุ่นยนต์: บิลด์แอปสำเร็จ ไม่มีข้อผิดพลาด',
+ l5:'หุ่นยนต์: เทสต์ผ่านครบทั้ง 312 รายการ',
+ l6:'หุ่นยนต์: สแกนความปลอดภัยไม่พบปัญหา',
+ l7:'แอปถูกแพ็กเป็นแพ็กเกจ เวอร์ชัน 2.4',
+ l8:'production.yaml เปลี่ยนแค่หนึ่งบรรทัด จาก 2.3 เป็น 2.4 บรรทัดเดียวนี้คือคำสั่งดีพลอยทั้งหมด',
+ l9:'ArgoCD เห็นว่า Git บอก 2.4 แต่เซิร์ฟเวอร์ยังรัน 2.3 จึงไม่ตรงกัน',
+ l10:'ArgoCD เริ่มปล่อยเวอร์ชันใหม่ ไม่มีใครต้องล็อกอินเข้าเซิร์ฟเวอร์',
+ l11:'เซิร์ฟเวอร์อัปเดตทีละเครื่อง แอปจึงไม่ล่มเลย',
+ l12:'เสร็จแล้ว เซิร์ฟเวอร์ทุกเครื่องรัน 2.4 และตรงกับ Git อีกครั้ง',
+ f1:'หุ่นยนต์: เทสต์ไม่ผ่าน 1 จาก 312 รายการ การแก้ไขถูกบล็อก',
+ f2:'นักพัฒนาได้รับรายงานข้อผิดพลาด production ไม่ถูกแตะต้อง ยังรัน 2.3 เหมือนเดิม',
+ d1:'มีคนล็อกอินเข้าเซิร์ฟเวอร์แล้วแก้ค่าด้วยมือ',
+ d2:'ArgoCD เห็นว่าเซิร์ฟเวอร์นี้ไม่ตรงกับ Git แล้ว',
+ d3:'ArgoCD คืนค่าเวอร์ชันที่อนุมัติกลับไป',
+ d4:'กลับมาตรงกันแล้ว การแก้ด้วยมือหายไป การเปลี่ยนแปลงจริงต้องผ่าน Git',
+ eng:'โน้ตบุ๊กวิศวกรแพลตฟอร์ม',tfT:'Terraform (สร้างเซิร์ฟเวอร์)',creating:'กำลังสร้าง…',empty:'ยังว่าง',prT2:'#143 เพิ่มเซิร์ฟเวอร์เครื่องที่ 4',ttests:['ตรวจไฟล์ (validate)','terraform plan','ตรวจนโยบายความปลอดภัย'],applying:'กำลัง apply…',applied:'Apply เสร็จ: เพิ่ม 1 เครื่อง',
+ t1:'วิศวกรแพลตฟอร์มแก้หนึ่งบรรทัดใน servers.tf: จาก 3 เครื่องเป็น 4 เครื่อง ไม่ต้องเข้าคอนโซล ไม่ต้องคลิก',
+ t2:'การแก้ไขถูกส่งขึ้น GitHub เป็น pull request เหมือนโค้ดแอปทุกอย่าง',
+ t3:'หุ่นยนต์รัน terraform plan เพื่อแสดงตัวอย่างสิ่งที่จะเปลี่ยน: เพิ่ม 1 แก้ 0 ลบ 0',
+ t4:'เพื่อนร่วมทีมอ่าน plan แล้วอนุมัติ ตอนนี้ยังไม่มีอะไรถูกสร้าง',
+ t5:'terraform apply ทำงาน: สร้างเซิร์ฟเวอร์ เครือข่าย และกฎไฟร์วอลล์บน Azure',
+ t6:'เซิร์ฟเวอร์ใหม่พร้อมแล้ว สร้างเหมือนเครื่องอื่นทุกอย่าง แต่ยังไม่มีแอป',
+ t7:'ArgoCD เห็นเซิร์ฟเวอร์ที่ไม่มีแอป จึงติดตั้งเวอร์ชันที่ Git ระบุ',
+ t8:'เสร็จแล้ว: เซิร์ฟเวอร์ 4 เครื่องเหมือนกันทุกอย่าง ถ้าจะย้อนกลับ ก็แก้ 4 เป็น 3 แล้ว Terraform จะลบเครื่องนั้นให้'}
+};
+const st={};
+const fresh=()=>Object.assign(st,{mode:'app',tf:0,act:-1,bad:-1,typed:false,pr:0,tests:[0,0,0],img:false,git:'2.3',argo:'ok',srv:['2.3','2.3','2.3'],log:[]});
+fresh();
+function draw(){
+  const s=SIM[L],q=st;
+  const tf=q.mode==='tf';
+  const lab=v=>v==='hand'?s.hand:v==='new'?s.creating:v==='empty'?s.empty:'v'+v;
+  const tile=(k,title,body)=>`<div class="vs${k===6?' wide':''}${q.act===k?' on':''}${q.bad===k?' bad':''}"><div class="vh">${ic[IC[k]]}<b>${esc(title)}</b></div><div class="scr">${body}</div></div>`;
+  const chip=(t,c)=>`<span class="chip ${c}">${esc(t)}</span>`;
+  const w=`<span class="mut">${esc(s.waiting)}</span>`;
+  const run=[...new Set(q.srv.filter(v=>v!=='new').map(v=>v==='hand'||v==='empty'?lab(v):v))].join(', ');
+  const tfBody=q.tf===0?`<code class="cd"><span>servers.tf</span><span>count = ${q.srv.length}</span></code>`
+   :`<code class="cd"><span>terraform plan</span><ins>+ azure_server.app[3]</ins><span>Plan: 1 to add, 0 to change, 0 to destroy</span></code>`+(q.tf===2?chip(s.applying,'y'):q.tf===3?chip('✓ '+s.applied,'g'):'');
+  $('vs').innerHTML=
+   tile(0,tf?s.eng:s.dev,q.typed?(tf?`<code class="cd"><span>servers.tf</span><del>- count = 3</del><ins>+ count = 4</ins></code>`:`<code class="cd"><span>login.js</span><del>- timeout = 5</del><ins>+ timeout = 30</ins></code>`):w)+
+   tile(1,s.gh,q.pr?`<div class="pr">${esc(tf?s.prT2:s.prT)}</div>${q.pr===1?chip(s.open,'y'):chip('✓ '+s.ok,'g')}`:w)+
+   tile(2,s.ci,`<ul class="tl">${(tf?s.ttests:s.tests).map((t,i)=>`<li class="t${q.tests[i]}"><i>${['○','…','✓','✗'][q.tests[i]]}</i>${esc(t)}</li>`).join('')}</ul>`+(q.bad===2?chip(s.blocked,'r'):''))+
+   tile(3,s.pk,(q.img?chip(s.img+' app:2.4','g'):'')+`<code class="cd"><span>production.yaml</span><span class="${q.git==='2.4'?'hi':''}">version: ${q.git}</span></code>`)+
+   tile(4,s.ar,`<div class="kv"><span>${esc(s.gs)}</span><b>${q.git}</b><span>${esc(s.rn)}</span><b>${esc(run)}</b></div>`+chip(q.argo==='ok'?'✓ '+s.ins:q.argo==='diff'?s.oos:s.syn,q.argo==='ok'?'g':q.argo==='diff'?'r':'y'))+
+   tile(5,s.cl,`<div class="srvs">${q.srv.map((v,i)=>`<div class="sv${v==='hand'?' x':v==='new'||v==='empty'?' n':''}"><small>${['AWS 1','AWS 2','Azure 1','Azure 2'][i]}</small><b>${esc(lab(v))}</b></div>`).join('')}</div>`)+
+   tile(6,s.tfT,tfBody);
+  const lg=$('vlog');
+  lg.innerHTML=q.log.length?q.log.map(k=>`<li class="${k[0]==='f'||k==='d1'?'r':''}">${esc(s[k])}</li>`).join(''):`<li class="i">${esc(s.idle)}</li>`;
+  lg.scrollTop=lg.scrollHeight;
+}
+const A=k=>{st.act=k},lgk=k=>st.log.push(k);
+const GOOD=[
+ ()=>{A(0);st.typed=true;lgk('l1')},
+ ()=>{A(1);st.pr=1;lgk('l2')},
+ ()=>{st.pr=2;lgk('l3')},
+ ()=>{A(2);st.tests[0]=1},
+ ()=>{st.tests[0]=2;lgk('l4');st.tests[1]=1},
+ ()=>{st.tests[1]=2;lgk('l5');st.tests[2]=1},
+ ()=>{st.tests[2]=2;lgk('l6')},
+ ()=>{A(3);st.img=true;lgk('l7')},
+ ()=>{st.git='2.4';lgk('l8')},
+ ()=>{A(4);st.argo='diff';lgk('l9')},
+ ()=>{st.argo='sync';lgk('l10')},
+ ()=>{A(5);st.srv[0]='2.4';lgk('l11')},
+ ()=>{st.srv[1]='2.4'},
+ ()=>{st.srv[2]='2.4'},
+ ()=>{A(4);st.argo='ok';lgk('l12')}
+];
+const BAD=[...GOOD.slice(0,5),()=>{st.tests[1]=3;st.bad=2;lgk('f1')},()=>{A(0);lgk('f2')}];
+const DRIFT=[
+ ()=>{A(5);st.srv[1]='hand';st.bad=5;lgk('d1')},
+ ()=>{A(4);st.argo='diff';lgk('d2')},
+ ()=>{st.argo='sync'},
+ ()=>{A(5);st.srv[1]=st.git;st.bad=-1;lgk('d3')},
+ ()=>{A(4);st.argo='ok';lgk('d4')}
+];
+const TF=[
+ ()=>{st.mode='tf';A(0);st.typed=true;lgk('t1')},
+ ()=>{A(1);st.pr=1;lgk('t2')},
+ ()=>{A(2);st.tests[0]=1},
+ ()=>{st.tests[0]=2;st.tests[1]=1},
+ ()=>{st.tests[1]=2;st.tf=1;st.tests[2]=1;lgk('t3')},
+ ()=>{st.tests[2]=2},
+ ()=>{A(1);st.pr=2;lgk('t4')},
+ ()=>{A(6);st.tf=2;st.srv.push('new');lgk('t5')},
+ ()=>{},
+ ()=>{A(5);st.tf=3;st.srv[3]='empty';lgk('t6')},
+ ()=>{A(4);st.argo='sync';lgk('t7')},
+ ()=>{A(5);st.srv[3]=st.git},
+ ()=>{A(4);st.argo='ok';lgk('t8')}
+];
+let rid=0;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function go(init,steps){
+  const id=++rid;init();draw();
+  for(const f of steps){await wait(1300);if(id!==rid)return;f();draw()}
+}
+$('rg').onclick=()=>go(fresh,GOOD);
+$('rb').onclick=()=>go(fresh,BAD);
+$('rd').onclick=()=>go(()=>Object.assign(st,{act:-1,bad:-1,argo:'ok',srv:st.srv.map(()=>st.git),log:[]}),DRIFT);
+$('rt').onclick=()=>go(fresh,TF);
+
+let saved='en';try{saved=localStorage.getItem('lang')||'en'}catch(e){}
+render(saved==='th'?'th':'en');
+}
+</script>
+</body>
+</html>
