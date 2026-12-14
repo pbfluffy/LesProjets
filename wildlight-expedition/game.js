@@ -2868,6 +2868,7 @@ function frontHero() { return aliveH()[0]; }
 
 function hurt(h, dmg, crit, ignoreDr) {                                      // ignoreDr: the share of the armor's damage reduction this hit ignores (a ghost's hit)
   if (h.dead) return;
+  if (typeof passiveEvade === 'function' && passiveEvade(h)) return;          // Rook's Shadow Step: the attack misses
   const sh = (WEAPONS[save.heroes[h.id].weapon] || {}).shield || 0, cu = legendOn() ? (WEAPONS[save.heroes[h.id].weapon] || {}).curse || 0 : 0;          // Sword & shield; Muramasa's curse
   const d = Math.round(dmg * (1 - sh) * (1 + cu) * (1 - armorBonus(h.id).dr * (1 - (ignoreDr || 0))) * (h.guard > 0 ? 0.6 : 1));          // armor takes its share off every hit          // Iron Guard: 40% less damage
   h.hp -= d; h.hit = 0.25;
