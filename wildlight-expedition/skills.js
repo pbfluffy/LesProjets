@@ -16,7 +16,7 @@
     hardswing: { hero: 'milo', name: 'Hard Swing', lvl: 3, cd: 12, mult: 2.4, desc: 'Puts his back into it: 240% damage to the toughest monster.' },
     rally: { hero: 'milo', name: 'Rally Cry', lvl: 10, cd: 28, desc: 'The whole party attacks 30% faster for 8 seconds.' },
     backstab: { hero: 'rook', name: 'Backstab', lvl: 3, cd: 10, mult: 1.2, desc: 'Three lightning stabs at the weakest monster: 120% each.' },
-    smoke: { hero: 'rook', name: 'Smoke Bomb', lvl: 10, cd: 26, desc: 'Monsters are stunned for 3 seconds.' },
+    smoke: { hero: 'rook', name: 'Shadow Step', lvl: 10, cd: 0, passive: true, desc: 'Passive, always on: Rook slips away from monster attacks. A dodged attack does no damage (not in duels or co-op raids).' },          // the key stays 'smoke' so trained ranks of the old Smoke Bomb carry over
     fireball: { hero: 'elric', name: 'Fireball', lvl: 3, cd: 14, mult: 2.2, desc: 'A blazing ball: 220% damage to one monster, half of that to the others.' },
     meteor: { hero: 'elric', name: 'Meteor Shower', lvl: 10, cd: 26, mult: 11, desc: 'Five meteors fall on the monsters at once, 1,100% damage each.' },
     lance: { hero: 'maren', name: 'Spear Sweep', lvl: 3, cd: 14, mult: 1.5, desc: 'A long sweep hits every monster for 150% damage and ignores armor.' },
@@ -33,7 +33,7 @@
   const MASTERY = {
     whirlwind: 'The spin also stuns every monster for 1.5 seconds.', ironguard: 'The guard lasts 3 seconds longer.', arrowrain: 'Eight arrows instead of six.',
     snipe: 'The arrow also hits the second toughest monster for 40%, ignoring armor.', bloom: 'The bloom also puts a 3 second guard on the party.', storm: 'A second, weaker strike (50%) follows 1.4 seconds later.',
-    hardswing: 'The blow also stuns the monster for 1.5 seconds.', rally: 'The cry lasts 4 seconds longer.', backstab: 'A fourth stab.', smoke: 'The monsters stay stunned 1.5 seconds longer.',
+    hardswing: 'The blow also stuns the monster for 1.5 seconds.', rally: 'The cry lasts 4 seconds longer.', backstab: 'A fourth stab.', smoke: 'Rook dodges 5% more often.',
     fireball: 'The blast hits the other monsters for 80% instead of 50%.', meteor: 'Seven meteors instead of five.', lance: 'The sweep also stuns every monster for 1 second.',
     bulwark: 'The barrier lasts 3 seconds longer.', ironpalm: 'The stun lasts 1.5 seconds longer.', innerpeace: 'Heals 10% more and cleans poison.',
     deathmark: 'The mark lasts 5 seconds longer and every hit on it does 50% more.', execute: 'Counts as a finisher under 50% health instead of 35%.' };
@@ -62,7 +62,7 @@
   const effCd = id => SKILLS[id].cd * (1 - SK_CD * rankOf(SKILLS[id].hero, id));
   /* the short line on a button: what the skill does */
   const TAG = { whirlwind: 'Hits all', ironguard: 'Defend', arrowrain: 'Hits all', snipe: 'Big hit', bloom: 'Heals all', storm: 'Hits all', hardswing: 'Big hit', rally: 'Faster', backstab: 'Weakest foe',
-    smoke: 'Stuns all', fireball: 'Fire', meteor: 'Hits all', lance: 'Hits all', bulwark: 'Defend all', ironpalm: 'Stun', innerpeace: 'Heals all', deathmark: 'Mark', execute: 'Finisher + stun' };
+    smoke: 'Evasion', fireball: 'Fire', meteor: 'Hits all', lance: 'Hits all', bulwark: 'Defend all', ironpalm: 'Stun', innerpeace: 'Heals all', deathmark: 'Mark', execute: 'Finisher + stun' };
   const ICON = {
     whirlwind: '<path d="M12 4a8 8 0 0 1 8 8M12 20a8 8 0 0 1-8-8M8 5.2 4.5 5 5.4 8.4M16 18.8l3.5.2-.9-3.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/>',
     ironguard: '<path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z" fill="currentColor"/><path d="M12 7v10M8 11h8" stroke="#1a2a22" stroke-width="1.8" stroke-linecap="round"/>',
@@ -111,7 +111,9 @@
   const pic = (img, o) => fx(Object.assign({ k: 'pic', img }, o));
   const inFight = hero => (B && B.spec && B.spec.raid ? B.heroes.some(h => h.id === hero) : inParty(hero));          // a raid sends one hero (or two), who need not be in the stage party: their skills work and show anyway
   const unlocked = id => inFight(SKILLS[id].hero) && save.heroes[SKILLS[id].hero].lvl >= SKILLS[id].lvl;
-  const slots = () => ORDER.filter(id => inFight(SKILLS[id].hero));
+  const slots = () => ORDER.filter(id => inFight(SKILLS[id].hero) && !SKILLS[id].passive);          // a passive skill (Rook's Shadow Step) has no button
+  const evadeOf = rank => 0.10 + 0.04 * rank + (rank >= SK_MAX ? 0.05 : 0);          // Shadow Step: 10% at rank 0, +4% per rank, +5% Mastery = 35% at rank 5
+  const evadeOn = () => { const h = save.heroes.rook; return !!h && !duelNow() && h.lvl >= SKILLS.smoke.lvl && !!B && !!B.heroes.find(x => x.id === 'rook' && !x.dead); };
   function winCheck() { if (B && !B.over && aliveE().length === 0) endBattle('win'); }
   function jag(x0, y0, x1, y1, n, amp) {
     const pts = [[x0, y0]];
@@ -123,7 +125,7 @@
   /* ------------------------------ casting ------------------------------ */
   function cast(id, byAuto) {
     const S0 = SKILLS[id];
-    if (!S0 || !B || B.over || B.t < B.intro || !unlocked(id) || (B.skillCd[id] || 0) > 0) return false;
+    if (!S0 || S0.passive || !B || B.over || B.t < B.intro || !unlocked(id) || (B.skillCd[id] || 0) > 0) return false;
     const rk = rankOf(S0.hero, id), pm = 1 + SK_PER * rk, mast = rk >= SK_MAX;          // rank: +6% power each, 2% shorter cooldown each, Mastery at rank 5
     const S = Object.assign({}, S0, { cd: S0.cd * (1 - SK_CD * rk) }); if (S0.mult) S.mult = S0.mult * pm;
     const h = heroOf(id);
@@ -209,11 +211,6 @@
         for (const o of aliveE()) if (o !== tg) { o.stun = Math.max(o.stun || 0, 3 * pm); if (ok) pic('smoke-puff', { x: o.x, y: o.y + 2, life: 0.9, w: 56, anim: 'puff' }); else fx({ k: 'burst', x: o.x, y: o.y - 30, kind: 'dust', n: 4, life: 0.5 }); }          // the rest of the pack freezes for a moment
         winCheck();
       });
-    } else if (id === 'smoke') {
-      const sp = B.cam ? camPt(270, 190, true) : [270, 190];
-      if (ok) { pic('smoke-puff', { x: sp[0], y: sp[1] + 24, life: 1.6, w: 220, anim: 'puff', al: 0.8 }); pic('smoke-puff', { x: h.x, y: h.y + 4, life: 1.1, w: 110, anim: 'puff', al: 0.8 }); }
-      else { fx({ k: 'smoke', x: sp[0], y: sp[1], life: 1.4 }); fx({ k: 'burst', x: h.x, y: h.y - 24, kind: 'dust', n: 10, life: 0.6 }); }
-      for (const e of foes) { e.stun = 3 * pm + (mast ? 1.5 : 0); if (ok) { pic('smoke-puff', { x: e.x - 8, y: e.y + 2, life: 1.3, w: 96, anim: 'puff', al: 0.65 }); pic('smoke-puff', { x: e.x + 12, y: e.y - 10, life: 1.1, w: 70, anim: 'puff', al: 0.55 }); } else fx({ k: 'burst', x: e.x, y: e.y - 34, kind: 'dust', n: 6, life: 0.7 }); }
     } else if (id === 'fireball') {
       const tg = foes.reduce((a, b) => (b.hp > a.hp ? b : a)), p = centerOf(tg);
       if (ok) pic('fireball-ball', { x0: h.x + 22, y0: h.y - 34, x1: p.x, y1: p.y, life: 0.4, anim: 'fly', arc: 16 }); else fx({ k: 'fireball', x0: h.x + 22, y0: h.y - 34, x1: p.x, y1: p.y, life: 0.4 });
@@ -276,7 +273,6 @@
     if (id === 'deathmark') return foes.length >= 2 || boss;
     if (id === 'execute') return boss || foes.some(e => e.hp / e.maxHp < 0.5);
     if (id === 'rally') return foes.length >= 2 || boss;
-    if (id === 'smoke') return boss ? foes.some(e => bigWind(e)) || aliveH().some(a => a.hp < a.maxHp * 0.5) : (foes.length >= 3 && aliveH().some(a => a.hp < a.maxHp * 0.6));
     if (id === 'fireball') return foes.length >= 2 || boss;
     if (id === 'meteor') return foes.length >= 3 || boss;
     if (id === 'lance') return foes.length >= 2 || boss;
@@ -311,6 +307,11 @@
     h.wind = true; const amt = Math.round(h.maxHp * pval('bren')); h.hp = Math.min(h.maxHp, h.hp + amt);
     floater(h.x, h.y - unitTop(h.id, 70) - 18, 'Second Wind!', '#ffe9a8', true); floater(h.x, h.y - unitTop(h.id, 70) - 4, '+' + amt, '#8ff0a4');
     fx({ k: 'nova', x: h.x, y: h.y - 26, r0: 10, r1: 56, c: '255,226,150', life: 0.5 }); snd('skill_ironguard');
+  };
+  window.passiveEvade = h => {                                                  // Rook's Shadow Step: a monster's attack on Rook may miss him (called from hurt())
+    if (h.id !== 'rook' || !evadeOn() || sr() >= evadeOf(rankOf('rook', 'smoke'))) return false;
+    floater(h.x, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 4 * (B.zm ? B.zm.z : 1), 'Dodge!', '#bfe9ff', true); fx({ k: 'burst', x: h.x, y: h.y - 22, kind: 'dust', n: 6, life: 0.4 });
+    return true;
   };
   window.passiveGold = () => (passiveOn('milo') && inParty('milo') ? 1 + pval('milo') : 1);       // Milo's Hard Worker
   window.skillRank = (hero, key) => rankOf(hero, key);
@@ -436,7 +437,7 @@
     const ids = ORDER.filter(id => SKILLS[id].hero === hero), lv = save.heroes[hero].lvl, key = 'skills-' + hero, P = PASSIVES[hero], pOn = lv >= PASSIVE_LVL;
     return `<details class="drops" data-key="${key}" ${uiOpen.has(key) ? 'open' : ''}><summary><span>Skills</span><em>${ids.filter(id => lv >= SKILLS[id].lvl).length} of ${ids.length} + passive</em></summary>
       <div class="skilllist">${ids.map(id => { const S = SKILLS[id], on = lv >= S.lvl, r = rankOf(hero, id);
-        return `<div class="skillrow ${on ? '' : 'off'}">${iconHtml(id, 22)}<div><b>${S.name}</b>${on ? '' : `<span class="tag lock">Level ${S.lvl}</span>`}<p>${S.desc} Ready again after ${Math.round(S.cd * (1 - SK_CD * r) * 10) / 10} seconds${r ? ` (rank ${r}: +${Math.round(SK_PER * r * 100)}% power)` : ''}.</p>
+        return `<div class="skillrow ${on ? '' : 'off'}">${iconHtml(id, 22)}<div><b>${S.name}</b>${S.passive ? ' <span class="tag">Passive</span>' : ''}${on ? '' : `<span class="tag lock">Level ${S.lvl}</span>`}<p>${S.passive ? `${S.desc} Dodge chance: ${pc(evadeOf(r))}%${r ? ` (rank ${r})` : ''}.` : `${S.desc} Ready again after ${Math.round(S.cd * (1 - SK_CD * r) * 10) / 10} seconds${r ? ` (rank ${r}: +${Math.round(SK_PER * r * 100)}% power)` : ''}.`}</p>
           <p class="mast ${r >= SK_MAX ? 'got' : ''}">Mastery (rank ${SK_MAX}): ${MASTERY[id]}</p>${rankHtml(hero, id, on)}</div></div>`; }).join('')}
         <div class="skillrow passive ${pOn ? '' : 'off'}"><span class="pass-ico" aria-hidden="true">✦</span><div><b>${P.name}</b> <span class="tag">Passive</span>${pOn ? '' : `<span class="tag lock">Level ${PASSIVE_LVL}</span>`}
           <p>${P.desc(pOn ? pval(hero) : P.base)}</p>${rankHtml(hero, 'passive', pOn)}</div></div></div>
