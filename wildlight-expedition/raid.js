@@ -183,15 +183,15 @@
   }
 
   /* ---------------------------------- the tab ---------------------------------- */
-  const ui = { pick: false, pickHelper: false, autoN: 0, autoT: 0 };
-  /* Auto retry (save.raid.auto): after a lost try the next one starts by itself after a short countdown, at most AUTO_MAX tries in a row. It stops on a win, a retreat, a co-op raid, a friend's hero as helper (one use a day) or when you press Stop. */
+  const ui = { pick: false, pickHelper: false, autoN: 0, autoT: 0, lossRun: 0 };
+  /* Auto repeat (save.raid.auto): after EVERY try, won or lost, the next one starts by itself after a short countdown (ui.autoN = automatic tries in this run, ui.lossRun = lost tries in a row). It stops after AUTO_MAX lost tries in a row, when a win opens the next tier (so you can choose), on a retreat, in a co-op raid, when the helper was a friend's hero (one use a day) or when you press Stop. */
   const AUTO_MAX = 20, AUTO_WAIT = 3;
   const clearAuto = () => { clearTimeout(ui.autoT); ui.autoT = 0; };
   function autoTick(n) {
     const el = document.getElementById('raid-auto');
     if (!el || !B || !B.spec.raid || !B.over) return;
     if (n <= 0) { ui.autoT = 0; ui.autoGo = true; actions.raidagain(); return; }
-    el.innerHTML = `Auto retry: try ${ui.autoN + 2} of ${AUTO_MAX + 1} starts in <b>${n}</b> s <button type="button" class="btn small alt" data-act="raidautostop">Stop</button>`;
+    el.innerHTML = `Auto repeat: try ${ui.autoN + 2} starts in <b>${n}</b> s <button type="button" class="btn small alt" data-act="raidautostop">Stop</button>`;
     ui.autoT = setTimeout(() => autoTick(n - 1), 1000);
   }
   function rewardRows(b, t) {
@@ -303,7 +303,7 @@
         <div class="rdslot"><small>Helper or friend</small>${helperSlot}</div>
         ${heroes}${ui.pickHelper ? helperPicker(hero) : ''}</div>
       <button class="btn primary rdfight" data-act="raidfight">Fight ${esc(b.name)}</button>
-      <button type="button" class="rdauto ${r.auto ? 'on' : ''}" data-act="raidauto" aria-pressed="${!!r.auto}"><b>Auto retry: ${r.auto ? 'On' : 'Off'}</b><small>After a lost try the next one starts by itself (up to ${AUTO_MAX} in a row). It stops when you win or retreat.</small></button>
+      <button type="button" class="rdauto ${r.auto ? 'on' : ''}" data-act="raidauto" aria-pressed="${!!r.auto}"><b>Auto repeat: ${r.auto ? 'On' : 'Off'}</b><small>After every try, won or lost, the next one starts by itself. It stops when you retreat, press Stop, lose ${AUTO_MAX} times in a row or open a new tier.</small></button>
       ${liveInvites(hero)}
       <div class="card"><h3>Reward for a win <small class="muted">more time left, more reward</small></h3>${rewardRows(b, t)}
         <p class="fine">Only one hero fights. Skills and passives work as usual. A lost try (time up, your hero falls or you retreat) pays nothing.</p></div>
@@ -367,16 +367,17 @@
     const why = won ? 'Boss defeated!' : B.raidTimeout ? 'Time is up' : B.raidRetreat ? 'You retreated' : 'Your hero fell';
     const pct = Math.round((won ? 1 : frac) * 100), hpl = B.helperInfo ? helperLine(B.helperInfo) : '', spent = !!(B.helperInfo && !B.helperInfo.merc), cp = B.spec.coop;
     if (cp) { const be = myBackend(); if (be && be.roomPatch) be.roomPatch(cp.room, { state: 'done', ['r' + (cp.role === 'host' ? 'h' : 'g')]: { w: won ? 1 : 0, p: pct, t: Math.round(time * 10) } }).catch(() => {}); }          // the room remembers how it ended for this phone
-    const wantAuto = !!r.auto && !won && !cp && !spent && !B.raidRetreat;
-    if (!wantAuto) ui.autoN = 0;
-    const autoOn = wantAuto && ui.autoN < AUTO_MAX, autoStopped = wantAuto && !autoOn;
-    if (autoStopped) ui.autoN = 0;
+    ui.lossRun = won ? 0 : ui.lossRun + 1;
+    const wantAuto = !!r.auto && !cp && !spent && !B.raidRetreat && !unlock;
+    const autoOn = wantAuto && ui.lossRun < AUTO_MAX, autoStopped = wantAuto && !autoOn, autoPaused = !!r.auto && !!unlock && !cp && !spent;
+    if (!autoOn) ui.autoN = 0;
+    if (autoStopped) ui.lossRun = 0;
     rc.innerHTML = `<div class="box rescard ${won ? 'win' : 'lose'}"><div class="rhead"><h2 class="rtitle">${why}</h2><p class="rsub2">${esc(b.name)} · ${T.name}</p></div>
       <div class="rbody"><div class="rdres"><div class="rtile"><b>${pct}%</b><small>of its health</small></div><div class="rtile"><b>${won ? fmtT(time) : '-'}</b><small>${won ? 'kill time' : 'no kill'}</small></div><div class="rtile"><b>+${tokens}</b><small>Raid Tokens</small></div></div>
       ${won ? `<p class="note">${fmtT(left)} left on the clock: ${Math.round(mult * 100)}% of the full reward. Win faster to earn more.</p>` : '<p class="note">No reward for a lost try. Beat the boss before the time is up.</p>'}
       ${cp ? `<p class="note">Fought together: ${esc(cp.host)} (${esc(HERO[cp.snaps[0].id].name.split(' ')[0])}) and ${esc(cp.guest)} (${esc(HERO[cp.snaps[1].id].name.split(' ')[0])}).</p>` : ''}${hpl ? `<p class="note">${hpl} fought beside you.${B.helperInfo.merc ? '' : ' That friend\'s hero has helped once today: pick another helper for the next try.'}</p>` : ''}
       <p class="fine">${won ? `+${fmt(gold)} gold, +${fmt(lumber)} lumber` : 'No gold or lumber'}${unlock ? ` · <b>${unlock}</b> is open now` : ''}</p>
-      ${autoOn ? '<p class="note rdautonote" id="raid-auto"></p>' : ''}${autoStopped ? `<p class="note">Auto retry stopped after ${AUTO_MAX} tries in a row.</p>` : ''}
+      ${autoOn ? '<p class="note rdautonote" id="raid-auto"></p>' : ''}${autoStopped ? `<p class="note">Auto repeat stopped after ${AUTO_MAX} lost tries in a row.</p>` : ''}${autoPaused ? '<p class="note">Auto repeat paused: a new tier is open, choose what to fight next.</p>' : ''}
       <div class="rbtns">${cp ? '' : `<button class="btn primary" data-act="${spent ? 'raidback' : 'raidagain'}">${spent ? 'Choose a helper' : 'Try again'}</button>`}<button class="btn ${cp ? 'primary' : 'alt'}" data-act="raidback">Back to the Raid</button></div></div></div>`;
     if (window.music) window.music.set('village');
     if (autoOn) autoTick(AUTO_WAIT);
@@ -417,9 +418,9 @@
       r.tokens -= A.raid; const it = save.armors[id]; it[0] = (it[0] || 0) + 1;
       snd('rlegend'); toast(`${A.name} bought. It is in your Forge.`); persist(); render();
     },
-    raidfight() { snd('tap'); ui.pickHelper = false; clearAuto(); ui.autoN = 0; start(); },
-    raidauto() { const r = R(); r.auto = !r.auto; ui.autoN = 0; clearAuto(); snd('toggle'); persist(); render(); },
-    raidautostop() { const r = R(); r.auto = false; ui.autoN = 0; clearAuto(); snd('tap'); persist(); const el = document.getElementById('raid-auto'); if (el) el.textContent = 'Auto retry is off.'; },
+    raidfight() { snd('tap'); ui.pickHelper = false; clearAuto(); ui.autoN = 0; ui.lossRun = 0; start(); },
+    raidauto() { const r = R(); r.auto = !r.auto; ui.autoN = 0; ui.lossRun = 0; clearAuto(); snd('toggle'); persist(); render(); },
+    raidautostop() { const r = R(); r.auto = false; ui.autoN = 0; clearAuto(); snd('tap'); persist(); const el = document.getElementById('raid-auto'); if (el) el.textContent = 'Auto repeat is off.'; },
     async raidinvite(uid) {
       const be = myBackend(), f = friendList().find(x => x.uid === uid); if (!be || !f || !be.roomPut) return;
       const r = fresh(), b = bossOf(r.boss), t = Math.min(r.tier || 0, TIERS.length - 1), hero = chosenHero(); if (!tierOpen(b.id, t)) return;
@@ -436,8 +437,8 @@
       pollRooms();
     },
     async raidleave(id) { const be = myBackend(); if (!be || !co.rooms.some(x => x.id === id)) return; snd('tap'); try { await be.roomDelete(id); } catch (e) { /* the other side may have removed it */ } co.rooms = co.rooms.filter(x => x.id !== id); render(); },
-    raidagain() { if (B && B.spec.raid) { clearAuto(); if (ui.autoGo && R().auto) ui.autoN++; else ui.autoN = 0; ui.autoGo = false; closeBattle(); setTimeout(start, 60); } },
-    raidback() { clearAuto(); ui.autoN = 0; closeBattle(); actions.tab('raid'); },
+    raidagain() { if (B && B.spec.raid) { clearAuto(); if (ui.autoGo && R().auto) ui.autoN++; else { ui.autoN = 0; ui.lossRun = 0; } ui.autoGo = false; closeBattle(); setTimeout(start, 60); } },
+    raidback() { clearAuto(); ui.autoN = 0; ui.lossRun = 0; closeBattle(); actions.tab('raid'); },
   });
   window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); if (window.ensureRegion) window.ensureRegion('raid'); ui.pickHelper = false; refreshFriends().then(() => { publishBoard(); loadBoard(); }); startPolling(); }, TIERS, BOSSES, RAID_TIME, WIN_TOK, payMult, weekKey, bossHp };
 })();

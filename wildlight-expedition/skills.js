@@ -441,12 +441,13 @@
   window.projDur = wid => ({ stormstaff: 0.1, frostwand: 0.28, heartwood: 0.3, tome: 0.26, grimoire: 0.4 }[likeW(wid)] || 0.25);
   window.fxOnHit = function (e, wid, crit) {
     if (!B || B.skillQuiet) return;
-    const p = centerOf(e), W = WEAPONS[wid] || WEAPONS.sword;
+    const p = centerOf(e), W = WEAPONS[wid] || WEAPONS.sword, own = wid;
     wid = likeW(wid);
     if (W.fam === 'sword') {
       if (wid === 'rapier') fx({ k: 'thrust', x: p.x, y: p.y, life: 0.18 });
       else if (wid === 'buckler') fx({ k: 'nova', x: p.x, y: p.y, r0: 4, r1: 22, c: '255,230,170', life: 0.22 });
       else fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.5, 0.5), r: wid === 'great' ? 26 : wid === 'saber' ? 15 : 19, w: wid === 'great' ? 5 : wid === 'saber' ? 2 : 3.2, life: wid === 'saber' ? 0.16 : 0.24 });
+      if (own === 'muramasa') { fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.6, -0.2), r: 30, w: 5, life: 0.26, c1: '#ffe9e9', c2: 'rgba(220,40,60,.85)' }); fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 5, life: 0.35, c: '#ff7a86' }); }          // the black katana: a long crimson cut
       if (wid === 'great') {                                          // the greatsword lands hard: a painted ground shock, a ring, more dust and a real shake of the scene
         fx({ k: 'burst', x: p.x, y: p.y + 14, kind: 'dust', n: 11, life: 0.55 });
         B.shakeUntil = B.t + 0.2; B.shakeAmp = 4.6;
@@ -518,8 +519,8 @@
       }
       case 'slash': {
         c.save(); c.globalAlpha = a; c.lineCap = 'round';
-        c.strokeStyle = '#fff6d8'; c.lineWidth = f.w * (1 - k * 0.5); c.beginPath(); c.arc(f.x - f.r * 0.5, f.y, f.r * (0.8 + k * 0.4), f.a - 1.1, f.a + 1.1); c.stroke();
-        c.strokeStyle = 'rgba(255,214,110,.7)'; c.lineWidth = f.w * 0.5; c.beginPath(); c.arc(f.x - f.r * 0.5, f.y, f.r * (1 + k * 0.4), f.a - 1, f.a + 1); c.stroke();
+        c.strokeStyle = f.c1 || '#fff6d8'; c.lineWidth = f.w * (1 - k * 0.5); c.beginPath(); c.arc(f.x - f.r * 0.5, f.y, f.r * (0.8 + k * 0.4), f.a - 1.1, f.a + 1.1); c.stroke();
+        c.strokeStyle = f.c2 || 'rgba(255,214,110,.7)'; c.lineWidth = f.w * 0.5; c.beginPath(); c.arc(f.x - f.r * 0.5, f.y, f.r * (1 + k * 0.4), f.a - 1, f.a + 1); c.stroke();
         c.restore(); return true;
       }
       case 'thrust': {

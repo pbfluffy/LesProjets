@@ -190,8 +190,8 @@ const WEAPONS = {
   /* Legendary weapons, phase 1 of the Raid Token shop (raid.js): bought with Raid Tokens (legend = the price), never dropped; one Legendary copy per purchase (three merge into a Mythic one).
      About 15 to 25% more damage per second than the best weapon of the family, plus one signature effect. The effects live in game.js (curse, partyAtk, killHaste, killCd, stunChance, random, healSplit);
      they work in stage fights and solo raids, not in duels or live co-op raids (those use only the damage numbers). noicon: until the picture exists, the older weapon's icon is shown tinted. */
-  muramasa: { name: 'Muramasa', fam: 'sword', hits: [1.5], int: 1.0, pierce: 0.3, curse: 0.12, like: 'saber', pose: 'saber', legend: 450,
-    desc: 'A black blade that thirsts to cut: it slips past 30% of armor and crits often, but the wielder takes 12% more damage.' },
+  muramasa: { name: 'Muramasa', fam: 'sword', hits: [1.7], int: 1.0, pierce: 0.4, curse: 0.12, thirst: 4, like: 'falchion', pose: 'saber', legend: 450,
+    desc: 'A black katana that thirsts to cut: one heavy, crimson-edged stroke that slips past 40% of armor and crits often, and every fourth cut is a Thirst Cut for double damage. The wielder takes 12% more damage.' },
   gandiva: { name: 'Gandiva', fam: 'bow', hits: [0.45, 0.45, 0.45], int: 1.0, ranged: true, pierce: 0.3, splash: 0.2, like: 'longbow', pose: 'longbow', legend: 300,
     desc: 'A divine bow: three arrows per shot, each ignoring 30% of armor and splashing the other monsters for 20%.' },
   asclepius: { name: 'Staff of Asclepius', fam: 'staff', hits: [0.4], int: 1.0, ranged: true, heal: true, healMult: 2.6, healSplit: 0.5, like: 'staff', pose: 'staff', legend: 200,
@@ -329,7 +329,7 @@ const WEAPON_CRIT = { sword: 0.06, twin: 0.08, great: 0.10, falchion: 0.08, sabe
   bow: 0.08, shortbow: 0.12, longbow: 0.14, crossbow: 0.18, staff: 0.05, heartwood: 0.04, stormstaff: 0.07, frostwand: 0.10,
   pitchfork: 0.05, woodaxe: 0.08, club: 0.06, dagger: 0.15, twindaggers: 0.18, tome: 0.08, grimoire: 0.10, spear: 0.07, halberd: 0.09, wraps: 0.08, gauntlets: 0.10,
   recurve: 0.16, repeater: 0.14, stormbow: 0.12, moonstaff: 0.1, bloomstaff: 0.04, emberstaff: 0.08, shovel: 0.05, hoe: 0.06, scythe: 0.08, mallet: 0.12, maingauche: 0.1, stiletto: 0.17, kukri: 0.22, triple: 0.18, assassin: 0.3, spark: 0.15, frosttome: 0.08, missile: 0.1, tempest: 0.1, solar: 0.12, banner: 0.07, pike: 0.07, trident: 0.09, glaive: 0.09, lance: 0.1, knuckles: 0.08, beads: 0.08, claws: 0.16, thunder: 0.1, sunfist: 0.1, kartar: 0.2, hookkartar: 0.24, splitkartar: 0.22, serratedkartar: 0.2, venomkartar: 0.22, moonkartar: 0.28, shadowkartar: 0.32 };
-Object.assign(WEAPON_CRIT, { muramasa: 0.25, gandiva: 0.16, asclepius: 0.05, mjolnir: 0.12, kris: 0.22, voynich: 0.12, gungnir: 0.08, vajra: 0.1, kalifangs: 0.3, excalibur: 0.15, failnaught: 0.2, caduceus: 0.05, goldensickle: 0.1, misericorde: 0.25, thoth: 0.1, gaebolg: 0.1, cestus: 0.12, tigerclaw: 0.35 });
+Object.assign(WEAPON_CRIT, { muramasa: 0.3, gandiva: 0.16, asclepius: 0.05, mjolnir: 0.12, kris: 0.22, voynich: 0.12, gungnir: 0.08, vajra: 0.1, kalifangs: 0.3, excalibur: 0.15, failnaught: 0.2, caduceus: 0.05, goldensickle: 0.1, misericorde: 0.25, thoth: 0.1, gaebolg: 0.1, cestus: 0.12, tigerclaw: 0.35 });
 for (const w of Object.keys(WEAPONS)) WEAPONS[w].crit = WEAPON_CRIT[w] || 0.05;
 /* Attack pace: the weapon table above is written in the old, quick rhythm (a sword swung every 1.0 s, a dagger every 0.6 s: four heroes hit the same monster 4 to 6 times a second, while monsters act every 2 to 3 s).
    Every weapon is slowed by about ATK_SLOW and every hit made as much bigger, so the damage per second, the power meter, the balance and the crit chances (a crit is rolled per hit, so a crit is a rarer, bigger moment) do not change,
@@ -2768,9 +2768,13 @@ function fireHero(h, st, w) {
   if (!w.ranged) {
     const rend = w.nthCrit && legendOn() && ((h.shotN = (h.shotN || 0) + 1) % w.nthCrit === 0), cm = rend ? 1 : st.crit;          // Tiger Claw: every 3rd flurry is a sure crit
     if (rend) later(lag - 0.02, () => { if (!B || B.over || h.dead) return; floater(h.x + 10, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 6, 'Rend!', '#ffb347', true); B.fx.push({ k: 'burst', x: t.x, y: t.y - 26, kind: 'spark', n: 8, life: 0.45, c: '#ffb347' }); });
-    w.hits.forEach((m, i) => {
+    const thirst = w.thirst && legendOn() && ((h.thirstN = (h.thirstN || 0) + 1) % w.thirst === 0), tm = thirst ? 2 : 1;          // Muramasa: every 4th cut is a Thirst Cut for double damage
+    if (thirst) later(lag - 0.02, () => { if (!B || B.over || h.dead) return; floater(h.x + 10, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 6, 'Thirst Cut!', '#ff6b78', true); snd('warn'); });
+    w.hits.forEach((m0, i) => {
+      const m = m0 * tm;
       later(lag + i * gap, () => {
         if (t.dead) return;
+        if (thirst && !i) { B.fx.push({ k: 'slash', t: 0, x: t.x, y: t.y - 30, a: -0.5, r: 40, w: 8, life: 0.34, c1: '#ffe0e0', c2: 'rgba(225,40,60,.9)' }); B.fx.push({ k: 'burst', x: t.x, y: t.y - 26, kind: 'spark', n: 12, life: 0.5, c: '#ff6b78' }); B.fx.push({ k: 'flash', t: 0, life: 0.1, a: 0.2 }); B.shakeUntil = Math.max(B.shakeUntil || 0, B.t + 0.22); B.shakeAmp = Math.max(B.shakeAmp || 0, 4.4); }
         hitEnemy(t, st.atk * m, i, w.pierce, cm, wid);
         if (w.behind) { const o = aliveE().find(x => x !== t); if (o) { B.mute = true; hitEnemy(o, st.atk * m * w.behind, i, w.pierce, st.crit, wid); B.mute = false; } }       // a spear reaches past the first monster
         if (w.splash) for (const o of aliveE()) if (o !== t) hitEnemy(o, st.atk * m * w.splash, i, w.pierce, st.crit, wid);
