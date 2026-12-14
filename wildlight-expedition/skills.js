@@ -103,7 +103,7 @@
     'bloom-burst': [96, 'c', 1], 'storm-bolt': [46, 'd', 1], 'storm-hit': [60, 'c', 1], 'hardswing-slash': [104, 'c', 0], 'hardswing-hit': [88, 'b', 0], 'rally-wave': [110, 'c', 1],
     'backstab-slash': [84, 'c', 1], 'smoke-puff': [120, 'b', 0], 'fireball-ball': [54, 'c', 1], 'fireball-boom': [112, 'c', 1], 'meteor-rock': [58, 'd', 1], 'meteor-boom': [86, 'c', 1],
     'lance-sweep': [210, 'c', 1], 'bulwark-dome': [94, 'b', 1], 'ironpalm-impact': [100, 'c', 1], 'innerpeace-aura': [92, 'c', 1], 'common-heal': [46, 'c', 1], 'common-crit': [76, 'c', 1],
-    'common-ring': [62, 'c', 1], 'common-spark': [34, 'c', 1] };
+    'common-ring': [62, 'c', 1], 'common-spark': [34, 'c', 1], 'shadowstep-dodge': [380, 'c', 1] };
   const SKILL_PICS = { whirlwind: ['whirlwind-swirl', 'common-ring'], ironguard: ['ironguard-dome', 'common-ring', 'common-heal'], arrowrain: ['arrowrain-arrow', 'arrowrain-hit'],
     snipe: ['snipe-arrow', 'snipe-hit', 'common-crit'], bloom: ['bloom-burst', 'common-heal'], storm: ['storm-bolt', 'storm-hit'], hardswing: ['hardswing-slash', 'hardswing-hit'], rally: ['rally-wave'],
     backstab: ['backstab-slash', 'common-spark'], smoke: ['smoke-puff'], fireball: ['fireball-ball', 'fireball-boom'], meteor: ['meteor-rock', 'meteor-boom'], lance: ['lance-sweep', 'common-ring'],
@@ -312,7 +312,10 @@
   };
   window.passiveEvade = h => {                                                  // Rook's Shadow Step: a monster's attack on Rook may miss him (called from hurt())
     if (h.id !== 'rook' || !evadeOn() || sr() >= evadeOf(rankOf('rook', 'smoke'))) return false;
-    floater(h.x, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 4 * (B.zm ? B.zm.z : 1), 'Dodge!', '#bfe9ff', true); fx({ k: 'burst', x: h.x, y: h.y - 22, kind: 'dust', n: 6, life: 0.4 });
+    const hs = B.zm ? B.zm.hs : 1;
+    floater(h.x, h.y - unitTop(h.id, 70) * hs - 4 * (B.zm ? B.zm.z : 1), 'Dodge!', '#bfe9ff', true);
+    if (window.fxImage && window.fxImage('shadowstep-dodge')) fx({ k: 'pic', img: 'shadowstep-dodge', x: h.x, y: h.y - unitTop(h.id, 70) * 0.5 * hs, life: 0.55, anim: 'dodge', zs: hs > 1 ? hs : undefined });          // the painted afterimages (the plain dust puff until it has loaded)
+    else fx({ k: 'burst', x: h.x, y: h.y - 22, kind: 'dust', n: 6, life: 0.4 });
     return true;
   };
   window.passiveGold = () => (passiveOn('milo') && inParty('milo') ? 1 + pval('milo') : 1);       // Milo's Hard Worker
@@ -345,6 +348,7 @@
     B.skillCd = {}; B.skillGap = 0;
     for (const id of ORDER) B.skillCd[id] = SKILLS[id].cd * (SKILLS[id].start != null ? SKILLS[id].start : 0.3);            // not at the very first second (SKILLS[id].start: the share of the cooldown still to wait at the start; Storm Call has none)
     if (window.fxImage) { window.fxImage('common-crit'); window.fxImage('common-ring'); window.fxImage('hardswing-hit'); }            // the critical hit starburst
+    if (window.fxImage && !(B.spec && (B.spec.duel || B.spec.coop)) && inFight('rook')) window.fxImage('shadowstep-dodge');          // Rook's dodge picture
     if (!(B.spec && (B.spec.duel || B.spec.coop))) for (const id of slots()) picsOf(id);       // start loading the painted effects of this party's skills (picsOf asks for each picture once)
     buildBar(); paintAuto();
   };
@@ -547,6 +551,7 @@
           case 'fall': { const e2 = q * q; x = f.x + (f.dx || 0) * (1 - e2); y = f.y - (f.drop || 160) * (1 - e2); rot = Math.atan2(f.dx || 0, f.drop || 160); al = q < 0.9 ? 1 : (1 - q) / 0.1; break; }
           case 'flash': s = 0.9 + 0.12 * q; al = q < 0.25 ? 1 : (1 - q) / 0.75; break;
           case 'rise': y = f.y - 18 * ease; s = 0.85 + 0.2 * ease; al = q < 0.2 ? q / 0.2 : (1 - q) / 0.8 + 0.0; break;
+          case 'dodge': x = f.x - 30 * ease; s = 1; al = q < 0.15 ? q / 0.15 : (1 - q) / 0.85; break;          // Shadow Step: the afterimages slide back to the left and fade
           case 'puff': s = 0.6 + 0.55 * ease; al = q < 0.2 ? q / 0.2 : q < 0.65 ? 1 : (1 - q) / 0.35; break;
           case 'hold': {                                              // a barrier that follows its hero and breathes
             const hero = B.heroes.find(h => h.id === f.hid); if (!hero || hero.dead) return true;
