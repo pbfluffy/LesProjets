@@ -10,12 +10,12 @@
     whirlwind: { hero: 'bren', name: 'Whirlwind', lvl: 3, cd: 14, mult: 1.2, desc: 'Spin and hit every monster for 120% damage.' },
     ironguard: { hero: 'bren', name: 'Iron Guard', lvl: 10, cd: 24, desc: 'Take 40% less damage for 6 seconds and recover some health.' },
     arrowrain: { hero: 'tavi', name: 'Arrow Rain', lvl: 3, cd: 16, mult: 0.7, desc: 'Six arrows fall on the monsters, 70% damage each.' },
-    snipe: { hero: 'tavi', name: 'Piercing Shot', lvl: 10, cd: 22, mult: 3.5, desc: 'One huge arrow at the toughest monster: 350% damage, ignores armor, always a critical hit.' },
+    snipe: { hero: 'tavi', name: 'Piercing Shot', lvl: 10, cd: 22, mult: 3.5, desc: 'One huge arrow at the toughest monster: 350% damage, ignores armor.' },
     bloom: { hero: 'iona', name: 'Radiant Bloom', lvl: 3, cd: 20, mult: 1.0, desc: 'Heals the whole party for a full heal.' },
     storm: { hero: 'iona', name: 'Storm Call', lvl: 10, cd: 60, start: 0, mult: 16, desc: 'Lightning strikes every monster for 1600% damage. Ready at the start of every fight, then it needs 60 seconds to recharge.' },
     hardswing: { hero: 'milo', name: 'Hard Swing', lvl: 3, cd: 12, mult: 2.4, desc: 'Puts his back into it: 240% damage to the toughest monster.' },
     rally: { hero: 'milo', name: 'Rally Cry', lvl: 10, cd: 28, desc: 'The whole party attacks 30% faster for 8 seconds.' },
-    backstab: { hero: 'rook', name: 'Backstab', lvl: 3, cd: 10, mult: 1.2, desc: 'Three lightning stabs at the weakest monster: 120% each, always critical.' },
+    backstab: { hero: 'rook', name: 'Backstab', lvl: 3, cd: 10, mult: 1.2, desc: 'Three lightning stabs at the weakest monster: 120% each.' },
     smoke: { hero: 'rook', name: 'Smoke Bomb', lvl: 10, cd: 26, desc: 'Monsters are stunned for 3 seconds.' },
     fireball: { hero: 'elric', name: 'Fireball', lvl: 3, cd: 14, mult: 2.2, desc: 'A blazing ball: 220% damage to one monster, half of that to the others.' },
     meteor: { hero: 'elric', name: 'Meteor Shower', lvl: 10, cd: 26, mult: 11, desc: 'Five meteors fall on the monsters at once, 1,100% damage each.' },
@@ -24,7 +24,7 @@
     ironpalm: { hero: 'tobin', name: 'Iron Palm', lvl: 3, cd: 12, mult: 2.6, desc: 'A crushing palm: 260% damage to one monster, and it is stunned for 2 seconds.' },
     innerpeace: { hero: 'tobin', name: 'Inner Peace', lvl: 10, cd: 26, desc: 'Tobin and his friends recover 30% of their health.' },
     deathmark: { hero: 'kaia', name: 'Death Mark', lvl: 3, cd: 16, mult: 1, desc: 'Strikes the toughest monster for 100% damage and marks it for 10 seconds: every hit on it does 35% more.' },
-    execute: { hero: 'kaia', name: 'Execute', lvl: 10, cd: 22, mult: 4.5, desc: 'A killing blow at the weakest monster: 450% damage, always critical, ignores half its armor (twice as hard under 35% health), and the other monsters freeze in fear for 3 seconds.' },
+    execute: { hero: 'kaia', name: 'Execute', lvl: 10, cd: 22, mult: 4.5, desc: 'A killing blow at the weakest monster: 450% damage, ignores half its armor (twice as hard under 35% health), and the other monsters freeze in fear for 3 seconds.' },
   };
   /* Skill ranks: every skill (and the hero's passive) can be trained 5 times with gold and lumber. A rank adds 6% power (damage, healing, how long a guard, haste, stun or mark lasts)
      and takes 2% off the cooldown; the 5th rank is a Mastery with an extra effect (MASTERY). The hero level has to be 6 above the skill's own level for each next rank. Stored in save.heroes[id].sk. */
@@ -136,7 +136,8 @@
     h.swing = 1;
     snd('skill_' + id);
     floater(h.x, h.y - unitTop(h.id, 70) - 18, S.name + '!', '#ffe9a8', true);
-    const dmg = (e, mult, i, pierce, crit, wid) => { if (e.dead) return; B.mute = i > 0; B.skillQuiet = ok; hitEnemy(e, st.atk * mult, i, pierce, crit, wid); B.skillQuiet = false; B.mute = false; };          // with painted effects the skill draws its own hits: no extra weapon sparks on top
+    const dmg = (e, mult, i, pierce, crit, wid) => { if (e.dead) return; B.mute = i > 0; B.skillQuiet = ok; hitEnemy(e, st.atk * mult, i, pierce, 0, wid);          // a skill never crits: the crit argument the casts still pass is ignored
+    B.skillQuiet = false; B.mute = false; };          // with painted effects the skill draws its own hits: no extra weapon sparks on top
     const ok = picsOf(id);                                                          // all of this skill's painted pictures are loaded
     if (id === 'whirlwind') {
       if (ok) { pic('whirlwind-swirl', { x: h.x, y: h.y - 22, life: 0.8, w: 190, anim: 'spin', spin: 5 }); pic('common-ring', { x: h.x, y: h.y - 6, life: 0.5, w: 170, anim: 'pop' }); }
