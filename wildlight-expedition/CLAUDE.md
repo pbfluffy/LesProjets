@@ -1150,4 +1150,4 @@ This replaces the "ending" and "Hard mode" rules in the sections above and the o
 
 ## Rook: Double Attack lowers his crit chance
 - Every rank of Rook's passive ("Cheap Shot and Double Attack", active from hero level 6, not in duels or co-op raids) lowers his critical chance by 1.5 points (`ROOK_CRIT_LOSS` in `skills.js`, applied in `passiveStat`): a Dagger goes from 15% at rank 0 to 7.5% at rank 5. The more often he strikes twice, the less often he crits. `heroStats` clamps the crit chance at 0 from below now. The passive text says so.
-- A yellow bubble on a damage number is a critical hit (the white number is a normal hit). The first hit of a double attack is the normal attack and can crit; the second hit is a skill hit: a gold number (`#e8b000`) and never a crit, like the skills.
+- A yellow bubble on a damage number is a critical hit (the white number is a normal hit). When an attack turns into a double attack, BOTH hits are skill hits: gold numbers (`#e8b000`) and never a crit, like the skills (`twice` in the melee path of `fireHero`, `game.js`). An ordinary single attack of Rook is white and can still crit.
