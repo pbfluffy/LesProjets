@@ -225,9 +225,13 @@ service cloud.firestore {
       allow read:  if isOwner();
       allow write: if isOwner()
                    && docId == 'schedule'
-                   && request.resource.data.keys().hasOnly(['episodes', 'updatedAt'])
+                   && request.resource.data.keys().hasOnly(['episodes', 'uploads', 'updatedAt'])
                    && request.resource.data.episodes is list
-                   && request.resource.data.episodes.size() <= 60;
+                   && request.resource.data.episodes.size() <= 60
+                   // uploads: the page's upload log (14 days, deleted copies included, since YouTube still
+                   // counts them toward the daily limit). Optional, so the older page keeps saving.
+                   && (!('uploads' in request.resource.data)
+                       || (request.resource.data.uploads is list && request.resource.data.uploads.size() <= 200));
     }
 
     // ── Stock Ranges — user watchlist ───────────────────────────────────────

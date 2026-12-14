@@ -10,11 +10,17 @@ the upload plan (warns past 10 uploads a day, the limit YouTube enforced on the 
   never sign-in or Firestore traffic.
 - **Offline**: Firestore uses `persistentLocalCache` (IndexedDB, multi-tab), so the installed app opens with the last
   schedule and queues edits made offline.
-- **Data**: one Firestore doc `montrealFrench/schedule` = `{ episodes: [...], updatedAt }`. The rule lets only `isOwner()`
+- **Data**: one Firestore doc `montrealFrench/schedule` = `{ episodes: [...], uploads: [...], updatedAt }`. The rule lets only `isOwner()`
   read or write it, so any other Google account gets "This account can't open this page". Edits save the whole list
   (single owner, so no merge conflicts to handle).
 - On first sign-in with no doc (checked against the server, not a cache) the page writes the season 1 plan (`SEASON1`).
   Entries added to `SEASON1` later (the intro, `ep00`, n 0, shown as "Intro") are appended once to a saved schedule.
+- **Upload log** (`uploads`, `{ v, n, at }`, last 14 days): YouTube counts a deleted upload toward the daily limit, but
+  the uploads list only shows videos that still exist, so replaced episodes used to drop out of "uploads today". Refresh
+  from YouTube adds every video on the channel and never removes one; `SEED_UPLOADS` holds the copies deleted on
+  13–14 Dec 2026, before the log existed. The figure is uploads per Bangkok day, with the last 24 h underneath (13
+  uploads went through in under 24 h on 13–14 Dec, so the exact window YouTube uses is not known). If you replace an
+  episode, press Refresh from YouTube before deleting the old copy, so the log keeps it.
 - "Live" is never stored: a scheduled episode shows as live once its release time has passed.
 - Release times are entered in Montreal time and stored as UTC ISO; `mtlToUtc()` handles daylight saving.
 - Follows the shared theme (`localStorage["theme"]` plain string); `noindex`.
