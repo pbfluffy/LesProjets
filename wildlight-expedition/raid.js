@@ -303,7 +303,6 @@
         <div class="rdslot"><small>Helper or friend</small>${helperSlot}</div>
         ${heroes}${ui.pickHelper ? helperPicker(hero) : ''}</div>
       <button class="btn primary rdfight" data-act="raidfight">Fight ${esc(b.name)}</button>
-      <button type="button" class="rdauto ${r.auto ? 'on' : ''}" data-act="raidauto" aria-pressed="${!!r.auto}"><b>Auto repeat: ${r.auto ? 'On' : 'Off'}</b><small>After every try, won or lost, the next one starts by itself. It stops when you retreat, press Stop, lose ${AUTO_MAX} times in a row or open a new tier.</small></button>
       ${liveInvites(hero)}
       <div class="card"><h3>Reward for a win <small class="muted">more time left, more reward</small></h3>${rewardRows(b, t)}
         <p class="fine">Only one hero fights. Skills and passives work as usual. A lost try (time up, your hero falls or you retreat) pays nothing.</p></div>
@@ -378,7 +377,7 @@
       ${cp ? `<p class="note">Fought together: ${esc(cp.host)} (${esc(HERO[cp.snaps[0].id].name.split(' ')[0])}) and ${esc(cp.guest)} (${esc(HERO[cp.snaps[1].id].name.split(' ')[0])}).</p>` : ''}${hpl ? `<p class="note">${hpl} fought beside you.${B.helperInfo.merc ? '' : ' That friend\'s hero has helped once today: pick another helper for the next try.'}</p>` : ''}
       <p class="fine">${won ? `+${fmt(gold)} gold, +${fmt(lumber)} lumber` : 'No gold or lumber'}${unlock ? ` · <b>${unlock}</b> is open now` : ''}</p>
       ${autoOn ? '<p class="note rdautonote" id="raid-auto"></p>' : ''}${autoStopped ? `<p class="note">Auto repeat stopped after ${AUTO_MAX} lost tries in a row.</p>` : ''}${autoPaused ? '<p class="note">Auto repeat paused: a new tier is open, choose what to fight next.</p>' : ''}
-      <div class="rbtns">${cp ? '' : `<button class="btn primary" data-act="${spent ? 'raidback' : 'raidagain'}">${spent ? 'Choose a helper' : 'Try again'}</button>`}<button class="btn ${cp ? 'primary' : 'alt'}" data-act="raidback">Back to the Raid</button></div></div></div>`;
+      <div class="rbtns">${cp ? '' : `<button class="btn primary" data-act="${spent ? 'raidback' : 'raidagain'}">${spent ? 'Choose a helper' : 'Try again'}</button>`}${cp || spent || autoOn ? '' : '<button class="btn alt" data-act="raidrepeat">∞ Repeat</button>'}<button class="btn ${cp ? 'primary' : 'alt'}" data-act="raidback">Back to the Raid</button></div></div></div>`;
     if (window.music) window.music.set('village');
     if (autoOn) autoTick(AUTO_WAIT);
     if (tokens) snd('rtoken', { n: tokens });
@@ -420,7 +419,10 @@
     },
     raidfight() { snd('tap'); ui.pickHelper = false; clearAuto(); ui.autoN = 0; ui.lossRun = 0; start(); },
     raidauto() { const r = R(); r.auto = !r.auto; ui.autoN = 0; ui.lossRun = 0; clearAuto(); snd('toggle'); persist(); render(); },
-    raidautostop() { const r = R(); r.auto = false; ui.autoN = 0; clearAuto(); snd('tap'); persist(); const el = document.getElementById('raid-auto'); if (el) el.textContent = 'Auto repeat is off.'; },
+    raidrepeat() { if (!B || !B.spec.raid) return; snd('toggle'); R().auto = true; persist(); clearAuto(); ui.autoN = 0; ui.lossRun = 0; ui.autoGo = false; closeBattle(); setTimeout(start, 60); },          // the "∞ Repeat" button of the result screen: turn it on and fight again now
+    raidautostop() { const r = R(); r.auto = false; ui.autoN = 0; clearAuto(); snd('tap'); persist(); const el = document.getElementById('raid-auto'); if (el) el.textContent = 'Auto repeat is off.';
+      const bt = document.querySelector('.rbtns'); if (bt && bt.querySelector('[data-act="raidagain"]') && !bt.querySelector('[data-act="raidrepeat"]')) { const b = document.createElement('button'); b.className = 'btn alt'; b.dataset.act = 'raidrepeat'; b.textContent = '∞ Repeat'; bt.insertBefore(b, bt.lastElementChild); }          // Stop: the result screen offers the button again
+      if (typeof repeatUi === 'function') repeatUi(); },
     async raidinvite(uid) {
       const be = myBackend(), f = friendList().find(x => x.uid === uid); if (!be || !f || !be.roomPut) return;
       const r = fresh(), b = bossOf(r.boss), t = Math.min(r.tier || 0, TIERS.length - 1), hero = chosenHero(); if (!tierOpen(b.id, t)) return;
@@ -440,5 +442,5 @@
     raidagain() { if (B && B.spec.raid) { clearAuto(); if (ui.autoGo && R().auto) ui.autoN++; else { ui.autoN = 0; ui.lossRun = 0; } ui.autoGo = false; closeBattle(); setTimeout(start, 60); } },
     raidback() { clearAuto(); ui.autoN = 0; ui.lossRun = 0; closeBattle(); actions.tab('raid'); },
   });
-  window.wlRaid = { view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); if (window.ensureRegion) window.ensureRegion('raid'); ui.pickHelper = false; refreshFriends().then(() => { publishBoard(); loadBoard(); }); startPolling(); }, TIERS, BOSSES, RAID_TIME, WIN_TOK, payMult, weekKey, bossHp };
+  window.wlRaid = { autoOn: () => !!R().auto, toggleAuto() { const r = R(); r.auto = !r.auto; ui.autoN = 0; ui.lossRun = 0; clearAuto(); persist(); return r.auto; }, view, unlocked, start, startCoop, tick, result, drawAlly, drawNames, helperOf, mercSnap, snapOf, cleanRoom, pollRooms, COOP_HP, COOP_DMG, roomVer, devInvite, enter() { fresh(); if (window.ensureRegion) window.ensureRegion('raid'); ui.pickHelper = false; refreshFriends().then(() => { publishBoard(); loadBoard(); }); startPolling(); }, TIERS, BOSSES, RAID_TIME, WIN_TOK, payMult, weekKey, bossHp };
 })();
