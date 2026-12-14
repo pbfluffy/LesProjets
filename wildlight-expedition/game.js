@@ -3050,23 +3050,25 @@ function runLogHtml(now) {
 function repeatUi() {
   const b = $('#repeat-btn'), L = $('#runlog');
   if (b) {
-    b.hidden = !(B && B.spec.repeatable);
-    b.classList.toggle('on', repeatOn);
-    b.textContent = repeatOn ? '∞ Repeat on' : '∞ Repeat';
-    b.setAttribute('aria-pressed', String(repeatOn));
+    const rd = !!(B && B.spec.raid && !B.spec.coop && window.wlRaid), on = rd ? wlRaid.autoOn() : repeatOn;          // a solo raid has the same button: it switches the raid's Auto repeat
+    b.hidden = !(B && (B.spec.repeatable || rd));
+    b.classList.toggle('on', on);
+    b.textContent = on ? '∞ Repeat on' : '∞ Repeat';
+    b.setAttribute('aria-pressed', String(on));
   }
   if (L) { L.hidden = !(B && B.spec.repeatable && run && run.wins); if (!L.hidden) L.innerHTML = runLogHtml(B.nowMsg); }
 }
 /* Keep the screen on while a repeat run is going (Screen Wake Lock, phones and tablets included), so the phone does not lock and freeze the fights. The browser drops the lock when the tab is hidden: it is asked for again when the game is back.
    Checked every 2 s so every way a repeat run ends (a loss, a first clear, the stop button, leaving the fight) lets go of it. A browser without the API, or one that refuses (battery saver), is left alone. */
 let wakeLock = null;
+const raidRepeatOn = () => !!(B && B.spec.raid && !B.spec.coop && window.wlRaid && wlRaid.autoOn());
 async function wakeSync() {
   if (!navigator.wakeLock) return;
-  const want = repeatOn && !!B && !document.hidden;
+  const want = (repeatOn || raidRepeatOn()) && !!B && !document.hidden;
   try {
     if (want && !wakeLock) {
       const l = await navigator.wakeLock.request('screen');
-      if (!(repeatOn && B) || wakeLock) { l.release(); return; }
+      if (!((repeatOn || raidRepeatOn()) && B) || wakeLock) { l.release(); return; }
       wakeLock = l; l.addEventListener('release', () => { if (wakeLock === l) wakeLock = null; });
     } else if (!want && wakeLock) { const l = wakeLock; wakeLock = null; await l.release(); }
   } catch (e) { wakeLock = null; }
@@ -3368,6 +3370,7 @@ actions.__again = () => { snd('tap'); if (!repeatOn) run = null; restartBattle()
 actions.__next = id => { if (!STAGE[id] || !isUnlocked(STAGE[id])) return; snd('tap'); closeBattle(); actions.fight(id); };
 actions.__repeat = () => { snd('toggle'); run = newRun(); if (B.lastR) addRun(B.lastR); repeatOn = true; restartBattle(); };
 actions.repeat = () => {
+  if (B && B.spec.raid && !B.spec.coop && window.wlRaid) { snd('toggle'); wlRaid.toggleAuto(); repeatUi(); return; }          // a solo raid: the same button switches its Auto repeat
   if (!B || !B.spec.repeatable) return;
   snd('toggle');
   repeatOn = !repeatOn;
