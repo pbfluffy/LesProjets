@@ -2778,9 +2778,10 @@ function fireHero(h, st, w) {
         if (t.dead) return;
         if (thirst && !i && !extra) { B.fx.push({ k: 'slash', t: 0, zs: B.zm ? B.zm.z * 1.5 : 1, x: t.x, y: bodyY(t), a: -0.5, r: 40, w: 8, life: 0.34, c1: '#ffe0e0', c2: 'rgba(225,40,60,.9)' }); B.fx.push({ k: 'burst', zs: B.zm ? B.zm.z * 1.5 : 1, x: t.x, y: bodyY(t), kind: 'spark', n: 12, life: 0.5, c: '#ff6b78' }); B.fx.push({ k: 'flash', t: 0, life: 0.1, a: 0.2 }); B.shakeUntil = Math.max(B.shakeUntil || 0, B.t + 0.22); B.shakeAmp = Math.max(B.shakeAmp || 0, 4.4); }
         const su = B.shakeUntil, sa = B.shakeAmp;
-        if (extra) B.skillHit = true;          // the second hit of a Double Attack is a skill hit: a gold number, never a crit
-        hitEnemy(t, st.atk * m, i, w.pierce, extra ? 0 : cm, wid);
-        if (extra) { B.skillHit = false; B.shakeUntil = su; B.shakeAmp = sa; t.flash = Math.min(t.flash, 0.04); }          // the second hit of a double attack: no shake, a very short flash
+        if (twice) B.skillHit = true;          // both hits of a Double Attack are skill hits: a gold number, never a crit
+        hitEnemy(t, st.atk * m, i, w.pierce, twice ? 0 : cm, wid);
+        if (twice) B.skillHit = false;
+        if (extra) { B.shakeUntil = su; B.shakeAmp = sa; t.flash = Math.min(t.flash, 0.04); }          // the second hit of a double attack: no shake, a very short flash
         if (w.behind) { const o = aliveE().find(x => x !== t); if (o) { B.mute = true; hitEnemy(o, st.atk * m * w.behind, i, w.pierce, st.crit, wid); B.mute = false; } }       // a spear reaches past the first monster
         if (w.splash) for (const o of aliveE()) if (o !== t) hitEnemy(o, st.atk * m * w.splash, i, w.pierce, st.crit, wid);
         if (aliveE().length === 0 && B && !B.over) endBattle('win');
