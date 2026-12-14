@@ -136,8 +136,8 @@
     h.swing = 1;
     snd('skill_' + id);
     floater(h.x, h.y - unitTop(h.id, 70) - 18, S.name + '!', '#ffe9a8', true);
-    const dmg = (e, mult, i, pierce, crit, wid) => { if (e.dead) return; B.mute = i > 0; B.skillQuiet = ok; hitEnemy(e, st.atk * mult, i, pierce, 0, wid);          // a skill never crits: the crit argument the casts still pass is ignored
-    B.skillQuiet = false; B.mute = false; };          // with painted effects the skill draws its own hits: no extra weapon sparks on top
+    const dmg = (e, mult, i, pierce, crit, wid) => { if (e.dead) return; B.mute = i > 0; B.skillQuiet = ok; B.skillHit = true; hitEnemy(e, st.atk * mult, i, pierce, 0, wid);          // a skill never crits: the crit argument the casts still pass is ignored
+    B.skillQuiet = false; B.skillHit = false; B.mute = false; };          // with painted effects the skill draws its own hits: no extra weapon sparks on top
     const ok = picsOf(id);                                                          // all of this skill's painted pictures are loaded
     if (id === 'whirlwind') {
       if (ok) { pic('whirlwind-swirl', { x: h.x, y: h.y - 22, life: 0.8, w: 190, anim: 'spin', spin: 5 }); pic('common-ring', { x: h.x, y: h.y - 6, life: 0.5, w: 170, anim: 'pop' }); }
