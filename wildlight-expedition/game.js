@@ -2846,7 +2846,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
     snd('wimpact', { w: wid || 'sword', m: monMat(e.type), g: crit ? 0.84 : 1 });
     if (crit) snd('crit', fam === 'staff' ? 'magic' : HEAVY_WEAPONS.includes((WEAPONS[wid] && WEAPONS[wid].like) || wid) ? 'heavy' : 'light');
   }
-  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) * (B.zm ? 0.62 : 1) - 4, '-' + d, through < d ? '#c79cff' : crit ? '#ffd24a' : '#fff', crit, crit);
+  floater(e.x + (i || 0) * 8, e.y - unitTop(e.type, 56 * MON[e.type].scale) * (B.zm ? 0.62 : 1) - 4, '-' + d, through < d ? '#c79cff' : crit ? '#ffd24a' : B.skillHit ? '#e8b000' : '#fff', crit, crit);          // a skill's damage number is gold (#e8b000)
   if (e.hp <= 0 && md.rise && !e.rose) { e.rose = true; e.hp = 1; e.under = md.rise.delay; e.state = 'idle'; e.kind = null; return; }       // a bone walker falls and gets up once more
   if (e.hp <= 0) { if (!e.dead && window.ach) { ach.count('kills'); if (MON[e.type].boss) ach.count('bosses'); } if (!e.dead && wid) legendKill(wid); e.hp = 0; e.dead = true; snd('mdie', { c: monCat(e.type), s: MON[e.type].scale });
     if (e.champ && e.champ.key === 'volatile' && !e.burst) { e.burst = true; later(0.15, () => { floater(e.x, e.y - 30, 'Bursts!', '#ffb347', true); B.fx.push({ k: 'ring', x: e.x, y: e.y - 20, t: 0, life: 0.6, c: '#ffb347' }); B.fx.push({ k: 'burst', x: e.x, y: e.y - 24, kind: 'ember', n: 12, life: 0.7 }); for (const h of aliveH()) hurt(h, md.dmg * e.dmgMult * 0.8); }); }          // a volatile champion's last act: a hit on everybody
