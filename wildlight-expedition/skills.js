@@ -40,13 +40,14 @@
   /* One passive per hero (always on once the hero is level 6 and in the party; not in friend duels). value = base + per * rank. */
   const PASSIVE_LVL = 6;
   const pc = v => Math.round(v * 1000) / 10;
+  const ROOK_CRIT_LOSS = 0.015;
   const rookDouble = rank => Math.min(0.5, 0.10 + 0.08 * rank);          // Rook's Double Attack: 10% at rank 0 to 50% at rank 5 (5% per level of a 10-level skill, level 2 to 10)
   const PASSIVES = {
     bren: { name: 'Second Wind', base: 0.20, per: 0.04, desc: v => `Once per fight, when Bren falls below 30% health, he recovers ${pc(v)}% of his health.` },
     tavi: { name: 'Steady Aim', base: 0.06, per: 0.01, desc: v => `Tavi's critical chance is ${pc(v)}% higher.` },
     iona: { name: 'Gentle Light', base: 0.002, per: 0.0007, desc: v => `The whole party recovers ${pc(v)}% of its health every second while Iona fights.` },
     milo: { name: 'Hard Worker', base: 0.08, per: 0.03, desc: v => `Won stages pay ${pc(v)}% more gold while Milo is in the party.` },
-    rook: { name: 'Cheap Shot and Double Attack', base: 0.20, per: 0.05, desc: v => `Rook hits stunned, chilled or marked monsters for ${pc(v)}% more damage. Every attack with a dagger also has a ${pc(rookDouble(Math.round((v - 0.20) / 0.05)))}% chance to strike twice (the second hit 0.08 s later, with its own critical chance).` },
+    rook: { name: 'Cheap Shot and Double Attack', base: 0.20, per: 0.05, desc: v => `Rook hits stunned, chilled or marked monsters for ${pc(v)}% more damage. Every attack with a dagger also has a ${pc(rookDouble(Math.round((v - 0.20) / 0.05)))}% chance to strike twice (the second hit 0.08 s later, with its own critical chance). Every rank of this passive lowers Rook's critical chance by ${pc(ROOK_CRIT_LOSS)}%.` },
     elric: { name: 'Arcane Flow', base: 0.04, per: 0.012, desc: v => `Every skill of the party is ready ${pc(v)}% sooner while Elric fights.` },
     maren: { name: 'Commander', base: 0.04, per: 0.01, desc: v => `The whole party deals ${pc(v)}% more damage while Maren fights.` },
     tobin: { name: 'Pressure Point', base: 0.06, per: 0.015, desc: v => `Every attack of Tobin has a ${pc(v)}% chance to stun the monster for 1.5 seconds.` },
@@ -286,6 +287,7 @@
     let atk = 1, crit = 0;
     if (passiveOn('maren') && fighting('maren')) atk += pval('maren');
     if (id === 'tavi' && passiveOn('tavi')) crit += pval('tavi');
+    if (id === 'rook' && passiveOn('rook')) crit -= ROOK_CRIT_LOSS * rankOf('rook', 'passive');          // the faster Rook strikes twice, the less he crits: -1.5 points of crit chance per rank of his passive
     return { atk, crit };
   };
   window.passiveAtk = (h, t) => {                                               // a multiplier on one attack: Rook (stunned, chilled or marked foe), Kaia (a foe under half health)

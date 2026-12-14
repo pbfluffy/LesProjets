@@ -1059,7 +1059,7 @@ function heroStats(id) {
   const s = save.heroes[id], d = HERO[id];
   const lm = lvMult(s.lvl) * rbMult(s.rb), um = (1 + trBonus(id, 'atk')) * GRADES[heroGrade(id)].mult, ps = typeof passiveStat === 'function' ? passiveStat(id) : { atk: 1, crit: 0 };          // ps: hero passives (skills.js)
   return { maxHp: Math.round(d.hp * lm * (1 + armorBonus(id).hp) * (1 + trBonus(id, 'hp'))), atk: d.atk * lm * um * ps.atk * (1 + partyAtk()), heal: 14 * lm * um,
-    crit: Math.min(0.8, WEAPONS[s.weapon].crit + CRIT.perGrade * heroGrade(id) + trBonus(id, 'crit') + ps.crit), spd: 1 + trBonus(id, 'spd') };
+    crit: Math.max(0, Math.min(0.8, WEAPONS[s.weapon].crit + CRIT.perGrade * heroGrade(id) + trBonus(id, 'crit') + ps.crit)), spd: 1 + trBonus(id, 'spd') };
 }
 
 /* ---------------------------- farming ------------------------------- */
