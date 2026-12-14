@@ -438,14 +438,19 @@ async function ytSync() {
     const sn = ch.items?.[0]?.snippet; ytChannel = sn ? sn.title + (sn.customUrl ? ' (' + sn.customUrl + ')' : '') : '';
     const uploads = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
     if (!uploads) throw new Error('No YouTube channel on this Google account. Pick the channel\'s account when connecting.');
-    const found = {}, mine = new Set(), seenUploads = []; let page = '';
+    const found = {}, mine = new Set(), seenUploads = [], publicAt = {}; let page = '';
     for (let i = 0; i < 4; i++) {
-      const pl = await yt(`playlistItems?part=snippet&maxResults=50&playlistId=${uploads}${page ? '&pageToken=' + page : ''}`);
+      const pl = await yt(`playlistItems?part=snippet,status&maxResults=50&playlistId=${uploads}${page ? '&pageToken=' + page : ''}`);
       for (const it of pl.items || []) {
         const t = it.snippet?.title || '', n = epNumOf(t), id = it.snippet?.resourceId?.videoId;
         if (id) mine.add(id);
-        // When a video joined the uploads list = when it was uploaded (its release time is separate).
-        if (id && it.snippet?.publishedAt) seenUploads.push({ v: id, n: t.startsWith(SERIES) ? n : null, at: new Date(Date.parse(it.snippet.publishedAt)).toISOString() });
+        // For a private (scheduled) video, its time in the uploads list is when it was uploaded. Once it goes public that
+        // time becomes the publish time (Ep. 2, uploaded 11 Dec and public 14 Dec, was logged as a 14 Dec upload), so
+        // public videos are never logged from here: they were logged while still scheduled, or by SEED_UPLOADS.
+        // (A video uploaded straight to public would be missed; the series always schedules.)
+        const at = it.snippet?.publishedAt ? new Date(Date.parse(it.snippet.publishedAt)).toISOString() : '';
+        if (id && at && it.status?.privacyStatus === 'public') publicAt[id] = at;
+        else if (id && at) seenUploads.push({ v: id, n: t.startsWith(SERIES) ? n : null, at });
         if (id && n !== null && t.startsWith(SERIES) && !(n in found)) found[n] = id; // newest upload wins
       }
       if (!(page = pl.nextPageToken)) break;
@@ -454,6 +459,9 @@ async function ytSync() {
     // A link to another channel's video (the series moved from @NitiPoE to @PumbaFluffyDaily on 11 Dec 2026, and the old
     // copies were made private) is replaced by the title match, or dropped if this channel doesn't have the episode yet.
     let changed = logUploads(seenUploads, true);
+    // Drop entries that were logged from a publish time before this fix (same id, same time to the second).
+    const kept = uploads.filter((u) => publicAt[u.v] !== u.at);
+    if (kept.length !== uploads.length) { uploads = kept; changed = true; }
     const reset = (e) => { e.url = ''; e.uploadedOn = ''; if (['uploaded', 'scheduled', 'live'].includes(e.status)) e.status = 'rendered'; changed = true; };
     for (const e of eps) {
       const id = videoIdOf(e.url); if (!id) continue;
