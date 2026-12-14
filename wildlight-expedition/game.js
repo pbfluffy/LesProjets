@@ -2787,11 +2787,13 @@ function fireHero(h, st, w) {
     /* a ranged weapon shoots one projectile for every hit of its list, 0.1 s apart (the repeating crossbow and the missile tome were shooting only the first of their three); the Voynich Codex picks a spell at random */
     let hits = w.hits, splash = w.splash, chill = false;
     const sure = w.nthCrit && legendOn() && ((h.shotN = (h.shotN || 0) + 1) % w.nthCrit === 0), cc = sure ? 1 : st.crit;          // Failnaught: every 4th arrow is a sure crit
-    if (w.random && legendOn()) { const k = Math.floor(sr() * 3); if (k === 0) splash = 0.4; else if (k === 1) chill = true; else hits = [w.hits[0] / 3, w.hits[0] / 3, w.hits[0] / 3]; }
+    const cue = (txt, col) => floater(h.x + 10, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 6, txt, col, true);          // a legendary weapon says what it did
+    if (sure) cue('Sure shot!', '#9dffb8');
+    if (w.random && legendOn()) { const k = Math.floor(sr() * 3); if (k === 0) splash = 0.4; else if (k === 1) chill = true; else hits = [w.hits[0] / 3, w.hits[0] / 3, w.hits[0] / 3]; cue(['Fireball!', 'Frostbolt!', 'Missiles!'][k], ['#ffb066', '#9fe0ff', '#d9b3ff'][k]); }
     hits.forEach((m, i) => {
       const dm = st.atk * m, shoot = () => {
         if (!B || B.over) return;
-        B.fx.push({ k: 'proj', x0: h.x + 22, y0: h.y - 30 + (i - (hits.length - 1) / 2) * 4, x1: t.x, y1: t.y - 22, t: 0, dur: w.fam === 'bow' || typeof projDur !== 'function' ? 0.25 : projDur(wid), kind: w.fam === 'bow' ? 'arrow' : (typeof projKind === 'function' ? projKind(wid) : 'bolt'),
+        B.fx.push({ k: 'proj', glow: legendOn() && typeof legendGlow === 'function' ? legendGlow(wid) : null, x0: h.x + 22, y0: h.y - 30 + (i - (hits.length - 1) / 2) * 4, x1: t.x, y1: t.y - 22, t: 0, dur: w.fam === 'bow' || typeof projDur !== 'function' ? 0.25 : projDur(wid), kind: w.fam === 'bow' ? 'arrow' : (typeof projKind === 'function' ? projKind(wid) : 'bolt'),
           cb: () => {
             const tg = t.dead ? firstEnemy() : t;
             if (!tg) return;
@@ -2819,7 +2821,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
   if (e.under > 0) return;                                          // under the sand or lying down: nothing to hit
   const md = MON[e.type], crit = critChance > 0 && sr() < critChance;
   if (crit) raw *= CRIT.hero;
-  if (wid && WEAPONS[wid] && WEAPONS[wid].execute && legendOn() && e.maxHp && e.hp / e.maxHp < WEAPONS[wid].execute) raw *= 2;          // Misericorde: the mercy stroke
+  if (wid && WEAPONS[wid] && WEAPONS[wid].execute && legendOn() && e.maxHp && e.hp / e.maxHp < WEAPONS[wid].execute) { raw *= 2; if (!B.mute) { floater(e.x, e.y - unitTop(e.type, 62 * md.scale) - 14, 'Mercy!', '#e8f4ff', true); B.fx.push({ k: 'slash', t: 0, x: e.x, y: e.y - 26, a: -0.3, r: 34, w: 6, life: 0.3, c1: '#ffffff', c2: 'rgba(160,215,255,.9)' }); } }          // Misericorde: the mercy stroke
   if (e.mark > 0) raw *= e.markMul || 1.35;                          // marked for death (Kaia): every hit on it does 35% more (50% with the Mastery)
   const armor = md.armor * (e.armMult || 1) * (1 - (pierce || 0)) * (e.plated > 0 ? md.plate.mult : 1);         // plating doubles the armor
   let d = Math.max(1, Math.round(Math.max(raw * 0.25, raw - armor)));       // armor can take at most 3/4 of a hit
@@ -3544,6 +3546,7 @@ function draw() {
       zoomBy(c, f.x, f.y, zk, () => { c.strokeText(f.text, f.x, f.y - k * 24); c.fillText(f.text, f.x, f.y - k * 24); }); c.globalAlpha = 1;
     } else if (f.k === 'proj') {
       const q = Math.min(1, f.t / f.dur), x = f.x0 + (f.x1 - f.x0) * q, y = f.y0 + (f.y1 - f.y0) * q - Math.sin(q * Math.PI) * 14;
+      if (f.glow) { const g = c.createRadialGradient(x, y, 1, x, y, 15); g.addColorStop(0, `rgba(${f.glow},.85)`); g.addColorStop(1, `rgba(${f.glow},0)`); c.fillStyle = g; c.beginPath(); c.arc(x, y, 15, 0, 7); c.fill(); }          // a legendary weapon's glow
       if (f.kind === 'arrow') {
         const ang = Math.atan2(f.y1 - f.y0, f.x1 - f.x0);
         c.save(); c.translate(x, y); c.rotate(ang); c.fillStyle = '#f4ead0'; c.fillRect(-9, -1, 16, 2); c.fillStyle = '#cfd8e3'; poly(c, [7, -3, 12, 0, 7, 3]); c.fill(); c.restore();

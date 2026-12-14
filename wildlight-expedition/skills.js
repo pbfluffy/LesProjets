@@ -439,6 +439,30 @@
   const likeW = wid => (typeof WEAPONS !== 'undefined' && WEAPONS[wid] && WEAPONS[wid].like) || wid;          // a newer weapon shows the effects of the older one it is modelled on
   window.projKind = wid => ({ stormstaff: 'zap', frostwand: 'shard', heartwood: 'leaf', tome: 'fire', grimoire: 'fire' }[likeW(wid)] || 'bolt');
   window.projDur = wid => ({ stormstaff: 0.1, frostwand: 0.28, heartwood: 0.3, tome: 0.26, grimoire: 0.4 }[likeW(wid)] || 0.25);
+  /* The legendary weapons (Raid shop) each leave their own mark on a hit (LEG_FX, keyed by weapon id; only where legendOn() says the effects are on) and the ranged ones shoot a glowing projectile (legendGlow, the "r,g,b" of the glow). */
+  const gold = '#ffd86b', lsp = (p, c, n = 8, life = 0.4) => fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n, life, c }), lothers = e => aliveE().filter(o => o !== e);
+  const lshake = (amp, dur) => { B.shakeUntil = Math.max(B.shakeUntil || 0, B.t + dur); B.shakeAmp = Math.max(B.shakeUntil > B.t + dur + 0.01 ? B.shakeAmp : 0, amp); };
+  const lzap = (p, q) => fx({ k: 'zap', pts: jag(p.x, p.y, q.x, q.y, 6, 6), life: 0.22 });
+  const LEG_FX = {
+    gandiva: p => { fx({ k: 'nova', x: p.x, y: p.y, r0: 4, r1: 30, c: '255,216,107', life: 0.3 }); lsp(p, gold, 8); },
+    asclepius: p => { fx({ k: 'burst', x: p.x, y: p.y, kind: 'leaf', n: 7, life: 0.6 }); lsp(p, '#8ff0a4', 5); },
+    mjolnir: (p, e) => { lshake(4.6, 0.2); fx({ k: 'flash', life: 0.08, a: 0.16 }); fx({ k: 'nova', x: p.x, y: p.y + 8, r0: 6, r1: 46, c: '170,210,255', life: 0.3 }); lothers(e).slice(0, 3).forEach(o => lzap(p, centerOf(o))); lsp(p, '#bfe6ff', 10); },
+    kris: p => { fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.8, 0.8), r: 22, w: 3, life: 0.2, c1: '#f0d8ff', c2: 'rgba(150,60,200,.85)' }); lsp(p, '#c58cff', 6); },
+    gungnir: p => { fx({ k: 'thrust', x: p.x, y: p.y, life: 0.24 }); lsp(p, gold, 7); },
+    vajra: p => { for (let i = 0; i < 2; i++) lzap(p, { x: p.x + rnd(-30, 30), y: p.y + rnd(-26, 16) }); fx({ k: 'flash', life: 0.07, a: 0.12 }); lsp(p, '#bfe6ff', 8); },
+    kalifangs: p => { fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-1, 1), r: 18, w: 3, life: 0.18, c1: '#f1dcff', c2: 'rgba(170,70,220,.85)' }); },
+    tigerclaw: p => { fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-1, 1), r: 18, w: 3, life: 0.18, c1: '#fff0d0', c2: 'rgba(255,140,40,.9)' }); fx({ k: 'slash', x: p.x + 4, y: p.y + 3, a: rnd(-1, 1), r: 16, w: 2.4, life: 0.18, c1: '#fff0d0', c2: 'rgba(255,140,40,.9)' }); },
+    excalibur: p => { fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.5, 0.5), r: 30, w: 5, life: 0.26, c1: '#ffffff', c2: 'rgba(255,232,140,.9)' }); lsp(p, '#fff3b0', 9, 0.45); fx({ k: 'flash', life: 0.07, a: 0.1 }); },
+    failnaught: p => { lsp(p, '#b8ffc8', 6); },
+    caduceus: p => { fx({ k: 'burst', x: p.x, y: p.y, kind: 'leaf', n: 5, life: 0.6 }); lsp(p, '#fff3b0', 6, 0.5); },
+    goldensickle: p => { lsp(p, '#ffd24a', 8, 0.5); fx({ k: 'burst', x: p.x, y: p.y - 6, kind: 'ember', n: 4, life: 0.5 }); },
+    misericorde: p => { fx({ k: 'slash', x: p.x, y: p.y, a: rnd(-0.4, 0.4), r: 17, w: 2, life: 0.16, c1: '#ffffff', c2: 'rgba(170,220,255,.85)' }); },
+    thoth: p => { lsp(p, gold, 5, 0.45); fx({ k: 'nova', x: p.x, y: p.y, r0: 3, r1: 18, c: '255,216,107', life: 0.22 }); },
+    gaebolg: p => { fx({ k: 'thrust', x: p.x, y: p.y, life: 0.24 }); lsp(p, '#ff5a6a', 8); fx({ k: 'nova', x: p.x, y: p.y, r0: 3, r1: 22, c: '255,80,100', life: 0.24 }); },
+    cestus: p => { lshake(5, 0.22); fx({ k: 'burst', x: p.x, y: p.y + 14, kind: 'dust', n: 10, life: 0.55 }); fx({ k: 'nova', x: p.x, y: p.y + 10, r0: 6, r1: 40, c: '255,226,170', life: 0.3 }); fx({ k: 'flash', life: 0.07, a: 0.12 }); },
+  };
+  const LEG_GLOW = { gandiva: '255,216,107', asclepius: '143,240,164', failnaught: '160,255,190', caduceus: '255,243,176', thoth: '255,216,107' };
+  window.legendGlow = wid => LEG_GLOW[wid] || null;
   window.fxOnHit = function (e, wid, crit) {
     if (!B || B.skillQuiet) return;
     const p = centerOf(e), W = WEAPONS[wid] || WEAPONS.sword, own = wid;
@@ -480,6 +504,7 @@
     } else {
       fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n: 7, life: 0.4, c: '#e6d8ff' });
     }
+    if (LEG_FX[own] && (typeof legendOn !== 'function' || legendOn())) LEG_FX[own](p, e, crit);          // a legendary weapon's own mark
     if (crit) {                                                     // a critical hit: a starburst on the target, a ring, a quick flash and a short shake of the scene
       B.shakeUntil = Math.max(B.shakeUntil || 0, B.t + 0.13); B.shakeAmp = Math.max(B.shakeUntil > B.t + 0.14 ? B.shakeAmp : 0, 2.4);
       if (window.fxImage && window.fxImage('common-crit') && window.fxImage('common-ring')) {
