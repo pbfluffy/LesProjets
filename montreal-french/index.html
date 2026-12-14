@@ -36,6 +36,7 @@ h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:26px;margin-bottom:14px}
 .next .when{font-size:14px;opacity:.9}
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .fig1{background:rgba(255,255,255,.12);border-radius:14px;padding:12px 14px}
+.fig1 .sub{display:block;margin-top:4px;font-size:12px;opacity:.8}
 .fig1 b{display:block;font-family:Fredoka;font-size:30px;line-height:1.1}.fig1 span{font-size:13px;opacity:.9}
 /* Release calendar: one card per release day, a date tile on the left and the episode on the right. Cards wrap
    (two across on a phone, six or seven on a wide screen), so titles and statuses never get squeezed or clipped. */
@@ -210,6 +211,28 @@ const dayKey=(ms,tz)=>fmt(ms,tz,{year:'numeric',month:'2-digit',day:'2-digit'}).
 // Montreal wall time -> UTC ms, correct across daylight saving.
 function mtlToUtc(date,time){const [y,m,d]=date.split('-').map(Number),[h,mi]=time.split(':').map(Number);let g=Date.UTC(y,m-1,d,h+5,mi);for(let i=0;i<2;i++){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:MTL,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(g)).map(x=>[x.type,x.value]));const seen=Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute);g+=Date.UTC(y,m-1,d,h,mi)-seen}return g}
 let eps=[],loaded=false,save=()=>{};
+// Upload log: every video put on the channel, { v: video id, n: episode or null, at: ISO time }, kept 14 days.
+// YouTube counts an upload toward the daily limit even after the video is deleted, but the uploads list only shows
+// videos that still exist, so a replaced episode (re-uploaded, old copy deleted) used to vanish from "uploads today"
+// (2026-12-14: the board said 8 while 9 had gone up that day). "Refresh from YouTube" adds every video it sees and
+// never removes one; SEED_UPLOADS adds the copies that were deleted before the log existed.
+let uploads=[];
+const SEED_UPLOADS=[
+  // Times are when each id first appeared in the work log, so a few minutes late at most. A video still on the
+  // channel gets its exact time from YouTube on the next refresh.
+  ['OAEHiDwbNuw',5,'2026-12-13T10:24:30Z'],['WvOJkGNXE5U',10,'2026-12-13T10:28:02Z'],['aaauYzsJFAo',10,'2026-12-13T11:39:29Z'],
+  ['8IGy4w9AHjo',8,'2026-12-13T12:18:21Z'],['k3JV_AEDhQA',4,'2026-12-14T00:42:13Z'],['jfFI1em-DFU',5,'2026-12-14T00:48:02Z'],
+  ['bH0na4agD50',6,'2026-12-14T00:54:10Z'],['f8X_oCDBpuQ',7,'2026-12-14T00:57:46Z'],['4NfpuWWlLGw',8,'2026-12-14T01:01:36Z'],
+  ['D7IGEPblAMc',9,'2026-12-14T01:05:13Z'],['X_5u699M4es',10,'2026-12-14T01:09:07Z'],['esJ7eDuJaTk',5,'2026-12-14T01:17:48Z'],
+].map(([v,n,at])=>({v,n,at}));
+const UPLOG_DAYS=14;
+// Adds entries the log doesn't have yet (by video id); exact = times read from YouTube, which replace estimates.
+function logUploads(list,exact){let changed=false;const cut=Date.now()-UPLOG_DAYS*864e5;
+  for(const u of list){if(!u.v||!u.at||Date.parse(u.at)<cut)continue;const have=uploads.find(x=>x.v===u.v);
+    if(!have){uploads.push({v:u.v,n:u.n??null,at:u.at});changed=true}
+    else if(exact&&have.at!==u.at){have.at=u.at;changed=true}}
+  const before=uploads.length;uploads=uploads.filter(x=>Date.parse(x.at)>=cut).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+  return changed||uploads.length!==before}
 // What YouTube itself says about each episode's video, keyed by episode id (filled by ytSync, never stored).
 const ytInfo={};
 function ytCell(e){
@@ -298,8 +321,14 @@ function render(){
     nEl.innerHTML=`<div class="lbl">Next release</div><div class="ep">${epLabel(nx)}: ${esc(nx.title)}</div><div class="cd">${d?d+'d ':''}${h}h ${String(m).padStart(2,'0')}m</div><div class="when">${esc(fmt(Date.parse(nx.release),MTL,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))} Montreal · ${esc(fmt(Date.parse(nx.release),BKK,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} Bangkok</div>${ok?'':'<div class="when" style="color:var(--amber);font-weight:700">Not scheduled on YouTube yet</div>'}`}
   else nEl.innerHTML='<div class="lbl">Next release</div><div class="ep">Season complete</div>';
   const live=eps.filter(e=>effective(e)==='live').length,sch=eps.filter(e=>effective(e)==='scheduled').length;
-  const today=dayKey(now,BKK),upToday=eps.filter(e=>e.uploadedOn===today).length;
-  document.getElementById('figs').innerHTML=`<div class="fig1"><b>${live}/${eps.length}</b><span>live</span></div><div class="fig1"><b>${sch}</b><span>scheduled, waiting</span></div><div class="fig1"><b>${upToday}/${LIMIT}</b><span>uploads today (Bangkok)</span></div>`;
+  // From the upload log (deleted copies included); an episode whose video isn't in the log yet still counts by its upload day.
+  const today=dayKey(now,BKK),logged=new Set(uploads.map(u=>u.v));
+  const upToday=uploads.filter(u=>dayKey(Date.parse(u.at),BKK)===today).length+eps.filter(e=>e.uploadedOn===today&&!logged.has(videoIdOf(e.url))).length;
+  const last24=uploads.filter(u=>Date.parse(u.at)>now-864e5);
+  // The 11th upload was refused once (11 Dec), yet 13 went through between 13 Dec 17:24 and 14 Dec 08:18 Bangkok, so
+  // which window YouTube uses isn't certain: the Bangkok day is the main figure, the last 24 h is shown under it.
+  const sub24=last24.length?`<span class="sub">${last24.length} in the last 24 h${last24.length>=LIMIT?', a slot frees at '+esc(fmt(Date.parse(last24[last24.length-LIMIT].at)+864e5,BKK,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+' Bangkok':''}</span>`:'';
+  document.getElementById('figs').innerHTML=`<div class="fig1"><b>${live}/${eps.length}</b><span>live</span></div><div class="fig1"><b>${sch}</b><span>scheduled, waiting</span></div><div class="fig1"><b>${upToday}/${LIMIT}</b><span>uploads today (Bangkok)</span>${sub24}</div>`;
   const pub=eps.filter(e=>effective(e)==='live'),rest=eps.filter(e=>effective(e)!=='live');
   const prow=e=>{const r=Date.parse(e.release),link=/^https:\/\//.test(e.url||''),inner=`<span class="pd">${esc(fmt(r,MTL,{weekday:'short',day:'numeric',month:'short'}))}</span><span class="pt"><b>${epLabel(e)}</b>${esc(e.title)}</span><span class="pw">${link?'Watch ↗':''}</span>`;return link?`<a class="prow" href="${esc(e.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="prow">${inner}</div>`};
   document.getElementById('strip').innerHTML=pubFold('strip',pub,`<div class="publist">${pub.map(prow).join('')}</div>`)+rest.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
@@ -358,7 +387,7 @@ const SEASON1 = [
 // Only the fields the page edits are kept, so a bad value can't grow the doc (the rule also caps the list size).
 const clean = (e) => ({ id: e.id, n: e.n, title: e.title, phrase: e.phrase || '', status: e.status, release: e.release || '', uploadedOn: e.uploadedOn || '', url: e.url || '' });
 save = async () => {
-  try { await setDoc(ref, { episodes: eps.map(clean), updatedAt: serverTimestamp() }); }
+  try { await setDoc(ref, { episodes: eps.map(clean), uploads: uploads.map((u) => ({ v: String(u.v).slice(0, 20), n: u.n ?? null, at: String(u.at).slice(0, 30) })), updatedAt: serverTimestamp() }); }
   catch (err) { alertBox('Could not save: ' + (err.code || err.message)); }
 };
 // ---- YouTube connection (YouTube Data API v3, called straight from the page) ----
@@ -409,12 +438,14 @@ async function ytSync() {
     const sn = ch.items?.[0]?.snippet; ytChannel = sn ? sn.title + (sn.customUrl ? ' (' + sn.customUrl + ')' : '') : '';
     const uploads = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
     if (!uploads) throw new Error('No YouTube channel on this Google account. Pick the channel\'s account when connecting.');
-    const found = {}, mine = new Set(); let page = '';
+    const found = {}, mine = new Set(), seenUploads = []; let page = '';
     for (let i = 0; i < 4; i++) {
       const pl = await yt(`playlistItems?part=snippet&maxResults=50&playlistId=${uploads}${page ? '&pageToken=' + page : ''}`);
       for (const it of pl.items || []) {
         const t = it.snippet?.title || '', n = epNumOf(t), id = it.snippet?.resourceId?.videoId;
         if (id) mine.add(id);
+        // When a video joined the uploads list = when it was uploaded (its release time is separate).
+        if (id && it.snippet?.publishedAt) seenUploads.push({ v: id, n: t.startsWith(SERIES) ? n : null, at: new Date(Date.parse(it.snippet.publishedAt)).toISOString() });
         if (id && n !== null && t.startsWith(SERIES) && !(n in found)) found[n] = id; // newest upload wins
       }
       if (!(page = pl.nextPageToken)) break;
@@ -422,7 +453,7 @@ async function ytSync() {
     // A link typed into the table wins over the title match, but only if it is a video of the connected channel.
     // A link to another channel's video (the series moved from @NitiPoE to @PumbaFluffyDaily on 11 Dec 2026, and the old
     // copies were made private) is replaced by the title match, or dropped if this channel doesn't have the episode yet.
-    let changed = false;
+    let changed = logUploads(seenUploads, true);
     const reset = (e) => { e.url = ''; e.uploadedOn = ''; if (['uploaded', 'scheduled', 'live'].includes(e.status)) e.status = 'rendered'; changed = true; };
     for (const e of eps) {
       const id = videoIdOf(e.url); if (!id) continue;
@@ -658,6 +689,8 @@ onAuthStateChanged(auth, (user) => {
     // Ask the Worker for a YouTube token and, when connected, refresh the YouTube lines right away.
     if (first) setTimeout(ytStart, 0);
     eps = snap.exists() ? (snap.data().episodes || []).map((e) => ({ ...e })) : [];
+    uploads = (snap.data().uploads || []).map((u) => ({ ...u }));
+    if (logUploads(SEED_UPLOADS, false) && !snap.metadata.fromCache) save();
     const t = $('tbl'); if (document.activeElement && t.contains(document.activeElement) && t.querySelector('.elist')) return;
     render();
   }, (err) => {
