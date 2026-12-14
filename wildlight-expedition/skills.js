@@ -92,7 +92,8 @@
   const pick = a => a[Math.floor(Math.random() * a.length)];
   const heroOf = id => B.heroes.find(h => h.id === SKILLS[id].hero);
   const centerOf = e => ({ x: e.x, y: e.y - unitTop(e.type, 56 * MON[e.type].scale) * 0.5 });
-  const fx = o => B.fx.push(Object.assign({ t: 0 }, o));
+  let fxHitZs = 1;          // set by fxOnHit in a zoomed fight: the effects it makes are drawn that many times bigger (drawMagicFx)
+  const fx = o => B.fx.push(Object.assign({ t: 0 }, fxHitZs > 1 ? { zs: fxHitZs } : null, o));
   /* Painted effect pictures (assets/fx, see codex-art-brief-v22-skill-effects.md). PIC: name -> [width in world units, anchor, glow]. Anchors: c = centre, b = bottom centre,
      r = tip at the middle of the right edge, d = tip at the bottom centre. A skill uses its pictures only when all of them are loaded (SKILL_PICS), else its old vector effect. */
   const PIC = {
@@ -442,7 +443,7 @@
   /* The legendary weapons (Raid shop) each leave their own mark on a hit (LEG_FX, keyed by weapon id; only where legendOn() says the effects are on) and the ranged ones shoot a glowing projectile (legendGlow, the "r,g,b" of the glow). */
   const gold = '#ffd86b', lsp = (p, c, n = 8, life = 0.4) => fx({ k: 'burst', x: p.x, y: p.y, kind: 'spark', n, life, c }), lothers = e => aliveE().filter(o => o !== e);
   const lshake = (amp, dur) => { B.shakeUntil = Math.max(B.shakeUntil || 0, B.t + dur); B.shakeAmp = Math.max(B.shakeUntil > B.t + dur + 0.01 ? B.shakeAmp : 0, amp); };
-  const lzap = (p, q) => fx({ k: 'zap', pts: jag(p.x, p.y, q.x, q.y, 6, 6), life: 0.22 });
+  const lzap = (p, q) => fx({ k: 'zap', pts: jag(p.x, p.y, q.x, q.y, 6, 6 * fxHitZs), life: 0.22 });
   const LEG_FX = {
     gandiva: p => { fx({ k: 'nova', x: p.x, y: p.y, r0: 4, r1: 30, c: '255,216,107', life: 0.3 }); lsp(p, gold, 8); },
     asclepius: p => { fx({ k: 'burst', x: p.x, y: p.y, kind: 'leaf', n: 7, life: 0.6 }); lsp(p, '#8ff0a4', 5); },
@@ -465,6 +466,10 @@
   window.legendGlow = wid => LEG_GLOW[wid] || null;
   window.fxOnHit = function (e, wid, crit) {
     if (!B || B.skillQuiet) return;
+    fxHitZs = B.zm ? B.zm.z * 1.5 : 1;
+    try { fxOnHit0(e, wid, crit); } finally { fxHitZs = 1; }
+  };
+  const fxOnHit0 = function (e, wid, crit) {
     const p = centerOf(e), W = WEAPONS[wid] || WEAPONS.sword, own = wid;
     wid = likeW(wid);
     if (W.fam === 'sword') {
@@ -515,7 +520,11 @@
   };
 
   /* ------------------------------ drawing ------------------------------ */
-  window.drawMagicFx = function (c, f) {
+  window.drawMagicFx = function (c, f) {          // f.zs: a hit effect in a zoomed fight (the raid boss: the world is drawn 3 times smaller) is drawn that many times bigger about its own point
+    if (f.zs > 1 && f.x != null && f.k !== 'zap') { c.save(); c.translate(f.x, f.y); c.scale(f.zs, f.zs); c.translate(-f.x, -f.y); const r = drawMagicFx0(c, f); c.restore(); return r; }
+    return drawMagicFx0(c, f);
+  };
+  const drawMagicFx0 = function (c, f) {
     const k = f.life ? f.t / f.life : 0, a = Math.max(0, 1 - k);
     switch (f.k) {
       case 'pic': {                                                   // a painted effect picture, moved / scaled / turned / faded by code
@@ -571,6 +580,7 @@
         if (!f.ps) f.ps = Array.from({ length: f.n }, (_, i) => ({ a: (i / f.n) * 6.283 + rnd(-0.3, 0.3), s: rnd(18, 42), r: rnd(0, 6.28) }));
         c.save();
         for (const p of f.ps) {
+          c.save();
           const d = p.s * Math.sin(Math.min(1, k) * Math.PI / 2), x = f.x + Math.cos(p.a) * d, y = f.y + Math.sin(p.a) * d * 0.7 + (f.kind === 'leaf' ? k * 12 : f.kind === 'dust' ? -k * 4 : 0);
           c.globalAlpha = a; c.translate(x, y); c.rotate(p.r + k * 3);
           if (f.kind === 'ice') { c.fillStyle = '#c8ecff'; c.beginPath(); c.moveTo(0, -4); c.lineTo(2.2, 0); c.lineTo(0, 4); c.lineTo(-2.2, 0); c.fill(); }
@@ -578,7 +588,7 @@
           else if (f.kind === 'ember') { c.fillStyle = Math.random() < 0.5 ? '#ffb347' : '#ff6a2e'; c.beginPath(); c.arc(0, 0, 2.4 * (1 - k * 0.5), 0, 7); c.fill(); }
           else if (f.kind === 'dust') { c.fillStyle = 'rgba(205,180,140,.7)'; c.beginPath(); c.arc(0, 0, 2.5 * (1 + k), 0, 7); c.fill(); }
           else { c.fillStyle = f.c || '#ffe58a'; c.fillRect(-1.5, -4, 3, 8); c.fillRect(-4, -1.5, 8, 3); }
-          camSet(c);
+          c.restore();
         }
         c.restore(); return true;
       }
