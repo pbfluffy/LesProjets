@@ -2753,6 +2753,7 @@ function dashDist(h) {
 /* A stunned monster loses 1.5 s (Vajra, Cestus, Caduceus). */
 function stunEnemy(t) { snd('stun'); t.stun = Math.max(t.stun || 0, 1.5); floater(t.x, t.y - unitTop(t.type, 62 * MON[t.type].scale) - 14, 'Stunned!', '#ffe9a8', true); B.fx.push({ k: 'burst', x: t.x, y: t.y - 28, kind: 'spark', n: 8, life: 0.5 }); }
 /* Excalibur: the wielder heals a share of their health with every attack. */
+const bodyY = e => e.y - unitTop(e.type, 56 * MON[e.type].scale) * 0.5;          // the middle of a monster (a raid boss is far taller than the others)
 function legendLife(h, share) { if (h.dead || h.hp >= h.maxHp) return; const a = Math.max(1, Math.round(h.maxHp * share)); h.hp = Math.min(h.maxHp, h.hp + a); floater(h.x, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1), '+' + a, '#8ff0a4'); }
 
 function fireHero(h, st, w) {
@@ -2767,7 +2768,7 @@ function fireHero(h, st, w) {
   if (lag) later(lag - 0.05, () => snd('swing', wid)); else snd(w.ranged ? (w.fam === 'bow' ? 'release' : 'cast') : 'swing', wid);                      // every weapon has its own swing, shot or cast
   if (!w.ranged) {
     const rend = w.nthCrit && legendOn() && ((h.shotN = (h.shotN || 0) + 1) % w.nthCrit === 0), cm = rend ? 1 : st.crit;          // Tiger Claw: every 3rd flurry is a sure crit
-    if (rend) later(lag - 0.02, () => { if (!B || B.over || h.dead) return; floater(h.x + 10, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 6, 'Rend!', '#ffb347', true); B.fx.push({ k: 'burst', x: t.x, y: t.y - 26, kind: 'spark', n: 8, life: 0.45, c: '#ffb347' }); });
+    if (rend) later(lag - 0.02, () => { if (!B || B.over || h.dead) return; floater(h.x + 10, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 6, 'Rend!', '#ffb347', true); B.fx.push({ k: 'burst', zs: B.zm ? B.zm.z * 1.5 : 1, x: t.x, y: bodyY(t), kind: 'spark', n: 8, life: 0.45, c: '#ffb347' }); });
     const thirst = w.thirst && legendOn() && ((h.thirstN = (h.thirstN || 0) + 1) % w.thirst === 0), tm = thirst ? 2 : 1;          // Muramasa: every 4th cut is a Thirst Cut for double damage
     if (thirst) later(lag - 0.02, () => { if (!B || B.over || h.dead) return; floater(h.x + 10, h.y - unitTop(h.id, 70) * (B.zm ? B.zm.hs : 1) - 6, 'Thirst Cut!', '#ff6b78', true); snd('warn'); });
     const twice = typeof passiveDouble === 'function' && w.fam === 'dagger' && passiveDouble(h, wid);          // Rook's Double Attack: the dagger strikes a second time 0.08 s after the first
@@ -2775,7 +2776,7 @@ function fireHero(h, st, w) {
       const m = m0 * (extra ? 1 : tm);
       later(lag + off + i * gap, () => {
         if (t.dead) return;
-        if (thirst && !i && !extra) { B.fx.push({ k: 'slash', t: 0, x: t.x, y: t.y - 30, a: -0.5, r: 40, w: 8, life: 0.34, c1: '#ffe0e0', c2: 'rgba(225,40,60,.9)' }); B.fx.push({ k: 'burst', x: t.x, y: t.y - 26, kind: 'spark', n: 12, life: 0.5, c: '#ff6b78' }); B.fx.push({ k: 'flash', t: 0, life: 0.1, a: 0.2 }); B.shakeUntil = Math.max(B.shakeUntil || 0, B.t + 0.22); B.shakeAmp = Math.max(B.shakeAmp || 0, 4.4); }
+        if (thirst && !i && !extra) { B.fx.push({ k: 'slash', t: 0, zs: B.zm ? B.zm.z * 1.5 : 1, x: t.x, y: bodyY(t), a: -0.5, r: 40, w: 8, life: 0.34, c1: '#ffe0e0', c2: 'rgba(225,40,60,.9)' }); B.fx.push({ k: 'burst', zs: B.zm ? B.zm.z * 1.5 : 1, x: t.x, y: bodyY(t), kind: 'spark', n: 12, life: 0.5, c: '#ff6b78' }); B.fx.push({ k: 'flash', t: 0, life: 0.1, a: 0.2 }); B.shakeUntil = Math.max(B.shakeUntil || 0, B.t + 0.22); B.shakeAmp = Math.max(B.shakeAmp || 0, 4.4); }
         const su = B.shakeUntil, sa = B.shakeAmp;
         hitEnemy(t, st.atk * m, i, w.pierce, cm, wid);
         if (extra) { B.shakeUntil = su; B.shakeAmp = sa; t.flash = Math.min(t.flash, 0.04); }          // the second hit of a double attack: no shake, a very short flash
@@ -2826,7 +2827,7 @@ function hitEnemy(e, raw, i, pierce, critChance, wid) {          // wid: the wea
   if (e.under > 0) return;                                          // under the sand or lying down: nothing to hit
   const md = MON[e.type], crit = critChance > 0 && sr() < critChance;
   if (crit) raw *= CRIT.hero;
-  if (wid && WEAPONS[wid] && WEAPONS[wid].execute && legendOn() && e.maxHp && e.hp / e.maxHp < WEAPONS[wid].execute) { raw *= 2; if (!B.mute) { floater(e.x, e.y - unitTop(e.type, 62 * md.scale) - 14, 'Mercy!', '#e8f4ff', true); B.fx.push({ k: 'slash', t: 0, x: e.x, y: e.y - 26, a: -0.3, r: 34, w: 6, life: 0.3, c1: '#ffffff', c2: 'rgba(160,215,255,.9)' }); } }          // Misericorde: the mercy stroke
+  if (wid && WEAPONS[wid] && WEAPONS[wid].execute && legendOn() && e.maxHp && e.hp / e.maxHp < WEAPONS[wid].execute) { raw *= 2; if (!B.mute) { floater(e.x, e.y - unitTop(e.type, 62 * md.scale) - 14, 'Mercy!', '#e8f4ff', true); B.fx.push({ k: 'slash', t: 0, zs: B.zm ? B.zm.z * 1.5 : 1, x: e.x, y: bodyY(e), a: -0.3, r: 34, w: 6, life: 0.3, c1: '#ffffff', c2: 'rgba(160,215,255,.9)' }); } }          // Misericorde: the mercy stroke
   if (e.mark > 0) raw *= e.markMul || 1.35;                          // marked for death (Kaia): every hit on it does 35% more (50% with the Mastery)
   const armor = md.armor * (e.armMult || 1) * (1 - (pierce || 0)) * (e.plated > 0 ? md.plate.mult : 1);         // plating doubles the armor
   let d = Math.max(1, Math.round(Math.max(raw * 0.25, raw - armor)));       // armor can take at most 3/4 of a hit
