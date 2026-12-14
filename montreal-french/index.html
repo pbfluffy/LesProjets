@@ -436,11 +436,11 @@ async function ytSync() {
     // 1. The channel's uploads list includes private and scheduled videos when read as the owner.
     const ch = await yt('channels?part=contentDetails,snippet&mine=true');
     const sn = ch.items?.[0]?.snippet; ytChannel = sn ? sn.title + (sn.customUrl ? ' (' + sn.customUrl + ')' : '') : '';
-    const uploads = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
-    if (!uploads) throw new Error('No YouTube channel on this Google account. Pick the channel\'s account when connecting.');
+    const uploadsPl = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+    if (!uploadsPl) throw new Error('No YouTube channel on this Google account. Pick the channel\'s account when connecting.');
     const found = {}, mine = new Set(), seenUploads = [], publicAt = {}; let page = '';
     for (let i = 0; i < 4; i++) {
-      const pl = await yt(`playlistItems?part=snippet,status&maxResults=50&playlistId=${uploads}${page ? '&pageToken=' + page : ''}`);
+      const pl = await yt(`playlistItems?part=snippet,status&maxResults=50&playlistId=${uploadsPl}${page ? '&pageToken=' + page : ''}`);
       for (const it of pl.items || []) {
         const t = it.snippet?.title || '', n = epNumOf(t), id = it.snippet?.resourceId?.videoId;
         if (id) mine.add(id);
