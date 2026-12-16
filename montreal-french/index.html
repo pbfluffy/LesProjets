@@ -124,6 +124,21 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .ev .why{font-size:13px;color:var(--mute)}.ev .why a{font-weight:700}
 .evfilter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .evfilter button{background:transparent;color:var(--ink);border:1px solid var(--line)}.evfilter button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+/* Year plan: 365 days, filtered by stage and by type, one fold per month. */
+.ypf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}.ypf>b{font-size:13px;color:var(--mute);min-width:44px}
+.ypf button{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:inset 4px 0 0 var(--c,transparent)}.ypf button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.ypf button .cnt{opacity:.75;font-weight:600;margin-left:4px}
+.ypsum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px;font-size:13px;color:var(--mute)}
+details.ypm{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+details.ypm>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;font-weight:700;min-height:44px}
+details.ypm>summary::-webkit-details-marker{display:none}details.ypm>summary::before{content:"\25B8";transition:transform .15s}details.ypm[open]>summary::before{transform:rotate(90deg)}
+details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
+.yprow{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font-size:14px}
+.yprow.today{background:color-mix(in srgb,var(--amber) 18%,var(--card))}
+.yprow .d{color:var(--mute);font-size:13px;line-height:1.2}.yprow .t b{margin-right:6px}.yprow .t small{display:block;color:var(--mute);font-size:12px}
+.yprow .tags{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;border:1px solid var(--c);color:var(--ink);background:color-mix(in srgb,var(--c) 14%,var(--card));white-space:nowrap}
+@media(max-width:520px){.yprow{grid-template-columns:62px minmax(0,1fr)}.yprow .tags{grid-column:2;flex-direction:row;justify-content:flex-start}}
 .door .evc{font-size:11px;font-weight:700;color:#2a1a08;background:var(--amber);border-radius:99px;padding:0 7px;align-self:flex-start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.door.isnext{animation:glow 2.4s ease-in-out infinite}@keyframes glow{50%{outline-color:transparent}}}
@@ -152,6 +167,14 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
   <h2>Episodes</h2>
   <div id="tbl"><div class="state">Loading…</div></div>
   <p class="note">Changes save as you make them. Times show Montreal first, Bangkok underneath. "Live" is worked out from the release time once an episode is scheduled. Editing a date here does not touch YouTube: when it differs from YouTube, use "Set on YouTube" under the time.</p>
+</div></section>
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Year plan</h2>
+  <div class="ypf" id="ypStage" role="group" aria-label="Filter by stage"></div>
+  <div class="ypf" id="ypType" role="group" aria-label="Filter by type"></div>
+  <div class="ypsum" id="ypSum"></div>
+  <div id="year"><div class="state">Loading the year plan…</div></div>
+  <p class="note">All 365 days of the storyboard, one fold per month. Stage comes from the series folder (<code>make-year-plan.cjs</code>): Planned, Scripted, Rendered, Ready (voice check and both captions done, newer than the render). On YouTube comes from the schedule above and from "Refresh from YouTube".</p>
 </div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
   <h2>Montreal events</h2>
@@ -305,6 +328,45 @@ function renderEvents(){
 document.querySelector('.evfilter').addEventListener('click',ev=>{const b=ev.target.closest('[data-evf]');if(!b)return;evFilter=b.dataset.evf;
   for(const x of document.querySelectorAll('[data-evf]'))x.setAttribute('aria-pressed',x===b);renderEvents()});
 renderEvents();
+// Year plan (2026-12-17, owner: all 365 days, "5 tagging", both kinds). year-plan.json is written by make-year-plan.cjs
+// in the series folder: one row per storyboard day with its type and its production stage. The 5th stage, On YouTube,
+// is only known here: an episode in the schedule that is uploaded/scheduled/live, or found by "Refresh from YouTube"
+// (remembered in localStorage mfYearYt, so it shows without reconnecting).
+const YST=[['planned','Planned','#9a8b80'],['scripted','Scripted','#c9893a'],['rendered','Rendered','#7a5bb0'],['ready','Ready','#2f7fb5'],['youtube','On YouTube','#3c9a4c']];
+const YTY=[['lesson','Lesson','#2f6f6a'],['trip','Trip','#a8432c'],['rest','Rest day','#8a6d3b'],['holiday','Holiday','#c0438a'],['review','Review','#5a6fb0']];
+const YSM=Object.fromEntries(YST.map(x=>[x[0],x])),YTM=Object.fromEntries([...YTY,['short','Short','#777']].map(x=>[x[0],x]));
+let year=null,ypStage='all',ypType='all',yearYt=new Set();
+try{yearYt=new Set(JSON.parse(localStorage.getItem('mfYearYt')||'[]'))}catch(e){}
+let ypOpen={};try{ypOpen=JSON.parse(localStorage.getItem('mfYpOpen')||'{}')}catch(e){}
+document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.ypm')){ypOpen[d.dataset.k]=d.open;localStorage.setItem('mfYpOpen',JSON.stringify(ypOpen))}},true);
+const ypStageOf=d=>d.n!=null&&(yearYt.has(d.n)||eps.some(e=>e.n===d.n&&['uploaded','scheduled','live'].includes(e.status)))?'youtube':d.stage;
+function renderYear(){
+  const box=document.getElementById('year');if(!box)return;
+  if(!year){return}
+  const days=year.days.map(d=>({...d,st:ypStageOf(d)}));
+  const cnt=(k,v)=>days.filter(d=>d[k]===v).length;
+  const btns=(list,cur,key,attr)=>[['all','All','']].concat(list).map(([v,l,c])=>`<button class="btn sm" type="button" ${attr}="${v}" aria-pressed="${cur===v}"${c?` style="--c:${c}"`:''}>${l}<span class="cnt">${v==='all'?days.length:cnt(key,v)}</span></button>`).join('');
+  document.getElementById('ypStage').innerHTML='<b>Stage</b>'+btns(YST,ypStage,'st','data-yps');
+  document.getElementById('ypType').innerHTML='<b>Type</b>'+btns(YTY,ypType,'type','data-ypt');
+  const shown=days.filter(d=>(ypStage==='all'||d.st===ypStage)&&(ypType==='all'||d.type===ypType));
+  const eps_=days.filter(d=>d.n!=null),done=eps_.filter(d=>['ready','youtube'].includes(d.st)).length;
+  document.getElementById('ypSum').textContent=`${shown.length} of ${days.length} days shown · ${done} of ${eps_.length} episodes ready or on YouTube · plan updated ${fmt(Date.parse(year.generated),BKK,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} (Bangkok)`;
+  if(!shown.length){box.innerHTML='<div class="state">No day matches both filters.</div>';return}
+  const today=dayKey(Date.now(),MTL),thisMonth=today.slice(0,7),months={};
+  for(const d of shown)(months[d.date.slice(0,7)]??=[]).push(d);
+  const filtered=ypStage!=='all'||ypType!=='all';
+  box.innerHTML=Object.keys(months).sort().map(k=>{const list=months[k];
+    const open=filtered||(k in ypOpen?ypOpen[k]:k===thisMonth);
+    const name=fmt(Date.parse(k+'-15T12:00:00Z'),'UTC',{month:'long',year:'numeric'});
+    return `<details class="ypm" data-k="${k}"${open?' open':''}><summary>${esc(name)} <span class="cnt">${list.length} day${list.length>1?'s':''}</span></summary>${list.map(d=>{const s=YSM[d.st]||YSM.planned,t=YTM[d.type]||['',d.type,'#777'];
+      return `<div class="yprow${d.date===today?' today':''}"><span class="d">${esc(fmt(Date.parse(d.date+'T12:00:00Z'),'UTC',{weekday:'short',day:'numeric',month:'short'}))}</span>
+      <span class="t"><b>${d.n==null?'Short':'Ep. '+d.n}</b>${esc(d.title)}${d.phrases.length?`<small>${esc(d.phrases.join(' · '))}</small>`:''}</span>
+      <span class="tags"><span class="pill" style="--c:${s[2]}">${s[1]}</span><span class="chip" style="--c:${t[2]}">${t[1]}</span></span></div>`}).join('')}</details>`}).join('');
+}
+document.getElementById('ypStage').addEventListener('click',ev=>{const b=ev.target.closest('[data-yps]');if(!b)return;ypStage=b.dataset.yps;renderYear()});
+document.getElementById('ypType').addEventListener('click',ev=>{const b=ev.target.closest('[data-ypt]');if(!b)return;ypType=b.dataset.ypt;renderYear()});
+fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))).then(j=>{year=j;renderYear()})
+  .catch(e=>{document.getElementById('year').innerHTML=`<div class="state err">Could not load the year plan (${esc(e.message)}).</div>`});
 // Events on a given Montreal day (the amber chip on the calendar cards).
 const eventsOn=d=>EVENTS.filter(x=>x[2]<=d&&d<=x[3]).map(x=>x[0]);
 const effective=e=>e.status==='scheduled'&&e.release&&Date.parse(e.release)<=Date.now()?'live':e.status;
@@ -359,6 +421,7 @@ function render(){
   let html=Object.keys(groups).sort().map(k=>{const g=groups[k],over=g.length>LIMIT;return `<div class="day"><h3>${esc(fmt(Date.parse(k+'T12:00:00Z'),'UTC',{weekday:'short',day:'numeric',month:'short'}))}</h3><div class="cap"${over?' style="color:var(--warn)"':''}>${g.length} of ${LIMIT} uploads${over?', over the daily limit':''}</div><ul>${g.map(e=>`<li>${epLabel(e)}: ${esc(e.title)}</li>`).join('')}</ul></div>`}).join('');
   if(pending.length)html+=`<div class="day"><h3>Still to upload</h3><div class="cap">Each must be scheduled before its release day</div><ul>${pending.map(e=>`<li>${epLabel(e)}: ${esc(e.title)} · ${esc((SM[e.status]||SM.todo)[1])}${e.release?' · out '+esc(fmt(Date.parse(e.release),MTL,{day:'numeric',month:'short'})):''}</li>`).join('')}</ul></div>`;
   document.getElementById('plan').innerHTML=html||'<div class="state">Nothing planned yet.</div>';
+  renderYear();
 }
 function alertBox(t){const n=document.querySelector('.note');n.textContent=t;n.style.color='var(--warn)'}
 document.getElementById('tbl').addEventListener('change',ev=>{
@@ -469,6 +532,8 @@ async function ytSync() {
       else if (found[e.n]) { e.url = 'https://youtu.be/' + found[e.n]; e.uploadedOn = ''; changed = true; }
       else if (mine.size) reset(e);
     }
+    // Every episode number on the channel, for the Year plan's "On YouTube" stage (most episodes aren't in the schedule).
+    yearYt = new Set(Object.keys(found).map(Number)); localStorage.setItem('mfYearYt', JSON.stringify([...yearYt]));
     const ids = [...new Set(Object.values(found))];
     const vids = {};
     for (let i = 0; i < ids.length; i += 50) {
