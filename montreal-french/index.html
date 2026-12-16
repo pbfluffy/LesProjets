@@ -124,21 +124,32 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .ev .why{font-size:13px;color:var(--mute)}.ev .why a{font-weight:700}
 .evfilter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .evfilter button{background:transparent;color:var(--ink);border:1px solid var(--line)}.evfilter button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
-/* Year plan: 365 days, filtered by stage and by type, one fold per month. */
-.ypf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}.ypf>b{font-size:13px;color:var(--mute);min-width:44px}
+/* Tabs (2026-12-17): Schedule = everything that was here; Year plan = the 365 days on its own, without the calendar. */
+.tabs{display:flex;gap:6px;margin:12px 0 4px}.tabs button{background:transparent;color:inherit;border:1px solid currentColor;opacity:.85}
+.tabs button[aria-selected=true]{background:var(--green);color:#fff;border-color:var(--green);opacity:1}
+body.tab-year .sched{display:none!important}body:not(.tab-year) .yeartab{display:none!important}
+/* Year plan: content tags (up to 5 per day, filter by one), stage as a 5-step progress bar, one fold per month. */
+.ypbar{display:flex;gap:8px;margin:0 0 10px}.ypbar input{max-width:420px}
+.ypf{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .ypf button{background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:inset 4px 0 0 var(--c,transparent)}.ypf button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
 .ypf button .cnt{opacity:.75;font-weight:600;margin-left:4px}
-.ypsum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px;font-size:13px;color:var(--mute)}
+/* Phones: 30-odd tags would fill the screen, so they become one row that scrolls sideways. */
+@media(max-width:700px){.ypf{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}.ypf button{flex:none}}
+.ypsum{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 12px;font-size:13px;color:var(--mute)}.ypsum i{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-right:4px;vertical-align:-1px}
 details.ypm{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
 details.ypm>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;font-weight:700;min-height:44px}
 details.ypm>summary::-webkit-details-marker{display:none}details.ypm>summary::before{content:"\25B8";transition:transform .15s}details.ypm[open]>summary::before{transform:rotate(90deg)}
 details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
-.yprow{display:grid;grid-template-columns:78px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font-size:14px}
+.yprow{display:grid;grid-template-columns:78px minmax(0,1fr) 92px;gap:4px 12px;align-items:start;padding:10px 12px;border-top:1px solid var(--line);font-size:14px}
 .yprow.today{background:color-mix(in srgb,var(--amber) 18%,var(--card))}
-.yprow .d{color:var(--mute);font-size:13px;line-height:1.2}.yprow .t b{margin-right:6px}.yprow .t small{display:block;color:var(--mute);font-size:12px}
-.yprow .tags{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.chip{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:99px;border:1px solid var(--c);color:var(--ink);background:color-mix(in srgb,var(--c) 14%,var(--card));white-space:nowrap}
-@media(max-width:520px){.yprow{grid-template-columns:62px minmax(0,1fr)}.yprow .tags{grid-column:2;flex-direction:row;justify-content:flex-start}}
+.yprow .d{color:var(--mute);font-size:13px;line-height:1.3;padding-top:2px}.yprow .t b{margin-right:6px}.yprow .t small{display:block;color:var(--mute);font-size:12px;margin-top:2px}
+.yprow .tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chip{font:inherit;font-size:12px;font-weight:700;padding:1px 8px;min-height:24px;border-radius:99px;border:1px solid var(--c);color:var(--ink);background:color-mix(in srgb,var(--c) 14%,var(--card));white-space:nowrap;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--c);color:#fff}
+.prog{display:flex;flex-direction:column;align-items:flex-end;gap:3px;padding-top:3px}.prog .bar{display:flex;gap:2px}
+.prog .bar i{width:15px;height:6px;border-radius:3px;background:var(--line)}.prog .bar i.on{background:var(--c)}
+.prog small{font-size:11px;color:var(--mute);white-space:nowrap}
+@media(max-width:520px){.yprow{grid-template-columns:58px minmax(0,1fr)}.prog{grid-column:2;align-items:flex-start;flex-direction:row;gap:8px;align-items:center}}
 .door .evc{font-size:11px;font-weight:700;color:#2a1a08;background:var(--amber);border-radius:99px;padding:0 7px;align-self:flex-start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.door.isnext{animation:glow 2.4s ease-in-out infinite}@keyframes glow{50%{outline-color:transparent}}}
@@ -154,35 +165,36 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
   <div class="whoami"><button id="who" type="button" aria-expanded="false" aria-controls="whoCard" title="Show which account is signed in"></button><div class="whocard hidden" id="whoCard" role="dialog" aria-label="Signed-in account"><div><b>Signed in to this dashboard as</b><span id="whoEmail"></span></div><div><b>YouTube channel connected</b><span id="whoYt"></span></div></div><button class="btn ghost" id="signoutBtn" type="button">Sign out</button></div>
   <h1>Montreal French with Pumba: release schedule</h1>
   <p class="sub">One episode a day at 3 PM Montreal time. Upload up to 10 a day, scheduled ahead.</p>
+  <div class="tabs" role="tablist" aria-label="Views"><button class="btn sm" type="button" role="tab" data-tab="schedule" aria-selected="true">Schedule</button><button class="btn sm" type="button" role="tab" data-tab="year" aria-selected="false">Year plan</button></div>
   <div class="ytbar"><button class="btn sm" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><span class="msg" id="ytMsg">Checking the YouTube connection…</span></div>
-  <div class="top">
+  <div class="top sched">
     <div class="next" id="next"><div class="lbl">Loading the schedule…</div></div>
     <div class="figs" id="figs"></div>
   </div>
-  <div class="strip" id="strip"></div>
-  <div class="legend" id="legend"></div>
+  <div class="strip sched" id="strip"></div>
+  <div class="legend sched" id="legend"></div>
 </div></header>
 <main>
-<section class="band"><div class="wrap">
+<section class="band sched"><div class="wrap">
   <h2>Episodes</h2>
   <div id="tbl"><div class="state">Loading…</div></div>
   <p class="note">Changes save as you make them. Times show Montreal first, Bangkok underneath. "Live" is worked out from the release time once an episode is scheduled. Editing a date here does not touch YouTube: when it differs from YouTube, use "Set on YouTube" under the time.</p>
 </div></section>
-<section class="band" style="padding-top:0"><div class="wrap">
+<section class="band yeartab"><div class="wrap">
   <h2>Year plan</h2>
-  <div class="ypf" id="ypStage" role="group" aria-label="Filter by stage"></div>
-  <div class="ypf" id="ypType" role="group" aria-label="Filter by type"></div>
+  <div class="ypbar"><input type="search" id="ypQ" placeholder="Search titles and phrases" aria-label="Search the year plan"></div>
+  <div class="ypf" id="ypTags" role="group" aria-label="Filter by tag"></div>
   <div class="ypsum" id="ypSum"></div>
   <div id="year"><div class="state">Loading the year plan…</div></div>
-  <p class="note">All 365 days of the storyboard, one fold per month. Stage comes from the series folder (<code>make-year-plan.cjs</code>): Planned, Scripted, Rendered, Ready (voice check and both captions done, newer than the render). On YouTube comes from the schedule above and from "Refresh from YouTube".</p>
+  <p class="note">All 365 days of the storyboard, one fold per month. Tags say what each episode is about (up to 5; tap one to see every episode with it). The bar shows how far each one is: Planned, Scripted, Rendered, Ready (voice check and captions done), On YouTube. Made in the series folder by <code>make-year-plan.cjs</code>; On YouTube comes from the schedule and from "Refresh from YouTube".</p>
 </div></section>
-<section class="band" style="padding-top:0"><div class="wrap">
+<section class="band sched" style="padding-top:0"><div class="wrap">
   <h2>Montreal events</h2>
   <div class="evfilter" role="group" aria-label="Which events"><button class="btn sm" type="button" data-evf="all" aria-pressed="true">All</button><button class="btn sm" type="button" data-evf="check" aria-pressed="false">To check</button><button class="btn sm" type="button" data-evf="festival" aria-pressed="false">Festivals</button><button class="btn sm" type="button" data-evf="holiday" aria-pressed="false">Holidays</button></div>
   <div class="evlist" id="events"></div>
   <p class="note">Real dates of Montreal (and nearby) festivals and holidays, with the episode that goes out for each. "Check date" means the 2027 date isn't announced yet: look again when it is. Dates checked 13 Dec 2026.</p>
 </div></section>
-<section class="band" style="padding-top:0"><div class="wrap">
+<section class="band sched" style="padding-top:0"><div class="wrap">
   <h2>Upload plan</h2>
   <div class="plan" id="plan"></div>
 </div></section>
@@ -328,45 +340,58 @@ function renderEvents(){
 document.querySelector('.evfilter').addEventListener('click',ev=>{const b=ev.target.closest('[data-evf]');if(!b)return;evFilter=b.dataset.evf;
   for(const x of document.querySelectorAll('[data-evf]'))x.setAttribute('aria-pressed',x===b);renderEvents()});
 renderEvents();
-// Year plan (2026-12-17, owner: all 365 days, "5 tagging", both kinds). year-plan.json is written by make-year-plan.cjs
-// in the series folder: one row per storyboard day with its type and its production stage. The 5th stage, On YouTube,
-// is only known here: an episode in the schedule that is uploaded/scheduled/live, or found by "Refresh from YouTube"
-// (remembered in localStorage mfYearYt, so it shows without reconnecting).
+// Year plan (2026-12-17). year-plan.json is written by make-year-plan.cjs in the series folder: one row per storyboard
+// day with up to 5 content tags (year-plan-tags.cjs: Café, Food, Trip, Iconic place…) and its production stage. Owner's
+// feedback the same night: a tab of its own, detailed tags instead of type/stage chips, and the stage as a progress bar.
+// The 5th stage, On YouTube, is only known here: an episode in the schedule that is uploaded/scheduled/live, or found by
+// "Refresh from YouTube" (episode numbers remembered in localStorage mfYearYt, so it shows without reconnecting).
 const YST=[['planned','Planned','#9a8b80'],['scripted','Scripted','#c9893a'],['rendered','Rendered','#7a5bb0'],['ready','Ready','#2f7fb5'],['youtube','On YouTube','#3c9a4c']];
-const YTY=[['lesson','Lesson','#2f6f6a'],['trip','Trip','#a8432c'],['rest','Rest day','#8a6d3b'],['holiday','Holiday','#c0438a'],['review','Review','#5a6fb0']];
-const YSM=Object.fromEntries(YST.map(x=>[x[0],x])),YTM=Object.fromEntries([...YTY,['short','Short','#777']].map(x=>[x[0],x]));
-let year=null,ypStage='all',ypType='all',yearYt=new Set();
+const YSI=Object.fromEntries(YST.map((x,i)=>[x[0],i]));
+const TAGC=['#2f6f6a','#a8432c','#8a6d3b','#c0438a','#5a6fb0','#3c9a4c','#c9893a','#7a5bb0','#2f7fb5','#b05a3a'];
+const tagColor=t=>{let h=0;for(const ch of t)h=(h*31+ch.charCodeAt(0))>>>0;return TAGC[h%TAGC.length]};
+const nrm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+let year=null,ypTag='all',ypQ='',yearYt=new Set();
 try{yearYt=new Set(JSON.parse(localStorage.getItem('mfYearYt')||'[]'))}catch(e){}
 let ypOpen={};try{ypOpen=JSON.parse(localStorage.getItem('mfYpOpen')||'{}')}catch(e){}
 document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.ypm')){ypOpen[d.dataset.k]=d.open;localStorage.setItem('mfYpOpen',JSON.stringify(ypOpen))}},true);
 const ypStageOf=d=>d.n!=null&&(yearYt.has(d.n)||eps.some(e=>e.n===d.n&&['uploaded','scheduled','live'].includes(e.status)))?'youtube':d.stage;
 function renderYear(){
-  const box=document.getElementById('year');if(!box)return;
-  if(!year){return}
-  const days=year.days.map(d=>({...d,st:ypStageOf(d)}));
-  const cnt=(k,v)=>days.filter(d=>d[k]===v).length;
-  const btns=(list,cur,key,attr)=>[['all','All','']].concat(list).map(([v,l,c])=>`<button class="btn sm" type="button" ${attr}="${v}" aria-pressed="${cur===v}"${c?` style="--c:${c}"`:''}>${l}<span class="cnt">${v==='all'?days.length:cnt(key,v)}</span></button>`).join('');
-  document.getElementById('ypStage').innerHTML='<b>Stage</b>'+btns(YST,ypStage,'st','data-yps');
-  document.getElementById('ypType').innerHTML='<b>Type</b>'+btns(YTY,ypType,'type','data-ypt');
-  const shown=days.filter(d=>(ypStage==='all'||d.st===ypStage)&&(ypType==='all'||d.type===ypType));
-  const eps_=days.filter(d=>d.n!=null),done=eps_.filter(d=>['ready','youtube'].includes(d.st)).length;
-  document.getElementById('ypSum').textContent=`${shown.length} of ${days.length} days shown · ${done} of ${eps_.length} episodes ready or on YouTube · plan updated ${fmt(Date.parse(year.generated),BKK,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} (Bangkok)`;
-  if(!shown.length){box.innerHTML='<div class="state">No day matches both filters.</div>';return}
+  const box=document.getElementById('year');if(!box||!year)return;
+  const days=year.days.map(d=>({...d,st:ypStageOf(d),tags:d.tags||[]}));
+  const tc={};for(const d of days)for(const t of d.tags)tc[t]=(tc[t]||0)+1;
+  if(ypTag!=='all'&&!tc[ypTag])ypTag='all';
+  document.getElementById('ypTags').innerHTML=[['all',days.length]].concat(Object.entries(tc).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])))
+    .map(([t,c])=>`<button class="btn sm" type="button" data-ypt="${esc(t)}" aria-pressed="${ypTag===t}"${t==='all'?'':` style="--c:${tagColor(t)}"`}>${t==='all'?'All':esc(t)}<span class="cnt">${c}</span></button>`).join('');
+  const q=nrm(ypQ).trim();
+  const shown=days.filter(d=>(ypTag==='all'||d.tags.includes(ypTag))&&(!q||nrm(d.title+' '+d.phrases.join(' ')+' '+d.tags.join(' ')+' ep. '+d.n).includes(q)));
+  const sc=YST.map(([k,l,c])=>`<span><i style="--c:${c}"></i>${l} ${shown.filter(d=>d.st===k).length}</span>`).join('');
+  document.getElementById('ypSum').innerHTML=`<b>${shown.length} of ${days.length} days</b>${sc}<span>updated ${esc(fmt(Date.parse(year.generated),BKK,{day:'numeric',month:'short'}))}</span>`;
+  if(!shown.length){box.innerHTML='<div class="state">Nothing matches.</div>';return}
   const today=dayKey(Date.now(),MTL),thisMonth=today.slice(0,7),months={};
   for(const d of shown)(months[d.date.slice(0,7)]??=[]).push(d);
-  const filtered=ypStage!=='all'||ypType!=='all';
+  const filtered=ypTag!=='all'||!!q;
   box.innerHTML=Object.keys(months).sort().map(k=>{const list=months[k];
     const open=filtered||(k in ypOpen?ypOpen[k]:k===thisMonth);
     const name=fmt(Date.parse(k+'-15T12:00:00Z'),'UTC',{month:'long',year:'numeric'});
-    return `<details class="ypm" data-k="${k}"${open?' open':''}><summary>${esc(name)} <span class="cnt">${list.length} day${list.length>1?'s':''}</span></summary>${list.map(d=>{const s=YSM[d.st]||YSM.planned,t=YTM[d.type]||['',d.type,'#777'];
+    return `<details class="ypm" data-k="${k}"${open?' open':''}><summary>${esc(name)} <span class="cnt">${list.length} day${list.length>1?'s':''}</span></summary>${list.map(d=>{
+      const si=YSI[d.st]??0,s=YST[si];
+      const bar=YST.map((_,i)=>`<i${i<=si?' class="on"':''}></i>`).join('');
       return `<div class="yprow${d.date===today?' today':''}"><span class="d">${esc(fmt(Date.parse(d.date+'T12:00:00Z'),'UTC',{weekday:'short',day:'numeric',month:'short'}))}</span>
-      <span class="t"><b>${d.n==null?'Short':'Ep. '+d.n}</b>${esc(d.title)}${d.phrases.length?`<small>${esc(d.phrases.join(' · '))}</small>`:''}</span>
-      <span class="tags"><span class="pill" style="--c:${s[2]}">${s[1]}</span><span class="chip" style="--c:${t[2]}">${t[1]}</span></span></div>`}).join('')}</details>`}).join('');
+      <div class="t"><b>${d.n==null?'Short':'Ep. '+d.n}</b>${esc(d.title)}${d.phrases.length?`<small>${esc(d.phrases.join(' · '))}</small>`:''}
+      <div class="tg">${d.tags.map(t=>`<button class="chip" type="button" data-ypt="${esc(t)}" aria-pressed="${ypTag===t}" style="--c:${tagColor(t)}">${esc(t)}</button>`).join('')}</div></div>
+      <span class="prog" style="--c:${s[2]}" title="Stage: ${s[1]}"><span class="bar" aria-hidden="true">${bar}</span><small>${s[1]}</small></span></div>`}).join('')}</details>`}).join('');
 }
-document.getElementById('ypStage').addEventListener('click',ev=>{const b=ev.target.closest('[data-yps]');if(!b)return;ypStage=b.dataset.yps;renderYear()});
-document.getElementById('ypType').addEventListener('click',ev=>{const b=ev.target.closest('[data-ypt]');if(!b)return;ypType=b.dataset.ypt;renderYear()});
+// One handler for the tag row and the chips inside the list: pick a tag, or tap it again to show everything.
+document.querySelector('.yeartab').addEventListener('click',ev=>{const b=ev.target.closest('[data-ypt]');if(!b)return;const t=b.dataset.ypt;
+  ypTag=t==='all'||t===ypTag?'all':t;renderYear();if(b.classList.contains('chip'))document.getElementById('ypTags').scrollIntoView({block:'nearest'})});
+document.getElementById('ypQ').addEventListener('input',ev=>{ypQ=ev.target.value;renderYear()});
 fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))).then(j=>{year=j;renderYear()})
   .catch(e=>{document.getElementById('year').innerHTML=`<div class="state err">Could not load the year plan (${esc(e.message)}).</div>`});
+// Tabs: remembered in localStorage mfTab and in the address (#year), so a shared or reloaded link opens the same view.
+function setTab(t){document.body.classList.toggle('tab-year',t==='year');for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
+  localStorage.setItem('mfTab',t);history.replaceState(null,'',t==='year'?'#year':location.pathname+location.search)}
+document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
+setTab(location.hash==='#year'?'year':location.hash?'schedule':(localStorage.getItem('mfTab')||'schedule'));
 // Events on a given Montreal day (the amber chip on the calendar cards).
 const eventsOn=d=>EVENTS.filter(x=>x[2]<=d&&d<=x[3]).map(x=>x[0]);
 const effective=e=>e.status==='scheduled'&&e.release&&Date.parse(e.release)<=Date.now()?'live':e.status;
