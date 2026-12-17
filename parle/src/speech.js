@@ -67,7 +67,7 @@ export const isListening = () => active > 0
 // app, where the mic opens but no words ever come back (Dec 2026, v1.0009–1.0011:
 // "listens, hears nothing"). There we use one-phrase mode, which worked before,
 // and keep the whole phrase by reopening the mic after each early stop.
-const IS_IOS = typeof navigator !== 'undefined'
+export const IS_IOS = typeof navigator !== 'undefined'
   && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 export const LISTEN_TIMING = {
   startMs: 10000,  // time to start speaking before "I didn't hear anything"
@@ -78,12 +78,12 @@ export const LISTEN_TIMING = {
   closeMs: 1500,   // longest wait for the previous recognizer to let go of the mic
 }
 
-// iPhone: one recognizer object for the whole page, reused for every attempt.
-// A fresh one started while the last is still shutting down gets no audio
-// (the "works the first time, not the second" bug, Dec 2026). With a single
-// object, starting too early throws instead, and createListener retries.
-let sharedRec = null
-function SharedSR() { return sharedRec || (sharedRec = new SR()) }
+// iPhone "works the first time, not the second" (Dec 2026): later attempts got
+// audio but never speech or results (trace "start audio … end"), in Safari and
+// the home-screen app. Reusing one recognizer object (1.0013) didn't help.
+// Now: a fresh recognizer per attempt, no abort() on one that already ended
+// (see finish), and the Speak view offers "Restart mic" (a page reload, which
+// always brings it back) if a later attempt hears nothing.
 
 // Starts listening in fr-CA. Callbacks:
 //   onPartial(text)        the transcript so far, while speaking
@@ -96,7 +96,7 @@ export function listen(callbacks) {
   // A still-playing Listen keeps the iPhone audio session busy and the mic
   // fails to start; it would also be heard by the recognizer.
   try { speechSynthesis.cancel() } catch { /* no speechSynthesis */ }
-  return createListener(IS_IOS ? SharedSR : SR, LISTEN_TIMING, callbacks)
+  return createListener(SR, LISTEN_TIMING, callbacks)
 }
 
 // The previous attempt's recognizer, if it has not sent onend yet. The next
@@ -133,16 +133,19 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
     if (rec) {
       const r = rec
       r.onresult = r.onerror = r.onaudiostart = r.onspeechstart = r.onend = null
+      // Only a recognizer that is still running gets closed. Calling abort() on
+      // one that already ended is what seemed to leave iPhone's speech engine
+      // deaf for the next attempt.
       if (!ended) {
-        // Still running: abort it and let the next attempt wait for its onend.
+        // Still running: stop it and let the next attempt wait for its onend.
         let timer
         const p = new Promise((done) => {
           r.onend = done
           timer = setTimeout(done, closeMs)
         }).then(() => { clearTimeout(timer); r.onend = null; if (closing === p) closing = null })
         closing = p
+        try { r.stop() } catch { try { r.abort() } catch { /* gone */ } }
       }
-      try { r.abort() } catch { /* gone */ }
     }
     const said = text()
     if (said) onFinal(alts && !committed ? alts : [said])

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { UNITS, ORDER } from './content.js'
 import { gradeBest, wordClasses } from './grade.js'
 import { dueList } from './srs.js'
-import { say, sayWords, voiceKind, canListen, listen } from './speech.js'
+import { say, sayWords, voiceKind, canListen, listen, IS_IOS } from './speech.js'
 import { useLang } from './LangContext.jsx'
 import s from './App.module.css'
 
@@ -40,6 +40,7 @@ export default function SpeakView({ best, srs, record, jump, onWeakest }) {
   const [listening, setListening] = useState(false)
   const [micMsg, setMicMsg] = useState(null) // string key into STRINGS, or { key, code }
   const [micTrace, setMicTrace] = useState('') // recognizer events of a failed attempt
+  const heardOnce = useRef(false) // an attempt on this page load gave words
   const [micOk, setMicOk] = useState(canListen)
   const [voice, setVoice] = useState('qc')
   const [mine, setMine] = useState(null)
@@ -120,7 +121,7 @@ export default function SpeakView({ best, srs, record, jump, onWeakest }) {
     setListening(true)
     stopRef.current = listen({
       onPartial: (text) => setSaid(text),
-      onFinal: (alts) => score(alts),
+      onFinal: (alts) => { heardOnce.current = true; score(alts) },
       onError: (code, trace) => {
         if (code === 'aborted') return
         setMicTrace(code === 'no-speech' ? trace : '')
@@ -217,6 +218,14 @@ export default function SpeakView({ best, srs, record, jump, onWeakest }) {
           </button>
         )}
         <p className={s.micnote}>{note}</p>
+        {micMsg === 'micNoSpeech' && IS_IOS && heardOnce.current && (
+          // iPhone's recognizer can go deaf after the first attempt; a reload
+          // always brings it back (the phrase is saved in parle-pos).
+          <p className={s.micnote}>
+            {t('micStuck')}{' '}
+            <button className={s.restart} onClick={() => window.location.reload()}>{t('micRestart')}</button>
+          </p>
+        )}
         {micMsg === 'micNoSpeech' && micTrace && <p className={s.trace}>mic: {micTrace}</p>}
 
         <form className={s.said} onSubmit={(e) => { e.preventDefault(); score([said]) }}>
