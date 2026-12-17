@@ -59,45 +59,119 @@ export const canListen = !!SR
 let active = 0
 export const isListening = () => active > 0
 
-// Starts one recognition pass in fr-CA. Callbacks:
-//   onPartial(text)        interim transcript while speaking
-//   onFinal(alternatives)  array of transcripts, best guess first
-//   onError(code)          'not-allowed' | 'no-speech' | 'network' | 'language-not-supported' | …
-//   onEnd()                always called last
-// Returns a stop() function.
-export function listen({ onPartial, onFinal, onError, onEnd }) {
-  const rec = new SR()
-  rec.lang = 'fr-CA'
-  rec.interimResults = true
-  rec.continuous = false
-  rec.maxAlternatives = 5
-  let finalSent = false
-  let ended = false
-  const done = () => { if (!ended) { ended = true; active-- } }
-  active++
-  let lastPartial = ''
+// How long the mic stays open. Browsers stop recognition at the first pause
+// (iPhone very quickly) and give up if you don't start talking within a few
+// seconds, so we run it in continuous mode and decide ourselves when you're done.
+export const LISTEN_TIMING = {
+  startMs: 10000,  // time to start speaking before "I didn't hear anything"
+  pauseMs: 2200,   // silence after speech that counts as "done"
+  maxMs: 30000,    // hard limit for one attempt (long tongue twisters fit)
+  restarts: 4,     // times we reopen the mic if the browser closes it early
+}
 
-  rec.onresult = (e) => {
-    let interim = ''
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const r = e.results[i]
-      if (r.isFinal) {
-        finalSent = true
-        onFinal([...r].map((a) => a.transcript))
-      } else {
-        interim += r[0].transcript
-      }
-    }
-    if (interim) { lastPartial = interim; onPartial(interim) }
-  }
-  rec.onerror = (e) => onError(e.error)
-  rec.onend = () => {
-    // Some browsers (iOS Safari) end without a final result when the user stops
-    // early; grade the last interim text instead of losing it.
-    if (!finalSent && lastPartial) onFinal([lastPartial])
-    done()
+// Starts listening in fr-CA. Callbacks:
+//   onPartial(text)        the transcript so far, while speaking
+//   onFinal(alternatives)  array of transcripts, best guess first (once)
+//   onError(code)          'not-allowed' | 'no-speech' | 'network' | 'language-not-supported' | 'aborted' | …
+//   onEnd()                always called last, once
+// Returns stop(): finish now and grade what was heard.
+export function listen(callbacks) {
+  // A still-playing Listen keeps the iPhone audio session busy and the mic
+  // fails to start; it would also be heard by the recognizer.
+  try { speechSynthesis.cancel() } catch { /* no speechSynthesis */ }
+  return createListener(SR, LISTEN_TIMING, callbacks)
+}
+
+// The listening logic, separate from window so it can be tested with a fake
+// recognizer (test/listen.test.js).
+export function createListener(SRClass, timing, { onPartial, onFinal, onError, onEnd }) {
+  const { startMs, pauseMs, maxMs, restarts } = timing
+  let rec = null
+  let finished = false
+  let stopping = false   // we asked the recognizer to stop; its onend finishes
+  let restartsLeft = restarts
+  let committed = ''     // text from earlier sessions (after a restart)
+  let current = ''       // text of the running session
+  let alts = null        // alternatives, when the whole attempt is one result
+  let heard = false
+  const t0 = Date.now()
+  let silenceTimer = null, startTimer = null, maxTimer = null, fallbackTimer = null
+  active++
+
+  const text = () => [committed, current].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim()
+
+  function finish(error) {
+    if (finished) return
+    finished = true
+    active--
+    ;[silenceTimer, startTimer, maxTimer, fallbackTimer].forEach(clearTimeout)
+    if (rec) { rec.onresult = rec.onerror = rec.onend = null; try { rec.abort() } catch { /* gone */ } }
+    const said = text()
+    if (said) onFinal(alts && !committed ? alts : [said])
+    else if (error) onError(error)
+    else onError('no-speech')
     onEnd()
   }
-  try { rec.start() } catch { done(); onError('start-failed'); onEnd() }
-  return () => { try { rec.stop() } catch { /* already stopped */ } }
+
+  // Ask the recognizer to stop (it then sends its last result and onend). Some
+  // iPhone versions never send onend, so finish anyway shortly after.
+  function stop() {
+    if (finished || stopping) return
+    stopping = true
+    try { rec?.stop() } catch { finish(); return }
+    fallbackTimer = setTimeout(() => finish(), 1200)
+  }
+
+  function armSilence() {
+    clearTimeout(silenceTimer)
+    silenceTimer = setTimeout(stop, pauseMs)
+  }
+
+  function start() {
+    rec = new SRClass()
+    rec.lang = 'fr-CA'
+    rec.interimResults = true
+    rec.continuous = true
+    rec.maxAlternatives = 5
+    current = ''
+    rec.onresult = (e) => {
+      // Rebuild from every result of this session: Chrome sends one result per
+      // phrase, iPhone keeps rewriting a single growing result.
+      const parts = []
+      for (let i = 0; i < e.results.length; i++) parts.push(e.results[i][0].transcript)
+      current = parts.join(' ')
+      alts = e.results.length === 1 && e.results[0].isFinal ? [...e.results[0]].map((a) => a.transcript) : null
+      if (text()) {
+        if (!heard) { heard = true; clearTimeout(startTimer) }
+        onPartial(text())
+        armSilence()
+      }
+    }
+    rec.onerror = (e) => {
+      // no-speech / aborted after an early close are handled by onend (restart);
+      // anything else (mic blocked, no network, language) ends the attempt.
+      if (e.error === 'no-speech' || (e.error === 'aborted' && !stopping)) return
+      if (!stopping) finish(e.error)
+    }
+    rec.onend = () => {
+      if (stopping) { finish(); return }
+      // The browser closed the mic by itself. Keep what it heard and reopen,
+      // unless time is up or we already restarted too often.
+      committed = text()
+      current = ''
+      const left = maxMs - (Date.now() - t0)
+      if (restartsLeft > 0 && left > 500 && (heard || Date.now() - t0 < startMs)) {
+        restartsLeft--
+        try { start() } catch { finish() }
+      } else {
+        finish()
+      }
+    }
+    rec.start()
+  }
+
+  try { start() } catch { finish('start-failed'); return () => {} }
+  startTimer = setTimeout(() => { if (!heard) stop() }, startMs)
+  maxTimer = setTimeout(stop, maxMs)
+  return stop
 }
