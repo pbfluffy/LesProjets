@@ -8,7 +8,7 @@ class FakeSR {
   constructor() { instances.push(this); this.started = false }
   start() { this.started = true }
   stop() { setTimeout(() => this.onend?.(), 5) }
-  abort() {}
+  abort() { setTimeout(() => this.onend?.(), this.abortMs ?? 0) }
   say(...results) { // results: [[text, isFinal, ...alts]]
     const list = results.map(([t, isFinal, ...alts]) => Object.assign([{ transcript: t }, ...alts.map((a) => ({ transcript: a }))], { isFinal }))
     this.onresult?.({ resultIndex: 0, results: list })
@@ -123,4 +123,31 @@ test('"didn\'t hear" comes with a trace of recognizer events', async () => {
   instances[0].onaudiostart(); instances[0].close()
   await wait(10)
   assert.deepEqual(got, ['no-speech', 'start audio end'])
+})
+
+test('a new attempt waits until the previous recognizer has closed (iPhone second tap)', async () => {
+  const first = run()
+  first.rec().abortMs = 40 // slow to let go of the mic
+  first.rec().onerror({ error: 'network' }) // ends the attempt while it still runs
+  assert.equal(first.log.error, 'network')
+  const second = run()
+  assert.equal(instances.length, 0, 'not started while the first is closing')
+  await wait(60)
+  assert.equal(instances.length, 1)
+  second.rec().say(['encore', true])
+  await wait(150)
+  assert.deepEqual(second.log.final, ['encore'])
+})
+
+test('a reused recognizer that is still busy is retried, not given up on', async () => {
+  let calls = 0
+  class Busy extends FakeSR { start() { if (++calls < 3) throw new Error('InvalidStateError'); super.start() } }
+  instances = []
+  let final = null
+  createListener(Busy, { ...T, closeMs: 1000 }, { onPartial() {}, onFinal: (a) => { final = a }, onError() {}, onEnd() {} })
+  await wait(600)
+  assert.equal(calls, 3)
+  instances[instances.length - 1].say(['oui', true])
+  await wait(150)
+  assert.deepEqual(final, ['oui'])
 })
