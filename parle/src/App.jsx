@@ -48,12 +48,9 @@ export default function App() {
   return (
     <LangContext.Provider value={{ lang, t }}>
       <header className={s.header}>
-        <div className={s.wrap}>
-          <div className={s.logo} aria-hidden="true">P</div>
-          <div className={s.title}>
-            <h1>Parle!</h1>
-            <p>{t('tagline')}</p>
-          </div>
+        <div className={`${s.wrap} ${s.top}`}>
+          <img className={s.logo} src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" />
+          <h1 className={s.title}>Parle!</h1>
           <div className={s.tools}>
             {user ? (
               <button className={s.tool} onClick={signOut} title={`${user.email || ''} · ${t('signOut')}`}>
@@ -66,10 +63,14 @@ export default function App() {
               user === null && canSignIn && <button className={s.tool} onClick={signIn}>{t('signIn')}</button>
             )}
             <button className={s.tool} onClick={toggleLang} aria-label="Language">{lang === 'en' ? 'ไทย' : 'EN'}</button>
-            <button className={s.tool} onClick={toggleTheme} aria-label={theme === 'dark' ? t('themeLight') : t('themeDark')}>
-              {theme === 'dark' ? '☀' : '☾'}
+            <button className={`${s.tool} ${s.icon}`} onClick={toggleTheme} aria-label={theme === 'dark' ? t('themeLight') : t('themeDark')}>
+              {/* SVG, not ☀/☾ text: iPhone draws those as colour emoji. */}
+              {theme === 'dark'
+                ? <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" /><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" strokeWidth="2" strokeLinecap="round" /></svg>
+                : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" /></svg>}
             </button>
           </div>
+          <p className={s.tagline}>{t('tagline')}</p>
           <div className={s.tabs} role="tablist">
             <button role="tab" aria-selected={tab === 'speak'} onClick={() => setTab('speak')}>{t('tabSpeak')}</button>
             <button role="tab" aria-selected={tab === 'ear'} onClick={() => setTab('ear')}>{t('tabEar')}</button>
