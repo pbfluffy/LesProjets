@@ -13,6 +13,8 @@ import { makeCorgi, makeAnimal, makeCrop, makeItem, makeProduce, animateLegs, re
 import { createFx } from './fx.js'
 import { createUI } from './ui.js'
 import { t, nameOf, getLang } from './i18n.js'
+import { initArt, hasArt, sprite, tex, artUrl } from './sprites.js'
+import { makePaintedCorgi, paintedCorgiReady, makePaintedAnimal, paintedAnimalReady } from './actors.js'
 
 const SAVE_KEY = 'corgiFarm.save.v1'
 const QUALITY_KEY = 'corgiFarm.quality'
@@ -61,6 +63,9 @@ document.getElementById('app').prepend(renderer.domElement)
 
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.3, 900)
+// Painted sprites face the camera square-on: tilt them by the camera's pitch
+// (camOffset below looks down at atan(11.5 / 11) ≈ 46°).
+initArt(renderer, Math.atan2(11.5, 11))
 
 let composer = null
 if (hi) {
@@ -85,12 +90,19 @@ const world = buildWorld(scene, { quality })
 
 // ---- icons for the HUD (each model rendered once) ----
 const iconKeys = [...S.CROP_IDS, ...Object.keys(S.PRODUCTS), ...S.ANIMAL_IDS, 'fodder', 'hoe', 'can', 'seeds', 'corgi']
-const icons = renderIcons(iconKeys, (k) => {
-  if (k === 'corgi') return makeCorgi()
-  if (S.ANIMALS[k]) return makeAnimal(k)
-  if (S.CROPS[k]) return makeProduce(k)
-  return makeItem(k)
-})
+// Painted icons (Codex section G) where they exist; animals and Pumba use their
+// standing pictures; anything still missing is rendered from its 3D model.
+const paintedIcon = (k) => artUrl(k === 'corgi' ? 'corgi-idle-front' : S.ANIMALS[k] ? `${k}-idle` : k)
+const icons = renderIcons(
+  iconKeys.filter((k) => !paintedIcon(k)),
+  (k) => {
+    if (k === 'corgi') return makeCorgi()
+    if (S.ANIMALS[k]) return makeAnimal(k)
+    if (S.CROPS[k]) return makeProduce(k)
+    return makeItem(k)
+  },
+)
+for (const k of iconKeys) if (paintedIcon(k)) icons[k] = paintedIcon(k)
 
 // ---- field ----
 function soilTexture(wet) {
@@ -113,8 +125,16 @@ function soilTexture(wet) {
   tex.colorSpace = THREE.SRGBColorSpace
   return tex
 }
-const soilDry = new THREE.MeshStandardMaterial({ map: soilTexture(false), roughness: 1 })
-const soilWet = new THREE.MeshStandardMaterial({ map: soilTexture(true), roughness: 0.45 })
+// Painted soil (Codex) when it exists: one 1024 px tile spans 2 plots, so the
+// furrows stay fine; the wet one is the same furrows, darker.
+function soilMap(name, wet) {
+  if (!hasArt(name)) return soilTexture(wet)
+  const t = tex(name, true).clone()
+  t.repeat.set(0.5, 0.5)
+  return t
+}
+const soilDry = new THREE.MeshStandardMaterial({ map: soilMap('soil-dry', false), roughness: 1 })
+const soilWet = new THREE.MeshStandardMaterial({ map: soilMap('soil-wet', true), roughness: 0.45 })
 const plotViews = state.plots.map((_, i) => {
   const c = L.plotCenter(i)
   const soil = m(G.rbox(0.05), soilDry, [c.x, 0.02, c.z], [0.94, 0.1, 0.94], [0, 0, 0], false)
@@ -122,6 +142,7 @@ const plotViews = state.plots.map((_, i) => {
   scene.add(soil)
   return { soil, plant: null, key: '', pop: 1 }
 })
+const CROP_M = 0.8 / 201 // a ready turnip's leaves are ~0.8 m wide (201 px)
 function refreshPlot(i, animate = false) {
   const p = state.plots[i]
   const v = plotViews[i]
@@ -135,7 +156,8 @@ function refreshPlot(i, animate = false) {
   v.key = key
   if (!p.crop) return
   const c = L.plotCenter(i)
-  v.plant = makeCrop(p.crop, st, i)
+  const pic = st === 0 ? 'crop-seeds' : `crop-${p.crop}-${st}`
+  v.plant = hasArt(pic) ? sprite(pic, CROP_M) : makeCrop(p.crop, st, i)
   v.plant.position.set(c.x, 0.07, c.z)
   v.plant.userData.ready = st === 3
   scene.add(v.plant)
@@ -144,7 +166,9 @@ function refreshPlot(i, animate = false) {
 state.plots.forEach((_, i) => refreshPlot(i))
 
 // ---- the corgi ----
-const corgi = makeCorgi()
+// Painted Pumba (src/actors.js) once its pictures exist, else the old model.
+const corgiP = paintedCorgiReady() ? makePaintedCorgi() : null
+const corgi = corgiP ? corgiP.obj : makeCorgi()
 corgi.position.set(L.SPAWN.x, 0, L.SPAWN.z)
 scene.add(corgi)
 let heading = 0
@@ -200,12 +224,13 @@ const animalViews = new Map()
 const penInner = { x0: L.PEN.x0 + 0.8, x1: L.PEN.x1 - 0.8, z0: L.PEN.z0 + 0.8, z1: L.PEN.z1 - 0.8 }
 const randInPen = () => new THREE.Vector3(penInner.x0 + Math.random() * (penInner.x1 - penInner.x0), 0, penInner.z0 + Math.random() * (penInner.z1 - penInner.z0))
 function spawnAnimal(a, atGate = false) {
-  const obj = makeAnimal(a.kind)
+  const painted = paintedAnimalReady(a.kind) ? makePaintedAnimal(a.kind) : null
+  const obj = painted ? painted.obj : makeAnimal(a.kind)
   const pos = atGate ? new THREE.Vector3(L.PEN.x0 + 1.2, 0, (L.PEN.gateZ0 + L.PEN.gateZ1) / 2) : randInPen()
   obj.position.copy(pos)
-  obj.rotation.y = Math.random() * 6
+  if (!painted) obj.rotation.y = Math.random() * 6
   scene.add(obj)
-  const v = { a, obj, target: randInPen(), wait: Math.random() * 3, product: null }
+  const v = { a, obj, painted, target: randInPen(), wait: Math.random() * 3, product: null }
   animalViews.set(a.id, v)
   if (atGate) fx.sparkle(pos, 0xffffff)
   return v
@@ -216,7 +241,9 @@ function syncProducts() {
   for (const v of animalViews.values()) {
     if (v.a.product && !v.product) {
       const item = S.ANIMALS[v.a.kind].product
-      v.product = makeItem(item)
+      // painted icon picture standing in the grass, else the 3D item
+      v.product = hasArt(item) ? sprite(item, 0.5 / 205) : makeItem(item)
+      v.product.userData.painted = hasArt(item)
       const p = v.obj.position
       v.product.position.set(Math.min(penInner.x1, Math.max(penInner.x0, p.x + 0.7)), 0, Math.min(penInner.z1, Math.max(penInner.z0, p.z + 0.4)))
       v.product.userData.base = Math.random() * 6
@@ -233,6 +260,7 @@ function updateAnimals(dt, time) {
   for (const v of animalViews.values()) {
     const o = v.obj
     let speed = 0
+    let moveX = 0
     if (v.wait > 0) v.wait -= dt
     else {
       const dx = v.target.x - o.position.x
@@ -245,8 +273,8 @@ function updateAnimals(dt, time) {
         speed = ANIMAL_SPEED[v.a.kind]
         o.position.x += (dx / d) * speed * dt
         o.position.z += (dz / d) * speed * dt
-        const want = Math.atan2(dx, dz)
-        o.rotation.y += angleDiff(want, o.rotation.y) * Math.min(1, dt * 5)
+        moveX = dx / d
+        if (!v.painted) o.rotation.y += angleDiff(Math.atan2(dx, dz), o.rotation.y) * Math.min(1, dt * 5)
       }
     }
     // step aside for the corgi
@@ -260,13 +288,14 @@ function updateAnimals(dt, time) {
     }
     o.position.x = Math.min(penInner.x1, Math.max(penInner.x0, o.position.x))
     o.position.z = Math.min(penInner.z1, Math.max(penInner.z0, o.position.z))
-    animateLegs(o, speed, dt)
+    if (v.painted) v.painted.update(dt, speed, moveX, time)
+    else animateLegs(o, speed, dt)
     // idle head bob (grazing)
     const h = o.userData.head
     if (h) h.rotation.x = speed ? 0 : Math.max(0, Math.sin(time * 0.8 + o.userData.phase)) * 0.5
     if (v.product) {
       v.product.position.y = 0.05 + Math.abs(Math.sin(time * 2.4 + v.product.userData.base)) * 0.12
-      v.product.rotation.y += dt
+      if (!v.product.userData.painted) v.product.rotation.y += dt
     }
   }
 }
@@ -425,12 +454,13 @@ function updatePlayer(dt) {
     collide(p, 0.38)
     heading += angleDiff(Math.atan2(ix, iz), heading) * Math.min(1, dt * 12)
   }
-  corgi.rotation.y = heading
   lastSpeed = speed
+  if (actAnim > 0) actAnim = Math.max(0, actAnim - dt * 4)
+  if (corgiP) return corgiP.update(dt, speed, heading, actAnim)
+  corgi.rotation.y = heading
   animateLegs(corgi, speed, dt)
   // action nod
   const u = corgi.userData
-  if (actAnim > 0) actAnim = Math.max(0, actAnim - dt * 4)
   u.head.rotation.x = Math.sin(actAnim * Math.PI) * 0.6
   u.body.rotation.x = Math.sin(actAnim * Math.PI) * 0.12
 }
@@ -636,9 +666,8 @@ function frame() {
       ui.toast(t().late, 'bad')
     }
     dirty = true
-  } else {
-    animateLegs(corgi, 0, dt)
-  }
+  } else if (corgiP) corgiP.update(dt, 0, heading, 0)
+  else animateLegs(corgi, 0, dt)
   if (actCooldown > 0) actCooldown -= dt
   updateAnimals(dt, elapsed)
 
@@ -692,6 +721,8 @@ if (import.meta.env.DEV) {
       return state
     },
     corgi,
+    scene,
+    camera,
     refresh: () => {
       state.plots.forEach((_, i) => refreshPlot(i))
       syncProducts()
