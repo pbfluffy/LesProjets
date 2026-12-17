@@ -62,17 +62,26 @@ export const isListening = () => active > 0
 // How long the mic stays open. Browsers stop recognition at the first pause
 // (iPhone very quickly) and give up if you don't start talking within a few
 // seconds, so we run it in continuous mode and decide ourselves when you're done.
+//
+// iPhone/iPad: continuous mode is unreliable in WebKit, worst in a home-screen
+// app, where the mic opens but no words ever come back (Dec 2026, v1.0009–1.0011:
+// "listens, hears nothing"). There we use one-phrase mode, which worked before,
+// and keep the whole phrase by reopening the mic after each early stop.
+const IS_IOS = typeof navigator !== 'undefined'
+  && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
 export const LISTEN_TIMING = {
   startMs: 10000,  // time to start speaking before "I didn't hear anything"
   pauseMs: 2200,   // silence after speech that counts as "done"
   maxMs: 30000,    // hard limit for one attempt (long tongue twisters fit)
-  restarts: 4,     // times we reopen the mic if the browser closes it early
+  restarts: IS_IOS ? 10 : 4, // times we reopen the mic if the browser closes it early
+  continuous: !IS_IOS,
 }
 
 // Starts listening in fr-CA. Callbacks:
 //   onPartial(text)        the transcript so far, while speaking
 //   onFinal(alternatives)  array of transcripts, best guess first (once)
-//   onError(code)          'not-allowed' | 'no-speech' | 'network' | 'language-not-supported' | 'aborted' | …
+//   onError(code, trace)   'not-allowed' | 'no-speech' | 'network' | 'language-not-supported' | 'aborted' | …
+//                          trace = short list of recognizer events, shown with "didn't hear" to help debug
 //   onEnd()                always called last, once
 // Returns stop(): finish now and grade what was heard.
 export function listen(callbacks) {
@@ -85,7 +94,7 @@ export function listen(callbacks) {
 // The listening logic, separate from window so it can be tested with a fake
 // recognizer (test/listen.test.js).
 export function createListener(SRClass, timing, { onPartial, onFinal, onError, onEnd }) {
-  const { startMs, pauseMs, maxMs, restarts } = timing
+  const { startMs, pauseMs, maxMs, restarts, continuous = true } = timing
   let rec = null
   let finished = false
   let stopping = false   // we asked the recognizer to stop; its onend finishes
@@ -94,6 +103,9 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
   let current = ''       // text of the running session
   let alts = null        // alternatives, when the whole attempt is one result
   let heard = false
+  let sessions = 0       // recognizer sessions started (1 = the one from the tap)
+  const trace = []       // e.g. ['start', 'audio', 'end', 'start', 'end']
+  const note = (ev) => { if (trace.length < 24) trace.push(ev) }
   const t0 = Date.now()
   let silenceTimer = null, startTimer = null, maxTimer = null, fallbackTimer = null
   active++
@@ -108,8 +120,8 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
     if (rec) { rec.onresult = rec.onerror = rec.onend = null; try { rec.abort() } catch { /* gone */ } }
     const said = text()
     if (said) onFinal(alts && !committed ? alts : [said])
-    else if (error) onError(error)
-    else onError('no-speech')
+    else if (error) onError(error, trace.join(' '))
+    else onError('no-speech', trace.join(' '))
     onEnd()
   }
 
@@ -131,10 +143,15 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
     rec = new SRClass()
     rec.lang = 'fr-CA'
     rec.interimResults = true
-    rec.continuous = true
+    rec.continuous = continuous
     rec.maxAlternatives = 5
     current = ''
+    sessions++
+    note('start')
+    rec.onaudiostart = () => note('audio')
+    rec.onspeechstart = () => note('speech')
     rec.onresult = (e) => {
+      if (!heard) note('result')
       // Rebuild from every result of this session: Chrome sends one result per
       // phrase, iPhone keeps rewriting a single growing result.
       const parts = []
@@ -148,12 +165,18 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
       }
     }
     rec.onerror = (e) => {
+      note('err:' + e.error)
       // no-speech / aborted after an early close are handled by onend (restart);
       // anything else (mic blocked, no network, language) ends the attempt.
       if (e.error === 'no-speech' || (e.error === 'aborted' && !stopping)) return
-      if (!stopping) finish(e.error)
+      if (stopping) return
+      // A reopened session (not started by the tap) that fails is not a blocked
+      // mic: iPhone can refuse a start outside a tap. Grade what we have.
+      if (sessions > 1) finish()
+      else finish(e.error)
     }
     rec.onend = () => {
+      note('end')
       if (stopping) { finish(); return }
       // The browser closed the mic by itself. Keep what it heard and reopen,
       // unless time is up or we already restarted too often.

@@ -94,3 +94,33 @@ test('stop still finishes when the browser never sends onend', async () => {
   assert.deepEqual(log.final, ['rouge'])
   assert.equal(log.ended, 1)
 })
+
+test('one-phrase mode (iPhone) is passed to the recognizer and still joins the phrase across reopens', async () => {
+  const { log, rec } = run({ ...T, continuous: false })
+  assert.equal(rec().continuous, false)
+  rec().say(['un deux', true]); rec().close() // iPhone ends after each phrase
+  await wait(20)
+  assert.equal(instances.length, 2)
+  rec().say(['trois', true])
+  await wait(150)
+  assert.deepEqual(log.final, ['un deux trois'])
+})
+
+test('a reopened session that is refused grades what was heard instead of "mic blocked"', async () => {
+  const { log, rec } = run()
+  rec().say(['bonjour', true]); rec().close()
+  await wait(10)
+  rec().fail('not-allowed')
+  await wait(20)
+  assert.deepEqual(log.final, ['bonjour'])
+  assert.equal(log.error, null)
+})
+
+test('"didn\'t hear" comes with a trace of recognizer events', async () => {
+  instances = []
+  let got = null
+  createListener(FakeSR, { ...T, restarts: 0 }, { onPartial() {}, onFinal() {}, onError: (c, t) => { got = [c, t] }, onEnd() {} })
+  instances[0].onaudiostart(); instances[0].close()
+  await wait(10)
+  assert.deepEqual(got, ['no-speech', 'start audio end'])
+})
