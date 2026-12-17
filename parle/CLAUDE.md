@@ -19,6 +19,10 @@ artifact prototype (v0.1.0, one HTML file); the handoff note with the backlog li
 - `src/SpeakView.jsx`, `src/EarView.jsx` — the two tabs.
 - `src/progress.js` — pure helpers (clean / max-merge best scores, pick the weakest phrase), tested in
   `test/progress.test.js`. `src/useProgress.js` — local + cloud progress and Google sign-in.
+- `src/srs.js` — spaced repetition (pure, `test/srs.test.js`): per phrase `{ t, s, i, d }` (last attempt, score,
+  interval days, due local day). ≥85% → gap ×2.5 (1, 3, 8, 20, 50, max 60 days); 50–84% → tomorrow; <50% → today.
+  `dueList` = due phrases, weakest first. The first chip is "↻ Review · N" when something is due (else "★ Weakest
+  phrase"); a review round's Next goes to the next due phrase.
 - `src/firebase.js` — gstatic CDN Firebase, loaded with a **dynamic import** so the installed app still opens offline.
 - `public/manifest.json` — PWA manifest with home-screen **shortcuts** (long-press the icon): `?go=weak` (weakest
   phrase), `?tab=speak`, `?tab=ear`. App.jsx reads them and then clears the query. iPhone ignores manifest
@@ -28,9 +32,11 @@ artifact prototype (v0.1.0, one HTML file); the handoff note with the backlog li
 
 ## Data & auth
 
-- Progress: `localStorage["parle-best"]` (`{"u-i": best %}`) and `localStorage["parle-pos"]` (last phrase).
+- Progress: `localStorage["parle-best"]` (`{"u-i": best %}`), `localStorage["parle-srs"]` (review schedule) and
+  `localStorage["parle-pos"]` (last phrase).
 - Signed in (Google, same Firebase project `pumgoda` as the other apps): `userParle/{uid}` =
-  `{ best: map, updatedAt: number }`. Scores only go up, so devices are **max-merged** with no conflict prompt.
+  `{ best: map, srs?: map, updatedAt: number }`. Best scores are **max-merged**; review dates keep the latest attempt.
+  No conflict prompt.
   Rule block "Parle!" in `firestore.rules` (owner-only, keys and map size bounded); deploy it with skill
   `deploy-firestore-rules` before the frontend, or sync fails with permission-denied.
 - Sign-in also writes `userProfiles/{uid}` with `lastApp: 'Parle!'` like bill-splitter.
