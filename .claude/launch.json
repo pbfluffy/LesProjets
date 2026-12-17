@@ -69,13 +69,6 @@
       "runtimeArgs": ["run", "dev", "--", "--port", "5184"],
       "cwd": "village-77",
       "port": 5184
-    },
-    {
-      "name": "parle",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "--port", "5175"],
-      "cwd": "parle",
-      "port": 5175
     }
   ]
 }
