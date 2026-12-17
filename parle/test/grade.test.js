@@ -36,3 +36,22 @@ test('wordClasses marks hyphenated words by their weakest part', () => {
   assert.equal(cls[0].c, 'g')
   assert.equal(cls[2].c, 'x')
 })
+
+import { numberToFrench } from '../src/grade.js'
+
+test('numberToFrench covers the tricky French numbers', () => {
+  const cases = { 1: 'un', 21: 'vingt et un', 22: 'vingt-deux', 70: 'soixante-dix', 71: 'soixante et onze', 80: 'quatre-vingts',
+    81: 'quatre-vingt-un', 90: 'quatre-vingt-dix', 99: 'quatre-vingt-dix-neuf', 100: 'cent', 200: 'deux cents', 250: 'deux cent cinquante',
+    1000: 'mille', 2026: 'deux mille vingt-six', 80000: 'quatre-vingt mille' }
+  for (const [n, w] of Object.entries(cases)) assert.equal(numberToFrench(+n), w, n)
+})
+
+test('numbers written as digits score like the words', () => {
+  assert.equal(grade('Un, deux, trois, quatre, cinq', '1 2 3 4 5').pct, 100)
+  assert.equal(grade('Soixante-dix, quatre-vingts, quatre-vingt-dix', '70 80 90').pct, 100)
+  assert.equal(grade('Ça coûte vingt piasses', 'ça coûte 20 piasses').pct, 100)
+  assert.equal(grade('Le spectacle commence à huit heures trente', 'le spectacle commence à 8 h 30').pct, 100)
+  assert.equal(grade('Il fait moins vingt dehors', 'il fait -20 dehors').pct, 100)
+  assert.equal(grade('J\'habite au deux cent cinquante, rue Saint-Denis', 'j\'habite au 250 rue Saint-Denis').pct, 100)
+  assert.equal(grade('Mon anniversaire, c\'est le vingt-quatre juin', 'mon anniversaire c\'est le 24 juin').pct, 100)
+})

@@ -4,7 +4,7 @@ import { readSharedLang, writeSharedLang } from '../../shared/sharedLang.js'
 import SpeakView from './SpeakView.jsx'
 import { useProgress } from './useProgress.js'
 import { weakest } from './progress.js'
-import { UNITS } from './content.js'
+import { UNITS, ORDER } from './content.js'
 import EarView from './EarView.jsx'
 import s from './App.module.css'
 
@@ -21,14 +21,14 @@ export default function App() {
   const [tab, setTab] = useState(params.get('tab') === 'ear' ? 'ear' : 'speak')
   const t = useMemo(() => makeT(lang), [lang])
   const { best, record, user, sync, canSignIn, signIn, signOut } = useProgress()
-  const [jump, setJump] = useState(() => (params.get('go') === 'weak' ? { ...weakest(best, UNITS), n: 0 } : null))
+  const [jump, setJump] = useState(() => (params.get('go') === 'weak' ? { ...weakest(best, UNITS, ORDER), n: 0 } : null))
 
   useEffect(() => {
     // Drop the shortcut's query so a reload doesn't jump again.
     if (window.location.search) history.replaceState(null, '', window.location.pathname)
   }, [])
 
-  const openWeakest = () => { setTab('speak'); setJump({ ...weakest(best, UNITS), n: Date.now() }) }
+  const openWeakest = () => { setTab('speak'); setJump({ ...weakest(best, UNITS, ORDER), n: Date.now() }) }
 
   useEffect(() => { document.documentElement.lang = lang }, [lang])
 

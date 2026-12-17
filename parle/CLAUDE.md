@@ -6,9 +6,13 @@ artifact prototype (v0.1.0, one HTML file); the handoff note with the backlog li
 
 ## Layout
 
-- `src/content.js` — `UNITS` (7 units, 37 phrases: `[french, soundsLike, english, tip]`) and `PAIRS` (minimal pairs).
-  Meanings and tips are English only; UI strings are EN/TH in `src/LangContext.jsx`.
-- `src/grade.js` — pure scoring (word alignment + fuzzy similarity). Tested in `test/grade.test.js` (`npm test`,
+- `src/content.js` — `UNITS` (13 units, 65 phrases: `{ name, level, items: [[french, soundsLike, english, tip]] }`),
+  `PAIRS` (minimal pairs), and `ORDER` (screen order, easy → hard by CEFR `level` A1–B2). **Append-only**: saved
+  scores are keyed by array position (`"unit-item"`), so add units/items at the end and never reorder or remove;
+  `test/content.test.js` guards the first seven. Phrases are written in words, no digits. Meanings and tips are
+  English only; UI strings are EN/TH in `src/LangContext.jsx`.
+- `src/grade.js` — pure scoring (word alignment + fuzzy similarity). Digits in what the recognizer heard are spelled
+  out as French words first (`numberToFrench`, `8 h 30`, `-20`), so the number units score fairly. Tested in `test/grade.test.js` (`npm test`,
   Node's runner, no install). The deploy runs it.
 - `src/speech.js` — Web Speech API: `speechSynthesis` out (prefers an fr-CA voice, else any French voice) and
   `SpeechRecognition`/`webkitSpeechRecognition` in (`lang="fr-CA"`, 5 alternatives, best one graded).

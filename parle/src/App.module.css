@@ -94,3 +94,10 @@
 .units button.weak { background: transparent; color: var(--p-red); box-shadow: inset 0 0 0 1.5px var(--p-red); font-weight: 700; }
 .acct { padding: 0; width: 38px; border-radius: 50%; justify-content: center; }
 .acct .syncDot { right: -1px; bottom: -1px; }
+
+/* CEFR level badge (A1 … B2) on unit chips and the card header. Colours go
+   from green (easy) to red (hard), on a white chip so they read on any background. */
+.lvl { display: inline-block; font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 4px 6px; border-radius: 6px; margin-inline-end: 6px; vertical-align: 2px; background: #fff; color: #0f8a5f; box-shadow: inset 0 0 0 1px currentColor; }
+.lvl[data-level='A2'] { color: #1d6fbb; }
+.lvl[data-level='B1'] { color: #b86e00; }
+.lvl[data-level='B2'] { color: #c0262f; }

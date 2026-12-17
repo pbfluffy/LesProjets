@@ -30,14 +30,16 @@ export function sameBest(a, b) {
 // The phrase to practise next: the lowest-scoring one already tried that is
 // still under 85%; if every tried phrase is good, the first one not tried yet;
 // if everything is good, the lowest score overall. Returns { u, i }.
-export function weakest(best, units) {
+// order = unit indexes in screen order (easy → hard), so "first not tried"
+// means the easiest one; ties in score also go to the easier unit.
+export function weakest(best, units, order = units.map((_, k) => k)) {
   let low = null, untried = null, lowest = null
-  units.forEach((unit, u) => unit.items.forEach((_, i) => {
+  order.forEach((u) => units[u].items.forEach((_, i) => {
     const v = best[`${u}-${i}`]
     if (v === undefined) { if (!untried) untried = { u, i }; return }
     if (v < 85 && (!low || v < low.v)) low = { u, i, v }
     if (!lowest || v < lowest.v) lowest = { u, i, v }
   }))
-  const pick = low || untried || lowest || { u: 0, i: 0 }
+  const pick = low || untried || lowest || { u: order[0] ?? 0, i: 0 }
   return { u: pick.u, i: pick.i }
 }
