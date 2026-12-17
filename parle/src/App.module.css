@@ -16,8 +16,12 @@
 .tagline { grid-column: 1 / -1; margin: 2px 0 10px; opacity: 0.85; font-size: 14px; line-height: 1.35; }
 .tools { display: flex; gap: 6px; align-items: center; }
 .tool { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px #ffffff59; min-height: 38px; min-width: 38px; padding: 0 12px; font-size: 14px; }
-.icon { padding: 0; display: grid; place-items: center; }
-.icon svg { width: 18px; height: 18px; fill: #fff; stroke: #fff; }
+/* Language + theme as one group with thin dividers, like the other apps' toolGroup. */
+.toolGroup { display: flex; align-items: stretch; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px #ffffff59; background: #ffffff14; }
+.toolGroup > * + * { border-left: 1px solid #ffffff40; }
+.ctrl { background: transparent; color: #fff; box-shadow: none; border-radius: 0; min-height: 38px; min-width: 42px; padding: 0 10px; display: grid; place-items: center; font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.ctrl svg { display: block; }
+.ctrl:focus-visible { outline-offset: -3px; }
 /* Speak / Ear training as one segmented control across the width. */
 .tabs { grid-column: 1 / -1; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #ffffff1f; }
 .tabs button { flex: 1; min-height: 40px; background: transparent; color: #fff; box-shadow: none; font-size: 15px; }
@@ -88,3 +92,5 @@
 .syncDot[data-sync='syncing'] { background: #ffbe55; }
 .syncDot[data-sync='error'] { background: #ff5a67; }
 .units button.weak { background: transparent; color: var(--p-red); box-shadow: inset 0 0 0 1.5px var(--p-red); font-weight: 700; }
+.acct { padding: 0; width: 38px; border-radius: 50%; justify-content: center; }
+.acct .syncDot { right: -1px; bottom: -1px; }
