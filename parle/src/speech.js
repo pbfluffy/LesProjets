@@ -75,7 +75,15 @@ export const LISTEN_TIMING = {
   maxMs: 30000,    // hard limit for one attempt (long tongue twisters fit)
   restarts: IS_IOS ? 10 : 4, // times we reopen the mic if the browser closes it early
   continuous: !IS_IOS,
+  closeMs: 1500,   // longest wait for the previous recognizer to let go of the mic
 }
+
+// iPhone: one recognizer object for the whole page, reused for every attempt.
+// A fresh one started while the last is still shutting down gets no audio
+// (the "works the first time, not the second" bug, Dec 2026). With a single
+// object, starting too early throws instead, and createListener retries.
+let sharedRec = null
+function SharedSR() { return sharedRec || (sharedRec = new SR()) }
 
 // Starts listening in fr-CA. Callbacks:
 //   onPartial(text)        the transcript so far, while speaking
@@ -88,13 +96,17 @@ export function listen(callbacks) {
   // A still-playing Listen keeps the iPhone audio session busy and the mic
   // fails to start; it would also be heard by the recognizer.
   try { speechSynthesis.cancel() } catch { /* no speechSynthesis */ }
-  return createListener(SR, LISTEN_TIMING, callbacks)
+  return createListener(IS_IOS ? SharedSR : SR, LISTEN_TIMING, callbacks)
 }
+
+// The previous attempt's recognizer, if it has not sent onend yet. The next
+// attempt waits for it, up to closeMs: two recognizers at once fight for the mic.
+let closing = null // Promise, or null when nothing is closing
 
 // The listening logic, separate from window so it can be tested with a fake
 // recognizer (test/listen.test.js).
 export function createListener(SRClass, timing, { onPartial, onFinal, onError, onEnd }) {
-  const { startMs, pauseMs, maxMs, restarts, continuous = true } = timing
+  const { startMs, pauseMs, maxMs, restarts, continuous = true, closeMs = 1500 } = timing
   let rec = null
   let finished = false
   let stopping = false   // we asked the recognizer to stop; its onend finishes
@@ -104,6 +116,7 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
   let alts = null        // alternatives, when the whole attempt is one result
   let heard = false
   let sessions = 0       // recognizer sessions started (1 = the one from the tap)
+  let ended = true       // the current session has sent onend
   const trace = []       // e.g. ['start', 'audio', 'end', 'start', 'end']
   const note = (ev) => { if (trace.length < 24) trace.push(ev) }
   const t0 = Date.now()
@@ -117,7 +130,20 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
     finished = true
     active--
     ;[silenceTimer, startTimer, maxTimer, fallbackTimer].forEach(clearTimeout)
-    if (rec) { rec.onresult = rec.onerror = rec.onend = null; try { rec.abort() } catch { /* gone */ } }
+    if (rec) {
+      const r = rec
+      r.onresult = r.onerror = r.onaudiostart = r.onspeechstart = r.onend = null
+      if (!ended) {
+        // Still running: abort it and let the next attempt wait for its onend.
+        let timer
+        const p = new Promise((done) => {
+          r.onend = done
+          timer = setTimeout(done, closeMs)
+        }).then(() => { clearTimeout(timer); r.onend = null; if (closing === p) closing = null })
+        closing = p
+      }
+      try { r.abort() } catch { /* gone */ }
+    }
     const said = text()
     if (said) onFinal(alts && !committed ? alts : [said])
     else if (error) onError(error, trace.join(' '))
@@ -129,6 +155,7 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
   // iPhone versions never send onend, so finish anyway shortly after.
   function stop() {
     if (finished || stopping) return
+    if (!rec) { finish(); return } // still waiting for the previous attempt to close
     stopping = true
     try { rec?.stop() } catch { finish(); return }
     fallbackTimer = setTimeout(() => finish(), 1200)
@@ -147,6 +174,7 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
     rec.maxAlternatives = 5
     current = ''
     sessions++
+    ended = false
     note('start')
     rec.onaudiostart = () => note('audio')
     rec.onspeechstart = () => note('speech')
@@ -176,6 +204,7 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
       else finish(e.error)
     }
     rec.onend = () => {
+      ended = true
       note('end')
       if (stopping) { finish(); return }
       // The browser closed the mic by itself. Keep what it heard and reopen,
@@ -193,8 +222,22 @@ export function createListener(SRClass, timing, { onPartial, onFinal, onError, o
     rec.start()
   }
 
-  try { start() } catch { finish('start-failed'); return () => {} }
-  startTimer = setTimeout(() => { if (!heard) stop() }, startMs)
-  maxTimer = setTimeout(stop, maxMs)
+  // First start. A recognizer that is still busy (reused object on iPhone)
+  // throws InvalidStateError: try again shortly, for up to closeMs.
+  function firstStart(triesLeft) {
+    if (finished) return
+    try { start() } catch {
+      ended = true
+      note('busy')
+      if (triesLeft > 0) setTimeout(() => firstStart(triesLeft - 1), 250)
+      else finish('start-failed')
+      return
+    }
+    startTimer = setTimeout(() => { if (!heard) stop() }, startMs)
+    maxTimer = setTimeout(stop, maxMs)
+  }
+  const tries = Math.ceil(closeMs / 250)
+  if (closing) { note('wait'); closing.then(() => firstStart(tries)) }
+  else firstStart(tries)
   return stop
 }
