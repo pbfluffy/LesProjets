@@ -55,6 +55,10 @@ const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.we
 
 export const canListen = !!SR
 
+// True while a recognition pass is running; the auto-updater waits for it.
+let active = 0
+export const isListening = () => active > 0
+
 // Starts one recognition pass in fr-CA. Callbacks:
 //   onPartial(text)        interim transcript while speaking
 //   onFinal(alternatives)  array of transcripts, best guess first
@@ -68,6 +72,9 @@ export function listen({ onPartial, onFinal, onError, onEnd }) {
   rec.continuous = false
   rec.maxAlternatives = 5
   let finalSent = false
+  let ended = false
+  const done = () => { if (!ended) { ended = true; active-- } }
+  active++
   let lastPartial = ''
 
   rec.onresult = (e) => {
@@ -88,8 +95,9 @@ export function listen({ onPartial, onFinal, onError, onEnd }) {
     // Some browsers (iOS Safari) end without a final result when the user stops
     // early; grade the last interim text instead of losing it.
     if (!finalSent && lastPartial) onFinal([lastPartial])
+    done()
     onEnd()
   }
-  try { rec.start() } catch { onError('start-failed'); onEnd() }
+  try { rec.start() } catch { done(); onError('start-failed'); onEnd() }
   return () => { try { rec.stop() } catch { /* already stopped */ } }
 }

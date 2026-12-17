@@ -38,5 +38,7 @@ artifact prototype (v0.1.0, one HTML file); the handoff note with the backlog li
 - Chrome sends mic audio to Google for recognition; Safari to Apple. Firefox has no `SpeechRecognition`, so the
   app falls back to the text box + keyboard mic. The mic needs HTTPS or localhost.
 - Whether audio sounds Québécois depends on the device having an fr-CA voice; the app says so when it doesn't.
-- PWA via vite-plugin-pwa (prompt-to-reload toast, `src/registerPwaUpdate.js`). `sw.js` must stay out of the
+- PWA via vite-plugin-pwa. **Auto-update like Cloudlingo/Wildlight**: the build writes `version.json` (the app version,
+  vite.config.js); `src/registerPwaUpdate.js` checks it on open, on return to the front and every 5 min, then
+  activates the new service worker and reloads with an "Updating…" bar (not while the mic is listening; once per version). `sw.js` must stay out of the
   Cloudflare edge cache; the site-wide "ends with /sw.js" Cache Rule already covers `/parle/sw.js`.
