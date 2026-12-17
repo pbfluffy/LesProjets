@@ -101,3 +101,9 @@
 .lvl[data-level='A2'] { color: #1d6fbb; }
 .lvl[data-level='B1'] { color: #b86e00; }
 .lvl[data-level='B2'] { color: #c0262f; }
+
+/* ---- spaced repetition ---- */
+.units button.weak[aria-pressed='true'] { background: var(--p-red); color: #fff; box-shadow: none; }
+.reviewBar { margin: -6px 0 12px; font-size: 13px; font-weight: 700; color: var(--p-red); }
+.notice { margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--p-card); color: var(--p-ok); font-weight: 700; text-align: center; }
+.next { margin-top: 6px; font-size: 14px; color: var(--p-ink); }

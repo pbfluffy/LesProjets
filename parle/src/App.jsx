@@ -4,6 +4,7 @@ import { readSharedLang, writeSharedLang } from '../../shared/sharedLang.js'
 import SpeakView from './SpeakView.jsx'
 import { useProgress } from './useProgress.js'
 import { weakest } from './progress.js'
+import { dueList } from './srs.js'
 import { UNITS, ORDER } from './content.js'
 import EarView from './EarView.jsx'
 import s from './App.module.css'
@@ -20,8 +21,14 @@ export default function App() {
   const [theme, setTheme] = useState(readTheme)
   const [tab, setTab] = useState(params.get('tab') === 'ear' ? 'ear' : 'speak')
   const t = useMemo(() => makeT(lang), [lang])
-  const { best, record, user, sync, canSignIn, signIn, signOut } = useProgress()
-  const [jump, setJump] = useState(() => (params.get('go') === 'weak' ? { ...weakest(best, UNITS, ORDER), n: 0 } : null))
+  const { best, srs, record, user, sync, canSignIn, signIn, signOut } = useProgress()
+  // "Weakest phrase" shortcut: phrases due for review come first (and start a
+  // review round), then the weakest / first untried phrase.
+  const [jump, setJump] = useState(() => {
+    if (params.get('go') !== 'weak') return null
+    const due = dueList(srs, UNITS, ORDER, Date.now())
+    return due.length ? { ...due[0], review: true, n: 0 } : { ...weakest(best, UNITS, ORDER), n: 0 }
+  })
 
   useEffect(() => {
     // Drop the shortcut's query so a reload doesn't jump again.
@@ -86,7 +93,7 @@ export default function App() {
       </header>
       <main className={s.wrap}>
         {/* Both stay mounted so the ear-training tally survives a tab switch. */}
-        <div hidden={tab !== 'speak'}><SpeakView best={best} record={record} jump={jump} onWeakest={openWeakest} /></div>
+        <div hidden={tab !== 'speak'}><SpeakView best={best} srs={srs} record={record} jump={jump} onWeakest={openWeakest} /></div>
         <div hidden={tab !== 'ear'}><EarView /></div>
       </main>
     </LangContext.Provider>

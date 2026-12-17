@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { UNITS, ORDER } from './content.js'
 import { gradeBest, wordClasses } from './grade.js'
+import { dueList } from './srs.js'
 import { say, sayWords, voiceKind, canListen, listen } from './speech.js'
 import { useLang } from './LangContext.jsx'
 import s from './App.module.css'
@@ -27,10 +28,11 @@ const MIC_ERRORS = {
 
 const PlayIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
 
-// best / record come from useProgress (App), which also syncs them when signed in.
-// jump = { u, i, n }: a position to open (home-screen shortcut or the Weakest
-// button); n changes on every request so the same phrase can be reopened.
-export default function SpeakView({ best, record, jump, onWeakest }) {
+// best / srs / record come from useProgress (App), which also syncs them when signed in.
+// jump = { u, i, n, review? }: a position to open (home-screen shortcut or the
+// Weakest button); n changes on every request so the same phrase can be reopened,
+// and review starts the review round there.
+export default function SpeakView({ best, srs, record, jump, onWeakest }) {
   const { t } = useLang()
   const [pos, setPos] = useState(() => validPos(jump || load(POS_KEY, null)))
   const [said, setSaid] = useState('')
@@ -40,12 +42,20 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
   const [micOk, setMicOk] = useState(canListen)
   const [voice, setVoice] = useState('qc')
   const [mine, setMine] = useState(null)
+  // Review round: Next goes to the next phrase that is due (srs.js) instead of
+  // the next phrase in the unit. Leaving with a unit chip ends the round.
+  const [reviewing, setReviewing] = useState(false)
+  const [notice, setNotice] = useState(null)
+  const [nextReview, setNextReview] = useState(null) // days until this phrase is due again
   const stopRef = useRef(null)
   const chipsRef = useRef(null)
 
   const unit = UNITS[pos.u]
   const levelName = t('level_' + unit.level)
   const [fr, soundsLike, english, tip] = unit.items[pos.i]
+  const due = dueList(srs, UNITS, ORDER, Date.now())
+  const isHere = (p) => p.u === pos.u && p.i === pos.i
+  const dueLeft = due.filter((p) => !isHere(p)).length
 
   useEffect(() => {
     // Voices load late in Chrome; check again once they have.
@@ -65,6 +75,7 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
     if (!jump) return
     reset()
     setPos(validPos(jump))
+    setReviewing(!!jump.review)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jump])
   useEffect(() => () => stopRef.current?.(), [])
@@ -75,6 +86,21 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
     setSaid('')
     setResult(null)
     setMicMsg(null)
+    setNotice(null)
+    setNextReview(null)
+  }
+
+  function startReview() {
+    if (!due.length) return
+    reset()
+    setReviewing(true)
+    setPos(due[0])
+  }
+
+  function pickUnit(k) {
+    reset()
+    setReviewing(false)
+    setPos({ u: k, i: 0 })
   }
 
   function score(alternatives) {
@@ -82,7 +108,7 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
     if (!r) return
     setSaid(r.heard)
     setResult(r)
-    record(`${pos.u}-${pos.i}`, r.pct)
+    setNextReview(record(`${pos.u}-${pos.i}`, r.pct).i)
   }
 
   function toggleMic() {
@@ -107,6 +133,16 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
   }
 
   function go(d) {
+    if (reviewing && d > 0) {
+      const next = due.find((p) => !isHere(p))
+      reset()
+      if (next) { setPos(next); return }
+      setReviewing(false)
+      // Phrases failed in this round (<50%) are due again today: say so
+      // instead of "all done" while the Review chip still counts them.
+      setNotice(due.length ? { key: 'reviewRetry', n: due.length } : 'reviewDone')
+      return
+    }
     reset()
     // Next / Previous walk the units in screen order (ORDER: easy → hard).
     setPos(({ u, i }) => {
@@ -128,15 +164,19 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
   return (
     <>
       <div className={`${s.units} ${s.scroll}`} ref={chipsRef}>
-        <button className={s.weak} onClick={onWeakest}>★ {t('weakest')}</button>
+        {due.length > 0 || reviewing
+          ? <button className={s.weak} onClick={startReview} aria-pressed={reviewing} disabled={!due.length}>↻ {t('reviewDue', { n: due.length })}</button>
+          : <button className={s.weak} onClick={onWeakest}>★ {t('weakest')}</button>}
         {ORDER.map((k) => (
-          <button key={k} aria-pressed={k === pos.u} onClick={() => { reset(); setPos({ u: k, i: 0 }) }}>
+          <button key={k} aria-pressed={!reviewing && k === pos.u} onClick={() => pickUnit(k)}>
             <span className={s.lvl} data-level={UNITS[k].level}>{UNITS[k].level}</span>{UNITS[k].name}
           </button>
         ))}
       </div>
 
+      {notice && <p className={s.notice} role="status">{typeof notice === 'string' ? t(notice) : t(notice.key, { n: notice.n })}</p>}
       <section className={s.card} aria-live="polite">
+        {reviewing && <p className={s.reviewBar}>↻ {dueLeft ? t('reviewing', { n: dueLeft }) : t('reviewLast')}</p>}
         <div className={s.meta}>
           <span><b className={s.lvl} data-level={unit.level} title={levelName}>{unit.level}</b>{unit.name} · {t('ofN', { i: pos.i + 1, n: unit.items.length })}</span>
           <span className={s.dots}>
@@ -192,6 +232,9 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
             <div className={s.score}><b>{pct}%</b><span>{verdict}</span></div>
             <div className={s.bar}><i style={{ width: `${pct}%`, background: barColor }} /></div>
             <div className={s.mean}>{t('heard', { s: result.heard })}</div>
+            {nextReview !== null && (
+              <div className={s.next}>{nextReview === 0 ? t('next0') : nextReview === 1 ? t('next1') : t('nextN', { n: nextReview })}</div>
+            )}
           </div>
         )}
 
@@ -215,7 +258,7 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
 
       <div className={s.nav}>
         <button onClick={() => go(-1)} disabled={pos.u === ORDER[0] && pos.i === 0}>{t('prev')}</button>
-        <button className={s.play} onClick={() => go(1)}>{t('next')}</button>
+        <button className={s.play} onClick={() => go(1)}>{reviewing ? t('nextReviewBtn') : t('next')}</button>
       </div>
     </>
   )

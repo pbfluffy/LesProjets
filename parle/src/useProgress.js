@@ -1,35 +1,46 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cleanBest, mergeBest, sameBest } from './progress.js'
+import { cleanSrs, mergeSrs, sameSrs, schedule } from './srs.js'
 
-// Best score per phrase: kept in localStorage, and synced to Firestore
-// userParle/{uid} when signed in. Scores only go up, so syncing is a plain
-// max-merge (progress.js) with no "which copy wins?" prompt.
+// Progress = { best, srs }:
+//   best  best score per phrase (only goes up → max-merge, progress.js)
+//   srs   spaced-repetition schedule per phrase (latest attempt wins, srs.js)
+// Kept in localStorage, and synced to Firestore userParle/{uid} when signed in.
+// Both merge without a "which copy wins?" prompt.
 //
 // Firebase is loaded with a dynamic import, not a static one: it comes from the
 // gstatic CDN, and a static import of an unreachable CDN would stop the whole
 // app from starting when the installed PWA is opened offline.
 
 const BEST_KEY = 'parle-best'
+const SRS_KEY = 'parle-srs'
 const COLL = 'userParle'
 const PUSH_MS = 1500
 
-function loadLocal() {
-  try { return cleanBest(JSON.parse(localStorage.getItem(BEST_KEY))) } catch { return {} }
+function load(key, clean) {
+  try { return clean(JSON.parse(localStorage.getItem(key))) } catch { return {} }
 }
-function saveLocal(best) {
-  try { localStorage.setItem(BEST_KEY, JSON.stringify(best)) } catch { /* storage blocked */ }
+function save(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage blocked */ }
 }
 
+const merge = (a, b) => ({ best: mergeBest(a.best, b.best), srs: mergeSrs(a.srs, b.srs) })
+const same = (a, b) => sameBest(a.best, b.best) && sameSrs(a.srs, b.srs)
+
 export function useProgress() {
-  const [best, setBest] = useState(loadLocal)
+  const [data, setData] = useState(() => ({ best: load(BEST_KEY, cleanBest), srs: load(SRS_KEY, cleanSrs) }))
   const [fb, setFb] = useState(null)       // the firebase.js module once loaded
   const [user, setUser] = useState(undefined) // undefined = not known yet, null = signed out
   const [sync, setSync] = useState('idle')  // 'idle' | 'syncing' | 'synced' | 'error' | 'offline'
-  const remoteRef = useRef(null)  // last best we know the server has
-  const bestRef = useRef(best)
+  const remoteRef = useRef(null)  // last progress we know the server has
+  const dataRef = useRef(data)
   const timer = useRef(null)
 
-  useEffect(() => { bestRef.current = best; saveLocal(best) }, [best])
+  useEffect(() => {
+    dataRef.current = data
+    save(BEST_KEY, data.best)
+    save(SRS_KEY, data.srs)
+  }, [data])
 
   useEffect(() => {
     let off = () => {}
@@ -46,11 +57,11 @@ export function useProgress() {
     return () => off()
   }, [])
 
-  const push = useCallback((data) => {
+  const push = useCallback((d) => {
     if (!fb || !user) return
     setSync('syncing')
-    fb.setDoc(fb.doc(fb.db, COLL, user.uid), { best: data, updatedAt: Date.now() })
-      .then(() => { remoteRef.current = data; setSync('synced') })
+    fb.setDoc(fb.doc(fb.db, COLL, user.uid), { best: d.best, srs: d.srs, updatedAt: Date.now() })
+      .then(() => { remoteRef.current = d; setSync('synced') })
       .catch((e) => { console.warn('[parle] sync failed:', e?.code); setSync('error') })
   }, [fb, user])
 
@@ -61,28 +72,36 @@ export function useProgress() {
     return fb.onSnapshot(
       fb.doc(fb.db, COLL, user.uid),
       (snap) => {
-        const remote = cleanBest(snap.exists() ? snap.data().best : {})
+        const doc = snap.exists() ? snap.data() : {}
+        const remote = { best: cleanBest(doc.best), srs: cleanSrs(doc.srs) }
         remoteRef.current = remote
-        const merged = mergeBest(bestRef.current, remote)
-        if (!sameBest(merged, bestRef.current)) setBest(merged)
-        // Local had scores the cloud doesn't: write the merged copy back.
-        if (!sameBest(merged, remote)) push(merged)
+        const merged = merge(dataRef.current, remote)
+        if (!same(merged, dataRef.current)) setData(merged)
+        // Local had progress the cloud doesn't: write the merged copy back.
+        if (!same(merged, remote)) push(merged)
         else setSync('synced')
       },
       (e) => { console.warn('[parle] listen failed:', e?.code); setSync('error') },
     )
   }, [fb, user, push])
 
-  // Local scores changed while signed in: push after a short pause.
+  // Local progress changed while signed in: push after a short pause.
   useEffect(() => {
-    if (!user || !remoteRef.current || sameBest(best, remoteRef.current)) return
+    if (!user || !remoteRef.current || same(data, remoteRef.current)) return
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => push(bestRef.current), PUSH_MS)
+    timer.current = setTimeout(() => push(dataRef.current), PUSH_MS)
     return () => clearTimeout(timer.current)
-  }, [best, user, push])
+  }, [data, user, push])
 
+  // One checked attempt: raise the best score and reschedule the phrase.
+  // Returns the new schedule entry (for the "next review" note).
   const record = useCallback((key, pct) => {
-    setBest((b) => (pct > (b[key] ?? -1) ? { ...b, [key]: pct } : b))
+    const entry = schedule(dataRef.current.srs[key], pct, Date.now())
+    setData((d) => ({
+      best: pct > (d.best[key] ?? -1) ? { ...d.best, [key]: pct } : d.best,
+      srs: { ...d.srs, [key]: entry },
+    }))
+    return entry
   }, [])
 
   const signIn = useCallback(() => fb?.signIn().catch((e) => {
@@ -93,5 +112,5 @@ export function useProgress() {
   }), [fb])
   const signOut = useCallback(() => fb?.signOutUser(), [fb])
 
-  return { best, record, user, sync, canSignIn: !!fb, signIn, signOut }
+  return { best: data.best, srs: data.srs, record, user, sync, canSignIn: !!fb, signIn, signOut }
 }
