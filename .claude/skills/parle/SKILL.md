@@ -15,7 +15,10 @@ Read `parle/CLAUDE.md` first.
   browser can't grant a mic, so test the real mic on a phone.
 - Ear training: answer, tally, replay both words, next pair.
 - EN/TH toggle and dark mode.
+- Shortcuts: open `/parle/?go=weak` and `/parle/?tab=ear`; the service worker registers in a production build
+  (`npm run build`), not in `vite dev`.
+- Sign-in: the Google popup can't be completed by Claude; ask the user to sign in and check `userParle/{uid}`.
 
 ## Ship
 1. `npm run build`, `npm test`, then the ESLint `no-undef` gate (root `CLAUDE.md`).
-2. Merge to `main` (static frontend only; no rules or Worker).
+2. If `firestore.rules` changed: deploy rules first (skill `deploy-firestore-rules`), then merge to `main`.

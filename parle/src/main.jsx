@@ -3,6 +3,7 @@ import './index.css'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import './registerPwaUpdate.js'
 import { mountVersionLabel } from '../../shared/appVersion.js'
 import { hardReload } from '../../shared/appRecovery.js'
 

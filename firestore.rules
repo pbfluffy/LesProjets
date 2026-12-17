@@ -301,6 +301,19 @@ service cloud.firestore {
                    && request.resource.data.lessons is number;
     }
 
+    // ── Parle! — cross-device progress ──────────────────────────────────────────
+    // best = { "unit-item": best score 0–100 } (37 phrases today; the cap leaves
+    // room for more units). Scores only go up, so the app max-merges devices.
+    // Owner-only.
+    match /userParle/{uid} {
+      allow read, delete: if isUser(uid) || isAdmin();
+      allow write: if isUser(uid)
+                   && request.resource.data.keys().hasOnly(['best', 'updatedAt'])
+                   && request.resource.data.best is map
+                   && request.resource.data.best.size() <= 1000
+                   && request.resource.data.updatedAt is number;
+    }
+
     // ── Wildlight Expedition — cross-device progress ──────────────────────────
     // The whole save is one JSON string (it holds nested arrays, which Firestore fields
     // can't); level / cleared are small copies for the "which progress should we keep?" prompt.

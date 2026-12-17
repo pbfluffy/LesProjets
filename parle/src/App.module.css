@@ -65,3 +65,12 @@
 .pair button { min-height: 96px; border-radius: 18px; font: 30px 'Young Serif', serif; }
 .pair button.right { background: var(--p-ok); color: #fff; box-shadow: none; }
 .pair button.wrong { background: var(--p-red); color: #fff; box-shadow: none; }
+
+/* ---- account + weakest ---- */
+.tool { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.avatar { width: 28px; height: 28px; border-radius: 50%; display: block; }
+.syncDot { position: absolute; right: 4px; bottom: 6px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--p-deep); background: #a8b2d8; }
+.syncDot[data-sync='synced'] { background: #3ad79a; }
+.syncDot[data-sync='syncing'] { background: #ffbe55; }
+.syncDot[data-sync='error'] { background: #ff5a67; }
+.units button.weak { background: transparent; color: var(--p-red); box-shadow: inset 0 0 0 1.5px var(--p-red); font-weight: 700; }
