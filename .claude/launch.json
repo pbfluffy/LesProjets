@@ -69,6 +69,13 @@
       "runtimeArgs": ["run", "dev", "--", "--port", "5184"],
       "cwd": "village-77",
       "port": 5184
+    },
+    {
+      "name": "corgi-farm",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "5186"],
+      "cwd": "corgi-farm",
+      "port": 5186
     }
   ]
 }
