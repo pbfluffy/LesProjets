@@ -1,0 +1,18 @@
+{
+  "name": "corgi-farm",
+  "version": "1.0.0",
+  "description": "Corgi Farm: a 3D farming game in the browser (crops, animals, day/night), EN/TH",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.2"
+  }
+}
