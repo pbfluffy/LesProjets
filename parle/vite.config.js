@@ -1,7 +1,16 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import { buildInfoDefine } from '../shared/viteBuildInfo.js'
+import { buildInfoDefine, appVersion } from '../shared/viteBuildInfo.js'
+
+// Writes dist/version.json = {"v": "<app version>"} (same value as __APP_BUILD__).
+// Open copies of the app poll it and update themselves (src/registerPwaUpdate.js).
+const versionJson = () => ({
+  name: 'parle-version-json',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ v: appVersion() }) })
+  },
+})
 
 // PWA set up like village-77: our own public/manifest.json (it has the
 // home-screen shortcuts), a prompt-to-reload service worker, and pages fetched
@@ -10,6 +19,7 @@ export default defineConfig({
   define: buildInfoDefine(),
   plugins: [
     react(),
+    versionJson(),
     VitePWA({
       registerType: 'prompt',
       manifest: false,
