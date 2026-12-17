@@ -39,6 +39,7 @@ export default function SpeakView({ best, srs, record, jump, onWeakest }) {
   const [result, setResult] = useState(null) // { pct, marks, heard }
   const [listening, setListening] = useState(false)
   const [micMsg, setMicMsg] = useState(null) // string key into STRINGS, or { key, code }
+  const [micTrace, setMicTrace] = useState('') // recognizer events of a failed attempt
   const [micOk, setMicOk] = useState(canListen)
   const [voice, setVoice] = useState('qc')
   const [mine, setMine] = useState(null)
@@ -120,8 +121,9 @@ export default function SpeakView({ best, srs, record, jump, onWeakest }) {
     stopRef.current = listen({
       onPartial: (text) => setSaid(text),
       onFinal: (alts) => score(alts),
-      onError: (code) => {
+      onError: (code, trace) => {
         if (code === 'aborted') return
+        setMicTrace(code === 'no-speech' ? trace : '')
         const key = MIC_ERRORS[code]
         setMicMsg(key ? key : { key: 'micError', code })
         // A blocked mic or an unsupported language won't fix itself: fall back
@@ -215,6 +217,7 @@ export default function SpeakView({ best, srs, record, jump, onWeakest }) {
           </button>
         )}
         <p className={s.micnote}>{note}</p>
+        {micMsg === 'micNoSpeech' && micTrace && <p className={s.trace}>mic: {micTrace}</p>}
 
         <form className={s.said} onSubmit={(e) => { e.preventDefault(); score([said]) }}>
           <input

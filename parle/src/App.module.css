@@ -107,3 +107,6 @@
 .reviewBar { margin: -6px 0 12px; font-size: 13px; font-weight: 700; color: var(--p-red); }
 .notice { margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--p-card); color: var(--p-ok); font-weight: 700; text-align: center; }
 .next { margin-top: 6px; font-size: 14px; color: var(--p-ink); }
+
+/* Recognizer events after "didn't hear anything", small, for bug reports. */
+.trace { margin: -4px 0 8px; text-align: center; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--p-muted, #8a93b8); opacity: .8; }
