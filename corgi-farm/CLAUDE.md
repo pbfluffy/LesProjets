@@ -27,4 +27,10 @@ EN/TH. Vite + vanilla JS + Three.js (no React). Live at `/corgi-farm/`.
 - The camera looks toward -z, so buildings face +z. The shop is between the house and the barn for that reason.
 - Grass blades use both triangle windings, not `DoubleSide`: double-sided Lambert flips the normal on back faces
   and turned half the blades black.
+- **PWA**: `vite-plugin-pwa` (generateSW, prompt-to-reload toast in `src/registerPwaUpdate.js`, same as
+  village-77). Manifest is `public/manifest.json`; the service worker is off in dev, so check it with the
+  `corgi-farm-build` launch entry (`vite preview` on 5187).
+- `public/icon-*.png`, `apple-touch-icon.png` and `thumb.jpg` (home-page card, og:image, manifest screenshot) are
+  renders of the game itself (`makeCorgi()` / a 1280×720 frame), not drawn art. Redo them the same way if the
+  corgi or the farm changes a lot.
 - `window.__farm` (dev server only, stripped from builds) jumps the clock/position for browser checks.
