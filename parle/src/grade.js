@@ -4,8 +4,47 @@
 //   exact word = 1, same word apart from accents = 0.85,
 //   Levenshtein similarity >= 0.6 → similarity × 0.7, each extra spoken word −0.25.
 
+// French number words, for speech recognizers that write numbers as digits
+// ("vingt piasses" comes back as "20 piasses"). Hyphens become spaces later in
+// norm(), so "quatre-vingt-dix" and "quatre vingt dix" compare equal.
+const UNIT_WORDS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze',
+  'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf']
+const TEN_WORDS = ['', '', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante']
+
+function below100(n) {
+  if (n < 20) return UNIT_WORDS[n]
+  const t = Math.floor(n / 10), u = n % 10
+  if (t <= 6) return u === 0 ? TEN_WORDS[t] : u === 1 ? `${TEN_WORDS[t]} et un` : `${TEN_WORDS[t]}-${UNIT_WORDS[u]}`
+  if (t === 7) return u === 1 ? 'soixante et onze' : `soixante-${UNIT_WORDS[10 + u]}`
+  if (t === 8) return u === 0 ? 'quatre-vingts' : `quatre-vingt-${UNIT_WORDS[u]}`
+  return `quatre-vingt-${UNIT_WORDS[10 + u]}`
+}
+function below1000(n) {
+  const h = Math.floor(n / 100), r = n % 100
+  if (h === 0) return below100(r)
+  const head = h === 1 ? 'cent' : `${UNIT_WORDS[h]} cent`
+  return r ? `${head} ${below100(r)}` : h === 1 ? head : `${head}s`
+}
+export function numberToFrench(n) {
+  if (!Number.isInteger(n) || n < 0 || n > 999999) return String(n)
+  const k = Math.floor(n / 1000), r = n % 1000
+  if (k === 0) return below1000(r)
+  const head = k === 1 ? 'mille' : `${below1000(k).replace(/s$/, '')} mille`
+  return r ? `${head} ${below1000(r)}` : head
+}
+
+// Digits → words: "8 h 30" → "huit heures trente", "1 h" → "une heure",
+// "-20" → "moins vingt", "20 $" → "vingt" (the $ is dropped like other symbols).
+function spellNumbers(s) {
+  return s
+    .replace(/(^|\s)-(?=\d)/g, '$1moins ')
+    .replace(/(\d+)\s*h\s*(\d{1,2})?\b/g, (_, h, m) =>
+      `${+h === 1 ? 'une heure' : `${numberToFrench(+h)} heures`}${m ? ` ${numberToFrench(+m)}` : ''}`)
+    .replace(/\d+/g, (d) => ` ${numberToFrench(+d)} `)
+}
+
 export const norm = (s) =>
-  s.toLowerCase().replace(/[’']/g, ' ').replace(/[^\p{L}\s-]/gu, ' ').replace(/-/g, ' ').split(/\s+/).filter(Boolean)
+  spellNumbers(s.toLowerCase()).replace(/[’']/g, ' ').replace(/[^\p{L}\s-]/gu, ' ').replace(/-/g, ' ').split(/\s+/).filter(Boolean)
 
 const bare = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 

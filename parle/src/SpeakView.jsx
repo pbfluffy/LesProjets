@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { UNITS } from './content.js'
+import { UNITS, ORDER } from './content.js'
 import { gradeBest, wordClasses } from './grade.js'
 import { say, sayWords, voiceKind, canListen, listen } from './speech.js'
 import { useLang } from './LangContext.jsx'
@@ -41,8 +41,10 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
   const [voice, setVoice] = useState('qc')
   const [mine, setMine] = useState(null)
   const stopRef = useRef(null)
+  const chipsRef = useRef(null)
 
   const unit = UNITS[pos.u]
+  const levelName = t('level_' + unit.level)
   const [fr, soundsLike, english, tip] = unit.items[pos.i]
 
   useEffect(() => {
@@ -53,6 +55,12 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
   }, [])
 
   useEffect(() => { save(POS_KEY, pos) }, [pos])
+  // Keep the current unit's chip in view (13 units don't fit on a phone).
+  useEffect(() => {
+    const row = chipsRef.current
+    const chip = row?.querySelector('[aria-pressed="true"]')
+    if (row && chip) row.scrollTo({ left: chip.offsetLeft - row.clientWidth / 2 + chip.clientWidth / 2, behavior: 'smooth' })
+  }, [pos.u])
   useEffect(() => {
     if (!jump) return
     reset()
@@ -100,10 +108,12 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
 
   function go(d) {
     reset()
+    // Next / Previous walk the units in screen order (ORDER: easy → hard).
     setPos(({ u, i }) => {
+      const k = ORDER.indexOf(u)
       i += d
-      if (i >= UNITS[u].items.length) { u = (u + 1) % UNITS.length; i = 0 }
-      if (i < 0) { u = Math.max(0, u - 1); i = UNITS[u].items.length - 1 }
+      if (i >= UNITS[u].items.length) { u = ORDER[(k + 1) % ORDER.length]; i = 0 }
+      if (i < 0) { u = ORDER[Math.max(0, k - 1)]; i = k === 0 ? 0 : UNITS[u].items.length - 1 }
       return { u, i }
     })
   }
@@ -117,16 +127,18 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
 
   return (
     <>
-      <div className={`${s.units} ${s.scroll}`}>
+      <div className={`${s.units} ${s.scroll}`} ref={chipsRef}>
         <button className={s.weak} onClick={onWeakest}>★ {t('weakest')}</button>
-        {UNITS.map((u, k) => (
-          <button key={k} aria-pressed={k === pos.u} onClick={() => { reset(); setPos({ u: k, i: 0 }) }}>{u.name}</button>
+        {ORDER.map((k) => (
+          <button key={k} aria-pressed={k === pos.u} onClick={() => { reset(); setPos({ u: k, i: 0 }) }}>
+            <span className={s.lvl} data-level={UNITS[k].level}>{UNITS[k].level}</span>{UNITS[k].name}
+          </button>
         ))}
       </div>
 
       <section className={s.card} aria-live="polite">
         <div className={s.meta}>
-          <span>{unit.name} · {t('ofN', { i: pos.i + 1, n: unit.items.length })}</span>
+          <span><b className={s.lvl} data-level={unit.level} title={levelName}>{unit.level}</b>{unit.name} · {t('ofN', { i: pos.i + 1, n: unit.items.length })}</span>
           <span className={s.dots}>
             {unit.items.map((_, k) => {
               const b = best[`${pos.u}-${k}`]
@@ -202,7 +214,7 @@ export default function SpeakView({ best, record, jump, onWeakest }) {
       </section>
 
       <div className={s.nav}>
-        <button onClick={() => go(-1)} disabled={pos.u === 0 && pos.i === 0}>{t('prev')}</button>
+        <button onClick={() => go(-1)} disabled={pos.u === ORDER[0] && pos.i === 0}>{t('prev')}</button>
         <button className={s.play} onClick={() => go(1)}>{t('next')}</button>
       </div>
     </>

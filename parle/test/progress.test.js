@@ -28,3 +28,9 @@ test('weakest falls back to the first untried, then the lowest', () => {
   assert.deepEqual(weakest(all, UNITS), { u: 1, i: 0 })
   assert.deepEqual(weakest({}, UNITS), { u: 0, i: 0 })
 })
+
+test('weakest follows the screen order for untried phrases', () => {
+  const units = [{ items: [1] }, { items: [1] }, { items: [1] }]
+  assert.deepEqual(weakest({}, units, [2, 0, 1]), { u: 2, i: 0 })
+  assert.deepEqual(weakest({ '2-0': 95 }, units, [2, 0, 1]), { u: 0, i: 0 })
+})
