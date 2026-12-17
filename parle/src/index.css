@@ -12,6 +12,7 @@
   --p-ok: #0f8a5f;
   --p-mid: #b86e00;
   --p-line: #dfe3f1;
+  --p-on-blue: #ffffff; /* text on var(--p-blue) */
   color-scheme: light;
 }
 [data-theme="dark"] {
@@ -24,6 +25,8 @@
   --p-ok: #3ad79a;
   --p-mid: #ffbe55;
   --p-line: #26366e;
+  /* Dark mode's blue is light (#7d97ff), so white text on it is unreadable. */
+  --p-on-blue: #0a1433;
   color-scheme: dark;
 }
 
