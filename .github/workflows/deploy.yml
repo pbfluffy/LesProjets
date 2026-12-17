@@ -87,7 +87,7 @@ jobs:
         env:
           CL_VAPID_PUBLIC: ${{ secrets.VITE_PUSH_VAPID_PUBLIC_KEY }}
         run: |
-          mkdir -p _site/bill-splitter _site/nutritions-thailand _site/pumgoda _site/studio _site/stock-ranges _site/village-77 _site/parle
+          mkdir -p _site/bill-splitter _site/nutritions-thailand _site/pumgoda _site/studio _site/stock-ranges _site/village-77
           cp index.html _site/index.html
           # The home page loads the guided tour every app shares (shared/tour.js).
           mkdir -p _site/shared && cp shared/tour.js _site/shared/tour.js
@@ -129,9 +129,6 @@ jobs:
           cp -r pumgoda/dist/. _site/pumgoda/
           cp -r stock-ranges/dist/. _site/stock-ranges/
           cp -r village-77/dist/. _site/village-77/
-          # Parle! is retired: a static "retired" page plus a sw.js that removes
-          # the old service worker from phones that installed it.
-          cp -r parle/. _site/parle/
           cp pumba.png _site/pumba.png
           cp apple-touch-icon.png _site/apple-touch-icon.png
           cp icon-192.png _site/icon-192.png
