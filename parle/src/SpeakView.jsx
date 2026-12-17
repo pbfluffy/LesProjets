@@ -5,7 +5,6 @@ import { say, sayWords, voiceKind, canListen, listen } from './speech.js'
 import { useLang } from './LangContext.jsx'
 import s from './App.module.css'
 
-const BEST_KEY = 'parle-best' // { "unit-item": best % }
 const POS_KEY = 'parle-pos'   // { u, i } — where the learner left off
 
 function load(key, fallback) {
@@ -28,10 +27,12 @@ const MIC_ERRORS = {
 
 const PlayIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg>
 
-export default function SpeakView() {
+// best / record come from useProgress (App), which also syncs them when signed in.
+// jump = { u, i, n }: a position to open (home-screen shortcut or the Weakest
+// button); n changes on every request so the same phrase can be reopened.
+export default function SpeakView({ best, record, jump, onWeakest }) {
   const { t } = useLang()
-  const [pos, setPos] = useState(() => validPos(load(POS_KEY, null)))
-  const [best, setBest] = useState(() => load(BEST_KEY, {}))
+  const [pos, setPos] = useState(() => validPos(jump || load(POS_KEY, null)))
   const [said, setSaid] = useState('')
   const [result, setResult] = useState(null) // { pct, marks, heard }
   const [listening, setListening] = useState(false)
@@ -52,6 +53,12 @@ export default function SpeakView() {
   }, [])
 
   useEffect(() => { save(POS_KEY, pos) }, [pos])
+  useEffect(() => {
+    if (!jump) return
+    reset()
+    setPos(validPos(jump))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump])
   useEffect(() => () => stopRef.current?.(), [])
   useEffect(() => () => { if (mine) URL.revokeObjectURL(mine) }, [mine])
 
@@ -67,12 +74,7 @@ export default function SpeakView() {
     if (!r) return
     setSaid(r.heard)
     setResult(r)
-    const k = `${pos.u}-${pos.i}`
-    setBest((b) => {
-      const next = { ...b, [k]: Math.max(b[k] || 0, r.pct) }
-      save(BEST_KEY, next)
-      return next
-    })
+    record(`${pos.u}-${pos.i}`, r.pct)
   }
 
   function toggleMic() {
@@ -116,6 +118,7 @@ export default function SpeakView() {
   return (
     <>
       <div className={`${s.units} ${s.scroll}`}>
+        <button className={s.weak} onClick={onWeakest}>★ {t('weakest')}</button>
         {UNITS.map((u, k) => (
           <button key={k} aria-pressed={k === pos.u} onClick={() => { reset(); setPos({ u: k, i: 0 }) }}>{u.name}</button>
         ))}

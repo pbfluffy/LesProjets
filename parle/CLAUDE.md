@@ -13,11 +13,23 @@ artifact prototype (v0.1.0, one HTML file); the handoff note with the backlog li
 - `src/speech.js` — Web Speech API: `speechSynthesis` out (prefers an fr-CA voice, else any French voice) and
   `SpeechRecognition`/`webkitSpeechRecognition` in (`lang="fr-CA"`, 5 alternatives, best one graded).
 - `src/SpeakView.jsx`, `src/EarView.jsx` — the two tabs.
+- `src/progress.js` — pure helpers (clean / max-merge best scores, pick the weakest phrase), tested in
+  `test/progress.test.js`. `src/useProgress.js` — local + cloud progress and Google sign-in.
+- `src/firebase.js` — gstatic CDN Firebase, loaded with a **dynamic import** so the installed app still opens offline.
+- `public/manifest.json` — PWA manifest with home-screen **shortcuts** (long-press the icon): `?go=weak` (weakest
+  phrase), `?tab=speak`, `?tab=ear`. App.jsx reads them and then clears the query. iPhone ignores manifest
+  shortcuts; it only gets the installed icon.
+- Icons and the share picture (`public/og-image.png`, 1200x630) were made by Codex from `tools/codex-art-brief-icon.md`;
+  `tools/art-v1/icon-master-1024.png` is the source to resize from. Never ship `.art-scratch-*` (gitignored).
 
-## Data
+## Data & auth
 
-No Firebase yet. Progress is per browser: `localStorage["parle-best"]` (`{"u-i": best %}`) and
-`localStorage["parle-pos"]` (last phrase).
+- Progress: `localStorage["parle-best"]` (`{"u-i": best %}`) and `localStorage["parle-pos"]` (last phrase).
+- Signed in (Google, same Firebase project `pumgoda` as the other apps): `userParle/{uid}` =
+  `{ best: map, updatedAt: number }`. Scores only go up, so devices are **max-merged** with no conflict prompt.
+  Rule block "Parle!" in `firestore.rules` (owner-only, keys and map size bounded); deploy it with skill
+  `deploy-firestore-rules` before the frontend, or sync fails with permission-denied.
+- Sign-in also writes `userProfiles/{uid}` with `lastApp: 'Parle!'` like bill-splitter.
 
 ## Gotchas
 
@@ -26,4 +38,5 @@ No Firebase yet. Progress is per browser: `localStorage["parle-best"]` (`{"u-i":
 - Chrome sends mic audio to Google for recognition; Safari to Apple. Firefox has no `SpeechRecognition`, so the
   app falls back to the text box + keyboard mic. The mic needs HTTPS or localhost.
 - Whether audio sounds Québécois depends on the device having an fr-CA voice; the app says so when it doesn't.
-- No PWA/service worker yet (backlog), so no stale-cache issues on deploy.
+- PWA via vite-plugin-pwa (prompt-to-reload toast, `src/registerPwaUpdate.js`). `sw.js` must stay out of the
+  Cloudflare edge cache; the site-wide "ends with /sw.js" Cache Rule already covers `/parle/sw.js`.
