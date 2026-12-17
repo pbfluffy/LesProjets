@@ -110,3 +110,5 @@
 
 /* Recognizer events after "didn't hear anything", small, for bug reports. */
 .trace { margin: -4px 0 8px; text-align: center; font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--p-muted, #8a93b8); opacity: .8; }
+
+.restart { margin-left: 4px; padding: 6px 14px; border-radius: 999px; border: 0; background: var(--p-red); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }

@@ -17,7 +17,7 @@ class FakeSR {
   fail(error) { this.onerror?.({ error }); this.onend?.() }
 }
 
-const T = { startMs: 200, pauseMs: 60, maxMs: 1500, restarts: 2 }
+const T = { startMs: 200, pauseMs: 60, maxMs: 1500, restarts: 2, closeMs: 50 }
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 function run(timing = T) {
   instances = []
@@ -150,4 +150,17 @@ test('a reused recognizer that is still busy is retried, not given up on', async
   instances[instances.length - 1].say(['oui', true])
   await wait(150)
   assert.deepEqual(final, ['oui'])
+})
+
+test('a recognizer that already ended is never aborted or stopped again', async () => {
+  let calls = 0
+  class Count extends FakeSR { abort() { calls++; super.abort() } stop() { calls++; super.stop() } }
+  instances = []
+  let final = null
+  createListener(Count, { ...T, restarts: 0 }, { onPartial() {}, onFinal: (a) => { final = a }, onError() {}, onEnd() {} })
+  instances[0].say(['salut', true])
+  instances[0].close() // the browser ends it by itself
+  await wait(20)
+  assert.deepEqual(final, ['salut'])
+  assert.equal(calls, 0)
 })
