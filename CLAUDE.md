@@ -13,7 +13,7 @@ playbooks (run / verify / ship) are project skills in `.claude/skills/`.
 | `pumgoda/` | Pet-friendly places map with paw tiers | Vite + React, Leaflet, PWA | `pumgoda` → 5176 | `/pumgoda/` |
 | `stock-ranges/` | Watchlist + portfolio wallet, 10-band price range | Vite + React, PWA, Worker, cron | `stock-ranges` → 5180 (worker 8787) | `/stock-ranges/` |
 | `village-77/` | Village marketplace + handymen board, LINE login | Vite + React, PWA, Worker | `village-77` → 5184 | `/village-77/` |
-| `corgi-farm/` | 3D farming game: crops, animals, day/night, weather | Vite + Three.js (no React) | `corgi-farm` → 5186 | `/corgi-farm/` |
+| `corgi-farm/` | **Retired** farming game. Only a static "retired" page and a self-removing `sw.js` remain, so installed phones stop running the old game | Static HTML | — | `/corgi-farm/` |
 | `cloudlingo/` | AWS/ITIL exam practice, Duolingo-style | **Static JS, no build** | `admin-static` → 5178 | `/cloudlingo/` |
 | `studio/` | Ambient "Pum's Office" page | Static HTML | `admin-static` → 5178 | `/studio/` |
 | `backyard-rampage/` | Browser game | Static HTML | `admin-static` → 5178 | `/backyard-rampage/` |
