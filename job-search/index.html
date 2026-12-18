@@ -171,11 +171,18 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
  <div class="cvbar no" id="agState"><div><b id="agTitle">Agent is off</b><div class="note" id="agSub">Add a search below, then turn it on.</div></div></div>
  <h3>Searches it runs (up to 3)</h3>
  <ul class="aglist" id="agSearches"></ul>
- <div class="row"><button class="small" id="agAdd" type="button">Add the search from Find &amp; match</button><span class="note" id="agAddMsg"></span></div>
+ <div class="grid2">
+  <label>Country<select id="agCountry"></select></label>
+  <label id="agOtherWrap" class="hidden">Which country?<input id="agOther" maxlength="60" placeholder="e.g. Australia"></label>
+  <label>Role<input id="agRole" maxlength="120" placeholder="e.g. AI agent engineer"></label>
+  <label>City or area (optional)<input id="agWhere" maxlength="120" placeholder="Leave empty for the whole country"></label>
+ </div>
+ <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="agPermit" style="width:20px;height:20px;min-height:0;margin:0;accent-color:var(--red)"><span id="agPermitText">Prefer employers who can sponsor a work permit</span></label>
+ <div class="row"><button class="small" id="agAdd" type="button">Add this search</button><span class="note" id="agAddMsg" role="status"></span></div>
  <div class="grid2" style="margin-top:16px">
   <label>Runs on<select id="agDays"><option value="weekdays">Weekdays</option><option value="daily">Every day</option></select></label>
   <label>From (your local time)<select id="agHour"></select></label>
-  <label>Keep jobs scoring at least<select id="agMin"><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="75">75%</option></select></label>
+  <label>Keep jobs scoring at least (%)<input id="agMin" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="60"></label>
  </div>
  <p class="note" id="agCost"></p>
  <div class="row"><button class="main" id="agSave" type="button">Turn on</button><button id="agRun" class="hidden" type="button">Run now</button><button id="agOff" class="hidden" type="button">Turn off and delete its copy</button><span class="note" id="agMsg" role="status"></span></div>

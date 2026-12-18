@@ -205,6 +205,8 @@ function syncCountryFields() {
   $('fOtherWrap').classList.toggle('hidden', $('fCountry').value !== 'OTHER');
   $('pOtherWrap').classList.toggle('hidden', $('pCountry').value !== 'OTHER');
   $('fPermitText').textContent = searchCountry().permit;
+  $('agOtherWrap').classList.toggle('hidden', $('agCountry').value !== 'OTHER');
+  $('agPermitText').textContent = countryOf($('agCountry').value).permit;
 }
 $('fCountry').addEventListener('change', syncCountryFields);
 $('pCountry').addEventListener('change', syncCountryFields);
@@ -258,7 +260,9 @@ function fillProfile() {
     filledSearch = true;
     $('fCountry').value = COUNTRIES[p.country] ? p.country : 'CA'; $('fOther').value = p.countryOther || '';
     if (p.roles) $('fRole').value = p.roles.split(',')[0].trim();
-    if (/sponsored|one employer|Not sure/.test(p.status || '')) $('fPermit').checked = true;
+    if (/sponsored|one employer|Not sure/.test(p.status || '')) $('fPermit').checked = $('agPermit').checked = true;
+    // The agent's search fields start from the profile too.
+    $('agCountry').value = $('fCountry').value; $('agOther').value = $('fOther').value;
   }
   syncCountryFields();
 }
@@ -432,7 +436,7 @@ function renderAgent() {
     sub += l.error ? ` Last run ${when} ("${l.role}"): failed, ${l.error}.` : ` Last run ${when} ("${l.role}", ${l.country}): ${l.found} found, ${l.fresh} new, ${l.kept} kept.`;
   }
   $('agSub').textContent = sub;
-  $('agSearches').innerHTML = agDraft.map((x, i) => `<li><span><b>${esc(x.role)}</b> · ${esc([x.where, x.country].filter(Boolean).join(', '))}${x.permit ? ' · permit support' : ''}</span><button class="small" data-agrm="${i}" type="button" aria-label="Remove this search">Remove</button></li>`).join('') || '<li class="note">No searches yet. Fill in Find &amp; match above, then add it here.</li>';
+  $('agSearches').innerHTML = agDraft.map((x, i) => `<li><span><b>${esc(x.role)}</b> · ${esc([x.where, x.country].filter(Boolean).join(', '))}${x.permit ? ' · permit support' : ''}</span><button class="small" data-agrm="${i}" type="button" aria-label="Remove this search">Remove</button></li>`).join('') || '<li class="note">No searches yet. Fill in the fields below and click "Add this search".</li>';
   $('agSave').textContent = on ? 'Save changes' : 'Turn on';
   $('agRun').classList.toggle('hidden', !on); $('agOff').classList.toggle('hidden', !on);
   agCost();
@@ -456,22 +460,31 @@ async function syncAgent() {
   if (!agent.cfg?.on || (cv().text || '').length < 200) return;
   try { await ai('/agent/set', agentBody(agent.cfg)); } catch (e) { msg('The agent did not get the update: ' + e.message, true); }
 }
+// The agent's searches are typed in its own fields (country, role, city, permit), not copied from Find & match.
+$('agCountry').innerHTML = options;
+$('agCountry').addEventListener('change', syncCountryFields);
 $('agAdd').onclick = () => {
-  const co = searchCountry(), role = $('fRole').value.trim(), m = $('agAddMsg');
-  if (!co.name || !role) { m.textContent = 'Fill in the country and role in Find & match first.'; return; }
+  const co = countryOf($('agCountry').value, $('agOther').value), role = $('agRole').value.trim(), m = $('agAddMsg');
+  if (!co.name) { m.textContent = 'Type which country.'; $('agOther').focus(); return; }
+  if (!role) { m.textContent = 'Type a role first.'; $('agRole').focus(); return; }
   if (agDraft.length >= 3) { m.textContent = 'Up to 3 searches. Remove one first.'; return; }
-  agDraft.push({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), country: co.name, code: co.code === 'OTHER' ? '' : co.code, sources: co.sources, role, where: $('fWhere').value.trim(), permit: $('fPermit').checked });
-  agDirty = true; m.textContent = agent.cfg?.on ? 'Added. Save changes to use it.' : 'Added.'; renderAgent();
+  agDraft.push({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), country: co.name, code: co.code === 'OTHER' ? '' : co.code, sources: co.sources, role, where: $('agWhere').value.trim(), permit: $('agPermit').checked });
+  $('agRole').value = ''; $('agWhere').value = '';
+  agDirty = true; m.textContent = agent.cfg?.on ? 'Added. Save changes to use it.' : 'Added. Turn on when ready.'; renderAgent();
 };
+for (const i of ['agRole', 'agWhere', 'agOther']) $(i).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('agAdd').click(); } });
 $('agSearches').addEventListener('click', (e) => { const b = e.target.closest('[data-agrm]'); if (!b) return; agDraft.splice(Number(b.dataset.agrm), 1); agDirty = true; renderAgent(); });
 $('agDays').addEventListener('change', agCost);
 $('agSave').onclick = async () => {
   if (needCV($('agMsg'))) return;
   if (!agDraft.length) { agMsg('Add at least one search first.'); return; }
+  const minRaw = $('agMin').value.trim(), minScore = minRaw === '' ? 60 : Math.round(Number(minRaw));
+  if (!Number.isFinite(minScore) || minScore < 0 || minScore > 100) { agMsg('The minimum score must be a number from 0 to 100.'); $('agMin').focus(); return; }
+  $('agMin').value = String(minScore);
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   $('agSave').disabled = true; agMsg('Saving…');
   try {
-    await ai('/agent/set', agentBody({ tz, days: $('agDays').value, hour: Number($('agHour').value), minScore: Number($('agMin').value), searches: agDraft }));
+    await ai('/agent/set', agentBody({ tz, days: $('agDays').value, hour: Number($('agHour').value), minScore, searches: agDraft }));
     agDirty = false; await loadAgent(); agMsg('Saved. The agent runs on its own from tomorrow morning; use Run now to try it today.');
   } catch (e) { agMsg('Not saved: ' + e.message); }
   $('agSave').disabled = false;
