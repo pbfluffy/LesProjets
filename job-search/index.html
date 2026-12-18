@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job search</title>
+<meta name="robots" content="noindex,nofollow">
+<script>
+// Shared site theme: localStorage["theme"] is the plain string "dark"/"light" (never JSON). No value = follow the system.
+try{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Red and white (started as a Canada page). The search results (match % first) are the picture; the board is the second screen. */
+:root{color-scheme:light dark;--red:#d52b1e;--bg:light-dark(#ffffff,#170908);--ink:light-dark(#1b1414,#f7eeec);--soft:light-dark(#f6f1f0,#241312);--line:light-dark(#e6dcda,#3a2321);--mute:light-dark(#6b5d5b,#c2aeab);--hero:light-dark(#d52b1e,#7d140c);--ok:light-dark(#0f7a4a,#6fd6a2);--mid:light-dark(#9a5b00,#f2b85b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px);font-weight:800}
+h2{font-size:clamp(24px,3.4vw,32px);font-weight:800;margin-bottom:6px}
+h3{font-size:17px;font-weight:800}
+a{color:inherit}
+.hidden{display:none!important}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--hero);color:#fff}
+header p{max-width:62ch;margin:10px 0 0;opacity:.92}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:start}
+.who{display:flex;gap:8px;align-items:center;font-size:14px}
+.who button{border-color:#fff;color:#fff}
+.stats{display:flex;flex-wrap:wrap;gap:2px;margin-top:28px;background:rgba(255,255,255,.25);border:2px solid rgba(255,255,255,.25)}
+.stats div{background:var(--hero);padding:14px 16px;flex:1 1 130px}
+.stats b{display:block;font:800 clamp(30px,4.6vw,44px)/1 Archivo,sans-serif}
+.stats span{font-size:14px;opacity:.9}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;padding:0 max(5vw,16px)}
+nav a{flex:none;padding:14px 12px;text-decoration:none;font-weight:600;font-size:15px;border-bottom:3px solid transparent}
+nav a:hover{border-color:var(--red)}
+.note{font-size:14px;color:var(--mute)}
+#msg{min-height:22px;font-size:14px;margin-top:6px;color:var(--mute)}
+#msg.err{color:var(--red);font-weight:600}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button.main{background:var(--red);border-color:var(--red);color:#fff}
+button.small,.btn.small{min-height:36px;padding:0 10px;font-size:14px;border-width:1px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:16px Inter,sans-serif;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:90px;resize:vertical}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:12px}
+label input,label select,label textarea{margin-top:4px;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:0 16px}
+.head{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin-bottom:18px}
+.gate{max-width:560px;margin:12vh auto;text-align:center}
+.gate p{color:var(--mute)}
+#board{display:grid;grid-template-columns:repeat(5,minmax(230px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.col{background:var(--soft);border-radius:10px;padding:12px;min-height:220px}
+.col h3{display:flex;justify-content:space-between;margin-bottom:10px}
+.col h3 span{color:var(--mute);font-weight:500}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}
+.card .co{color:var(--mute);font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tag{font-size:13px;padding:2px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line)}
+.tag.hot{background:var(--red);border-color:var(--red);color:#fff}
+.tag.s-hi{background:var(--ok);border-color:var(--ok);color:var(--bg);font-weight:600}
+.tag.s-mid{border-color:var(--mid);color:var(--mid);font-weight:600}
+.empty{color:var(--mute);font-size:14px;padding:8px 2px}
+.welcome{border:2px dashed var(--line);border-radius:10px;padding:20px;margin-bottom:16px}
+.alt{background:var(--soft)}
+.drop{border:2px dashed var(--red);border-radius:10px;padding:18px;margin-bottom:16px;background:var(--bg)}
+.checks{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.checks label{display:flex;gap:12px;align-items:flex-start;font-weight:400;margin:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+.checks input{width:22px;height:22px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--red)}
+.checks b{display:block}
+.checks small{color:var(--mute);font-size:14px}
+.prog{height:12px;background:var(--line);border-radius:99px;overflow:hidden;margin:10px 0 18px}
+.prog i{display:block;height:100%;background:var(--red);width:0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:28px}
+.warn li{margin-bottom:8px}
+.links{display:grid;gap:8px}
+.links a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:8px;text-decoration:none;background:var(--bg)}
+.links a small{display:block;color:var(--mute)}
+dialog{border:0;border-radius:12px;padding:0;width:min(680px,94vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog form{padding:20px}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+.cvbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:10px;background:var(--soft);margin-bottom:16px}
+.cvbar b{font-family:Archivo,sans-serif}
+.cvbar.ok{border-left:6px solid var(--ok)}.cvbar.no{border-left:6px solid var(--red)}
+.results{display:grid;gap:12px}
+.res{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;padding:16px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.res.top{border:2px solid var(--ok)}
+.pct{text-align:center}
+.pct b{display:block;font:800 36px/1 Archivo,sans-serif}
+.pct span{font-size:13px;color:var(--mute)}
+.pct.hi b{color:var(--ok)}.pct.mid b{color:var(--mid)}.pct.lo b{color:var(--mute)}
+.res p{margin:6px 0}
+details.how{margin-top:8px}
+details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32px;display:flex;align-items:center}
+.bars{display:grid;gap:6px;margin:10px 0}
+.bar{display:grid;grid-template-columns:120px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:14px}
+.bar i{display:block;height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar i em{display:block;height:100%;background:var(--red)}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px;font-size:14px}
+.why ul{margin:4px 0 0;padding-left:18px}
+.why h4{margin:0;font-size:14px}
+.srcs{font-size:13px;color:var(--mute);margin-top:12px;overflow-wrap:anywhere}
+@media(max-width:520px){.res{grid-template-columns:1fr}.pct{text-align:start;display:flex;gap:10px;align-items:baseline}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section class="band" id="gateWrap"><div class="gate">
+ <h1>Job search</h1>
+ <p id="gateMsg">Checking sign-in…</p>
+ <button class="main hidden" id="signinBtn" type="button">Sign in with Google</button>
+ <button class="hidden" id="deniedOut" type="button">Sign out</button>
+</div></section>
+
+<div id="app" class="hidden">
+<header class="band">
+ <div class="wrap">
+  <div class="top"><h1 id="title">Job search</h1><div class="who"><span id="who"></span><button class="small" id="signoutBtn" type="button">Sign out</button></div></div>
+  <p>Your private workspace: find jobs that fit your CV, see how well each one matches and why, and track every application.</p>
+  <div class="stats">
+   <div><b id="sBest">–</b><span>best match</span></div>
+   <div><b id="sTotal">0</b><span>jobs tracked</span></div>
+   <div><b id="sApplied">0</b><span>applied</span></div>
+   <div><b id="sInt">0</b><span>interviews</span></div>
+   <div><b id="sReady">0%</b><span>checklist done</span></div>
+  </div>
+ </div>
+</header>
+<nav><div class="wrap">
+ <a href="#find">Find &amp; match</a><a href="#board-sec">Applications</a><a href="#cv">CV</a><a href="#profile">Profile</a><a href="#checklist">Checklist</a><a href="#safety">Safety &amp; links</a>
+</div></nav>
+
+<main>
+<section class="band" id="find"><div class="wrap">
+ <h2>Find &amp; match</h2>
+ <div id="msg" role="status"></div>
+ <div class="cvbar no" id="cvbar"><div><b id="cvState">No CV yet</b><div class="note" id="cvSub">Add your CV below. Every job is scored against it.</div></div><a class="btn small" href="#cv">Go to CV</a></div>
+ <div class="grid2">
+  <label>Country<select id="fCountry"></select></label>
+  <label id="fOtherWrap" class="hidden">Which country?<input id="fOther" maxlength="60" placeholder="e.g. Australia"></label>
+  <label>Role to search for<input id="fRole" placeholder="e.g. Cloud support engineer"></label>
+  <label>City or area (optional)<input id="fWhere" placeholder="Leave empty to search the whole country"></label>
+ </div>
+ <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="fPermit" style="width:20px;height:20px;min-height:0;margin:0;accent-color:var(--red)"><span id="fPermitText">Prefer employers who can sponsor a work permit</span></label>
+ <div class="row" style="margin:14px 0 8px"><button class="main" id="findBtn" type="button">Find jobs and score them</button><span class="note" id="fMsg"></span></div>
+ <p class="note" style="margin:0 0 18px">The web search only uses the country, role, place and skill keywords. Your CV and name are never sent to it. Only the scoring step reads your CV. A search takes about a minute.</p>
+ <div class="results" id="results"></div>
+ <div class="srcs" id="srcs"></div>
+</div></section>
+
+<section class="band alt" id="board-sec"><div class="wrap">
+ <div class="head">
+  <div><h2>Applications</h2><p class="note" style="margin:0">Jobs you saved or added, in any country. Open a card to paste a full description and check the match.</p></div>
+  <div class="row">
+   <input id="q" type="search" placeholder="Search title, company, city" aria-label="Search applications" style="width:240px">
+   <button class="main" id="addJob" type="button">Add a job</button>
+  </div>
+ </div>
+ <div class="welcome hidden" id="welcome">
+  <h3>No jobs yet</h3>
+  <p class="note" style="margin:6px 0 0">Save one from the search above, or add a posting you found yourself. Move it across the board as it progresses.</p>
+ </div>
+ <div id="board"></div>
+</div></section>
+
+<section class="band" id="cv"><div class="wrap">
+ <h2>CV</h2>
+ <p class="note" style="margin:0 0 16px">Choose your CV as a PDF or text file. Only its text is kept, for matching. The file itself is not uploaded anywhere. Export Word files to PDF first.</p>
+ <div class="drop">
+  <label>CV file<input id="file" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"></label>
+  <div class="row"><button class="main" id="readCv" type="button">Use this CV</button><span class="note" id="upMsg"></span></div>
+ </div>
+ <details id="cvTextBox">
+  <summary style="cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center">CV text used for matching</summary>
+  <p class="note">If your PDF is a scanned image, its text can't be read: paste the text here instead.</p>
+  <label>CV text<textarea id="cvText" style="min-height:220px"></textarea></label>
+  <div class="row"><button id="cvSave" type="button">Save CV text</button><button id="cvClear" type="button" class="small">Remove CV</button><span class="note" id="cvMsg"></span></div>
+ </details>
+</div></section>
+
+<section class="band alt" id="profile"><div class="wrap">
+ <h2>Profile</h2>
+ <p class="note" style="margin:0 0 16px">What you're aiming for. The search starts from it, and the score takes your work status and languages into account.</p>
+ <form id="pf">
+  <div class="grid2">
+   <label>Main target country<select id="pCountry"></select></label>
+   <label id="pOtherWrap" class="hidden">Which country?<input id="pOther" maxlength="60" placeholder="e.g. Australia"></label>
+   <label>Target roles<input id="pRoles" placeholder="e.g. Cloud support engineer, IT service desk"></label>
+   <label>Target cities or areas<input id="pCities" placeholder="e.g. Montréal, Toronto, anywhere"></label>
+   <label>Your right to work there<select id="pStatus"><option value="">Choose…</option><option>Need an employer-sponsored work permit or pass</option><option>Have an open work permit or pass</option><option>Have a permit tied to one employer</option><option>Permanent resident</option><option>Citizen</option><option>Not sure yet</option></select></label>
+   <label>Years of experience<input id="pYears" inputmode="numeric" placeholder="e.g. 6"></label>
+   <label>Languages and levels<input id="pLangs" placeholder="e.g. English fluent, French intermediate, Thai native"></label>
+   <label>Salary target (per year, local currency)<input id="pSalary" placeholder="e.g. 75000"></label>
+   <label>Earliest start date<input id="pStart" type="date"></label>
+  </div>
+  <label>Key skills and certifications<textarea id="pSkills" placeholder="e.g. AWS, ITIL 4, React, Firebase, customer support"></textarea></label>
+  <div class="row"><button class="main" id="pSave" type="submit">Save profile</button><span class="note" id="pMsg"></span></div>
+ </form>
+</div></section>
+
+<section class="band" id="checklist"><div class="wrap">
+ <h2 id="ckTitle">Readiness checklist</h2>
+ <p class="note" style="margin:0" id="ckSub">The usual steps for job hunting from abroad. Skip the ones that don't apply to you.</p>
+ <div class="prog"><i id="progBar"></i></div>
+ <ul class="checks" id="checks"></ul>
+</div></section>
+
+<section class="band alt" id="safety"><div class="wrap two">
+ <div>
+  <h2>Stay safe</h2>
+  <p class="note">Job scams often target people moving abroad. Walk away if you see any of these:</p>
+  <ul class="warn" id="scams"></ul>
+  <p class="note">Search results come from the web. Check each posting on the employer's own site before you send personal details.</p>
+ </div>
+ <div>
+  <h2 id="linksTitle">Where to look</h2>
+  <div class="links" id="links"></div>
+ </div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">Private page: only the site owner's Google account can open it or read its data. Your CV text, profile and jobs are kept in your own Firestore record.</div></footer>
+
+<dialog id="dlg">
+ <form id="jf" method="dialog">
+  <h2 id="dlgTitle">Add a job</h2>
+  <div class="grid2">
+   <label>Job title<input id="jTitle" required maxlength="200"></label>
+   <label>Company<input id="jCo" required maxlength="160"></label>
+   <label>Country<input id="jCountry" list="countryList" maxlength="60" placeholder="e.g. Canada"></label>
+   <label>City or area<input id="jCity" maxlength="160" placeholder="e.g. Montréal, QC"></label>
+   <label>Stage<select id="jStage"></select></label>
+   <label>Work permit support<select id="jVisa"><option value="">Unknown</option><option value="yes">Will sponsor a permit / pass</option><option value="no">Must already be allowed to work</option></select></label>
+   <label>Salary (as posted)<input id="jSalary" maxlength="80" placeholder="e.g. $70–85k"></label>
+   <label>Deadline or next step date<input id="jDate" type="date"></label>
+  </div>
+  <label>Posting link<input id="jUrl" type="url" maxlength="600" placeholder="https://"></label>
+  <label>Job description<textarea id="jDesc" maxlength="20000" placeholder="Paste the full posting here for an accurate match score"></textarea></label>
+  <div class="row" style="margin-bottom:12px"><button type="button" id="jScore" class="small">Check match with my CV</button><span class="note" id="jScoreMsg"></span></div>
+  <div id="jMatch"></div>
+  <label>Notes<textarea id="jNotes" maxlength="5000" placeholder="Contact, interview notes, which CV you sent…"></textarea></label>
+  <div class="row" style="justify-content:space-between">
+   <button type="button" id="jDel" class="small hidden">Delete</button>
+   <div class="row" style="margin-left:auto"><button type="button" id="jCancel">Cancel</button><button class="main" type="submit" id="jSave">Save</button></div>
+  </div>
+ </form>
+</dialog>
+
+<datalist id="countryList"></datalist>
+<script type="module" src="app.js?v=dev"></script>
+</body>
+</html>

@@ -234,6 +234,35 @@ service cloud.firestore {
                        || (request.resource.data.uploads is list && request.resource.data.uploads.size() <= 200));
     }
 
+    // ── Job search — owner only ─────────────────────────────────────────────
+    // Holds the owner's CV text, so nobody else may read it, not even admins. The doc keeps profile, checklist,
+    // CV text and the last search; tracked jobs are one doc each under jobs/. Sizes are capped so a bad client
+    // can't fill the doc (1 MiB limit): CV text 60k characters, a job description 20k.
+    match /userJobSearch/{uid} {
+      allow read:  if isOwner() && isUser(uid);
+      allow write: if isOwner() && isUser(uid)
+                   && request.resource.data.keys().hasOnly(['profile', 'done', 'cv', 'search', 'updatedAt'])
+                   && (!('cv' in request.resource.data)
+                       || (request.resource.data.cv is map
+                           && (!('text' in request.resource.data.cv)
+                               || (request.resource.data.cv.text is string && request.resource.data.cv.text.size() <= 60000))))
+                   && (!('search' in request.resource.data)
+                       || (request.resource.data.search is map
+                           && (!('results' in request.resource.data.search)
+                               || (request.resource.data.search.results is list && request.resource.data.search.results.size() <= 10))));
+      match /jobs/{jobId} {
+        allow read, delete: if isOwner() && isUser(uid);
+        allow create, update: if isOwner() && isUser(uid)
+                   && request.resource.data.keys().hasOnly(['title', 'company', 'country', 'city', 'stage', 'visa', 'salary', 'date',
+                                                            'url', 'desc', 'notes', 'match', 'created', 'updated'])
+                   && request.resource.data.title is string && request.resource.data.title.size() <= 200
+                   && request.resource.data.stage in ['saved', 'applied', 'interview', 'offer', 'closed']
+                   && (!('desc' in request.resource.data) || (request.resource.data.desc is string && request.resource.data.desc.size() <= 20000))
+                   && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 5000))
+                   && (!('url' in request.resource.data) || (request.resource.data.url is string && request.resource.data.url.size() <= 600));
+      }
+    }
+
     // ── Stock Ranges — user watchlist ───────────────────────────────────────
     match /userStockRanges/{uid} {
       allow read:  if isUser(uid) || isAdmin();
