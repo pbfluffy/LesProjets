@@ -24,7 +24,12 @@ const ALLOW = ['https://pumbafluffycorgi.com', 'http://localhost:5178'];
 const PROJECT_ID = 'pumgoda';
 const OWNER_UID = 'HfksT06CgFUkZ9s4vrzEGs85O562';
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
-const MODEL = 'claude-opus-5-5';
+// Two models to keep each search cheap (owner's choice, 2026-12-18): finding postings is mostly reading search
+// results, so it runs on Sonnet 5.5 with at most 5 web searches; scoring against the CV is the judgement that matters,
+// so it stays on Opus 5.5. Together roughly US$0.20-0.40 a search instead of ~$0.50 with Opus and 8 searches.
+const SEARCH_MODEL = 'claude-sonnet-5-5';
+const SCORE_MODEL = 'claude-opus-5-5';
+const MAX_SEARCHES = 5;
 
 function corsFor(req) {
   const o = req.headers.get('Origin');
@@ -92,12 +97,12 @@ When you are done searching, reply with ONLY a JSON array, no prose before or af
   // A long web-search turn can stop with pause_turn: send it back so the server continues (a few times at most).
   for (let i = 0; i < 4; i++) {
     msg = await client.beta.messages.create({
-      model: MODEL,
+      model: SEARCH_MODEL,
       max_tokens: 16000,
       output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 8, ...(code ? { user_location: { type: 'approximate', country: code } } : {}) }],
+      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: MAX_SEARCHES, ...(code ? { user_location: { type: 'approximate', country: code } } : {}) }],
       messages,
     });
     if (msg.stop_reason !== 'pause_turn') break;
@@ -150,7 +155,7 @@ CV TEXT
 ${cv}`;
   const list = jobs.map((j, i) => `#${i} ${str(j.title, 160)} at ${str(j.company, 120)} (${str(j.location, 120)}). Permit support: ${str(j.permit, 20) || 'unknown'}.\n${str(j.text, 15000)}`).join('\n\n');
   const res = await client.messages.parse({
-    model: MODEL,
+    model: SCORE_MODEL,
     max_tokens: 16000,
     output_config: { effort: 'medium', format: zodOutputFormat(SCORES) },
     messages: [{ role: 'user', content: `${rubric(country)}\n\nJob country: ${country}\n\n${candidate}\n\nJOBS\n${list}` }],
