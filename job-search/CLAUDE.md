@@ -31,6 +31,15 @@ Started for Canada; made country-neutral before launch because the owner may loo
 - The Worker needs the secret `ANTHROPIC_API_KEY` (owner types it: `npx wrangler secret put ANTHROPIC_API_KEY` in
   `workers/job-search-ai`). Each search is one web-search call plus one scoring call, billed to that key: estimated US$0.20-0.40
   (scoring one saved job ~$0.05-0.10). Models and the search cap are constants at the top of the Worker.
+- **Daily job agent** (added 2026-12-18): the Worker's Cron Trigger runs hourly; once the owner's chosen local hour
+  has passed (weekdays or every day), each run does at most ONE saved search (≤ 3) + scoring, so a run is never
+  heavier than one search from the page. Each search runs at most once a day and is marked done before calling
+  Claude, so a failure is not retried and billed every hour. New postings at or above the minimum score go to the
+  "Found by your agent" box (≤ 40); seen postings are remembered (≤ 600) so nothing shows twice. It never applies or
+  sends anything. Storage: Workers KV binding `AGENT` (keys `cfg`, `state`, `inbox`, `seen`), not Firestore,
+  because the cron has no signed-in user; that means **a second copy of the CV text lives in KV while the agent is
+  on**. `/agent/off` deletes all four keys, and removing the CV on the page turns the agent off too. Saving the CV
+  or profile re-sends them (`syncAgent`). Cost ≈ US$0.20–0.40 per search run.
 - History: started as a claude.ai artifact (2026-12-18); briefly named canada-jobs (`userCanadaJobs`, Worker
   `canada-jobs-ai`) before launch, with no data saved under those names.
 - Preview: launch config `admin-static` → `http://localhost:5178/job-search/` (sign-in needs the real auth domain; the

@@ -11,6 +11,7 @@
 //   POST /search  { country, code, sources, role, where, skills, permit }  -> { jobs: [...] }
 //        Web search for current postings. Only the country, role, place and skill keywords are sent; never the CV
 //        or a name, because search terms leave Anthropic for outside search providers.
+//   POST /agent/get | /agent/set | /agent/off | /agent/dismiss | /agent/run   -> the daily job agent (see below)
 //   POST /score   { country, cv, profile, jobs: [{ title, company, location, permit, text }] }  -> { matches: [...] }
 //        Scores each job against the CV with a fixed weighted rubric (structured output, no web search).
 //
@@ -164,19 +165,134 @@ ${cv}`;
   return { matches: res.parsed_output?.matches || [] };
 }
 
+// ---- daily job agent ----
+// Runs by itself (Cron Trigger, hourly) and does at most ONE saved search + scoring per run, so each run is the same
+// amount of work as one search from the page and stays inside the Workers plan limits. A run only does work once
+// the owner's local morning hour has passed, and each saved search runs at most once a day.
+//
+// Its settings live in Workers KV (binding AGENT), not Firestore: the scheduled run has no signed-in user, and reading
+// the owner-only Firestore doc would need a Google service-account key here. Same reasoning as stock-ranges alerts.
+// That means the CV text has a second copy in KV while the agent is on. "Turn off" (/agent/off) deletes every key.
+//   cfg   = { on, tz, days, hour, minScore, cv, profile, searches: [{ id, country, code, sources, role, where, permit }] }
+//   state = { date, done: [search ids run on that local date], last: { at, role, country, found, fresh, kept, error } }
+//   inbox = [{ id, at, country, role, title, company, location, url, posted, salary, permit, summary, match }]  (≤ 40)
+//   seen  = [posting keys already shown]  (≤ 600, so the agent never shows the same posting twice)
+// The agent only finds and scores. It never applies, emails or sends anything: the owner saves or dismisses on the page.
+const AGENT_SEARCHES = 3;
+const WEIGHTS = { skills: 40, experience: 25, role: 15, language: 10, location: 10 }; // same weights as the page
+const total = (b) => Math.round(Object.entries(WEIGHTS).reduce((t, [k, w]) => t + Math.max(0, Math.min(100, Number(b?.[k]) || 0)) * w / 100, 0));
+const jobKey = (j) => String(j.url || j.title + '|' + j.company).toLowerCase().replace(/[?#].*$/, '').replace(/\/+$/, '').slice(0, 300);
+const kvGet = async (env, k, d) => (await env.AGENT.get(k, 'json')) ?? d;
+const kvPut = (env, k, v) => env.AGENT.put(k, JSON.stringify(v));
+
+function localNow(tz, d = new Date()) {
+  let parts;
+  try { parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(d); }
+  catch { parts = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23', weekday: 'short' }).formatToParts(d); }
+  const p = Object.fromEntries(parts.map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24, weekend: p.weekday === 'Sat' || p.weekday === 'Sun' };
+}
+function cleanCfg(b) {
+  const cv = str(b.cv, 60000);
+  if (cv.length < 200) return { error: 'Add your CV first: the agent scores postings against it.' };
+  let tz = str(b.tz, 60) || 'UTC';
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); } catch { tz = 'UTC'; }
+  const searches = (Array.isArray(b.searches) ? b.searches : []).slice(0, AGENT_SEARCHES).map((x, i) => ({
+    id: str(x.id, 20) || 's' + i, country: str(x.country, 60), code: /^[A-Z]{2}$/.test(x.code || '') ? x.code : '',
+    sources: str(x.sources, 300), role: str(x.role, 120), where: str(x.where, 120), permit: !!x.permit,
+  })).filter((x) => x.country && x.role);
+  if (!searches.length) return { error: 'Add at least one search for the agent.' };
+  const p = b.profile && typeof b.profile === 'object' ? b.profile : {};
+  const profile = {};
+  for (const k of ['country', 'countryOther', 'roles', 'cities', 'status', 'years', 'langs', 'skills']) profile[k] = str(p[k], 1000);
+  const hour = Math.max(0, Math.min(23, Math.round(Number(b.hour)) || 0));
+  const minScore = Math.max(0, Math.min(100, Math.round(Number(b.minScore)) || 0));
+  return { on: true, tz, days: b.days === 'daily' ? 'daily' : 'weekdays', hour, minScore, cv, profile, searches, updated: Date.now() };
+}
+// One step of the agent. force = "Run now" from the page: ignores the day and hour, still once per search per day.
+async function agentStep(env, force) {
+  const cfg = await kvGet(env, 'cfg', null);
+  if (!cfg?.on) return { skip: 'off' };
+  const now = localNow(cfg.tz);
+  if (!force && ((cfg.days === 'weekdays' && now.weekend) || now.hour < cfg.hour)) return { skip: 'not yet' };
+  let state = await kvGet(env, 'state', {});
+  if (state.date !== now.date) state = { date: now.date, done: [], last: state.last || null };
+  const next = cfg.searches.find((x) => !state.done.includes(x.id));
+  if (!next) return { skip: 'done today', pending: 0 };
+  // Mark it done BEFORE calling Claude: a failing search must not be retried (and billed) every hour.
+  state.done.push(next.id);
+  await kvPut(env, 'state', state);
+  const last = { at: Date.now(), role: next.role, country: next.country };
+  try {
+    if (!env.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set on the Worker');
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    const skills = String(cfg.profile.skills || '').split(/[,\n;]/).map((x) => x.trim()).filter(Boolean).slice(0, 8).join(', ');
+    const found = await search(client, { ...next, skills });
+    if (found.error) throw new Error(found.error);
+    const seen = await kvGet(env, 'seen', []);
+    const fresh = found.jobs.filter((j) => !seen.includes(jobKey(j)));
+    let kept = [];
+    if (fresh.length) {
+      const sc = await score(client, { country: next.country, cv: cfg.cv, profile: cfg.profile, jobs: fresh.map((r) => ({ title: r.title, company: r.company, location: r.location, permit: r.permit, text: r.summary })) });
+      if (sc.error) throw new Error(sc.error);
+      (sc.matches || []).forEach((m, k) => { const i = Number.isInteger(m?.i) ? m.i : k; if (fresh[i]) fresh[i].match = m; });
+      kept = fresh.filter((r) => r.match && total(r.match.breakdown) >= cfg.minScore).map((r) => ({
+        ...r, id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), country: next.country, role: next.role,
+      }));
+      await kvPut(env, 'seen', [...fresh.map(jobKey), ...seen].slice(0, 600));
+      if (kept.length) await kvPut(env, 'inbox', [...kept, ...(await kvGet(env, 'inbox', []))].slice(0, 40));
+    }
+    Object.assign(last, { found: found.jobs.length, fresh: fresh.length, kept: kept.length });
+  } catch (e) {
+    last.error = e instanceof Anthropic.APIError ? 'Claude API error ' + (e.status || '') : String(e.message || e).slice(0, 200);
+  }
+  state.last = last;
+  await kvPut(env, 'state', state);
+  return { ran: true, last, pending: cfg.searches.filter((x) => !state.done.includes(x.id)).length };
+}
+async function agentRoute(env, path, b) {
+  if (!env.AGENT) return { error: 'The agent storage (KV binding AGENT) is missing on the Worker' };
+  if (path === '/agent/get') {
+    const cfg = await kvGet(env, 'cfg', null);
+    const view = cfg ? { ...cfg, cv: undefined, cvChars: cfg.cv.length } : null;
+    return { cfg: view, state: await kvGet(env, 'state', {}), inbox: await kvGet(env, 'inbox', []) };
+  }
+  if (path === '/agent/set') {
+    const cfg = cleanCfg(b);
+    if (cfg.error) return cfg;
+    await kvPut(env, 'cfg', cfg);
+    return { ok: true };
+  }
+  if (path === '/agent/off') {
+    await Promise.all(['cfg', 'state', 'inbox', 'seen'].map((k) => env.AGENT.delete(k)));
+    return { ok: true };
+  }
+  if (path === '/agent/dismiss') {
+    const ids = new Set((Array.isArray(b.ids) ? b.ids : []).map(String));
+    await kvPut(env, 'inbox', (await kvGet(env, 'inbox', [])).filter((x) => !ids.has(x.id)));
+    return { ok: true };
+  }
+  if (path === '/agent/run') return agentStep(env, true);
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const cors = corsFor(request);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (request.method !== 'POST') return json({ error: 'not found' }, 404, cors);
     if (!(await isOwner(request))) return json({ error: 'forbidden' }, 403, cors);
-    if (!env.ANTHROPIC_API_KEY) return json({ error: 'ANTHROPIC_API_KEY is not set on the Worker' }, 500, cors);
     let body;
     try { body = await request.json(); } catch { return json({ error: 'bad json' }, 400, cors); }
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
     const path = new URL(request.url).pathname;
     try {
-      const out = path === '/search' ? await search(client, body) : path === '/score' ? await score(client, body) : null;
+      let out;
+      if (path.startsWith('/agent/')) out = await agentRoute(env, path, body);
+      else {
+        if (!env.ANTHROPIC_API_KEY) return json({ error: 'ANTHROPIC_API_KEY is not set on the Worker' }, 500, cors);
+        const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+        out = path === '/search' ? await search(client, body) : path === '/score' ? await score(client, body) : null;
+      }
       if (!out) return json({ error: 'not found' }, 404, cors);
       return json(out, out.error ? 400 : 200, cors);
     } catch (e) {
@@ -186,5 +302,10 @@ export default {
       if (e instanceof Anthropic.APIError) return json({ error: 'Claude API error ' + (e.status || '') }, 502, cors);
       return json({ error: 'Worker error: ' + (e.message || e) }, 500, cors);
     }
+  },
+  // Cron Trigger (wrangler.toml): hourly. Does nothing unless the agent is on and it's past the owner's morning hour.
+  async scheduled(event, env, ctx) {
+    if (!env.AGENT) return;
+    ctx.waitUntil(agentStep(env, false).then((r) => console.log('job agent', JSON.stringify(r))).catch((e) => console.log('job agent error', e.message)));
   },
 };
