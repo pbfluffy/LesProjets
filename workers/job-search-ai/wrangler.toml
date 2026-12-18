@@ -6,3 +6,13 @@ compatibility_flags = ["nodejs_compat"]
 
 # ANTHROPIC_API_KEY is NOT set here. It's an encrypted Worker secret, typed by the owner:
 #   npx wrangler secret put ANTHROPIC_API_KEY
+
+# Daily job agent: settings, the agent's copy of the CV text, found jobs and seen postings (see worker.js).
+# The namespace id is not a secret; it's useless without the account's API token.
+[[kv_namespaces]]
+binding = "AGENT"
+id = "82fc58c514e4407587d5051ee274a6bd"
+
+# Hourly: each run does at most one saved search, and only after the owner's chosen morning hour.
+[triggers]
+crons = ["17 * * * *"]

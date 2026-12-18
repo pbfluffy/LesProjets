@@ -108,6 +108,10 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
 .why ul{margin:4px 0 0;padding-left:18px}
 .why h4{margin:0;font-size:14px}
 .srcs{font-size:13px;color:var(--mute);margin-top:12px;overflow-wrap:anywhere}
+.agbox{border:2px solid var(--ok);border-radius:12px;padding:16px;margin-bottom:18px}
+.agbox h3{margin:0 0 4px;font-family:Archivo,sans-serif}
+.aglist{list-style:none;margin:8px 0 12px;padding:0;display:grid;gap:8px}
+.aglist li{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 @media(max-width:520px){.res{grid-template-columns:1fr}.pct{text-align:start;display:flex;gap:10px;align-items:baseline}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -135,7 +139,7 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
  </div>
 </header>
 <nav><div class="wrap">
- <a href="#find">Find &amp; match</a><a href="#board-sec">Applications</a><a href="#cv">CV</a><a href="#profile">Profile</a><a href="#checklist">Checklist</a><a href="#safety">Safety &amp; links</a>
+ <a href="#find">Find &amp; match</a><a href="#agent">Daily agent</a><a href="#board-sec">Applications</a><a href="#cv">CV</a><a href="#profile">Profile</a><a href="#checklist">Checklist</a><a href="#safety">Safety &amp; links</a>
 </div></nav>
 
 <main>
@@ -143,6 +147,11 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
  <h2>Find &amp; match</h2>
  <div id="msg" role="status"></div>
  <div class="cvbar no" id="cvbar"><div><b id="cvState">No CV yet</b><div class="note" id="cvSub">Add your CV below. Every job is scored against it.</div></div><a class="btn small" href="#cv">Go to CV</a></div>
+ <div class="agbox hidden" id="agentInbox">
+  <div class="row" style="justify-content:space-between"><h3 id="agInTitle">Found by your agent</h3><button class="small" id="agDismissAll" type="button">Dismiss all</button></div>
+  <p class="note" style="margin:0 0 12px">New postings your daily agent found and scored. Save the ones you like to your board; dismiss the rest. It won't show the same posting again.</p>
+  <div class="results" id="agentList"></div>
+ </div>
  <div class="grid2">
   <label>Country<select id="fCountry"></select></label>
   <label id="fOtherWrap" class="hidden">Which country?<input id="fOther" maxlength="60" placeholder="e.g. Australia"></label>
@@ -156,7 +165,23 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
  <div class="srcs" id="srcs"></div>
 </div></section>
 
-<section class="band alt" id="board-sec"><div class="wrap">
+<section class="band alt" id="agent"><div class="wrap">
+ <h2>Daily job agent</h2>
+ <p class="note" style="max-width:70ch">Each morning it runs your saved searches by itself, scores new postings against your CV, and puts the good ones in "Found by your agent" at the top of Find &amp; match. It only finds and scores: it never applies, emails or sends anything. While it's on, a copy of your CV text and these settings is kept in the agent's private storage on Cloudflare, readable only with your sign-in. Turning it off deletes that copy.</p>
+ <div class="cvbar no" id="agState"><div><b id="agTitle">Agent is off</b><div class="note" id="agSub">Add a search below, then turn it on.</div></div></div>
+ <h3>Searches it runs (up to 3)</h3>
+ <ul class="aglist" id="agSearches"></ul>
+ <div class="row"><button class="small" id="agAdd" type="button">Add the search from Find &amp; match</button><span class="note" id="agAddMsg"></span></div>
+ <div class="grid2" style="margin-top:16px">
+  <label>Runs on<select id="agDays"><option value="weekdays">Weekdays</option><option value="daily">Every day</option></select></label>
+  <label>From (your local time)<select id="agHour"></select></label>
+  <label>Keep jobs scoring at least<select id="agMin"><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="75">75%</option></select></label>
+ </div>
+ <p class="note" id="agCost"></p>
+ <div class="row"><button class="main" id="agSave" type="button">Turn on</button><button id="agRun" class="hidden" type="button">Run now</button><button id="agOff" class="hidden" type="button">Turn off and delete its copy</button><span class="note" id="agMsg" role="status"></span></div>
+</div></section>
+
+<section class="band" id="board-sec"><div class="wrap">
  <div class="head">
   <div><h2>Applications</h2><p class="note" style="margin:0">Jobs you saved or added, in any country. Open a card to paste a full description and check the match.</p></div>
   <div class="row">
@@ -171,7 +196,7 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
  <div id="board"></div>
 </div></section>
 
-<section class="band" id="cv"><div class="wrap">
+<section class="band alt" id="cv"><div class="wrap">
  <h2>CV</h2>
  <p class="note" style="margin:0 0 16px">Choose your CV as a PDF or text file. Only its text is kept, for matching. The file itself is not uploaded anywhere. Export Word files to PDF first.</p>
  <div class="drop">
@@ -186,7 +211,7 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
  </details>
 </div></section>
 
-<section class="band alt" id="profile"><div class="wrap">
+<section class="band" id="profile"><div class="wrap">
  <h2>Profile</h2>
  <p class="note" style="margin:0 0 16px">What you're aiming for. The search starts from it, and the score takes your work status and languages into account.</p>
  <form id="pf">
@@ -206,14 +231,14 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
  </form>
 </div></section>
 
-<section class="band" id="checklist"><div class="wrap">
+<section class="band alt" id="checklist"><div class="wrap">
  <h2 id="ckTitle">Readiness checklist</h2>
  <p class="note" style="margin:0" id="ckSub">The usual steps for job hunting from abroad. Skip the ones that don't apply to you.</p>
  <div class="prog"><i id="progBar"></i></div>
  <ul class="checks" id="checks"></ul>
 </div></section>
 
-<section class="band alt" id="safety"><div class="wrap two">
+<section class="band" id="safety"><div class="wrap two">
  <div>
   <h2>Stay safe</h2>
   <p class="note">Job scams often target people moving abroad. Walk away if you see any of these:</p>
@@ -227,7 +252,7 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
 </div></section>
 </main>
 
-<footer class="band"><div class="wrap">Private page: only the site owner's Google account can open it or read its data. Your CV text, profile and jobs are kept in your own Firestore record.</div></footer>
+<footer class="band"><div class="wrap">Private page: only the site owner's Google account can open it or read its data. Your CV text, profile and jobs are kept in your own Firestore record. If you turn on the daily agent, a copy of your CV text is also kept in its private Cloudflare storage until you turn it off.</div></footer>
 
 <dialog id="dlg">
  <form id="jf" method="dialog">

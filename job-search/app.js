@@ -279,6 +279,7 @@ async function setCV(text, from) {
   text = text.slice(0, 60000);
   if (text.length < 200) throw new Error('Only ' + text.length + ' characters could be read. If it is a scanned PDF, paste the text instead.');
   await save({ cv: { text, from, day: today() } });
+  syncAgent();
 }
 $('readCv').onclick = async () => {
   const f = $('file').files[0], um = $('upMsg');
@@ -295,7 +296,13 @@ $('cvClear').onclick = async () => {
   const b = $('cvClear');
   if (b.textContent === 'Remove CV') { b.textContent = 'Tap again to remove'; return; }
   b.textContent = 'Remove CV';
-  try { await save({ cv: {} }); $('cvMsg').textContent = 'CV removed.'; } catch (err) { $('cvMsg').textContent = 'Not removed: ' + err.message; }
+  try {
+    await save({ cv: {} });
+    // The agent keeps a copy of the CV: removing the CV here removes that copy too.
+    const wasOn = !!agent.cfg?.on;
+    if (wasOn) { await ai('/agent/off', {}); await loadAgent(); }
+    $('cvMsg').textContent = wasOn ? 'CV removed (and the daily agent turned off, with its copy).' : 'CV removed.';
+  } catch (err) { $('cvMsg').textContent = 'Not removed: ' + err.message; }
 };
 
 // ---------- find + score ----------
@@ -385,13 +392,130 @@ $('pf').addEventListener('submit', async (e) => {
   const p = {}; for (const [i, k] of Object.entries(PF)) p[k] = $(i).value.trim().slice(0, 1000);
   if (p.country === 'OTHER' && !p.countryOther) { $('pMsg').textContent = 'Type which country.'; $('pOther').focus(); return; }
   $('pSave').disabled = true;
-  try { await save({ profile: p }); $('pMsg').textContent = 'Saved.'; } catch (err) { $('pMsg').textContent = 'Not saved: ' + err.message; }
+  try { await save({ profile: p }); syncAgent(); $('pMsg').textContent = 'Saved.'; } catch (err) { $('pMsg').textContent = 'Not saved: ' + err.message; }
   $('pSave').disabled = false;
 });
 $('checks').addEventListener('change', async (e) => {
   const k = e.target.dataset.ck; if (!k) return;
   try { await save({ done: { ...(data.done || {}), [ckKey(k)]: e.target.checked } }); } catch (err) { e.target.checked = !e.target.checked; msg('Not saved: ' + err.message, true); }
 });
+
+// ---------- daily job agent ----------
+// Runs in the Worker every morning (see workers/job-search-ai): saved searches, new postings scored against the CV,
+// the good ones land in "Found by your agent". Its settings and a copy of the CV text live in the Worker's KV storage,
+// because the scheduled run has no signed-in user to read Firestore with. "Turn off" deletes that copy.
+let agent = { cfg: null, state: {}, inbox: [] }, agDraft = [], agDirty = false, agLoaded = false;
+const AG_PER_SEARCH = [0.2, 0.4]; // US$ per search, estimated (Sonnet search + Opus scoring)
+$('agHour').innerHTML = [5, 6, 7, 8, 9, 10, 11, 12].map((h) => `<option value="${h}">${h}:00</option>`).join('');
+$('agHour').value = '7'; $('agMin').value = '60';
+const agMsg = (t) => { $('agMsg').textContent = t; };
+async function loadAgent() {
+  try { agent = await ai('/agent/get', {}); } catch (e) { agMsg('Could not load the agent: ' + e.message); return; }
+  agent.inbox = agent.inbox || []; agent.state = agent.state || {};
+  if (!agDirty) {
+    agDraft = (agent.cfg?.searches || []).map((x) => ({ ...x }));
+    if (agent.cfg) { $('agDays').value = agent.cfg.days; $('agHour').value = String(agent.cfg.hour); $('agMin').value = String(agent.cfg.minScore); }
+  }
+  agLoaded = true; renderAgent(); renderInbox();
+}
+function agCost() {
+  const n = agDraft.length, runs = $('agDays').value === 'daily' ? 30 : 22;
+  $('agCost').textContent = n ? `About US$${(n * runs * AG_PER_SEARCH[0]).toFixed(0)}–${(n * runs * AG_PER_SEARCH[1]).toFixed(0)} a month (${n} search${n > 1 ? 'es' : ''} × ${runs} days × $0.20–0.40), billed to the Claude API key.` : '';
+}
+function renderAgent() {
+  const c = agent.cfg, on = !!c?.on, st = agent.state || {}, l = st.last;
+  $('agState').className = 'cvbar ' + (on ? 'ok' : 'no');
+  $('agTitle').textContent = on ? 'Agent is on' : 'Agent is off';
+  let sub = on ? `Runs ${c.days === 'daily' ? 'every day' : 'on weekdays'} from ${c.hour}:00 (${c.tz}), keeps jobs at ${c.minScore}% or more.` : 'Add a search below, then turn it on.';
+  if (on && l) {
+    const when = new Date(l.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    sub += l.error ? ` Last run ${when} ("${l.role}"): failed, ${l.error}.` : ` Last run ${when} ("${l.role}", ${l.country}): ${l.found} found, ${l.fresh} new, ${l.kept} kept.`;
+  }
+  $('agSub').textContent = sub;
+  $('agSearches').innerHTML = agDraft.map((x, i) => `<li><span><b>${esc(x.role)}</b> · ${esc([x.where, x.country].filter(Boolean).join(', '))}${x.permit ? ' · permit support' : ''}</span><button class="small" data-agrm="${i}" type="button" aria-label="Remove this search">Remove</button></li>`).join('') || '<li class="note">No searches yet. Fill in Find &amp; match above, then add it here.</li>';
+  $('agSave').textContent = on ? 'Save changes' : 'Turn on';
+  $('agRun').classList.toggle('hidden', !on); $('agOff').classList.toggle('hidden', !on);
+  agCost();
+}
+function renderInbox() {
+  const list = (agent.inbox || []).map((r) => ({ ...r, m: cleanMatch(r.match) })).sort((a, b) => (b.m?.score ?? -1) - (a.m?.score ?? -1));
+  $('agentInbox').classList.toggle('hidden', !list.length);
+  $('agInTitle').textContent = `Found by your agent (${list.length})`;
+  $('agentList').innerHTML = list.map((r) => {
+    const u = safeUrl(r.url), sc = r.m?.score ?? 0;
+    return `<article class="res">${pctHTML(sc)}<div><h3>${esc(r.title)}</h3><div class="note">${esc([r.company, r.location].filter(Boolean).join(' · '))}${r.posted ? ' · ' + esc(r.posted) : ''} · searched for "${esc(r.role)}"</div>
+    <div class="tags">${r.permit === 'yes' ? '<span class="tag hot">May sponsor a work permit</span>' : ''}${r.salary ? `<span class="tag">${esc(r.salary)}</span>` : ''}</div>
+    ${r.summary ? `<p>${esc(r.summary)}</p>` : ''}
+    <div class="row">${u ? `<a class="btn small" href="${esc(u)}" target="_blank" rel="noopener">Open posting</a>` : ''}<button class="small" data-agsave="${esc(r.id)}" type="button">Save to board</button><button class="small" data-agdis="${esc(r.id)}" type="button">Dismiss</button></div>
+    ${howHTML(r.m, false)}</div></article>`;
+  }).join('');
+}
+const agentBody = (c) => ({ tz: c.tz, days: c.days, hour: c.hour, minScore: c.minScore, searches: c.searches, cv: cv().text, profile: prof() });
+// Keep the agent's CV copy and profile in step when they change here.
+async function syncAgent() {
+  if (!agent.cfg?.on || (cv().text || '').length < 200) return;
+  try { await ai('/agent/set', agentBody(agent.cfg)); } catch (e) { msg('The agent did not get the update: ' + e.message, true); }
+}
+$('agAdd').onclick = () => {
+  const co = searchCountry(), role = $('fRole').value.trim(), m = $('agAddMsg');
+  if (!co.name || !role) { m.textContent = 'Fill in the country and role in Find & match first.'; return; }
+  if (agDraft.length >= 3) { m.textContent = 'Up to 3 searches. Remove one first.'; return; }
+  agDraft.push({ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), country: co.name, code: co.code === 'OTHER' ? '' : co.code, sources: co.sources, role, where: $('fWhere').value.trim(), permit: $('fPermit').checked });
+  agDirty = true; m.textContent = agent.cfg?.on ? 'Added. Save changes to use it.' : 'Added.'; renderAgent();
+};
+$('agSearches').addEventListener('click', (e) => { const b = e.target.closest('[data-agrm]'); if (!b) return; agDraft.splice(Number(b.dataset.agrm), 1); agDirty = true; renderAgent(); });
+$('agDays').addEventListener('change', agCost);
+$('agSave').onclick = async () => {
+  if (needCV($('agMsg'))) return;
+  if (!agDraft.length) { agMsg('Add at least one search first.'); return; }
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  $('agSave').disabled = true; agMsg('Saving…');
+  try {
+    await ai('/agent/set', agentBody({ tz, days: $('agDays').value, hour: Number($('agHour').value), minScore: Number($('agMin').value), searches: agDraft }));
+    agDirty = false; await loadAgent(); agMsg('Saved. The agent runs on its own from tomorrow morning; use Run now to try it today.');
+  } catch (e) { agMsg('Not saved: ' + e.message); }
+  $('agSave').disabled = false;
+};
+$('agRun').onclick = async () => {
+  $('agRun').disabled = true;
+  try {
+    // One search per call (each takes about a minute), so every call stays small for the Worker.
+    for (let i = 1; i <= 3; i++) {
+      agMsg(`Running search ${i}… (about a minute)`);
+      const r = await ai('/agent/run', {});
+      if (r.skip) { agMsg(r.skip === 'done today' ? 'All searches already ran today. It runs again on the next scheduled day.' : 'The agent is off.'); break; }
+      await loadAgent();
+      if (!r.pending) { agMsg(r.last?.error ? 'Done, with an error: ' + r.last.error : `Done. ${agent.inbox.length} job${agent.inbox.length === 1 ? '' : 's'} waiting in Find & match.`); break; }
+    }
+  } catch (e) { agMsg('Run failed: ' + e.message); }
+  $('agRun').disabled = false;
+};
+$('agOff').onclick = async () => {
+  const b = $('agOff');
+  if (b.textContent.startsWith('Turn off')) { b.textContent = 'Tap again to turn off'; return; }
+  b.textContent = 'Turn off and delete its copy';
+  try { await ai('/agent/off', {}); agDirty = false; await loadAgent(); agMsg('Turned off. Its copy of your CV and its found jobs are deleted.'); } catch (e) { agMsg('Not turned off: ' + e.message); }
+};
+async function agDismiss(ids) {
+  await ai('/agent/dismiss', { ids });
+  agent.inbox = agent.inbox.filter((x) => !ids.includes(x.id)); renderInbox();
+}
+$('agentList').addEventListener('click', async (e) => {
+  const sv = e.target.closest('[data-agsave]'), ds = e.target.closest('[data-agdis]');
+  const id = (sv || ds)?.dataset.agsave || (sv || ds)?.dataset.agdis; if (!id) return;
+  const r = agent.inbox.find((x) => x.id === id); if (!r) return;
+  (sv || ds).disabled = true;
+  try {
+    if (sv) await setDoc(doc(jobsCol), { title: r.title, company: r.company, country: r.country || '', city: r.location || '', stage: 'saved', visa: r.permit || '', salary: r.salary || '', date: '', url: r.url || '', desc: r.summary || '', notes: '', match: cleanMatch(r.match), created: Date.now(), updated: Date.now() });
+    await agDismiss([id]);
+  } catch (err) { (sv || ds).disabled = false; msg('Not done: ' + err.message, true); }
+});
+$('agDismissAll').onclick = async () => {
+  const b = $('agDismissAll');
+  if (b.textContent === 'Dismiss all') { b.textContent = 'Tap again to dismiss all'; return; }
+  b.textContent = 'Dismiss all';
+  try { await agDismiss(agent.inbox.map((x) => x.id)); } catch (err) { msg('Not dismissed: ' + err.message, true); }
+};
 
 // ---------- sign-in (same flow as montreal-french) ----------
 function gate(text, showIn, showOut) {
@@ -411,7 +535,7 @@ $('signoutBtn').addEventListener('click', () => signOut(auth));
 $('deniedOut').addEventListener('click', () => signOut(auth));
 
 onAuthStateChanged(auth, (u) => {
-  unsubs.forEach((f) => f()); unsubs = []; user = u; jobs = []; data = {}; filledSearch = false;
+  unsubs.forEach((f) => f()); unsubs = []; user = u; jobs = []; data = {}; filledSearch = false; agLoaded = false; agDirty = false;
   if (!u) { gate('Private page. Sign in with the owner\'s Google account.', true, false); return; }
   gate('Loading…', false, false);
   root = doc(fs, 'userJobSearch', u.uid); jobsCol = collection(root, 'jobs');
@@ -422,6 +546,7 @@ onAuthStateChanged(auth, (u) => {
     $('who').textContent = u.displayName || u.email || '';
     data = snap.exists() ? snap.data() : {};
     fillProfile(); countryPanels(); cvBar(); results();
+    if (!agLoaded) { agLoaded = true; loadAgent(); }
   }, denied));
   unsubs.push(onSnapshot(jobsCol, (snap) => { jobs = snap.docs.map((d) => ({ ...d.data(), id: d.id })); board(); results(); }, denied));
 });
