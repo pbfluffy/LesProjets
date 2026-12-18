@@ -1,60 +1,33 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <script>
-      (function () {
-        var saved = localStorage.getItem("theme");
-        var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-        if (localStorage.getItem("lang") === "th") document.documentElement.lang = "th";
-      })();
-    </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-    <title>Corgi Farm · ฟาร์มคอร์กี้</title>
-    <meta name="description" content="A cozy 3D farming game: grow crops, raise chickens, sheep and cows. ปลูกผัก เลี้ยงสัตว์ในฟาร์มคอร์กี้" />
-    <meta name="theme-color" content="#7cc04f" />
-    <link rel="icon" type="image/png" href="/corgi-farm/icon-192.png" />
-    <link rel="apple-touch-icon" href="/corgi-farm/apple-touch-icon.png" />
-    <link rel="manifest" href="/corgi-farm/manifest.json" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Corgi Farm" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Noto+Sans+Thai:wght@500;700&display=swap" rel="stylesheet" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="Corgi Farm · ฟาร์มคอร์กี้" />
-    <meta property="og:description" content="A cozy 3D farming game in your browser." />
-    <meta property="og:url" content="https://pumbafluffycorgi.com/corgi-farm/" />
-    <meta property="og:image" content="https://pumbafluffycorgi.com/corgi-farm/thumb.jpg" />
-  </head>
-  <body>
-    <div id="app">
-      <div class="vignette"></div>
-      <div id="hud" hidden>
-        <div class="panel clock" id="clockPanel">
-          <div class="day" id="hudDay"></div>
-          <div class="time"><span id="hudClock"></span><span id="hudWeather"></span></div>
-          <div class="energy"><i id="hudEnergy"></i></div>
-        </div>
-        <div class="top-right">
-          <div class="panel gold"><span class="coin"></span><b id="hudGold"></b></div>
-          <button id="btnBag" class="round" aria-label="Bag">🎒</button>
-          <button id="btnSettings" class="round" aria-label="Settings">⚙️</button>
-        </div>
-        <div id="prompt" class="prompt"></div>
-        <div id="hotbar" class="hotbar"></div>
-        <div id="stick" class="stick"><div class="knob"></div></div>
-        <button id="btnAct" class="act" aria-label="Action">🐾</button>
-      </div>
-      <div id="floaters"></div>
-      <div id="toasts"></div>
-      <div id="modal" class="modal" hidden><div class="sheet" id="sheet"></div></div>
-      <div id="fade"></div>
-      <div id="loading"><div class="spin">🐾</div><p>Corgi Farm</p></div>
-    </div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Corgi Farm has been retired</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center;
+         background: #f6f4ef; color: #222; text-align: center; padding: 24px; box-sizing: border-box; }
+  @media (prefers-color-scheme: dark) { body { background: #16181d; color: #eee; } }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Corgi Farm has been retired</h1>
+  <p>This game is no longer available. You can remove it from your home screen.</p>
+  <p lang="th">เกมนี้ปิดให้บริการแล้ว คุณสามารถลบไอคอนออกจากหน้าจอโฮมได้</p>
+  <p><a href="/">pumbafluffycorgi.com</a></p>
+</main>
+<script>
+  // Corgi Farm was a PWA: phones that installed it still run the old game from
+  // its service worker cache. Unregister any worker left on this scope so the
+  // installed icon lands on this page instead of the stale game.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function (regs) {
+      regs.forEach(function (r) { if (r.scope.indexOf('/corgi-farm/') !== -1) r.unregister(); });
+    });
+  }
+</script>
+</body>
 </html>
