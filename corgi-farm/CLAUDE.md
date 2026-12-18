@@ -54,8 +54,10 @@ remain only as the fallback for any picture that does not exist (so a half-impor
 - Time: `SEC_PER_GAME_MIN = 0.5`, so a day (6:00 → 2:00) is 10 real minutes. Staying up past 2:00 = pass out.
 - The camera looks toward -z and never turns, so buildings face +z and are painted from the front. The shop is
   between the house and the barn for that reason.
-- **PWA**: `vite-plugin-pwa` (generateSW, prompt-to-reload toast in `src/registerPwaUpdate.js`, same as
-  village-77). Manifest is `public/manifest.json`; the service worker is off in dev, so check it with the
+- **PWA**: `vite-plugin-pwa` (generateSW, skipWaiting). **Updates apply by themselves**, same as stock-ranges:
+  each build writes `version.json`; `src/registerPwaUpdate.js` checks it on open, on return to the tab and every
+  5 min, and when it differs reloads with an "Updating…" pill. It waits while a sheet is open or during the sleep
+  fade; the autosave (every 2 s + pagehide) means nothing is lost. Manifest is `public/manifest.json`; the service worker is off in dev, so check it with the
   `corgi-farm-build` launch entry (`vite preview` on 5187). The precache includes the art (`webp`, `jpg`).
 - `public/icon-*.png` and `apple-touch-icon.png` are the painted `corgi-idle-front` on a sky-and-meadow gradient
   (maskable: more padding); `thumb.jpg` (home-page card, og:image, manifest screenshot) is a 1280×720 frame of the

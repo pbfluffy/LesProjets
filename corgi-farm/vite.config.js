@@ -1,14 +1,28 @@
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { buildInfoDefine } from '../shared/viteBuildInfo.js'
+import { appVersion } from '../shared/viteBuildInfo.js'
+
+// One value for both the bundle stamp (__APP_BUILD__) and version.json, so the running app can tell
+// whether the deployed build is newer than itself (src/registerPwaUpdate.js), same as stock-ranges.
+const VERSION = appVersion()
+
+const versionJson = {
+  name: 'version-json',
+  generateBundle() {
+    // Kept out of the precache (globIgnores below) and never cached by the service worker, so it always
+    // reflects what is deployed right now.
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ v: VERSION }) })
+  },
+}
 
 export default defineConfig({
-  define: buildInfoDefine(),
+  define: { __APP_BUILD__: JSON.stringify({ version: VERSION }) },
   base: process.env.VITE_BASE_PATH || '/corgi-farm/',
   plugins: [
-    // Same setup as village-77/stock-ranges: our own public/manifest.json, a
-    // prompt-to-reload update toast (src/registerPwaUpdate.js) instead of a
-    // silent reload — reloading mid-day would throw away unsaved play.
+    versionJson,
+    // Our own public/manifest.json. Updates apply by themselves, like
+    // stock-ranges: src/registerPwaUpdate.js polls version.json and reloads
+    // with an "Updating…" pill once no sheet is open (the game autosaves).
     VitePWA({
       registerType: 'prompt',
       manifest: false,
@@ -17,6 +31,7 @@ export default defineConfig({
         // The game is one ~620 KB JS chunk (Three.js); precache it all so the
         // farm opens offline. Default limit is 2 MiB, raised for headroom.
         globPatterns: ['**/*.{js,css,html,png,jpg,webp,svg,ico,webmanifest,json}'],
+        globIgnores: ['version.json'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
           {
@@ -40,6 +55,8 @@ export default defineConfig({
         ],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
+        // The new worker takes over at once, so the auto-update reload is served the new build.
+        skipWaiting: true,
       },
       devOptions: { enabled: false },
     }),
