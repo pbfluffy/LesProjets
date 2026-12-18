@@ -23,13 +23,14 @@ Started for Canada; made country-neutral before launch because the owner may loo
   loaded as a plain script so it runs on the main thread, since a cross-origin Worker is blocked). Only the text is
   saved (≤ 60k chars). The file itself is never uploaded: there is no Firebase Storage in this project.
 - **Search and scoring**: Worker `job-search-ai` (`workers/job-search-ai`), owner's Firebase ID token required.
-  `/search` = Claude (`claude-opus-5-5`) with web search, sent only country / role / place / skill keywords (never the
-  CV: search terms reach outside search providers). `/score` = structured output with five parts, judged as a
+  `/search` = Claude Sonnet 5.5 with at most 5 web searches (cheaper; owner's choice), sent only country / role / place / skill keywords (never the
+  CV: search terms reach outside search providers). `/score` = Claude Opus 5.5, structured output with five parts, judged as a
   recruiter in the job's country. **The page computes the total** from fixed weights (skills 40, experience 25, role
   15, language 10, location & permit 10), so the % always matches the breakdown. Bands: ≥ 75 strong, 55–74 partial,
   < 55 weak.
 - The Worker needs the secret `ANTHROPIC_API_KEY` (owner types it: `npx wrangler secret put ANTHROPIC_API_KEY` in
-  `workers/job-search-ai`). Each search is roughly one web-search call plus one scoring call, billed to that key.
+  `workers/job-search-ai`). Each search is one web-search call plus one scoring call, billed to that key: estimated US$0.20-0.40
+  (scoring one saved job ~$0.05-0.10). Models and the search cap are constants at the top of the Worker.
 - History: started as a claude.ai artifact (2026-12-18); briefly named canada-jobs (`userCanadaJobs`, Worker
   `canada-jobs-ai`) before launch, with no data saved under those names.
 - Preview: launch config `admin-static` → `http://localhost:5178/job-search/` (sign-in needs the real auth domain; the

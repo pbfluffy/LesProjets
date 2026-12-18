@@ -17,7 +17,7 @@ description: Run, verify and ship changes to the private job-search page (job se
 5. A change to the stored shape needs the `userJobSearch/{uid}` rule updated and deployed first (skill
    `deploy-firestore-rules`), then merge to `main`.
 6. Worker changes: `cd workers/job-search-ai && npx wrangler deploy --dry-run` to check it bundles, then deploy (skill
-   `deploy-worker`). Claude API code follows the `claude-api` skill (model `claude-opus-5-5`, SDK `@anthropic-ai/sdk`,
+   `deploy-worker`). Claude API code follows the `claude-api` skill (search on `claude-sonnet-5-5`, scoring on `claude-opus-5-5`, SDK `@anthropic-ai/sdk`,
    zod helper needs `zod/v4`). Secret `ANTHROPIC_API_KEY` is typed by the owner, never in code or chat.
 7. After the deploy, check `https://pumbafluffycorgi.com/job-search/` returns 200 (trailing slash). Keep it off the
    landing page unless the owner asks.
