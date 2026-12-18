@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Canada job search</title>
+<title>Job search</title>
 <meta name="robots" content="noindex,nofollow">
 <script>
 // Shared site theme: localStorage["theme"] is the plain string "dark"/"light" (never JSON). No value = follow the system.
@@ -12,7 +12,7 @@ try{const t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.do
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
-/* Canada red and white. The search results (match % first) are the picture; the board is the second screen. */
+/* Red and white (started as a Canada page). The search results (match % first) are the picture; the board is the second screen. */
 :root{color-scheme:light dark;--red:#d52b1e;--bg:light-dark(#ffffff,#170908);--ink:light-dark(#1b1414,#f7eeec);--soft:light-dark(#f6f1f0,#241312);--line:light-dark(#e6dcda,#3a2321);--mute:light-dark(#6b5d5b,#c2aeab);--hero:light-dark(#d52b1e,#7d140c);--ok:light-dark(#0f7a4a,#6fd6a2);--mid:light-dark(#9a5b00,#f2b85b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -114,7 +114,7 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
 </head>
 <body>
 <section class="band" id="gateWrap"><div class="gate">
- <h1>Canada job search</h1>
+ <h1>Job search</h1>
  <p id="gateMsg">Checking sign-in…</p>
  <button class="main hidden" id="signinBtn" type="button">Sign in with Google</button>
  <button class="hidden" id="deniedOut" type="button">Sign out</button>
@@ -123,7 +123,7 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
 <div id="app" class="hidden">
 <header class="band">
  <div class="wrap">
-  <div class="top"><h1>Canada job search</h1><div class="who"><span id="who"></span><button class="small" id="signoutBtn" type="button">Sign out</button></div></div>
+  <div class="top"><h1 id="title">Job search</h1><div class="who"><span id="who"></span><button class="small" id="signoutBtn" type="button">Sign out</button></div></div>
   <p>Your private workspace: find jobs that fit your CV, see how well each one matches and why, and track every application.</p>
   <div class="stats">
    <div><b id="sBest">–</b><span>best match</span></div>
@@ -144,19 +144,21 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
  <div id="msg" role="status"></div>
  <div class="cvbar no" id="cvbar"><div><b id="cvState">No CV yet</b><div class="note" id="cvSub">Add your CV below. Every job is scored against it.</div></div><a class="btn small" href="#cv">Go to CV</a></div>
  <div class="grid2">
+  <label>Country<select id="fCountry"></select></label>
+  <label id="fOtherWrap" class="hidden">Which country?<input id="fOther" maxlength="60" placeholder="e.g. Australia"></label>
   <label>Role to search for<input id="fRole" placeholder="e.g. Cloud support engineer"></label>
-  <label>Where<input id="fWhere" placeholder="e.g. Montréal QC, or Canada"></label>
+  <label>City or area (optional)<input id="fWhere" placeholder="Leave empty to search the whole country"></label>
  </div>
- <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="fPermit" style="width:20px;height:20px;min-height:0;margin:0;accent-color:var(--red)">Prefer employers who can support a work permit</label>
+ <label style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="fPermit" style="width:20px;height:20px;min-height:0;margin:0;accent-color:var(--red)"><span id="fPermitText">Prefer employers who can sponsor a work permit</span></label>
  <div class="row" style="margin:14px 0 8px"><button class="main" id="findBtn" type="button">Find jobs and score them</button><span class="note" id="fMsg"></span></div>
- <p class="note" style="margin:0 0 18px">The web search only uses the role, place and skill keywords. Your CV and name are never sent to it. Only the scoring step reads your CV. A search takes about a minute.</p>
+ <p class="note" style="margin:0 0 18px">The web search only uses the country, role, place and skill keywords. Your CV and name are never sent to it. Only the scoring step reads your CV. A search takes about a minute.</p>
  <div class="results" id="results"></div>
  <div class="srcs" id="srcs"></div>
 </div></section>
 
 <section class="band alt" id="board-sec"><div class="wrap">
  <div class="head">
-  <div><h2>Applications</h2><p class="note" style="margin:0">Jobs you saved or added. Open a card to paste a full description and check the match.</p></div>
+  <div><h2>Applications</h2><p class="note" style="margin:0">Jobs you saved or added, in any country. Open a card to paste a full description and check the match.</p></div>
   <div class="row">
    <input id="q" type="search" placeholder="Search title, company, city" aria-label="Search applications" style="width:240px">
    <button class="main" id="addJob" type="button">Add a job</button>
@@ -186,16 +188,17 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
 
 <section class="band alt" id="profile"><div class="wrap">
  <h2>Profile</h2>
- <p class="note" style="margin:0 0 16px">What you're aiming for. The search starts from it, and the score takes your status and languages into account.</p>
+ <p class="note" style="margin:0 0 16px">What you're aiming for. The search starts from it, and the score takes your work status and languages into account.</p>
  <form id="pf">
   <div class="grid2">
+   <label>Main target country<select id="pCountry"></select></label>
+   <label id="pOtherWrap" class="hidden">Which country?<input id="pOther" maxlength="60" placeholder="e.g. Australia"></label>
    <label>Target roles<input id="pRoles" placeholder="e.g. Cloud support engineer, IT service desk"></label>
-   <label>Target cities or provinces<input id="pCities" placeholder="e.g. Montréal QC, Toronto ON, anywhere"></label>
-   <label>Current status in Canada<select id="pStatus"><option value="">Choose…</option><option>Outside Canada, need a work permit</option><option>Have an open work permit</option><option>Have an employer-specific work permit</option><option>Permanent resident</option><option>Citizen</option><option>Not sure yet</option></select></label>
+   <label>Target cities or areas<input id="pCities" placeholder="e.g. Montréal, Toronto, anywhere"></label>
+   <label>Your right to work there<select id="pStatus"><option value="">Choose…</option><option>Need an employer-sponsored work permit or pass</option><option>Have an open work permit or pass</option><option>Have a permit tied to one employer</option><option>Permanent resident</option><option>Citizen</option><option>Not sure yet</option></select></label>
    <label>Years of experience<input id="pYears" inputmode="numeric" placeholder="e.g. 6"></label>
-   <label>English level<select id="pEn"><option value="">Choose…</option><option>Basic</option><option>Intermediate</option><option>Advanced</option><option>Fluent / native</option></select></label>
-   <label>French level<select id="pFr"><option value="">Choose…</option><option>None</option><option>Basic</option><option>Intermediate</option><option>Advanced</option><option>Fluent / native</option></select></label>
-   <label>Salary target (CAD per year)<input id="pSalary" inputmode="numeric" placeholder="e.g. 75000"></label>
+   <label>Languages and levels<input id="pLangs" placeholder="e.g. English fluent, French intermediate, Thai native"></label>
+   <label>Salary target (per year, local currency)<input id="pSalary" placeholder="e.g. 75000"></label>
    <label>Earliest start date<input id="pStart" type="date"></label>
   </div>
   <label>Key skills and certifications<textarea id="pSkills" placeholder="e.g. AWS, ITIL 4, React, Firebase, customer support"></textarea></label>
@@ -204,8 +207,8 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
 </div></section>
 
 <section class="band" id="checklist"><div class="wrap">
- <h2>Readiness checklist</h2>
- <p class="note" style="margin:0">The usual steps for job hunting in Canada from abroad. Skip the ones that don't apply to you.</p>
+ <h2 id="ckTitle">Readiness checklist</h2>
+ <p class="note" style="margin:0" id="ckSub">The usual steps for job hunting from abroad. Skip the ones that don't apply to you.</p>
  <div class="prog"><i id="progBar"></i></div>
  <ul class="checks" id="checks"></ul>
 </div></section>
@@ -213,18 +216,12 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
 <section class="band alt" id="safety"><div class="wrap two">
  <div>
   <h2>Stay safe</h2>
-  <p class="note">Job scams often target people moving to Canada. Walk away if you see any of these:</p>
-  <ul class="warn">
-   <li><b>You're asked to pay</b> for a job offer, an LMIA (the employer's permit to hire you) or a "guaranteed" visa. Real employers don't charge you for these.</li>
-   <li><b>The interview is only by chat</b> (WhatsApp, Telegram) and the offer comes in days.</li>
-   <li><b>They ask early for your passport, SIN or bank details</b>, before a signed offer from a company you've verified.</li>
-   <li><b>The recruiter's email is a free address</b> (Gmail, Outlook) for a large company, or the company has no real website.</li>
-   <li><b>Someone promises a visa or permanent residence.</b> Only IRCC decides that.</li>
-  </ul>
+  <p class="note">Job scams often target people moving abroad. Walk away if you see any of these:</p>
+  <ul class="warn" id="scams"></ul>
   <p class="note">Search results come from the web. Check each posting on the employer's own site before you send personal details.</p>
  </div>
  <div>
-  <h2>Where to look</h2>
+  <h2 id="linksTitle">Where to look</h2>
   <div class="links" id="links"></div>
  </div>
 </div></section>
@@ -238,10 +235,10 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
   <div class="grid2">
    <label>Job title<input id="jTitle" required maxlength="200"></label>
    <label>Company<input id="jCo" required maxlength="160"></label>
-   <label>City<input id="jCity" maxlength="160" placeholder="e.g. Montréal"></label>
-   <label>Province<select id="jProv"><option value="">—</option><option>AB</option><option>BC</option><option>MB</option><option>NB</option><option>NL</option><option>NS</option><option>NT</option><option>NU</option><option>ON</option><option>PE</option><option>QC</option><option>SK</option><option>YT</option><option>Remote</option></select></label>
+   <label>Country<input id="jCountry" list="countryList" maxlength="60" placeholder="e.g. Canada"></label>
+   <label>City or area<input id="jCity" maxlength="160" placeholder="e.g. Montréal, QC"></label>
    <label>Stage<select id="jStage"></select></label>
-   <label>Work permit support<select id="jVisa"><option value="">Unknown</option><option value="yes">Will sponsor / LMIA</option><option value="no">Must already be allowed to work</option></select></label>
+   <label>Work permit support<select id="jVisa"><option value="">Unknown</option><option value="yes">Will sponsor a permit / pass</option><option value="no">Must already be allowed to work</option></select></label>
    <label>Salary (as posted)<input id="jSalary" maxlength="80" placeholder="e.g. $70–85k"></label>
    <label>Deadline or next step date<input id="jDate" type="date"></label>
   </div>
@@ -257,6 +254,7 @@ details.how summary{cursor:pointer;font-weight:600;font-size:14px;min-height:32p
  </form>
 </dialog>
 
+<datalist id="countryList"></datalist>
 <script type="module" src="app.js?v=dev"></script>
 </body>
 </html>

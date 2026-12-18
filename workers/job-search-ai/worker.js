@@ -1,4 +1,5 @@
-// canada-jobs-ai — finds job postings in Canada and scores them against the owner's CV, for /canada-jobs/.
+// job-search-ai — finds job postings in a given country and scores them against the owner's CV, for /job-search/.
+// Country-neutral: the page sends the country name (and ISO code) with every call.
 //
 // Why a Worker: the page is static, and calling Claude needs an API key that must never reach the browser. The key
 // lives here as the encrypted secret ANTHROPIC_API_KEY:
@@ -7,13 +8,13 @@
 // Only the site owner can call it: every POST needs Authorization: Bearer <Firebase ID token> whose uid is OWNER_UID
 // (same check as montreal-french-youtube). Anyone else gets 403, so the key can't be spent by strangers.
 //
-//   POST /search  { role, where, skills, permit }  -> { jobs: [...] }
-//        Web search for current postings. Only the role, place and skill keywords are sent; never the CV or a name,
-//        because search terms leave Anthropic for outside search providers.
-//   POST /score   { cv, profile, jobs: [{ title, company, location, permit, text }] }  -> { matches: [...] }
+//   POST /search  { country, code, sources, role, where, skills, permit }  -> { jobs: [...] }
+//        Web search for current postings. Only the country, role, place and skill keywords are sent; never the CV
+//        or a name, because search terms leave Anthropic for outside search providers.
+//   POST /score   { country, cv, profile, jobs: [{ title, company, location, permit, text }] }  -> { matches: [...] }
 //        Scores each job against the CV with a fixed weighted rubric (structured output, no web search).
 //
-// Nothing is stored here: the page keeps the CV text and results in its own Firestore doc (userCanadaJobs/{uid}).
+// Nothing is stored here: the page keeps the CV text and results in its own Firestore doc (userJobSearch/{uid}).
 
 import Anthropic from '@anthropic-ai/sdk';
 import * as z from 'zod/v4'; // the SDK's zod helper is built on zod v4 (zod 3.25 ships it as zod/v4)
@@ -74,14 +75,16 @@ const str = (v, n) => String(v ?? '').slice(0, n);
 
 // ---- /search ----
 async function search(client, b) {
-  const role = str(b.role, 120), where = str(b.where, 120) || 'Canada', skills = str(b.skills, 300);
-  if (!role) return { error: 'role is required' };
-  const prompt = `Find up to 8 real, currently open job postings in Canada.
+  const country = str(b.country, 60), role = str(b.role, 120), where = str(b.where, 120), skills = str(b.skills, 300);
+  const code = /^[A-Z]{2}$/.test(b.code || '') ? b.code : '';
+  const sources = str(b.sources, 300) || "the employer's own careers page, the country's main job boards or LinkedIn";
+  if (!country || !role) return { error: 'country and role are required' };
+  const prompt = `Find up to 8 real, currently open job postings in ${country}.
 Role: ${role}
-Place: ${where}
+Place: ${where || 'anywhere in ' + country}
 Useful skills: ${skills || '-'}
-${b.permit ? 'Prefer employers that state they can sponsor or support a work permit / LMIA, or that hire internationally.' : ''}
-Prefer the employer's own careers page, Job Bank (jobbank.gc.ca), Indeed or LinkedIn. Skip postings that look like scams (fees, chat-only contact) and postings that are clearly closed.
+${b.permit ? `Prefer employers that state they can sponsor a work permit or visa for ${country}, or that hire internationally.` : ''}
+Prefer ${sources}. Skip postings that look like scams (fees, chat-only contact) and postings that are clearly closed.
 When you are done searching, reply with ONLY a JSON array, no prose before or after:
 [{"title":"","company":"","location":"","url":"https://...","posted":"e.g. 3 days ago","salary":"","permit":"yes|no|unknown","summary":"2-3 sentences: main duties and the key requirements (skills, years, languages)"}]`;
   const messages = [{ role: 'user', content: prompt }];
@@ -94,7 +97,7 @@ When you are done searching, reply with ONLY a JSON array, no prose before or af
       output_config: { effort: 'medium' },
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 8, user_location: { type: 'approximate', country: 'CA' } }],
+      tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 8, ...(code ? { user_location: { type: 'approximate', country: code } } : {}) }],
       messages,
     });
     if (msg.stop_reason !== 'pause_turn') break;
@@ -119,16 +122,17 @@ When you are done searching, reply with ONLY a JSON array, no prose before or af
 const PART = z.object({ skills: z.number(), experience: z.number(), role: z.number(), language: z.number(), location: z.number() });
 const MATCH = z.object({ i: z.number(), breakdown: PART, summary: z.string(), matched: z.array(z.string()), gaps: z.array(z.string()), tips: z.array(z.string()) });
 const SCORES = z.object({ matches: z.array(MATCH) });
-const RUBRIC = `Score how well the candidate fits each job, as a recruiter in Canada would. Score each part 0-100:
+const rubric = (country) => `Score how well the candidate fits each job, as a recruiter in ${country} would. Score each part 0-100:
 skills (weight 40%): required and preferred skills, tools and certifications the CV shows.
 experience (25%): years and kind of experience against what the job asks.
 role (15%): how close the CV's past roles and seniority are to this job.
-language (10%): English/French the job needs vs the candidate's levels (French matters most in Québec).
-location (10%): whether the candidate can realistically take it: place, remote, and work permit (a candidate outside Canada scores low unless the employer can hire foreign workers).
+language (10%): the languages the job needs vs the candidate's languages and levels.
+location (10%): whether the candidate can realistically take it: place, remote, and the right to work in ${country} (a candidate who needs a work permit scores low unless the employer can sponsor one).
 Be strict and honest: never credit a skill the CV does not show. matched / gaps / tips: short concrete phrases, at most 5 each; tips say what to add or reword in the CV for this job, only if it is true for the candidate.
 Return one entry per job, with i = the job's number.`;
 
 async function score(client, b) {
+  const country = str(b.country, 60) || 'the job\'s country';
   const cv = str(b.cv, 60000);
   if (cv.length < 200) return { error: 'CV text is missing' };
   const p = b.profile || {};
@@ -137,10 +141,10 @@ async function score(client, b) {
   const candidate = `CANDIDATE PROFILE
 Target roles: ${str(p.roles, 300) || '-'}
 Target places: ${str(p.cities, 300) || '-'}
-Status in Canada: ${str(p.status, 100) || 'unknown'}
+Main target country: ${str(p.country === 'OTHER' ? p.countryOther : p.country, 60) || '-'}
+Right to work there: ${str(p.status, 100) || 'unknown'}
 Years of experience: ${str(p.years, 20) || '-'}
-English: ${str(p.en, 40) || '-'}
-French: ${str(p.fr, 40) || '-'}
+Languages: ${str(p.langs, 200) || '-'}
 
 CV TEXT
 ${cv}`;
@@ -149,7 +153,7 @@ ${cv}`;
     model: MODEL,
     max_tokens: 16000,
     output_config: { effort: 'medium', format: zodOutputFormat(SCORES) },
-    messages: [{ role: 'user', content: `${RUBRIC}\n\n${candidate}\n\nJOBS\n${list}` }],
+    messages: [{ role: 'user', content: `${rubric(country)}\n\nJob country: ${country}\n\n${candidate}\n\nJOBS\n${list}` }],
   });
   if (res.stop_reason === 'refusal') return { error: 'Claude declined to score these jobs.' };
   return { matches: res.parsed_output?.matches || [] };

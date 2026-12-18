@@ -1,4 +1,4 @@
-name = "canada-jobs-ai"
+name = "job-search-ai"
 main = "worker.js"
 compatibility_date = "2026-06-05"
 # The Anthropic SDK uses a few Node built-ins.

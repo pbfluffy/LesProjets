@@ -1,8 +1,10 @@
-// Canada job search: private, owner-only. Data lives in Firestore under userCanadaJobs/{uid}:
-//   the doc itself  = { profile, done, cv: { text, from, day }, search: { role, where, at, results }, updatedAt }
-//   jobs/{jobId}    = one tracked application (title, company, stage, match, ...)
+// Job search: private, owner-only. Started for Canada; any country works, and COUNTRIES below holds the
+// per-country checklist, links and scam warnings (Canada and Singapore today; others fall back to OTHER).
+// Data lives in Firestore under userJobSearch/{uid}:
+//   the doc itself  = { profile, done, cv: { text, from, day }, search: { country, role, where, at, results }, updatedAt }
+//   jobs/{jobId}    = one tracked application (title, company, country, stage, match, ...)
 // The rule in firestore.rules lets only the site owner read or write it (the CV text is personal data).
-// Search and scoring go through the Worker canada-jobs-ai (workers/canada-jobs-ai), which holds the Claude API key
+// Search and scoring go through the Worker job-search-ai (workers/job-search-ai), which holds the Claude API key
 // and also accepts only the owner's Firebase ID token.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
@@ -18,7 +20,7 @@ const fb = initializeApp({
 });
 const auth = getAuth(fb), fs = getFirestore(fb);
 const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
-const AI = 'https://canada-jobs-ai.pbfluffygaming.workers.dev';
+const AI = 'https://job-search-ai.pbfluffygaming.workers.dev';
 
 const $ = (i) => document.getElementById(i);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -27,35 +29,109 @@ const STAGES = [['saved', 'Saved'], ['applied', 'Applied'], ['interview', 'Inter
 // Weights of the match score. The Worker asks Claude for the five parts; the total is computed here so it always
 // follows these weights.
 const PARTS = [['skills', 'Skills', 40], ['experience', 'Experience', 25], ['role', 'Role & level', 15], ['language', 'Language', 10], ['location', 'Location & permit', 10]];
-const CHECKS = [
-  ['cvfmt', 'Canadian-format CV', 'One or two pages, no photo, age or marital status. Results with numbers, not duties.'],
-  ['cover', 'Cover letter template', 'A short base letter you adapt for each job. A French version if you target Québec.'],
-  ['linkedin', 'LinkedIn profile updated', 'Headline with your target role, location set to your target city, "Open to work" turned on.'],
-  ['noc', 'Know your NOC code', 'The National Occupational Classification code for your job. Immigration programs and Job Bank use it.'],
-  ['lang', 'Language test booked or done', 'IELTS General or CELPIP for English, TEF Canada or TCF Canada for French. Results are valid for 2 years.'],
-  ['eca', 'Credential assessment (ECA)', 'Needed for Express Entry if your degree is from outside Canada. Takes several weeks.'],
-  ['path', 'Immigration route chosen', 'Express Entry, a provincial program, Québec programs or an employer-supported work permit. Check on canada.ca.'],
-  ['jobbank', 'Job Bank account', 'The government job site. You can filter for employers who can hire people from outside Canada.'],
-  ['refs', '2–3 references ready', 'People who agreed to be contacted, with current email and phone.'],
-  ['docs', 'Documents scanned', 'Passport, diplomas, transcripts and work letters as PDFs, ready to upload.'],
+
+// ---------- countries ----------
+// To add a country: copy an entry, keep the shared items (CV, cover letter, LinkedIn, references, documents) and
+// write its own work-permit steps, job sites and official links. `sources` is the hint given to the web search.
+// The key doubles as the ISO 3166 code the search uses to localise results. Check every official fact on the
+// government site before adding it.
+const COMMON_SCAMS = [
+  ['You\'re asked to pay', 'for a job offer, a work permit or a "guaranteed" visa. Real employers don\'t charge you for these.'],
+  ['The interview is only by chat', '(WhatsApp, Telegram) and the offer comes in days.'],
+  ['They ask early for your passport or bank details,', 'before a signed offer from a company you\'ve verified.'],
+  ['The recruiter\'s email is a free address', '(Gmail, Outlook) for a large company, or the company has no real website.'],
+  ['Someone promises a visa or residence.', 'Only the country\'s immigration authority decides that.'],
 ];
-const LINKS = [
-  ['https://www.jobbank.gc.ca', 'Job Bank', 'Government of Canada job site'],
-  ['https://ca.indeed.com', 'Indeed Canada', 'Largest general job board'],
-  ['https://www.linkedin.com/jobs', 'LinkedIn Jobs', 'Jobs and recruiters'],
-  ['https://www.quebec.ca/en/employment', 'Québec employment', 'Jobs and programs in Québec'],
-  ['https://www.canada.ca/en/services/immigration-citizenship.html', 'Immigration (IRCC)', 'Official work permits and immigration'],
-  ['https://noc.esdc.gc.ca', 'NOC search', 'Find your occupation code'],
-  ['https://antifraudcentre-centreantifraude.ca', 'Canadian Anti-Fraud Centre', 'Check or report a suspected scam'],
-];
-$('links').innerHTML = LINKS.map(([u, n, d]) => `<a href="${u}" target="_blank" rel="noopener">${n}<small>${d}</small></a>`).join('');
+const c = (k, n, d) => [k, n, d];
+const CV = (d) => c('cvfmt', 'Local-format CV', d);
+const COVER = c('cover', 'Cover letter template', 'A short base letter you adapt for each job.');
+const LINKEDIN = c('linkedin', 'LinkedIn profile updated', 'Headline with your target role, location set to your target city, "Open to work" turned on.');
+const REFS = c('refs', '2–3 references ready', 'People who agreed to be contacted, with current email and phone.');
+const DOCS = c('docs', 'Documents scanned', 'Passport, diplomas, transcripts and work letters as PDFs, ready to send.');
+const COUNTRIES = {
+  CA: {
+    name: 'Canada',
+    sources: 'the employer\'s own careers page, Job Bank (jobbank.gc.ca), Indeed or LinkedIn',
+    permit: 'Prefer employers who can support a work permit (LMIA)',
+    checks: [
+      CV('One or two pages, no photo, age or marital status. Results with numbers, not duties.'),
+      c('cover', 'Cover letter template', 'A short base letter you adapt for each job. A French version if you target Québec.'),
+      LINKEDIN,
+      c('noc', 'Know your NOC code', 'The National Occupational Classification code for your job. Immigration programs and Job Bank use it.'),
+      c('lang', 'Language test booked or done', 'IELTS General or CELPIP for English, TEF Canada or TCF Canada for French. Results are valid for 2 years.'),
+      c('eca', 'Credential assessment (ECA)', 'Needed for Express Entry if your degree is from outside Canada. Takes several weeks.'),
+      c('path', 'Immigration route chosen', 'Express Entry, a provincial program, Québec programs or an employer-supported work permit. Check on canada.ca.'),
+      c('jobbank', 'Job Bank account', 'The government job site. You can filter for employers who can hire people from outside Canada.'),
+      REFS, DOCS,
+    ],
+    links: [
+      ['https://www.jobbank.gc.ca', 'Job Bank', 'Government of Canada job site'],
+      ['https://ca.indeed.com', 'Indeed Canada', 'Large general job board'],
+      ['https://www.linkedin.com/jobs', 'LinkedIn Jobs', 'Jobs and recruiters'],
+      ['https://www.quebec.ca/en/employment', 'Québec employment', 'Jobs and programs in Québec'],
+      ['https://www.canada.ca/en/services/immigration-citizenship.html', 'Immigration (IRCC)', 'Official work permits and immigration'],
+      ['https://noc.esdc.gc.ca', 'NOC search', 'Find your occupation code'],
+      ['https://antifraudcentre-centreantifraude.ca', 'Canadian Anti-Fraud Centre', 'Check or report a suspected scam'],
+    ],
+    scams: [['Someone sells you an LMIA.', 'The LMIA is the employer\'s permit to hire you; buying one is illegal.']],
+  },
+  SG: {
+    name: 'Singapore',
+    sources: 'the employer\'s own careers page, MyCareersFuture (mycareersfuture.gov.sg), JobStreet or LinkedIn',
+    permit: 'Prefer employers who can sponsor an Employment Pass or S Pass',
+    checks: [
+      CV('One or two pages with results in numbers. Recruiters often ask for nationality, notice period and expected salary: have them ready.'),
+      COVER, LINKEDIN,
+      c('pass', 'Know which pass fits', 'Employment Pass (EP) for professionals and managers, S Pass for mid-skilled staff. The employer applies, not you. Check on mom.gov.sg.'),
+      c('compass', 'Check the EP points (COMPASS)', 'EP applications are scored under COMPASS. MOM has a self-assessment tool to see where you stand.'),
+      c('salary', 'Know the qualifying salary', 'EP and S Pass have minimum salaries that depend on age and sector and change over time. Check the current figures on mom.gov.sg.'),
+      c('mcf', 'MyCareersFuture account', 'The government job portal, where many employers advertise roles before hiring someone on an EP.'),
+      c('quals', 'Degree certificates ready', 'MOM can check qualifications: have certificates and transcripts scanned.'),
+      REFS, DOCS,
+    ],
+    links: [
+      ['https://www.mycareersfuture.gov.sg', 'MyCareersFuture', 'Government of Singapore job portal'],
+      ['https://www.jobstreet.com.sg', 'JobStreet', 'Large general job board'],
+      ['https://www.linkedin.com/jobs', 'LinkedIn Jobs', 'Jobs and recruiters'],
+      ['https://www.mom.gov.sg/passes-and-permits', 'Ministry of Manpower', 'Official work passes'],
+      ['https://www.scamalert.sg', 'ScamAlert', 'Check or report a suspected scam'],
+    ],
+    scams: [['Someone offers to "buy" you a work pass.', 'Only the employer applies to MOM; nobody can sell one.']],
+  },
+  OTHER: {
+    name: '',
+    sources: 'the employer\'s own careers page, the country\'s government job portal, Indeed or LinkedIn',
+    permit: 'Prefer employers who can sponsor a work permit or visa',
+    checks: [
+      CV('Check the local CV conventions: length, photo or not, which personal details to leave out.'),
+      COVER, LINKEDIN,
+      c('permit', 'Know the work visa route', 'Who applies (you or the employer), minimum salary, and how long it takes. Check the government immigration site.'),
+      c('lang', 'Language proof ready', 'A recent language test result if jobs or the visa ask for one.'),
+      REFS, DOCS,
+    ],
+    links: [
+      ['https://www.linkedin.com/jobs', 'LinkedIn Jobs', 'Jobs and recruiters'],
+      ['https://www.indeed.com/worldwide', 'Indeed worldwide', 'Pick the country\'s Indeed site'],
+    ],
+    scams: [],
+  },
+};
+const KNOWN = ['CA', 'SG'];
+const countryOf = (code, other) => {
+  if (!COUNTRIES[code]) code = 'CA';
+  return { code, ...COUNTRIES[code], name: code === 'OTHER' ? String(other || '').trim() : COUNTRIES[code].name };
+};
+const options = KNOWN.map((k) => `<option value="${k}">${COUNTRIES[k].name}</option>`).join('') + '<option value="OTHER">Another country…</option>';
+$('fCountry').innerHTML = options; $('pCountry').innerHTML = options;
+$('countryList').innerHTML = KNOWN.map((k) => `<option value="${COUNTRIES[k].name}">`).join('');
 $('jStage').innerHTML = STAGES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
 
 let user = null, root = null, jobsCol = null, unsubs = [];
-let jobs = [], data = {}, editing = null, dlgMatch = null, busy = false;
+let jobs = [], data = {}, editing = null, dlgMatch = null, busy = false, filledSearch = false;
 const prof = () => data.profile || {};
 const cv = () => data.cv || {};
 const search = () => data.search || {};
+const home = () => countryOf(prof().country || 'CA', prof().countryOther);
 
 const msg = (s, err) => { const m = $('msg'); m.textContent = s; m.className = err ? 'err' : ''; };
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -80,7 +156,7 @@ function cleanMatch(m) {
   const score = Math.round(PARTS.reduce((s, [k, , w]) => s + b[k] * w / 100, 0));
   return { score, breakdown: b, summary: String(m.summary || '').slice(0, 300), matched: list(m.matched), gaps: list(m.gaps), tips: list(m.tips), at: Date.now() };
 }
-const scoreJobs = (items) => ai('/score', { cv: cv().text, profile: prof(), jobs: items });
+const scoreJobs = (country, items) => ai('/score', { country, cv: cv().text, profile: prof(), jobs: items });
 function needCV(el) { if ((cv().text || '').length < 200) { el.textContent = 'Add your CV first (CV section).'; return true; } return false; }
 
 // ---------- rendering ----------
@@ -99,17 +175,40 @@ function howHTML(m, open) {
 const pctHTML = (s) => `<div class="pct ${band(s)}"><b>${s}%</b><span>${bandName(s)}</span></div>`;
 const scoreTag = (m) => (m ? `<span class="tag s-${band(m.score)}">${m.score}% match</span>` : '');
 
+// Checklist ticks are kept per country (key "CA_noc"), so switching country doesn't mix them up.
+// "Another country" items are shared by every other country.
+const ckKey = (k) => home().code + '_' + k;
 function stats() {
-  const c = (k) => jobs.filter((j) => j.stage === k).length;
+  const cnt = (k) => jobs.filter((j) => j.stage === k).length;
   $('sTotal').textContent = jobs.length;
   $('sApplied').textContent = jobs.filter((j) => j.stage !== 'saved').length;
-  $('sInt').textContent = c('interview');
+  $('sInt').textContent = cnt('interview');
   const all = [...jobs.map((j) => j.match?.score), ...(search().results || []).map((r) => r.match?.score)].filter((n) => typeof n === 'number');
   $('sBest').textContent = all.length ? Math.max(...all) + '%' : '–';
-  const done = CHECKS.filter(([k]) => data.done?.[k]).length;
-  const pct = Math.round(done / CHECKS.length * 100);
+  const checks = home().checks;
+  const done = checks.filter(([k]) => data.done?.[ckKey(k)]).length;
+  const pct = Math.round(done / checks.length * 100);
   $('sReady').textContent = pct + '%'; $('progBar').style.width = pct + '%';
 }
+function countryPanels() {
+  const h = home(), name = h.name || 'your target country';
+  $('ckTitle').textContent = 'Readiness checklist: ' + name;
+  $('ckSub').textContent = `The usual steps for job hunting in ${name} from abroad. Skip the ones that don't apply to you.`;
+  $('checks').innerHTML = h.checks.map(([k, n, d]) => `<li><label><input type="checkbox" data-ck="${k}" ${data.done?.[ckKey(k)] ? 'checked' : ''}><span><b>${n}</b><small>${d}</small></span></label></li>`).join('');
+  $('linksTitle').textContent = 'Where to look' + (h.name ? ' in ' + h.name : '');
+  $('links').innerHTML = h.links.map(([u, n, d]) => `<a href="${u}" target="_blank" rel="noopener">${n}<small>${d}</small></a>`).join('');
+  $('scams').innerHTML = [...h.scams, ...COMMON_SCAMS].map(([b, t]) => `<li><b>${b}</b> ${t}</li>`).join('');
+  stats();
+}
+const searchCountry = () => countryOf($('fCountry').value, $('fOther').value);
+function syncCountryFields() {
+  $('fOtherWrap').classList.toggle('hidden', $('fCountry').value !== 'OTHER');
+  $('pOtherWrap').classList.toggle('hidden', $('pCountry').value !== 'OTHER');
+  $('fPermitText').textContent = searchCountry().permit;
+}
+$('fCountry').addEventListener('change', syncCountryFields);
+$('pCountry').addEventListener('change', syncCountryFields);
+
 function cvBar() {
   const t = cv().text || '', ok = t.trim().length > 200;
   $('cvbar').className = 'cvbar ' + (ok ? 'ok' : 'no');
@@ -119,47 +218,49 @@ function cvBar() {
 }
 function results() {
   const s = search(), rs = (s.results || []).slice().sort((a, b) => (b.match?.score ?? -1) - (a.match?.score ?? -1));
-  if (!rs.length) { $('results').innerHTML = s.at ? '<div class="empty">No postings found. Try a broader role or "Canada" as the place.</div>' : ''; $('srcs').textContent = ''; stats(); return; }
+  if (!rs.length) { $('results').innerHTML = s.at ? '<div class="empty">No postings found. Try a broader role, or leave the city empty.</div>' : ''; $('srcs').textContent = ''; stats(); return; }
   const saved = new Set(jobs.map((j) => (j.url || '') + '|' + j.title));
   $('results').innerHTML = rs.map((r, i) => {
     const sc = r.match?.score, u = safeUrl(r.url), isSaved = saved.has((r.url || '') + '|' + r.title);
     return `<article class="res${i === 0 && sc >= 75 ? ' top' : ''}">${typeof sc === 'number' ? pctHTML(sc) : '<div class="pct lo"><b>…</b><span>Not scored</span></div>'}
     <div><h3>${esc(r.title)}</h3><div class="note">${esc([r.company, r.location].filter(Boolean).join(' · '))}${r.posted ? ' · ' + esc(r.posted) : ''}</div>
-    <div class="tags">${r.permit === 'yes' ? '<span class="tag hot">May support a work permit</span>' : ''}${r.salary ? `<span class="tag">${esc(r.salary)}</span>` : ''}</div>
+    <div class="tags">${r.permit === 'yes' ? '<span class="tag hot">May sponsor a work permit</span>' : ''}${r.salary ? `<span class="tag">${esc(r.salary)}</span>` : ''}</div>
     ${r.summary ? `<p>${esc(r.summary)}</p>` : ''}
     <div class="row">${u ? `<a class="btn small" href="${esc(u)}" target="_blank" rel="noopener">Open posting</a>` : ''}<button class="small" data-save="${esc(r.rid)}" ${isSaved ? 'disabled' : ''}>${isSaved ? 'Saved' : 'Save to board'}</button></div>
     ${howHTML(r.match, i === 0)}</div></article>`;
   }).join('');
   const when = s.at ? new Date(s.at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
-  $('srcs').textContent = `Searched ${when} for "${s.role || ''}" in ${s.where || 'Canada'}. Scores compare the posting summary with your CV. For a closer check, save the job and paste its full description.`;
+  $('srcs').textContent = `Searched ${when} for "${s.role || ''}" in ${[s.where, s.country].filter(Boolean).join(', ')}. Scores compare the posting summary with your CV. For a closer check, save the job and paste its full description.`;
   stats();
 }
 function board() {
   const q = $('q').value.trim().toLowerCase();
-  const lst = jobs.filter((j) => !q || [j.title, j.company, j.city, j.notes].join(' ').toLowerCase().includes(q));
+  const lst = jobs.filter((j) => !q || [j.title, j.company, j.city, j.country, j.notes].join(' ').toLowerCase().includes(q));
   $('welcome').classList.toggle('hidden', jobs.length > 0);
   const now = today();
   $('board').innerHTML = STAGES.map(([k, n], si) => {
     const items = lst.filter((j) => j.stage === k).sort((a, b) => (b.match?.score ?? -1) - (a.match?.score ?? -1));
     return `<div class="col"><h3>${n}<span>${items.length}</span></h3>${items.map((j) => {
       const late = j.date && j.date < now && k !== 'closed' && k !== 'offer', u = safeUrl(j.url);
-      return `<div class="card"><h3>${esc(j.title)}</h3><div class="co">${esc(j.company)}${j.city || j.prov ? ' · ' + esc([j.city, j.prov].filter(Boolean).join(', ')) : ''}</div>
+      return `<div class="card"><h3>${esc(j.title)}</h3><div class="co">${esc([j.company, j.city, (j.city || '').includes(j.country) ? '' : j.country].filter(Boolean).join(' · '))}</div>
       <div class="tags">${scoreTag(j.match)}${j.visa === 'yes' ? '<span class="tag hot">Sponsors permit</span>' : j.visa === 'no' ? '<span class="tag">Must have permit</span>' : ''}${j.salary ? `<span class="tag">${esc(j.salary)}</span>` : ''}${j.date ? `<span class="tag${late ? ' hot' : ''}">${late ? 'Past ' : ''}${esc(fmtDate(j.date))}</span>` : ''}</div>
       <div class="row">${si > 0 ? `<button class="small" data-mv="${esc(j.id)}" data-to="${STAGES[si - 1][0]}" aria-label="Move back to ${STAGES[si - 1][1]}">←</button>` : ''}${si < 4 ? `<button class="small" data-mv="${esc(j.id)}" data-to="${STAGES[si + 1][0]}" aria-label="Move to ${STAGES[si + 1][1]}">→</button>` : ''}<button class="small" data-ed="${esc(j.id)}">Open</button>${u ? `<a class="btn small" href="${esc(u)}" target="_blank" rel="noopener">Posting</a>` : ''}</div></div>`;
     }).join('') || '<div class="empty">Nothing here.</div>'}</div>`;
   }).join('');
   stats();
 }
-function checks() {
-  $('checks').innerHTML = CHECKS.map(([k, n, d]) => `<li><label><input type="checkbox" id="ck-${k}" data-ck="${k}" ${data.done?.[k] ? 'checked' : ''}><span><b>${n}</b><small>${d}</small></span></label></li>`).join('');
-}
-const PF = { pRoles: 'roles', pCities: 'cities', pStatus: 'status', pYears: 'years', pEn: 'en', pFr: 'fr', pSalary: 'salary', pStart: 'start', pSkills: 'skills' };
+const PF = { pCountry: 'country', pOther: 'countryOther', pRoles: 'roles', pCities: 'cities', pStatus: 'status', pYears: 'years', pLangs: 'langs', pSalary: 'salary', pStart: 'start', pSkills: 'skills' };
 function fillProfile() {
   const p = prof();
-  for (const [i, k] of Object.entries(PF)) if (document.activeElement !== $(i)) $(i).value = p[k] || '';
-  if (!$('fRole').value && p.roles) $('fRole').value = p.roles.split(',')[0].trim();
-  if (!$('fWhere').value && p.cities) $('fWhere').value = p.cities;
-  if (/Outside|Not sure|employer-specific/.test(p.status || '')) $('fPermit').checked = true;
+  for (const [i, k] of Object.entries(PF)) if (document.activeElement !== $(i)) $(i).value = p[k] || (k === 'country' ? 'CA' : '');
+  // The search form starts from the profile once per visit; after that it's the owner's to change.
+  if (!filledSearch) {
+    filledSearch = true;
+    $('fCountry').value = COUNTRIES[p.country] ? p.country : 'CA'; $('fOther').value = p.countryOther || '';
+    if (p.roles) $('fRole').value = p.roles.split(',')[0].trim();
+    if (/sponsored|one employer|Not sure/.test(p.status || '')) $('fPermit').checked = true;
+  }
+  syncCountryFields();
 }
 
 // ---------- CV text (read in the browser; the file is never uploaded) ----------
@@ -201,21 +302,22 @@ $('cvClear').onclick = async () => {
 $('findBtn').onclick = async () => {
   const fm = $('fMsg');
   if (busy || needCV(fm)) return;
-  const role = $('fRole').value.trim(), where = $('fWhere').value.trim() || 'Canada';
+  const co = searchCountry(), role = $('fRole').value.trim(), where = $('fWhere').value.trim();
+  if (!co.name) { fm.textContent = 'Type which country to search in.'; $('fOther').focus(); return; }
   if (!role) { fm.textContent = 'Type a role to search for.'; $('fRole').focus(); return; }
   // Only these keywords go to the web search: no name, contact or CV text.
   const skills = (prof().skills || '').split(/[,\n;]/).map((s) => s.trim()).filter(Boolean).slice(0, 8).join(', ');
   busy = true; $('findBtn').disabled = true;
   try {
-    fm.textContent = 'Searching current postings… (about a minute)';
-    const { jobs: found } = await ai('/search', { role, where, skills, permit: $('fPermit').checked });
+    fm.textContent = `Searching current postings in ${co.name}… (about a minute)`;
+    const { jobs: found } = await ai('/search', { country: co.name, code: co.code === 'OTHER' ? '' : co.code, sources: co.sources, role, where, skills, permit: $('fPermit').checked });
     const arr = (found || []).map((r, i) => ({ ...r, rid: 'r' + Date.now().toString(36) + i }));
     if (arr.length) {
       fm.textContent = `Found ${arr.length}. Scoring them against your CV…`;
-      const { matches } = await scoreJobs(arr.map((r) => ({ title: r.title, company: r.company, location: r.location, permit: r.permit, text: r.summary })));
+      const { matches } = await scoreJobs(co.name, arr.map((r) => ({ title: r.title, company: r.company, location: r.location, permit: r.permit, text: r.summary })));
       (matches || []).forEach((m, k) => { const idx = Number.isInteger(m?.i) ? m.i : k; if (arr[idx]) arr[idx].match = cleanMatch(m); });
     }
-    await save({ search: { role, where, at: Date.now(), results: arr } });
+    await save({ search: { country: co.name, role, where, at: Date.now(), results: arr } });
     fm.textContent = arr.length ? 'Done. Best matches are at the top.' : '';
   } catch (e) { fm.textContent = 'Search failed: ' + e.message; }
   busy = false; $('findBtn').disabled = false;
@@ -224,17 +326,17 @@ $('results').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-save]'); if (!b) return;
   const r = (search().results || []).find((x) => x.rid === b.dataset.save); if (!r) return;
   b.disabled = true;
-  const j = { title: r.title, company: r.company, city: r.location, prov: '', stage: 'saved', visa: r.permit || '', salary: r.salary || '', date: '', url: r.url || '', desc: r.summary || '', notes: '', match: r.match || null, created: Date.now(), updated: Date.now() };
+  const j = { title: r.title, company: r.company, country: search().country || '', city: r.location, stage: 'saved', visa: r.permit || '', salary: r.salary || '', date: '', url: r.url || '', desc: r.summary || '', notes: '', match: r.match || null, created: Date.now(), updated: Date.now() };
   try { await setDoc(doc(jobsCol), j); b.textContent = 'Saved'; } catch (err) { b.disabled = false; $('fMsg').textContent = 'Not saved: ' + err.message; }
 });
 
 // ---------- job dialog ----------
-const F = { jTitle: 'title', jCo: 'company', jCity: 'city', jProv: 'prov', jStage: 'stage', jVisa: 'visa', jSalary: 'salary', jDate: 'date', jUrl: 'url', jDesc: 'desc', jNotes: 'notes' };
+const F = { jTitle: 'title', jCo: 'company', jCountry: 'country', jCity: 'city', jStage: 'stage', jVisa: 'visa', jSalary: 'salary', jDate: 'date', jUrl: 'url', jDesc: 'desc', jNotes: 'notes' };
 const matchBox = () => { $('jMatch').innerHTML = dlgMatch ? `<div class="res" style="margin-bottom:12px">${pctHTML(dlgMatch.score)}<div>${howHTML(dlgMatch, true)}</div></div>` : ''; };
 function openJob(j) {
   editing = j ? j.id : null; dlgMatch = j?.match || null;
   $('dlgTitle').textContent = j ? 'Job' : 'Add a job';
-  for (const [i, k] of Object.entries(F)) $(i).value = j ? (j[k] || '') : (k === 'stage' ? 'saved' : '');
+  for (const [i, k] of Object.entries(F)) $(i).value = j ? (j[k] || '') : (k === 'stage' ? 'saved' : k === 'country' ? home().name : '');
   matchBox(); $('jScoreMsg').textContent = '';
   $('jDel').classList.toggle('hidden', !j); $('jDel').textContent = 'Delete';
   $('dlg').showModal(); $('jTitle').focus();
@@ -248,7 +350,7 @@ $('jScore').onclick = async () => {
   if (desc.length < 80) { m.textContent = 'Paste the job description first.'; $('jDesc').focus(); return; }
   $('jScore').disabled = true; m.textContent = 'Comparing with your CV…';
   try {
-    const { matches } = await scoreJobs([{ title: $('jTitle').value, company: $('jCo').value, location: [$('jCity').value, $('jProv').value].filter(Boolean).join(', '), permit: $('jVisa').value, text: desc }]);
+    const { matches } = await scoreJobs($('jCountry').value.trim() || home().name, [{ title: $('jTitle').value, company: $('jCo').value, location: $('jCity').value, permit: $('jVisa').value, text: desc }]);
     dlgMatch = cleanMatch(matches?.[0]);
     if (!dlgMatch) throw new Error('No score came back.');
     matchBox(); m.textContent = 'Scored. Save the job to keep it.';
@@ -281,13 +383,14 @@ $('q').addEventListener('input', board);
 $('pf').addEventListener('submit', async (e) => {
   e.preventDefault();
   const p = {}; for (const [i, k] of Object.entries(PF)) p[k] = $(i).value.trim().slice(0, 1000);
+  if (p.country === 'OTHER' && !p.countryOther) { $('pMsg').textContent = 'Type which country.'; $('pOther').focus(); return; }
   $('pSave').disabled = true;
   try { await save({ profile: p }); $('pMsg').textContent = 'Saved.'; } catch (err) { $('pMsg').textContent = 'Not saved: ' + err.message; }
   $('pSave').disabled = false;
 });
 $('checks').addEventListener('change', async (e) => {
   const k = e.target.dataset.ck; if (!k) return;
-  try { await save({ done: { ...(data.done || {}), [k]: e.target.checked } }); } catch (err) { e.target.checked = !e.target.checked; msg('Not saved: ' + err.message, true); }
+  try { await save({ done: { ...(data.done || {}), [ckKey(k)]: e.target.checked } }); } catch (err) { e.target.checked = !e.target.checked; msg('Not saved: ' + err.message, true); }
 });
 
 // ---------- sign-in (same flow as montreal-french) ----------
@@ -308,17 +411,17 @@ $('signoutBtn').addEventListener('click', () => signOut(auth));
 $('deniedOut').addEventListener('click', () => signOut(auth));
 
 onAuthStateChanged(auth, (u) => {
-  unsubs.forEach((f) => f()); unsubs = []; user = u; jobs = []; data = {};
+  unsubs.forEach((f) => f()); unsubs = []; user = u; jobs = []; data = {}; filledSearch = false;
   if (!u) { gate('Private page. Sign in with the owner\'s Google account.', true, false); return; }
   gate('Loading…', false, false);
-  root = doc(fs, 'userCanadaJobs', u.uid); jobsCol = collection(root, 'jobs');
+  root = doc(fs, 'userJobSearch', u.uid); jobsCol = collection(root, 'jobs');
   // permission-denied = signed in with an account that isn't the owner's.
   const denied = (err) => gate(err.code === 'permission-denied' ? 'This account can\'t open this page.' : 'Could not load: ' + (err.code || err.message), false, true);
   unsubs.push(onSnapshot(root, (snap) => {
     $('gateWrap').classList.add('hidden'); $('app').classList.remove('hidden');
     $('who').textContent = u.displayName || u.email || '';
     data = snap.exists() ? snap.data() : {};
-    fillProfile(); checks(); cvBar(); results(); stats();
+    fillProfile(); countryPanels(); cvBar(); results();
   }, denied));
   unsubs.push(onSnapshot(jobsCol, (snap) => { jobs = snap.docs.map((d) => ({ ...d.data(), id: d.id })); board(); results(); }, denied));
 });

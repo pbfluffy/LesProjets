@@ -19,7 +19,7 @@ playbooks (run / verify / ship) are project skills in `.claude/skills/`.
 | `backyard-rampage/` | Browser game | Static HTML | `admin-static` → 5178 | `/backyard-rampage/` |
 | `montreal-french/` | Private release schedule for the owner's "Montreal French with Pumba" YouTube series | Static HTML, Firestore | `admin-static` → 5178 | `/montreal-french/` |
 | `wildlight-expedition/` | Semi-idle fantasy RPG (8 heroes, weapons and armor drops, telegraphed boss charges, offline farming) | Static JS, no build | `admin-static` → 5178 | `/wildlight-expedition/` |
-| `canada-jobs/` | Owner-only Canada job search: Claude finds postings and scores them against the CV (match %), application board. **Not on the landing page** | Static JS, Firestore, Worker `workers/canada-jobs-ai` | `admin-static` → 5178 | `/canada-jobs/` |
+| `job-search/` | Owner-only job search abroad (Canada, Singapore, any country): Claude finds postings and scores them against the CV (match %), application board. **Not on the landing page** | Static JS, Firestore, Worker `workers/job-search-ai` | `admin-static` → 5178 | `/job-search/` |
 
 Other root files: `index.html` (landing page with one card per app), `admindepum.html` (admin console: Pumgoda
 catalog editor, Cloudlingo reports…), `montreal-autumn-2026.html` + `montreal-manifest.json` (static trip page),
