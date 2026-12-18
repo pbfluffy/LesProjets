@@ -2,6 +2,7 @@
 // loop needs and an update() that drives the day/night cycle and weather.
 import * as THREE from 'three'
 import * as L from './layout.js'
+import { hasArt, tex, sprite, spriteField, meta as artMeta } from './sprites.js'
 import { mat, m, G, makeProduce } from './models.js'
 
 // ---- noise ---------------------------------------------------------------
@@ -96,6 +97,12 @@ function windify(material, strength = 0.35) {
   return material
 }
 
+// metres per pixel so that the opaque part of a painted picture is widthM wide
+const fit = (name, widthM) => {
+  const md = artMeta(name)
+  return md ? widthM / (md.right - md.left) : 0
+}
+
 export function buildWorld(scene, { quality }) {
   const hi = quality === 'high'
   const colliders = [...L.COLLIDERS]
@@ -164,12 +171,16 @@ export function buildWorld(scene, { quality }) {
   const gp = groundGeo.attributes.position
   const colors = new Float32Array(gp.count * 3)
   const col = new THREE.Color()
-  const grassA = new THREE.Color(0x6fae45)
-  const grassB = new THREE.Color(0x4e9038)
-  const dry = new THREE.Color(0xa6b553)
+  // With the painted grass texture the vertex colours only tint it (light,
+  // gentle variation); without it they ARE the grass colour.
+  const paintedGrass = hasArt('ground-grass')
+  const paintedPath = paintedGrass && hasArt('ground-path')
+  const grassA = new THREE.Color(paintedGrass ? 0xffffff : 0x6fae45)
+  const grassB = new THREE.Color(paintedGrass ? 0xd9e6cc : 0x4e9038)
+  const dry = new THREE.Color(paintedGrass ? 0xf4ecc0 : 0xa6b553)
   const dirt = new THREE.Color(0xb08a5c)
   const fieldC = new THREE.Color(0x8a7048)
-  const hill = new THREE.Color(0x5d8f3e)
+  const hill = new THREE.Color(paintedGrass ? 0xbfd3ae : 0x5d8f3e)
   for (let i = 0; i < gp.count; i++) {
     const x = gp.getX(i)
     const z = gp.getZ(i)
@@ -178,16 +189,24 @@ export function buildWorld(scene, { quality }) {
     col.copy(grassA).lerp(grassB, n).lerp(dry, Math.max(0, vnoise(x * 0.05, z * 0.05) - 0.55) * 1.5)
     const r = Math.hypot(x, z)
     col.lerp(hill, smooth(28, 60, r) * 0.7)
-    const pd = L.distToPath(x, z)
-    col.lerp(dirt, (1 - smooth(0.55, 1.15, pd)) * (0.8 + n * 0.2))
-    if (L.inField(x, z, 0.3)) col.lerp(fieldC, 0.55)
+    if (!paintedPath) {
+      const pd = L.distToPath(x, z)
+      col.lerp(dirt, (1 - smooth(0.55, 1.15, pd)) * (0.8 + n * 0.2))
+    }
+    if (L.inField(x, z, 0.3) && !paintedPath) col.lerp(fieldC, 0.55)
     const pond = Math.hypot(x - L.POND.x, z - L.POND.z) / L.POND.r
     if (pond < 1.2) col.lerp(new THREE.Color(0x7d6a4a), 1 - smooth(0.85, 1.2, pond))
     colors.set([col.r, col.g, col.b], i * 3)
   }
   groundGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   groundGeo.computeVertexNormals()
-  const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }))
+  const groundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
+  if (paintedGrass) {
+    groundMat.map = tex('ground-grass', true)
+    groundMat.map.repeat.set(SIZE / 7, SIZE / 7) // one 1024 px tile per 7 m
+  }
+  if (paintedPath) paintPaths(groundMat)
+  const ground = new THREE.Mesh(groundGeo, groundMat)
   ground.receiveShadow = true
   scene.add(ground)
 
@@ -214,7 +233,8 @@ export function buildWorld(scene, { quality }) {
     bladeGeo.setAttribute('color', new THREE.Float32BufferAttribute(vc, 3))
   }
   const bladeMat = windify(new THREE.MeshLambertMaterial({ vertexColors: true }))
-  const BLADES = hi ? 40000 : 14000
+  // The painted grass already shows blades; 3D ones on top clash with it.
+  const BLADES = paintedGrass ? 0 : hi ? 40000 : 14000
   const blades = new THREE.InstancedMesh(bladeGeo, bladeMat, BLADES)
   blades.receiveShadow = true
   const dummy = new THREE.Object3D()
@@ -242,8 +262,27 @@ export function buildWorld(scene, { quality }) {
   blades.count = placed
   scene.add(blades)
 
-  // ---- flowers ----
-  {
+  // ---- flowers & grass tufts ----
+  if (hasArt('flowers-1')) {
+    // painted clumps (Codex E2), three kinds, one draw call each
+    const spots = [[], [], []]
+    const tufts = [[], [], []]
+    for (let t = 0; t < 4000; t++) {
+      const x = (rnd() - 0.5) * 64
+      const z = (rnd() - 0.5) * 60
+      if (L.isBusy(x, z, 0.4) || L.distToPath(x, z) < 1.1) continue
+      if (x > L.PEN.x0 - 0.5 && x < L.PEN.x1 + 0.5 && z > L.PEN.z0 && z < L.PEN.z1) continue
+      const y = groundHeight(x, z)
+      if (vnoise(x * 0.3, z * 0.3) > 0.62 && spots[0].length + spots[1].length + spots[2].length < (hi ? 260 : 140)) spots[(rnd() * 3) | 0].push({ x, y, z, s: 0.8 + rnd() * 0.5 })
+      else if (rnd() < 0.35 && tufts[0].length + tufts[1].length + tufts[2].length < (hi ? 900 : 450)) tufts[(rnd() * 3) | 0].push({ x, y, z, s: 0.7 + rnd() * 0.6 })
+    }
+    for (let k = 0; k < 3; k++) {
+      const fl = spriteField(`flowers-${k + 1}`, fit(`flowers-${k + 1}`, 0.45), spots[k])
+      if (fl) scene.add(fl)
+      const tf = hasArt(`tuft-${k + 1}`) && spriteField(`tuft-${k + 1}`, fit(`tuft-${k + 1}`, 0.42), tufts[k])
+      if (tf) scene.add(tf)
+    }
+  } else {
     const N = hi ? 700 : 300
     const petal = new THREE.InstancedMesh(G.ico(0), mat(0xffffff, { flat: true, rough: 0.6 }), N)
     const palette2 = [0xffe066, 0xff8fab, 0xffffff, 0xb197fc, 0xff6b6b, 0x74c0fc]
@@ -281,7 +320,17 @@ export function buildWorld(scene, { quality }) {
     addTree(x, z, s, k)
     colliders.push({ circle: [x, z, 0.45 * s] })
   }
-  {
+  if (hasArt('tree-1')) {
+    // painted trees (Codex E2): three kinds, one batched draw call each
+    const kinds = [[], [], []]
+    for (const t of treeSpots) kinds[t.kind === 'pine' ? 1 : (rnd() * 3) | 0].push({ x: t.x, y: groundHeight(t.x, t.z), z: t.z, s: t.s })
+    kinds.forEach((spots, k) => {
+      const name = `tree-${k + 1}`
+      if (!hasArt(name)) return
+      const f = spriteField(name, fit(name, 4.2), spots, { shadow: true })
+      if (f) scene.add(f)
+    })
+  } else {
     const round = treeSpots.filter((t) => t.kind === 'round')
     const pine = treeSpots.filter((t) => t.kind === 'pine')
     const trunk = new THREE.InstancedMesh(G.cyl(7), mat(0x7a5232, { flat: true }), treeSpots.length)
@@ -330,7 +379,21 @@ export function buildWorld(scene, { quality }) {
   }
 
   // rocks
-  {
+  if (hasArt('rock-1')) {
+    const sp = [[], []]
+    for (let t = 0, n = 0; n < 60 && t < 500; t++) {
+      const a = rnd() * Math.PI * 2
+      const r = 18 + rnd() * 26
+      const x = Math.cos(a) * r
+      const z = Math.sin(a) * r
+      if (L.isBusy(x, z, 0.5)) continue
+      sp[n++ % 2].push({ x, y: groundHeight(x, z), z, s: 0.6 + rnd() * 1.1 })
+    }
+    sp.forEach((spots, k) => {
+      const f = hasArt(`rock-${k + 1}`) && spriteField(`rock-${k + 1}`, fit(`rock-${k + 1}`, 0.9), spots, { shadow: true })
+      if (f) scene.add(f)
+    })
+  } else {
     const N = 60
     const rock = new THREE.InstancedMesh(G.ico(0), mat(0x9a9a94, { flat: true }), N)
     rock.castShadow = rock.receiveShadow = true
@@ -379,7 +442,7 @@ export function buildWorld(scene, { quality }) {
 
   // ---- field edging (low log border) ----
   {
-    const log = mat(0x8a6240, { rough: 0.9 })
+    const log = woodMat(0x8a6240)
     const w = 10
     const d = 6
     const cx = L.FIELD.x0 + w / 2
@@ -390,13 +453,60 @@ export function buildWorld(scene, { quality }) {
 
   // ---- buildings ----
   const windowMat = new THREE.MeshStandardMaterial({ color: 0x3a4a5a, emissive: 0xffc46b, emissiveIntensity: 0, roughness: 0.2 })
-  scene.add(buildHouse(windowMat), buildBarn(windowMat), buildPen(), buildShop(), buildBin(), buildPond())
+  // Painted buildings (Codex) stand on their front wall, so Pumba walks in
+  // front of them and disappears behind them. Each night layer is the same
+  // canvas with only the lit windows, added on top and faded in after dusk.
+  const glows = []
+  const building = (name, x, z, widthM, fallback) => {
+    if (!hasArt(name)) return fallback()
+    const md = artMeta(name)
+    const k = widthM / (md.right - md.left)
+    const g = new THREE.Group()
+    g.position.set(x, 0, z)
+    g.add(sprite(name, k, { shadow: true }))
+    if (hasArt(name + '-lights')) {
+      const glow = sprite(name + '-lights', k, { emissive: true })
+      glow.position.z = 0.03
+      g.add(glow)
+      glows.push(glow.userData.sprite.mesh.material)
+    }
+    return g
+  }
+  const silo = hasArt('silo')
+  scene.add(
+    building('house', L.HOUSE.x, L.HOUSE.z + L.HOUSE.d / 2, 7.8, () => buildHouse(windowMat)),
+    building('barn', L.BARN.x, L.BARN.z + L.BARN.d / 2, 7.4, () => buildBarn(windowMat, !silo)),
+    building('shop', L.SHOP.x, L.SHOP.z + 0.75, 4.9, buildShop),
+    buildPen(),
+    building('bin', L.BIN.x, L.BIN.z, 1.15, buildBin),
+    buildPond(),
+  )
+  if (silo) scene.add(building('silo', L.SILO.x, L.SILO.z + L.SILO.r * 0.6, 2.9, () => new THREE.Group()))
 
   // lanterns
   const lanterns = []
   for (const p of L.LANTERNS) {
     const g = new THREE.Group()
     g.position.set(p.x, 0, p.z)
+    if (hasArt('lantern')) {
+      // painted post + its glow layer (fades in at night like the windows)
+      const k = fit('lantern', 0.55)
+      g.add(sprite('lantern', k, { shadow: true }))
+      if (hasArt('lantern-light')) {
+        const glow = sprite('lantern-light', k, { emissive: true })
+        glow.position.z = 0.02
+        g.add(glow)
+        glows.push(glow.userData.sprite.mesh.material)
+      }
+      const light = new THREE.PointLight(0xffb15a, 0, 11, 1.6)
+      // Low and in front of the post: panels are lit as if they faced up, so a
+      // light above the post turned the whole wooden post bright orange.
+      light.position.set(0, 0.9, 0.9)
+      g.add(light)
+      lanterns.push(light)
+      scene.add(g)
+      continue
+    }
     g.add(m(G.cyl(6), mat(0x3b342e, { metal: 0.4, rough: 0.5 }), [0, 1.1, 0], [0.09, 2.2, 0.09]))
     g.add(m(G.box(), mat(0x3b342e, { metal: 0.4 }), [0, 2.25, 0], [0.42, 0.06, 0.42]))
     g.add(m(G.cone(4), mat(0x3b342e, { metal: 0.4 }), [0, 2.38, 0], [0.4, 0.22, 0.4], [0, Math.PI / 4, 0]))
@@ -512,6 +622,7 @@ export function buildWorld(scene, { quality }) {
     starMat.opacity = Math.max(0, pal.night - 0.3) * (1 - wet)
 
     windowMat.emissiveIntensity = pal.night * 2.2 + (wet ? 0.3 : 0)
+    for (const g of glows) g.opacity = Math.min(1, pal.night * 1.3 + (wet ? 0.15 : 0))
     for (const l of lanterns) l.intensity = pal.night * 9
     ffMat.opacity = Math.max(0, pal.night - 0.4) * (1 - wet)
     if (ffMat.opacity > 0) {
@@ -564,9 +675,60 @@ export function buildWorld(scene, { quality }) {
   return { update, colliders, sun, palette: pal }
 }
 
+// ---- painted paths ---------------------------------------------------------
+// The ground mesh is ~1 m per vertex, far too coarse for a 1 m wide path, so the
+// paths are a mask texture (where they run, with a slightly ragged edge) and the
+// ground shader blends the painted dirt texture into the grass through it.
+const MASK = { x0: -40, z0: -40, size: 80, px: 512 }
+function paintPaths(material) {
+  const c = document.createElement('canvas')
+  c.width = c.height = MASK.px
+  const x = c.getContext('2d')
+  const img = x.createImageData(MASK.px, MASK.px)
+  const k = MASK.size / MASK.px
+  for (let j = 0; j < MASK.px; j++) {
+    for (let i = 0; i < MASK.px; i++) {
+      const wx = MASK.x0 + (i + 0.5) * k
+      const wz = MASK.z0 + (j + 0.5) * k
+      const pd = L.distToPath(wx, wz) + (fbm(wx * 0.9, wz * 0.9) - 0.5) * 0.35
+      const v = Math.round((1 - smooth(0.5, 0.95, pd)) * 255)
+      const o = (j * MASK.px + i) * 4
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = v
+      img.data[o + 3] = 255
+    }
+  }
+  x.putImageData(img, 0, 0)
+  const mask = new THREE.CanvasTexture(c)
+  mask.flipY = false // row 0 is z0, and the shader maps z0 to v = 0
+  const path = tex('ground-path', true)
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.uMask = { value: mask }
+    sh.uniforms.uPath = { value: path }
+    sh.uniforms.uMaskRect = { value: new THREE.Vector3(MASK.x0, MASK.z0, MASK.size) }
+    sh.vertexShader = sh.vertexShader
+      .replace('void main() {', 'varying vec3 vWPos;\nvoid main() {')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;')
+    sh.fragmentShader = sh.fragmentShader
+      .replace('void main() {', 'varying vec3 vWPos;\nuniform sampler2D uMask;\nuniform sampler2D uPath;\nuniform vec3 uMaskRect;\nvoid main() {')
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec4 grassC = texture2D(map, vMapUv);
+          vec2 mUv = (vWPos.xz - uMaskRect.xy) / uMaskRect.z;
+          float pm = (mUv.x < 0. || mUv.y < 0. || mUv.x > 1. || mUv.y > 1.) ? 0. : texture2D(uMask, mUv).r;
+          vec4 pathC = texture2D(uPath, vWPos.xz / 6.0); // one tile per 6 m
+          diffuseColor *= mix(grassC, pathC, pm);
+        #endif`,
+      )
+  }
+}
+
 // ---- pond ----------------------------------------------------------------
-const waterU = { uTime: { value: 0 }, uLight: { value: 1 }, uSky: { value: new THREE.Color(0x6fa8dc) } }
+const waterU = { uTime: { value: 0 }, uLight: { value: 1 }, uSky: { value: new THREE.Color(0x6fa8dc) }, uMap: { value: null } }
 function buildPond() {
+  // Painted water (Codex) drifts slowly under the shader's sparkles and bank foam.
+  const painted = hasArt('water')
+  if (painted) waterU.uMap.value = tex('water', true)
   const g = new THREE.Group()
   g.position.set(L.POND.x, 0, L.POND.z)
   const water = new THREE.Mesh(
@@ -575,14 +737,19 @@ function buildPond() {
       uniforms: waterU,
       transparent: true,
       vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-      fragmentShader: `uniform float uTime; uniform float uLight; uniform vec3 uSky; varying vec2 vP;
+      fragmentShader: `uniform float uTime; uniform float uLight; uniform vec3 uSky; uniform sampler2D uMap; varying vec2 vP;
         void main(){
           float d = length(vP) / ${(L.POND.r + 0.35).toFixed(2)};
-          vec3 deep = vec3(0.05, 0.28, 0.38), shallow = vec3(0.22, 0.62, 0.62);
+          ${painted
+            ? `vec3 c = texture2D(uMap, vP * 0.2 + vec2(uTime * 0.012, uTime * 0.007)).rgb * mix(0.8, 1.05, smoothstep(0.2, 1.0, d));
+          c = mix(c, uSky, 0.12);
+          float w = sin(vP.x * 3.1 + uTime * 1.3) * sin(vP.y * 2.7 - uTime * 1.1);
+          c += vec3(0.03, 0.05, 0.05) * w;`
+            : `vec3 deep = vec3(0.05, 0.28, 0.38), shallow = vec3(0.22, 0.62, 0.62);
           vec3 c = mix(deep, shallow, smoothstep(0.3, 1.0, d));
           c = mix(c, uSky, 0.25);
           float w = sin(vP.x * 3.1 + uTime * 1.3) * sin(vP.y * 2.7 - uTime * 1.1) + sin((vP.x + vP.y) * 5.0 + uTime * 2.0) * 0.5;
-          c += vec3(0.08, 0.12, 0.12) * w;
+          c += vec3(0.08, 0.12, 0.12) * w;`}
           float sp = pow(max(0., sin(vP.x * 9.0 + uTime * 1.7) * sin(vP.y * 8.0 - uTime * 1.3)), 24.0);
           c += vec3(1.0) * sp * 0.9;
           float edge = smoothstep(0.86, 0.97, d) * (0.5 + 0.5 * sin(d * 60.0 - uTime * 3.0));
@@ -605,8 +772,18 @@ function buildPond() {
     g.add(lp)
     if (i % 3 === 0) g.add(m(G.ico(0), mat(0xff9fc0, { flat: true }), [Math.cos(a) * r, -0.03, Math.sin(a) * r], 0.14))
   }
+  const reeds = hasArt('reeds')
   for (let i = 0; i < 16; i++) {
     const a = i * 0.39 + (i % 2) * 0.1
+    if (reeds) {
+      if (a > 0.9 && a < 2.2) continue
+      if (i % 2) continue // painted clumps are fuller: half as many
+      const r = L.POND.r + 0.25
+      const rd = sprite('reeds', fit('reeds', 0.9))
+      rd.position.set(Math.cos(a) * r, -0.05, Math.sin(a) * r)
+      g.add(rd)
+      continue
+    }
     if (a > 0.9 && a < 2.2) continue // leave the north-east bank open to reach the water
     const r = L.POND.r + 0.2 + (i % 3) * 0.15
     const h = 0.7 + (i % 4) * 0.2
@@ -666,7 +843,7 @@ function buildHouse(windowMat) {
   return g
 }
 
-function buildBarn(windowMat) {
+function buildBarn(windowMat, withSilo = true) {
   const { x, z, w, d } = L.BARN
   const g = new THREE.Group()
   g.position.set(x, 0, z)
@@ -697,7 +874,7 @@ function buildBarn(windowMat) {
   s.add(m(G.cyl(20), mat(0xb8c3cc, { metal: 0.35, rough: 0.45 }), [0, 2.8, 0], [L.SILO.r * 2, 5.6, L.SILO.r * 2]))
   for (let k = 1; k < 5; k++) s.add(m(G.cyl(20), mat(0x95a1ab, { metal: 0.4 }), [0, k * 1.1, 0], [L.SILO.r * 2 + 0.04, 0.06, L.SILO.r * 2 + 0.04], [0, 0, 0], false))
   s.add(m(new THREE.SphereGeometry(L.SILO.r, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xc8503e, { rough: 0.6 }), [0, 5.6, 0]))
-  g.add(s)
+  if (withSilo) g.add(s)
   // hay bales
   for (const [hx, hz, r] of [[-w / 2 - 0.8, 1.5, 0.2], [-w / 2 - 0.9, 2.6, -0.3], [-w / 2 - 0.85, 2.05, 0]]) {
     g.add(m(G.cyl(16), mat(0xe2c25a, { rough: 1 }), [hx, 0.45, hz], [0.9, 0.9, 0.9], [Math.PI / 2, r, 0]))
@@ -705,9 +882,14 @@ function buildBarn(windowMat) {
   return g
 }
 
+// Painted planks (Codex) for fences and the field edging, else a flat colour.
+function woodMat(fallback) {
+  if (!hasArt('wood')) return mat(fallback, { rough: 0.9 })
+  return new THREE.MeshStandardMaterial({ map: tex('wood', true), roughness: 0.9 })
+}
 function buildPen() {
   const g = new THREE.Group()
-  const wood = mat(0xc9a27a, { rough: 0.9 })
+  const wood = woodMat(0xc9a27a)
   const { x0, x1, z0, z1, gateZ0, gateZ1 } = L.PEN
   const posts = []
   const rails = []
@@ -745,6 +927,13 @@ function buildPen() {
   })
   g.add(pi, ri)
   // trough
+  if (hasArt('trough')) {
+    const t = new THREE.Group()
+    t.position.set(L.TROUGH.x, 0, L.TROUGH.z + 0.3)
+    t.add(sprite('trough', fit('trough', 2.3), { shadow: true }))
+    g.add(t)
+    return g
+  }
   const t = new THREE.Group()
   t.position.set(L.TROUGH.x, 0, L.TROUGH.z)
   t.add(m(G.box(), mat(0x8a5a36), [0, 0.3, 0], [2.2, 0.45, 0.7]))

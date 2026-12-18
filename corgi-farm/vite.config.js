@@ -16,7 +16,7 @@ export default defineConfig({
       workbox: {
         // The game is one ~620 KB JS chunk (Three.js); precache it all so the
         // farm opens offline. Default limit is 2 MiB, raised for headroom.
-        globPatterns: ['**/*.{js,css,html,png,jpg,svg,ico,webmanifest,json}'],
+        globPatterns: ['**/*.{js,css,html,png,jpg,webp,svg,ico,webmanifest,json}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
           {
