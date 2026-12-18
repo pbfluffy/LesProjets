@@ -410,7 +410,8 @@ $('checks').addEventListener('change', async (e) => {
 // because the scheduled run has no signed-in user to read Firestore with. "Turn off" deletes that copy.
 let agent = { cfg: null, state: {}, inbox: [] }, agDraft = [], agDirty = false, agLoaded = false;
 const AG_PER_SEARCH = [0.2, 0.4]; // US$ per search, estimated (Sonnet search + Opus scoring)
-$('agHour').innerHTML = [5, 6, 7, 8, 9, 10, 11, 12].map((h) => `<option value="${h}">${h}:00</option>`).join('');
+// Any hour of the day (the owner asked for all 24). The Worker accepts 0-23 and runs each search once a day after it.
+$('agHour').innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${String(h).padStart(2, '0')}:00</option>`).join('');
 $('agHour').value = '7'; $('agMin').value = '60';
 const agMsg = (t) => { $('agMsg').textContent = t; };
 async function loadAgent() {
