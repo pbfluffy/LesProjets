@@ -72,8 +72,10 @@ GitHub Pages serializes deploys; when pushing several commits to `main`, space t
 - The user often has **uncommitted work on a feature branch**. Run `git status` first; commit only what the task
   needs, and use a new branch or `git worktree` off `origin/main` rather than sweeping unrelated changes in.
   `main` moves fast — `git fetch` before reasoning about what exists.
-- **Secrets never go in tracked files** (service-account JSON, API keys, tokens). They are Worker secrets or
-  GitHub Actions secrets. `VITE_*` values are public once built — only put public values there.
+- **Secrets never go in tracked files** (service-account JSON, API keys, tokens). The master copy of every
+  API key and secret is in AWS Secrets Manager under `lesprojets/<app>/<NAME>` (user skill `aws-secrets`; Claude's
+  AWS key can create but never read values); apps use runtime copies as Worker secrets or GitHub Actions secrets.
+  The owner's personal logins and passwords are not stored anywhere by Claude. `VITE_*` values are public once built — only put public values there.
 - Before changing repo/hosting settings (Pages, branches, domains), check the impact on the live site.
 - When asked whether something is safe/secret-free, actually scan (`git grep`), don't answer from memory.
 - Deploying rules from a working tree publishes uncommitted rule edits too — check `git diff firestore.rules`
