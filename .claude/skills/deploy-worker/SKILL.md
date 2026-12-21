@@ -19,7 +19,9 @@ asked or approved it.
 2. Local test: `npm run dev` (or `npx wrangler dev`). Stock-ranges also has `npm run check-alerts`.
 3. Deploy: `npm run deploy` or `npx wrangler deploy`. Zone routes (e.g. `pumbafluffycorgi.com/<app>/*`) and
    cron triggers come from `wrangler.toml`.
-4. Secrets: `npx wrangler secret put NAME` (prompts for the value). **Never** put secret values in `wrangler.toml`,
+4. Secrets: the master copy of every API key/secret is in AWS Secrets Manager (`lesprojets/<app>/<NAME>`, see user skill
+   `aws-secrets`); create it there first. The Worker's runtime copy is set with `npx wrangler secret put NAME` (prompts for
+   the value; the user copies it from the AWS console), and the AWS secret is tagged `used-by=worker:<name>`. **Never** put secret values in `wrangler.toml`,
    code, docs or commits; `[vars]` is for public values only. Don't paste secret values into chat either — have the
    user enter them at the prompt.
 5. After deploy, hit one route to confirm it responds, and remember frontend `VITE_*_WORKER_URL` values are
