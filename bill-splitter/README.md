@@ -53,7 +53,7 @@ Plate counter for the actual Sushiro Thailand colour tiers:
 ```bash
 cd bill-splitter
 npm install
-npm run dev       # http://localhost:5173/LesProjets/bill-splitter/
+npm run dev       # http://localhost:5173/bill-splitter/ (the Claude preview uses 5174)
 npm run build
 npm run preview
 ```
