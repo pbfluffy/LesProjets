@@ -94,13 +94,22 @@ async function step(env, now) {
   const today = dayOf(now), due = await dueReel(env, today);
   if (!due) return 'nothing due on ' + today;
   const { item, s } = due, dry = env.DRY_RUN === '1';
-  const videoUrl = env.PUBLIC_URL.replace(/\/$/, '') + '/media/' + item.file;
-  if (dry) return 'DRY RUN: would ' + (s.container ? 'check container of ' : 'create a Reel for ') + item.file + ' from ' + videoUrl;
-  if (!(await env.REELS.list({ prefix: 'media:' + item.file })).keys.length) { await putState(env, item.file, { ...s, step: 'skipped', error: 'video not uploaded to KV' }); return 'missing video ' + item.file; }
+  // A schedule row is a Reel ({ file: "x.mp4" }) or a carousel ({ file: "<id>", images: ["<id>-01.jpg", …] }, 2–10 JPEGs).
+  const base = env.PUBLIC_URL.replace(/\/$/, '') + '/media/', videoUrl = base + item.file;
+  const need = item.images || [item.file];
+  if (dry) return 'DRY RUN: would ' + (s.container ? 'check container of ' : 'create a ' + (item.images ? 'carousel' : 'Reel') + ' for ') + item.file;
+  for (const m of need) if (!(await env.REELS.list({ prefix: 'media:' + m })).keys.length) { await putState(env, item.file, { ...s, step: 'skipped', error: m + ' not uploaded to KV' }); return 'missing ' + m; }
   const tok = await token(env, now);
   try {
     if (!s.container) {
-      const c = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media', { media_type: 'REELS', video_url: videoUrl, caption: item.caption, share_to_feed: 'true' });
+      let c;
+      if (item.images) {
+        // One container per picture, then the carousel container that holds them. Pictures are ready at once, so the
+        // next run (15 min later) normally finds the carousel FINISHED and publishes it.
+        const kids = [];
+        for (const m of item.images) kids.push((await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media', { image_url: base + m, is_carousel_item: 'true' })).id);
+        c = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media', { media_type: 'CAROUSEL', children: kids.join(','), caption: item.caption });
+      } else c = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media', { media_type: 'REELS', video_url: videoUrl, caption: item.caption, share_to_feed: 'true' });
       await putState(env, item.file, { ...s, step: 'processing', container: c.id, tries: (s.tries || 0) + 1, error: null });
       return 'container made for ' + item.file;
     }
@@ -131,15 +140,15 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
-    const m = url.pathname.match(/^\/media\/([\w.-]+\.mp4)$/);
+    const m = url.pathname.match(/^\/media\/([\w.-]+\.(mp4|jpg))$/);
     if (m) {
       const obj = await env.REELS.getWithMetadata('media:' + m[1], 'stream');
       if (!obj.value) return new Response('Not found', { status: 404 });
-      return new Response(obj.value, { headers: { 'content-type': 'video/mp4', 'cache-control': 'public, max-age=86400' } });
+      return new Response(obj.value, { headers: { 'content-type': m[2] === 'jpg' ? 'image/jpeg' : 'video/mp4', 'cache-control': 'public, max-age=86400' } });
     }
     if (url.pathname === '/status') {
       const rows = [];
-      for (const item of SCHEDULE) { const s = await getState(env, item.file); rows.push({ date: item.date, file: item.file, title: item.caption.split('\n')[0], lesson: (item.caption.match(/^Full lesson: (.+?)\.?$/m) || [])[1] || null, link: s.link || null, step: s.step, tries: s.tries || 0, media: s.media || null, error: s.error || null, at: s.at || null }); }
+      for (const item of SCHEDULE) { const s = await getState(env, item.file); rows.push({ date: item.date, file: item.file, kind: item.images ? 'carousel' : 'reel', slides: item.images ? item.images.length : undefined, title: item.caption.split('\n')[0], lesson: (item.caption.match(/^Full lesson: (.+?)\.?$/m) || [])[1] || null, link: s.link || null, step: s.step, tries: s.tries || 0, media: s.media || null, error: s.error || null, at: s.at || null }); }
       // ?check=1 asks Meta who the token belongs to, what it may do and when it expires (all read-only), so the token
       // can be tested without anyone seeing it.
       let account;
