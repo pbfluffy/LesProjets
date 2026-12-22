@@ -14,6 +14,7 @@ asked or approved it.
 | Pumgoda places lookup | `workers/pumgoda-places-lookup` | `pumgoda-places-lookup` |
 | Montreal French YouTube tokens | `workers/montreal-french-youtube` | `montreal-french-youtube` |
 | Instagram Reels poster (cron) | `workers/instagram-reels` | `instagram-reels` |
+| Claude progress (iPhone widget data) | `workers/claude-progress` | `claude-progress` |
 | Single-file legacy Workers | `workers/*.js`, `studio/worklog-worker.js` | paste/deploy per its header comments |
 
 1. `cd` into the folder; `npm install` if it has a `package.json`.

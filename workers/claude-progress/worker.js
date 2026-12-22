@@ -1,0 +1,51 @@
+// claude-progress — the data behind the owner's "Claude Task Progress" iPhone widget.
+//
+// Why: the widget first got its data as a file republished with the widget, so a change reached the phone only after a
+// republish and iOS noticing it. Now the widget fetches GET / from here at each reload (about every 15 minutes, and at
+// once with its refresh button), and Claude updates this Worker after each step of its work.
+//
+// Routes:
+//   GET  /        -> { at, tasks: [{ name, pct }], codex: { fiveHour, weekly, weeklyResets, at } }   public (the
+//                    widget can't send a key), so it holds only short task names and usage numbers, nothing private.
+//   PUT  /tasks   body { tasks: [...] }              replaces the task list   } need Authorization: Bearer PROGRESS_KEY
+//   PUT  /codex   body { fiveHour, weekly, weeklyResets }  replaces the usage }
+// Storage: KV namespace PROGRESS, key "state".
+// Secret (typed by the owner, never in code, toml, chat or git): npx wrangler secret put PROGRESS_KEY
+
+const json = (data, status = 200) => new Response(JSON.stringify(data), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+});
+
+// Constant-time compare, so the key can't be guessed letter by letter from response times.
+function sameKey(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+
+const pct = (v) => Math.max(0, Math.min(100, Math.round(+v || 0)));
+const short = (s, n) => String(s ?? '').slice(0, n);
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const state = (await env.PROGRESS.get('state', 'json')) || { at: null, tasks: [], codex: null };
+    if (req.method === 'GET' && url.pathname === '/') return json(state);
+    if (req.method !== 'PUT' || !['/tasks', '/codex'].includes(url.pathname)) return json({ error: 'not found' }, 404);
+    if (!sameKey((req.headers.get('Authorization') || '').replace(/^Bearer /, ''), env.PROGRESS_KEY || '')) return json({ error: 'forbidden' }, 403);
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') return json({ error: 'bad json' }, 400);
+    const now = new Date().toISOString().slice(0, 19) + 'Z';
+    if (url.pathname === '/tasks') {
+      if (!Array.isArray(body.tasks)) return json({ error: 'tasks must be a list' }, 400);
+      // The widget's small size fits 15 characters on a line; 40 rows is its list limit.
+      state.tasks = body.tasks.slice(0, 40).map((t) => ({ name: short(t.name, 24), pct: pct(t.pct) }));
+      state.at = now;
+    } else {
+      state.codex = { fiveHour: pct(body.fiveHour), weekly: pct(body.weekly), weeklyResets: short(body.weeklyResets, 20), at: now };
+    }
+    await env.PROGRESS.put('state', JSON.stringify(state));
+    return json({ ok: true, at: now });
+  },
+};
