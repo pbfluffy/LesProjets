@@ -1,0 +1,160 @@
+// instagram-reels — posts the Montreal French quiz Shorts to Instagram as Reels, one a day, on the days in schedule.json.
+//
+// Why a Worker: Instagram's Content Publishing API only takes a video by public URL, and a Reel is published in two
+// steps (create a container, wait until Instagram has processed the video, then publish it). Processing takes from
+// seconds to a few minutes, so the cron runs every 15 minutes in one window (20:00–20:59 UTC = 15:00 Montreal in
+// winter, one day after the Short is live on YouTube) and each run moves the day's Reel one step on:
+//   no container yet          -> POST /<ig-user>/media (media_type=REELS, video_url, caption) and remember its id
+//   container IN_PROGRESS     -> wait for the next run
+//   container FINISHED        -> POST /<ig-user>/media_publish, remember the media id: done
+//   container ERROR / EXPIRED -> forget it so the next run starts over (at most 3 tries a Reel, then it is skipped)
+// A Reel whose day was missed (Worker down, token expired) is still posted up to 2 days late, never later.
+//
+// Routes (all GET, nothing secret in them):
+//   /media/<file>.mp4   the video, read from KV. Instagram downloads it from here, so it must stay public.
+//   /status[?check=1]   the schedule with each Reel's state (no token, no ids beyond Instagram's own media ids)
+//
+// Storage: KV namespace REELS
+//   media:<file>.mp4    the video bytes (put there by upload-media.sh)
+//   token               the current long-lived Instagram token, renewed here every 7 days
+//   state:<file>        { step, container, media, tries, at, error }
+// Secret (typed by the owner, never in code, toml, chat or git):
+//   npx wrangler secret put IG_TOKEN    the first long-lived token from the Meta app ("Instagram API with Instagram
+//                                       login"). Long-lived tokens live 60 days; the Worker renews its KV copy weekly,
+//                                       so the secret only matters until the first renewal or if KV is wiped.
+// Vars (public, in wrangler.toml): IG_USER_ID (the Instagram professional account id), PUBLIC_URL (this Worker's
+// own https address), DRY_RUN ("1" logs what it would do and calls nothing at Instagram).
+
+import SCHEDULE from './schedule.json';
+
+// Meta's 'Unified login' setup hands out Facebook-login tokens (EAA…), which only graph.facebook.com accepts; the older
+// 'Instagram login' setup gives Instagram tokens (IGAA…) for graph.instagram.com. Same endpoints on both for publishing.
+const isFb = (tok) => tok.startsWith('EAA');
+const graphBase = (tok) => (isFb(tok) ? 'https://graph.facebook.com' : 'https://graph.instagram.com') + '/v23.0';
+const ZONE = 'America/Toronto';           // same clock as the YouTube releases
+const LATE_DAYS = 2;                       // a missed Reel is still posted this many days late
+const MAX_TRIES = 3;
+const RENEW_EVERY = 7 * 86400000;
+
+const json = (data, status = 200) => new Response(JSON.stringify(data, null, 1), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+});
+
+// "2026-12-23" for a moment, in Montreal's calendar.
+const dayOf = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+
+async function getState(env, file) { return (await env.REELS.get('state:' + file, 'json')) || { step: 'waiting', tries: 0 }; }
+async function putState(env, file, s) { await env.REELS.put('state:' + file, JSON.stringify({ ...s, at: new Date().toISOString() })); }
+
+// The token Instagram accepts now: the KV copy, else the secret. Renewed in place once a week.
+async function token(env, now) {
+  let t = await env.REELS.get('token', 'json');
+  if (!t && env.IG_TOKEN) { t = { value: env.IG_TOKEN.trim(), renewed: 0 }; }
+  if (!t) throw new Error('no token: run `npx wrangler secret put IG_TOKEN`');
+  // Only Instagram tokens renew themselves; a Facebook token is used until it expires (see /status?check=1 for the date).
+  if (!isFb(t.value) && now - (t.renewed || 0) > RENEW_EVERY && env.DRY_RUN !== '1') {
+    const r = await fetch('https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=' + encodeURIComponent(t.value));
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.access_token) { t = { value: d.access_token, renewed: now }; await env.REELS.put('token', JSON.stringify(t)); }
+    else console.log('token renewal failed', r.status, d.error && d.error.message);   // keep the old one; it still has days left
+  }
+  return t.value;
+}
+
+// One call to the Graph API. The token goes in the body or header, never in a logged URL.
+async function graph(env, tok, method, path, params) {
+  const url = graphBase(tok) + path;
+  const r = method === 'GET'
+    ? await fetch(url + '?' + new URLSearchParams(params), { headers: { Authorization: 'Bearer ' + tok } })
+    : await fetch(url, { method, headers: { Authorization: 'Bearer ' + tok, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(params) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.error) throw new Error('Instagram ' + path.split('/').pop() + ': ' + r.status + ' ' + ((d.error && d.error.message) || '').slice(0, 200));
+  return d;
+}
+
+// The Reel that is due now: the oldest not-done entry whose day has come, at most LATE_DAYS old.
+async function dueReel(env, today) {
+  for (const item of [...SCHEDULE].sort((a, b) => a.date.localeCompare(b.date))) {
+    const late = daysBetween(item.date, today);
+    if (late < 0) break;
+    const s = await getState(env, item.file);
+    if (s.step === 'done' || s.step === 'skipped') continue;
+    if (late > LATE_DAYS) { await putState(env, item.file, { ...s, step: 'skipped', error: 'missed its day by more than ' + LATE_DAYS + ' days' }); continue; }
+    return { item, s };
+  }
+  return null;
+}
+
+async function step(env, now) {
+  const today = dayOf(now), due = await dueReel(env, today);
+  if (!due) return 'nothing due on ' + today;
+  const { item, s } = due, dry = env.DRY_RUN === '1';
+  const videoUrl = env.PUBLIC_URL.replace(/\/$/, '') + '/media/' + item.file;
+  if (dry) return 'DRY RUN: would ' + (s.container ? 'check container of ' : 'create a Reel for ') + item.file + ' from ' + videoUrl;
+  if (!(await env.REELS.list({ prefix: 'media:' + item.file })).keys.length) { await putState(env, item.file, { ...s, step: 'skipped', error: 'video not uploaded to KV' }); return 'missing video ' + item.file; }
+  const tok = await token(env, now);
+  try {
+    if (!s.container) {
+      const c = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media', { media_type: 'REELS', video_url: videoUrl, caption: item.caption, share_to_feed: 'true' });
+      await putState(env, item.file, { ...s, step: 'processing', container: c.id, tries: (s.tries || 0) + 1, error: null });
+      return 'container made for ' + item.file;
+    }
+    const c = await graph(env, tok, 'GET', '/' + s.container, { fields: 'status_code,status' });
+    if (c.status_code === 'FINISHED') {
+      const p = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media_publish', { creation_id: s.container });
+      await putState(env, item.file, { ...s, step: 'done', media: p.id, error: null });
+      return 'published ' + item.file;
+    }
+    if (c.status_code === 'ERROR' || c.status_code === 'EXPIRED') {
+      const tries = s.tries || 0, next = tries >= MAX_TRIES ? 'skipped' : 'waiting';
+      await putState(env, item.file, { step: next, tries, container: null, error: (c.status || c.status_code).slice(0, 200) });
+      return item.file + ' failed at Instagram: ' + (c.status || c.status_code);
+    }
+    return item.file + ' still processing (' + c.status_code + ')';
+  } catch (e) {
+    await putState(env, item.file, { ...s, error: String(e.message).slice(0, 300) });
+    throw e;
+  }
+}
+
+export default {
+  async scheduled(event, env, ctx) {
+    console.log(await step(env, event.scheduledTime || Date.now()));
+  },
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
+    const m = url.pathname.match(/^\/media\/([\w.-]+\.mp4)$/);
+    if (m) {
+      const obj = await env.REELS.getWithMetadata('media:' + m[1], 'stream');
+      if (!obj.value) return new Response('Not found', { status: 404 });
+      return new Response(obj.value, { headers: { 'content-type': 'video/mp4', 'cache-control': 'public, max-age=86400' } });
+    }
+    if (url.pathname === '/status') {
+      const rows = [];
+      for (const item of SCHEDULE) { const s = await getState(env, item.file); rows.push({ date: item.date, file: item.file, step: s.step, tries: s.tries || 0, media: s.media || null, error: s.error || null, at: s.at || null }); }
+      // ?check=1 asks Meta who the token belongs to, what it may do and when it expires (all read-only), so the token
+      // can be tested without anyone seeing it.
+      let account;
+      if (url.searchParams.get('check')) {
+        try {
+          const tok = await token(env, Date.now());
+          const me = await graph(env, tok, 'GET', '/' + env.IG_USER_ID, { fields: 'username' });
+          account = { ok: true, username: me.username, kind: isFb(tok) ? 'facebook-login' : 'instagram-login' };
+          if (isFb(tok)) {
+            const r = await fetch('https://graph.facebook.com/v23.0/debug_token?' + new URLSearchParams({ input_token: tok }), { headers: { Authorization: 'Bearer ' + tok } });
+            const raw = await r.json().catch(() => ({})), d = raw.data || {};
+            if (raw.error) account.debugError = String(raw.error.message).slice(0, 150);
+            const p = await fetch('https://graph.facebook.com/v23.0/me/permissions', { headers: { Authorization: 'Bearer ' + tok } }).then((x) => x.json()).catch(() => ({}));
+            account.granted = (p.data || []).filter((x) => x.status === 'granted').map((x) => x.permission);
+            account.scopes = d.scopes || null;
+            account.expires = d.expires_at ? new Date(d.expires_at * 1000).toISOString().slice(0, 10) : d.expires_at === 0 ? 'never' : null;
+          }
+        } catch (e) { account = { ok: false, error: String(e.message).slice(0, 200) }; }
+      }
+      return json({ today: dayOf(Date.now()), dryRun: env.DRY_RUN === '1', account, reels: rows });
+    }
+    return new Response('instagram-reels: see /status', { status: 404 });
+  },
+};

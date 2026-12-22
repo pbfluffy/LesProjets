@@ -13,6 +13,7 @@ asked or approved it.
 | Village 77 | `village-77/worker` (no package.json) | `village-77` |
 | Pumgoda places lookup | `workers/pumgoda-places-lookup` | `pumgoda-places-lookup` |
 | Montreal French YouTube tokens | `workers/montreal-french-youtube` | `montreal-french-youtube` |
+| Instagram Reels poster (cron) | `workers/instagram-reels` | `instagram-reels` |
 | Single-file legacy Workers | `workers/*.js`, `studio/worklog-worker.js` | paste/deploy per its header comments |
 
 1. `cd` into the folder; `npm install` if it has a `package.json`.
