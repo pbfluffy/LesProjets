@@ -28,10 +28,15 @@ Check it any time at `<PUBLIC_URL>/status`. That shows each Reel as waiting, pro
 3. `npx wrangler deploy`, then `./upload-media.sh` (puts the mp4s in KV), then check `/status` and `/media/<file>`.
 4. First run with `DRY_RUN = "1"`, then switch it to `"0"` and deploy again. From then on, the Reels go out by themselves.
 
-## Adding more Reels
+## Adding more Reels and carousels
 
 Add rows to `schedule.json` (`date` = the day after the YouTube Short, `file`, `caption`), run `./upload-media.sh`,
 then `npx wrangler deploy`. Keep captions under 2,200 characters with 3–5 hashtags.
+
+A **carousel** row is `{ date, file: "<id>", images: ["<id>-01.jpg", …], caption }` (2–10 JPEGs; Instagram takes no PNG).
+The pictures come from the series folder (`node make-carousels.mjs` → `promo/carousels/<id>/NN.jpg`); `upload-media.sh` puts them in
+KV as `media:<id>-NN.jpg` and skips files already there. The Worker makes one container per picture, then the carousel,
+and publishes it on the next 15-minute run. Two rows on one day both go out that afternoon, one after the other.
 
 ## The token (learned 2026-12-22)
 
