@@ -36,8 +36,12 @@ const LATE_DAYS = 2;                       // a missed Reel is still posted this
 const MAX_TRIES = 3;
 const RENEW_EVERY = 7 * 86400000;
 
-const json = (data, status = 200) => new Response(JSON.stringify(data, null, 1), {
-  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+// The montreal-french dashboard reads /status from the browser. It holds nothing secret (the schedule is public
+// once posted), but only our own pages need it, so only they get the CORS header.
+const ORIGINS = ['https://pumbafluffycorgi.com', 'http://localhost:5178'];
+const json = (data, status = 200, origin = '') => new Response(JSON.stringify(data, null, 1), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
+    ...(ORIGINS.includes(origin) ? { 'access-control-allow-origin': origin, vary: 'Origin' } : {}) },
 });
 
 // "2026-12-23" for a moment, in Montreal's calendar.
@@ -103,7 +107,9 @@ async function step(env, now) {
     const c = await graph(env, tok, 'GET', '/' + s.container, { fields: 'status_code,status' });
     if (c.status_code === 'FINISHED') {
       const p = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media_publish', { creation_id: s.container });
-      await putState(env, item.file, { ...s, step: 'done', media: p.id, error: null });
+      // The permalink lets the dashboard link straight to the Reel. Not worth failing a published Reel over.
+      const link = await graph(env, tok, 'GET', '/' + p.id, { fields: 'permalink' }).then((x) => x.permalink || null, () => null);
+      await putState(env, item.file, { ...s, step: 'done', media: p.id, link, error: null });
       return 'published ' + item.file;
     }
     if (c.status_code === 'ERROR' || c.status_code === 'EXPIRED') {
@@ -133,7 +139,7 @@ export default {
     }
     if (url.pathname === '/status') {
       const rows = [];
-      for (const item of SCHEDULE) { const s = await getState(env, item.file); rows.push({ date: item.date, file: item.file, step: s.step, tries: s.tries || 0, media: s.media || null, error: s.error || null, at: s.at || null }); }
+      for (const item of SCHEDULE) { const s = await getState(env, item.file); rows.push({ date: item.date, file: item.file, title: item.caption.split('\n')[0], lesson: (item.caption.match(/^Full lesson: (.+?)\.?$/m) || [])[1] || null, link: s.link || null, step: s.step, tries: s.tries || 0, media: s.media || null, error: s.error || null, at: s.at || null }); }
       // ?check=1 asks Meta who the token belongs to, what it may do and when it expires (all read-only), so the token
       // can be tested without anyone seeing it.
       let account;
@@ -153,7 +159,7 @@ export default {
           }
         } catch (e) { account = { ok: false, error: String(e.message).slice(0, 200) }; }
       }
-      return json({ today: dayOf(Date.now()), dryRun: env.DRY_RUN === '1', account, reels: rows });
+      return json({ today: dayOf(Date.now()), dryRun: env.DRY_RUN === '1', account, reels: rows }, 200, req.headers.get('origin') || '');
     }
     return new Response('instagram-reels: see /status', { status: 404 });
   },

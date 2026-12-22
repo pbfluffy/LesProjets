@@ -122,6 +122,8 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .ev .when{font-size:14px;font-weight:700}.ev .where{font-size:13px;color:var(--mute)}
 .ev .ep{font-size:14px;margin-top:4px}.ev .ep span{color:var(--mute)}
 .ev .why{font-size:13px;color:var(--mute)}.ev .why a{font-weight:700}
+.ig .igh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.ig .err{font-size:13px;color:#c0392b}
+.igbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 12px;font-size:14px}.igbar a{font-weight:700}
 .evfilter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
 .evfilter button{background:transparent;color:var(--ink);border:1px solid var(--line)}.evfilter button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
 /* Tabs (2026-12-17): Schedule = everything that was here; Year plan = the 365 days on its own, without the calendar. */
@@ -179,6 +181,12 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
   <h2>Episodes</h2>
   <div id="tbl"><div class="state">Loading…</div></div>
   <p class="note">Changes save as you make them. Times show Montreal first, Bangkok underneath. "Live" is worked out from the release time once an episode is scheduled. Editing a date here does not touch YouTube: when it differs from YouTube, use "Set on YouTube" under the time.</p>
+</div></section>
+<section class="band sched" style="padding-top:0"><div class="wrap">
+  <h2>Instagram Reels</h2>
+  <div class="igbar"><a href="https://www.instagram.com/pumbafluffydaily/" target="_blank" rel="noopener">@pumbafluffydaily ↗</a><span class="msg" id="igMsg">Loading the Reels schedule…</span></div>
+  <div class="evlist" id="reels"></div>
+  <p class="note">The quiz Shorts, posted as Reels by the instagram-reels Worker on Cloudflare at 15:00 Montreal on their day (retries until 15:45, up to 2 days late). Nothing needs the PC. TikTok is still posted by hand.</p>
 </div></section>
 <section class="band yeartab"><div class="wrap">
   <h2>Year plan</h2>
@@ -340,6 +348,26 @@ function renderEvents(){
 document.querySelector('.evfilter').addEventListener('click',ev=>{const b=ev.target.closest('[data-evf]');if(!b)return;evFilter=b.dataset.evf;
   for(const x of document.querySelectorAll('[data-evf]'))x.setAttribute('aria-pressed',x===b);renderEvents()});
 renderEvents();
+// Instagram Reels: read live from the Worker that posts them (workers/instagram-reels), so this shows what really
+// happened (posted, retrying, failed), not a plan. Its /status is public and sends CORS only to our own origins.
+const IG_STATUS='https://instagram-reels.pbfluffygaming.workers.dev/status';
+const IGS={scheduled:['Scheduled','#2f6f6a'],retry:['Retrying','#c9893a'],posting:['Posting','#2f7fb5'],done:['Posted','#3c9a4c'],skipped:['Not posted','#c0392b']};
+async function loadReels(){
+  const msg=document.getElementById('igMsg'),box=document.getElementById('reels');
+  try{
+    const r=await fetch(IG_STATUS,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+    const d=await r.json(),list=(d.reels||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const k=x=>x.step==='done'?'done':x.step==='skipped'?'skipped':x.step==='processing'?'posting':x.tries>0||x.date<d.today?'retry':'scheduled';
+    const left=list.filter(x=>k(x)!=='done'&&k(x)!=='skipped');
+    const done=list.filter(x=>k(x)==='done').length,lost=list.filter(x=>k(x)==='skipped').length;
+    msg.textContent=done+' of '+list.length+' posted'+(lost?' · '+lost+' not posted':'')+(left.length?' · next '+evDay(left[0].date)+', 15:00 Montreal':'')+(d.dryRun?' · DRY RUN, nothing is posted':'');
+    box.innerHTML=list.length?list.map(x=>{const s=IGS[k(x)];
+      return `<article class="ev ig" style="--c:${s[1]}"><div class="igh"><span class="when">${esc(evDay(x.date))}, 15:00</span><span class="pill" style="--c:${s[1]}">${s[0]}</span></div>
+      <b>${esc(x.title||x.file)}</b>${x.lesson?`<div class="ep"><span>Full lesson:</span> ${esc(x.lesson)}</div>`:''}
+      ${x.error?`<div class="err">${esc(x.error)}</div>`:''}${x.link?`<div class="why"><a href="${esc(x.link)}" target="_blank" rel="noopener">Open the Reel ↗</a></div>`:''}</article>`}).join(''):'<div class="state">No Reels scheduled. Add some to the Worker\'s schedule.json.</div>';
+  }catch(e){msg.textContent="Couldn't reach the Reels Worker ("+e.message+'). Try again later.';}
+}
+loadReels();
 // Year plan (2026-12-17). year-plan.json is written by make-year-plan.cjs in the series folder: one row per storyboard
 // day with up to 5 content tags (year-plan-tags.cjs: Café, Food, Trip, Iconic place…) and its production stage. Owner's
 // feedback the same night: a tab of its own, detailed tags instead of type/stage chips, and the stage as a progress bar.
