@@ -128,7 +128,7 @@ Object.assign(window.TH_EXPLAIN = window.TH_EXPLAIN || {}, {
   'soa-2-33': 'PITR กู้คืนได้ทุกวินาทีในช่วง 35 วันล่าสุด ส่วน on-demand backup เก็บสำเนาเต็มไว้จนกว่าคุณจะลบ',
   'soa-2-34': 'Scaling policy เปลี่ยน desired capacity ภายในช่วงค่าต่ำสุดและสูงสุดที่คุณกำหนด',
   'soa-2-35': 'Multi-AZ DB cluster มี writer หนึ่งตัวและ standby ที่อ่านได้สองตัวในต่าง AZ ปกติ failover ภายใน 35 วินาที',
-  'soa-2-36': 'Application Recovery Controller มีการตรวจความพร้อมและ routing control สำหรับย้ายทราฟฟิกตอน failover',
+  'soa-2-36': 'Routing control ของ Application Recovery Controller ทำงานเหมือนสวิตช์เปิด/ปิดที่ย้ายทราฟฟิกจาก Region หนึ่งไปอีก Region',
   'soa-2-37': 'Warm standby เก็บสำเนาที่ทำงานได้แต่ขนาดเล็ก แล้วขยายเป็นขนาด production เมื่อต้องการ',
   'soa-3-25': 'Inventory เก็บข้อมูลแอปที่ติดตั้ง แพ็กเกจ ไฟล์ และอื่นๆ และซิงก์ไป S3 เพื่อค้นหาได้',
   'soa-3-26': 'Distributor เผยแพร่แพ็กเกจซอฟต์แวร์และติดตั้งบน instance ที่ถูกจัดการ ใช้เดี่ยวหรือร่วมกับ State Manager ก็ได้',
