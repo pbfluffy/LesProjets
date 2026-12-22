@@ -51,6 +51,9 @@ secret, so it lasts until it expires. To see when, paste it into Meta's Access T
 put the new one in with `npx wrangler secret put IG_TOKEN`. `/status?check=1` shows whether the token works,
 whose account it is and which permissions it has. It needs `instagram_content_publish`.
 
+The token in use is a **System User** token with **Expires: Never** (the owner checked it in the debugger on 2026-12-22), so
+there is nothing to renew. It stops working only if the system user, its access or the app is removed in Meta.
+
 ## Limits worth knowing
 
 - Instagram accepts Reels of 3 s–15 min, 9:16, MP4 (H.264/AAC). Our Shorts are 1080x1920, 14–17 s.
