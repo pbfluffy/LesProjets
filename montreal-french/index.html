@@ -145,8 +145,14 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .br::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--p)}
 .br span{position:relative;background:var(--card);border:1px solid var(--p);border-radius:9px;padding:1px 8px;font-weight:800;font-size:14px;line-height:1.25;text-align:center}
 .br small{display:block;font-weight:600;font-size:11px;color:var(--mute);white-space:nowrap}
-.wkc{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid var(--line);border-top:4px solid var(--p);border-radius:11px;padding:8px 9px;background:var(--card);color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.3}
-.wkc b{font-size:13px}.wkc .n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
+/* Each kind of post has its own colour, icon and word (owner, 2026-12-22: "all look the same"), see KIND. The band on top of the
+   card carries them, the card is lightly tinted, and the chips under the week's title double as the legend. */
+.wkc{display:flex;flex-direction:column;align-items:flex-start;gap:5px;border:1.5px solid var(--k);border-radius:12px;padding:0 9px 9px;overflow:hidden;background:color-mix(in srgb,var(--k) 9%,var(--card));color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.3}
+.wkc .kb{align-self:stretch;margin:0 -9px 3px;padding:5px 9px;display:flex;align-items:center;gap:7px;background:var(--k);color:#fff;font-size:14px;font-weight:800}
+.kb svg,.kc svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.kb svg .f,.kc svg .f{fill:currentColor;stroke:none}
+.kcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.kc{display:inline-flex;align-items:center;gap:6px;background:var(--k);color:#fff;border-radius:99px;padding:3px 11px 3px 8px;font-size:13px;font-weight:700;line-height:1.3}
+.kc svg{width:16px;height:16px}
+.wkc .n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
 a.wkc:hover .n{text-decoration:underline}
 .wkf{padding:10px 16px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);margin:0}
 details.more>summary{cursor:pointer;font-weight:700;font-size:15px;padding:12px 0;min-height:44px}
@@ -242,7 +248,7 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
     <ul>
       <li><b>I don't wait for your yes.</b> I make, check and schedule stories, Reels, carousels and feed posts myself, to the standard on this list.</li>
       <li><b>You still see everything.</b> I send you each post with its caption and time when I schedule it, so you can stop it. If I'm not sure one meets the standard, I ask first.</li>
-      <li><b>The weekly rhythm.</b> Reels on Monday, Wednesday and Friday, a carousel on Tuesday, all at 15:00 in Montreal. Stories go out at a time I choose, or the time you give me.</li>
+      <li><b>The weekly rhythm.</b> Reels on Monday, Wednesday and Friday, a carousel on Tuesday, all at 15:00 in Montreal. A story on Saturday and Sunday at 10:00, about that day's new episode. Other stories go out at a time I choose, or the time you give me.</li>
       <li><b>Only French we have checked.</b> Every phrase is copied from an episode that passed the voice check. The Reels narrator speaks English only.</li>
       <li><b>Reels are quizzes.</b> They are made for Instagram, not cut out of an episode.</li>
       <li><b>If a post is late.</b> A Reel, carousel or picture can still go out up to 2 days late. A story that misses its day is dropped.</li>
@@ -420,6 +426,15 @@ const SHORTS=[['2026-12-22','How do Montreal shops say hello?'],['2026-12-23','W
   ['2026-12-29','"C\'est écœurant!" Disgusting or awesome?'],['2026-12-30','"Ça fait deux piasses" How much is that?']].map(([d,t])=>({title:t,at:mtlToUtc(d,'15:00'),url:''}));
 let ytShorts=null;try{ytShorts=JSON.parse(localStorage.getItem('mfYtShorts')||'null')}catch(e){}
 let ytEps=[];try{ytEps=JSON.parse(localStorage.getItem('mfYtEps')||'[]')}catch(e){}
+// Kind of post: colour (white text on it passes 4.5:1), icon, plural. Shapes say it too: a wide screen is an episode, a tall one a
+// Short, a ring a story, a clapperboard a Reel, a stack a carousel, a frame a picture.
+const KIND={Episode:['#c4302b','<rect x="2" y="5" width="20" height="14" rx="3"/><path class="f" d="M10 9l5 3-5 3z"/>','episodes'],
+  Short:['#b05200','<rect x="6" y="2" width="12" height="20" rx="3"/><path class="f" d="M10 9l5 3-5 3z"/>','Shorts'],
+  Story:['#c2185b','<circle cx="12" cy="12" r="9.5" stroke-dasharray="7 3"/><circle class="f" cx="12" cy="12" r="5"/>','stories'],
+  Reel:['#7139b8','<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 8.5h18M8 3l3 5.5M14 3l3 5.5"/><path class="f" d="M10 12l5 2.8-5 2.8z"/>','Reels'],
+  Carousel:['#1b67a8','<rect x="2" y="7" width="14" height="14" rx="3"/><path d="M8 3h10a3 3 0 0 1 3 3v10"/>','carousels'],
+  Picture:['#2b7349','<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M4 17l5-5 4 4 3-3 4 4"/><circle class="f" cx="15.5" cy="8.8" r="1.7"/>','pictures']};
+const kIcon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${KIND[k][1]}</svg>`,kChip=(k,t)=>`<span class="kc" style="--k:${KIND[k][0]}">${kIcon(k)}${esc(t)}</span>`;
 let igItems=null,igFail=false,wkOff=0;
 const addDays=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
 function renderWeek(){
@@ -428,25 +443,24 @@ function renderWeek(){
   // Episodes, best source first: the schedule table, then what YouTube said at the last refresh, then the year plan with its
   // stage (only from today on, so a day never looks empty when an episode is planned but not on YouTube yet).
   const seen=new Set(),plan={};for(const d of year?.days||[])if(d.n!=null)plan[d.n]=d;
-  const ep=(n,at,title,st,url)=>{if(!at||seen.has(n))return;seen.add(n);all.push({at,p:'YouTube',c:'#c4302b',kind:'episode',type:epLabel({n}),title,st:[st[1],st[2]],url})};
+  const ep=(n,at,title,st,url)=>{if(!at||seen.has(n))return;seen.add(n);all.push({at,p:'YouTube',c:'#c4302b',kind:'Episode',type:epLabel({n}),title,st:[st[1],st[2]],url})};
   for(const e of eps)ep(e.n,Date.parse(ytInfo[e.id]?.publishAt||e.release||''),e.title,SM[effective(e)]||SM.todo,/^https:\/\//.test(e.url||'')?e.url:'');
   for(const x of ytEps)ep(x.n,x.at,plan[x.n]?.title||x.title,x.at<=now?SM.live:SM.scheduled,x.url);
   for(const d of Object.values(plan))if(d.date>=today)ep(d.n,mtlToUtc(d.date,'15:00'),d.title,YST[YSI[ypStageOf(d)]??0],'');
   for(const x of ytShorts?.length?ytShorts:SHORTS)all.push({at:x.at,p:'YouTube',c:'#c4302b',kind:'Short',type:'Short',title:x.title.replace(/#Shorts/i,'').replace(/Québec French quiz/,'').trim(),st:x.at<=now?[SM.live[1],SM.live[2]]:[SM.scheduled[1],SM.scheduled[2]],url:x.url});
-  for(const x of igItems||[])all.push({p:'Instagram',c:'#a2398f',kind:'Instagram post',...x});
+  for(const x of igItems||[])all.push({p:'Instagram',c:'#a2398f',kind:x.type,...x});
   const by={};for(const x of all.sort((a,b)=>a.at-b.at))(by[dayKey(x.at,MTL)]||=[]).push(x);
-  const wk=days.flatMap(d=>by[d]||[]),cnt=k=>wk.filter(x=>x.kind===k).length,say=(n,w)=>n?n+' '+w+(n>1?'s':''):'';
-  const sum=[say(cnt('episode'),'episode'),say(cnt('Short'),'Short'),say(cnt('Instagram post'),'Instagram post')].filter(Boolean).join(', ')||'Nothing scheduled yet';
+  const wk=days.flatMap(d=>by[d]||[]),sum=Object.keys(KIND).map(k=>[k,wk.filter(x=>x.kind===k).length]).filter(x=>x[1]).map(([k,n])=>kChip(k,n+' '+(n>1?KIND[k][2]:k==='Episode'?'episode':k==='Short'||k==='Reel'?k:k.toLowerCase()))).join('');
   const day=(k,o)=>fmt(Date.parse(k+'T12:00:00Z'),'UTC',o),h=(ms,tz)=>fmt(ms,tz,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const branch=x=>`<div class="br" style="--p:${x.c}"><span>${h(x.at,MTL)}<small>${esc(fmt(x.at,BKK,{weekday:'short'}))} ${h(x.at,BKK)} BKK</small></span></div>`;
-  const box=x=>{const tag=x.url?'a':'div',ext=/^https:/.test(x.url),t=x.title.replace(/🇨🇦 ?/gu,'').trim();return `<${tag} class="wkc" title="${esc(t)}" style="--p:${x.c}"${x.url?` href="${esc(x.url)}"${ext?' target="_blank" rel="noopener"':''}`:''}><b>${esc(x.type)}</b><span class="n">${esc(t)}</span><span class="pill" style="--c:${x.st[1]}">${esc(x.st[0])}</span></${tag}>`};
+  const box=x=>{const tag=x.url?'a':'div',ext=/^https:/.test(x.url),t=x.title.replace(/🇨🇦 ?/gu,'').trim();return `<${tag} class="wkc" title="${esc(t)}" style="--k:${KIND[x.kind][0]}"${x.url?` href="${esc(x.url)}"${ext?' target="_blank" rel="noopener"':''}`:''}><span class="kb">${kIcon(x.kind)}${esc(x.type)}</span><span class="n">${esc(t)}</span><span class="pill" style="--c:${x.st[1]}">${esc(x.st[0])}</span></${tag}>`};
   // Above the line the latest post sits highest, so on both sides the first post of the day is the one nearest the line.
   const col=(d,i)=>{const xs=by[d]||[],ig=xs.filter(x=>x.p==='Instagram').reverse(),yt=xs.filter(x=>x.p==='YouTube'),c=`grid-column:${i+2}`,past=d<today?' past':'';
     return `<div class="wday${d===today?' today':''}${past}" style="${c}"><b>${d===today?'Today, ':esc(day(d,{weekday:'short'}))+' '}${esc(day(d,{day:'numeric',month:'short'}))}</b></div>
       <div class="up${past}" style="${c}">${ig.map(x=>box(x)+branch(x)).join('')}</div><div class="dn${past}" style="${c}">${yt.map(x=>branch(x)+box(x)).join('')}</div>`};
   const old=document.querySelector('.wkscroll'),keep=old&&old.dataset.seen&&old.dataset.k===mon?old.scrollLeft:null;
   const name=wkOff===0?'This week':wkOff===1?'Next week':wkOff===-1?'Last week':'Week of '+day(days[0],{day:'numeric',month:'long'});
-  document.getElementById('week').innerHTML=`<div class="wkh"><div><h2>${name}</h2><p>${esc(day(days[0],{day:'numeric',month:'short'}))} to ${esc(day(days[6],{day:'numeric',month:'short'}))}: ${sum}</p></div>
+  document.getElementById('week').innerHTML=`<div class="wkh"><div><h2>${name}</h2><p>${esc(day(days[0],{day:'numeric',month:'short'}))} to ${esc(day(days[6],{day:'numeric',month:'short'}))}${sum?'':': nothing scheduled yet'}</p><div class="kcs">${sum}</div></div>
     <div class="wkn"><button class="btn sm ghost" type="button" data-wk="-1" aria-label="Previous week">‹</button><button class="btn sm ghost" type="button" data-wk="0"${wkOff?'':' disabled'}>Today</button><button class="btn sm ghost" type="button" data-wk="1" aria-label="Next week">›</button></div></div>`
     +`<div class="wkscroll" data-k="${mon}" tabindex="0" role="region" aria-label="Week line, scrolls sideways"><div class="wkl"><div class="side" style="grid-row:1;--p:#a2398f"><span>Instagram</span></div><div class="side" style="grid-row:2"></div><div class="side" style="grid-row:3;--p:#c4302b"><span>YouTube</span></div>${days.map(col).join('')}</div></div>`
     +`<p class="wkf">Days and times are Montreal's; the Bangkok time is underneath.${igFail?' Instagram could not be read just now, so its posts are missing here.':igItems?'':' Loading Instagram…'}</p>`;
@@ -472,7 +486,7 @@ async function loadReels(){
     const mark=x=>x.kind==='story'?'●':x.kind==='picture'?'◆':x.kind==='carousel'?'▦':'▶',nm=x=>x.kind==='story'?'Story':x.kind==='picture'?'Picture':x.kind==='carousel'?'Carousel':'Reel';
     const car=x=>x.kind==='carousel',cid=x=>'ig-'+x.file.replace(/\W/g,'-');
     const card=x=>{const s=IGS[k(x)];
-      return `<article class="ev ig" id="${cid(x)}" style="--c:${s[1]}"><div class="igh"><span class="when">${mark(x)} ${nm(x)}${car(x)?' · '+x.slides+' slides':''} · ${esc(evDay(x.date))}, ${igTime(x)}</span><span class="pill" style="--c:${s[1]}">${s[0]}</span></div>
+      return `<article class="ev ig" id="${cid(x)}" style="--c:${s[1]}"><div class="igh"><span class="when">${kChip(nm(x),nm(x)+(car(x)?' · '+x.slides+' slides':''))} ${esc(evDay(x.date))}, ${igTime(x)}</span><span class="pill" style="--c:${s[1]}">${s[0]}</span></div>
       <b>${esc(x.title||x.file)}</b>${x.lesson?`<div class="ep"><span>Full lesson:</span> ${esc(x.lesson)}</div>`:''}
       ${x.error?`<div class="err">${esc(x.error)}</div>`:''}${x.link?`<div class="why"><a href="${esc(x.link)}" target="_blank" rel="noopener">Open on Instagram ↗</a></div>`:''}</article>`};
     igItems=list.map(x=>({at:Date.parse(x.date+'T'+(x.utc||'20:00')+':00Z'),type:nm(x),title:x.title||x.file,st:IGS[k(x)],url:x.link||'#'+cid(x)}));igFail=false;renderWeek();
