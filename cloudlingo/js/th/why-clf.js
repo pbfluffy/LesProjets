@@ -47,7 +47,7 @@ Object.assign(window.TH_WHY = window.TH_WHY || {}, {
   'clf-3-9': ['', 'EKS ใช้รัน Kubernetes', 'Outposts คือฮาร์ดแวร์ AWS ในอาคารของคุณเอง', 'EMR ใช้ประมวลผลข้อมูลขนาดใหญ่'],
   'clf-3-11': ['', 'Compute optimized เหมาะกับงานที่ใช้ CPU หนัก เช่น batch processing', 'Storage optimized เหมาะกับงานอ่านเขียนดิสก์หนัก', 'Burstable เหมาะกับงานเบาที่มีช่วงพุ่งเป็นครั้งคราว'],
   'clf-3-12': ['', 'EC2 ต้องตั้งค่าการขยายระบบและ load balancing เอง', 'Outposts คือฮาร์ดแวร์ AWS ในองค์กร', 'EBS เป็น block storage'],
-  'clf-3-13': ['', 'DataSync ย้ายข้อมูลผ่านเครือข่าย ไม่ใช่แบบออฟไลน์', 'Transfer Acceleration เร่งการอัปโหลดผ่านอินเทอร์เน็ต', 'Direct Connect เป็นลิงก์เครือข่าย ไม่ใช่อุปกรณ์ที่ส่งทางขนส่ง'],
+  'clf-3-13': ['', 'DataSync คัดลอกไฟล์และอ็อบเจกต์ ไม่ใช่ schema ของฐานข้อมูล', 'Transfer Acceleration เร่งการอัปโหลดไปยัง S3', 'Direct Connect เป็นลิงก์เครือข่ายส่วนตัว'],
   'clf-3-14': ['', 'EFS เป็นระบบไฟล์ใน AWS ไม่มีอินเทอร์เฟซแบบวอลุ่มหรือเทป', 'AWS Backup รวมการสำรองข้อมูลไว้ที่เดียว', 'FSx ให้ระบบไฟล์แบบ managed ใน AWS ไม่มีอินเทอร์เฟซแบบวอลุ่มหรือเทป'],
   'clf-3-15': ['', 'Glacier เป็น storage class ไม่ใช่เครื่องมือจัดการ backup ข้ามบริการ', 'Storage Gateway เชื่อมแอปในองค์กรเข้ากับ storage บนคลาวด์', 'Snowball ย้ายข้อมูลแบบออฟไลน์'],
   'clf-3-17': ['', 'ECS เป็นบริการคอนเทนเนอร์ของ AWS เอง ไม่ใช่ Kubernetes', 'Batch ใช้รันงาน batch', 'Lightsail ให้เซิร์ฟเวอร์และคอนเทนเนอร์แบบง่าย ไม่ใช่ Kubernetes แบบ managed'],

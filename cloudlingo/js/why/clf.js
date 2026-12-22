@@ -49,7 +49,7 @@ Object.assign(window.WHY_NOT = window.WHY_NOT || {}, {
   'clf-3-9': ['', 'EKS runs Kubernetes.', 'Outposts is AWS hardware in your own building.', 'EMR is for big data processing.'],
   'clf-3-11': ['', 'Compute optimized suits CPU-heavy work like batch processing.', 'Storage optimized suits heavy disk reads and writes.', 'Burstable suits light workloads with occasional spikes.'],
   'clf-3-12': ['', 'With EC2 you set up scaling and load balancing yourself.', 'Outposts is AWS hardware on-premises.', 'EBS is block storage.'],
-  'clf-3-13': ['', 'DataSync moves data over the network, not offline.', 'Transfer Acceleration speeds up uploads over the internet.', 'Direct Connect is a network link, not a device you ship.'],
+  'clf-3-13': ['', 'DataSync copies files and objects, not database schemas.', 'Transfer Acceleration speeds up uploads to S3.', 'Direct Connect is a private network link.'],
   'clf-3-14': ['', 'EFS is a file system in AWS; it has no volume or tape interfaces.', 'AWS Backup centralizes backups.', 'FSx provides managed file systems in AWS, without volume or tape interfaces.'],
   'clf-3-15': ['', 'Glacier is a storage class, not a tool that manages backups across services.', 'Storage Gateway connects on-premises apps to cloud storage.', 'Snowball moves data offline.'],
   'clf-3-17': ['', 'ECS is AWS’s own container service, not Kubernetes.', 'Batch runs batch jobs.', 'Lightsail offers simple servers and containers, not managed Kubernetes.'],

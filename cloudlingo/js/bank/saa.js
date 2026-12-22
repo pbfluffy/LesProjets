@@ -349,7 +349,7 @@ addQuestions('saa-4', [
     e: 'Activated cost allocation tags appear in Cost Explorer and the Cost and Usage Report, so you can split costs by tag.' },
   { t: 'mc', q: 'A company must move 80 TB to AWS once, but its internet link would take months. What is usually fastest and cheapest?',
     o: ['AWS Snowball Edge devices', 'A new Site-to-Site VPN', 'Uploading over the internet with more threads', 'S3 Transfer Acceleration'], a: 0,
-    e: 'Snowball devices move large data offline, avoiding weeks of transfer over a slow link.' },
+    e: 'Snowball devices move large data offline, avoiding weeks of transfer over a slow link. AWS no longer offers them to new customers, but the exam guide still lists the Snow Family.' },
   { t: 'mc', q: 'A job runs for 5 minutes once a night. Which design avoids paying for idle servers?',
     o: ['Trigger a Lambda function or Fargate task with EventBridge Scheduler', 'Run an EC2 instance 24/7 that starts the job each night with a cron entry', 'Run the job on a Dedicated Host reserved for it', 'Keep a large RDS instance running to host the job'], a: 0,
     e: 'Scheduled serverless compute only charges while the job runs.' },
