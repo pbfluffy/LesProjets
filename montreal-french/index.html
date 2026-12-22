@@ -204,9 +204,9 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
   <h2>Instagram</h2>
   <div class="igbar"><a href="https://www.instagram.com/pumbafluffydaily/" target="_blank" rel="noopener">@pumbafluffydaily ↗</a><span class="msg" id="igMsg">Loading the Reels schedule…</span></div>
   <div class="igcals" id="igCal"></div>
-  <div class="iglegend"><span><i>▶</i> Reel</span><span><i>▦</i> Carousel</span><span><i>●</i> Story</span><span>Colour = status</span></div>
+  <div class="iglegend"><span><i>▶</i> Reel</span><span><i>▦</i> Carousel</span><span><i>●</i> Story</span><span><i>◆</i> Picture</span><span>Colour = status</span></div>
   <div class="evlist" id="reels"></div>
-  <p class="note">Quiz Reels, swipeable word carousels and stories, posted by the instagram-reels Worker on Cloudflare at the Montreal time shown (retries for 45 minutes; Reels and carousels up to 2 days late, stories never). Nothing needs the PC. TikTok is still posted by hand.</p>
+  <p class="note">Quiz Reels, swipeable word carousels, single pictures and stories, posted by the instagram-reels Worker on Cloudflare at the Montreal time shown (retries for 45 minutes; up to 2 days late, stories never). Nothing needs the PC. TikTok is still posted by hand.</p>
   <details class="igrules" id="igRules"><summary>The rules Claude follows here</summary>
     <ul>
       <li><b>I don't wait for your yes.</b> I make, check and schedule stories, Reels, carousels and feed posts myself, to the standard on this list.</li>
@@ -214,7 +214,7 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
       <li><b>The weekly rhythm.</b> Reels on Monday, Wednesday and Friday, a carousel on Tuesday, all at 15:00 in Montreal. Stories go out at a time I choose, or the time you give me.</li>
       <li><b>Only French we have checked.</b> Every phrase is copied from an episode that passed the voice check. The Reels narrator speaks English only.</li>
       <li><b>Reels are quizzes.</b> They are made for Instagram, not cut out of an episode.</li>
-      <li><b>If a post is late.</b> A Reel or carousel can still go out up to 2 days late. A story that misses its day is dropped.</li>
+      <li><b>If a post is late.</b> A Reel, carousel or picture can still go out up to 2 days late. A story that misses its day is dropped.</li>
       <li><b>If a post fails.</b> It shows here in red with the reason. I tell you, and ask before posting it again.</li>
       <li><b>What I never do unless you ask.</b> Delete or change a post, answer comments or messages, follow or invite people, share to Facebook, or pay for ads.</li>
       <li><b>Your keys stay yours.</b> I never see or save your Instagram password or access key.</li>
@@ -395,7 +395,7 @@ async function loadReels(){
     const left=list.filter(x=>k(x)!=='done'&&k(x)!=='skipped');
     const done=list.filter(x=>k(x)==='done').length,lost=list.filter(x=>k(x)==='skipped').length;
     msg.textContent=done+' of '+list.length+' posted'+(lost?' · '+lost+' not posted':'')+(left.length?' · next '+evDay(left[0].date)+', '+igTime(left[0])+' Montreal':'')+(d.dryRun?' · DRY RUN, nothing is posted':'');
-    const mark=x=>x.kind==='story'?'●':x.kind==='carousel'?'▦':'▶',nm=x=>x.kind==='story'?'Story':x.kind==='carousel'?'Carousel':'Reel';
+    const mark=x=>x.kind==='story'?'●':x.kind==='picture'?'◆':x.kind==='carousel'?'▦':'▶',nm=x=>x.kind==='story'?'Story':x.kind==='picture'?'Picture':x.kind==='carousel'?'Carousel':'Reel';
     const car=x=>x.kind==='carousel',cid=x=>'ig-'+x.file.replace(/\W/g,'-');
     const card=x=>{const s=IGS[k(x)];
       return `<article class="ev ig" id="${cid(x)}" style="--c:${s[1]}"><div class="igh"><span class="when">${mark(x)} ${nm(x)}${car(x)?' · '+x.slides+' slides':''} · ${esc(evDay(x.date))}, ${igTime(x)}</span><span class="pill" style="--c:${s[1]}">${s[0]}</span></div>
