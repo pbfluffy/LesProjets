@@ -1,0 +1,25 @@
+name = "instagram-reels"
+main = "worker.js"
+compatibility_date = "2026-06-05"
+# Instagram downloads the videos from the workers.dev address. No preview URLs needed.
+workers_dev = true
+preview_urls = false
+
+# Videos, the renewed Instagram token and each Reel's state (see worker.js). The id is not a secret.
+# Fill it in after: npx wrangler kv namespace create REELS
+[[kv_namespaces]]
+binding = "REELS"
+id = "2a604c701eb44f9fbe6984c657c80c89"
+
+# Public values only. IG_TOKEN is NOT here: it's an encrypted secret the owner types:
+#   npx wrangler secret put IG_TOKEN
+[vars]
+IG_USER_ID = "17841459500954498"
+PUBLIC_URL = "https://instagram-reels.pbfluffygaming.workers.dev"
+# "1" = log what it would do, call nothing at Instagram. Set to "0" once the account is connected.
+DRY_RUN = "0"
+
+# Every 15 minutes from 20:00 to 20:59 UTC = 15:00 Montreal in winter (EST). Each run moves the day's Reel one step.
+# In summer (EDT) this is 16:00 Montreal; fine for Reels, change to "*/15 19 * * *" if 15:00 matters.
+[triggers]
+crons = ["*/15 20 * * *"]
