@@ -152,6 +152,11 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .kb svg,.kc svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.kb svg .f,.kc svg .f{fill:currentColor;stroke:none}
 .kcs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.kc{display:inline-flex;align-items:center;gap:6px;background:var(--k);color:#fff;border-radius:99px;padding:3px 11px 3px 8px;font-size:13px;font-weight:700;line-height:1.3}
 .kc svg{width:16px;height:16px}
+/* On the week line the chips are filter buttons: tap to show only that kind, tap more to combine, tap again to drop it. */
+button.kc{font-family:inherit;border:2px solid var(--k);min-height:36px;cursor:pointer}button.kc[aria-pressed=false].off{background:transparent;color:var(--ink);opacity:.75}
+button.kc:hover{filter:brightness(1.12)}button.kc:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+/* Beside the dates, not after the chips: there it wrapped to a row of its own on a phone and pushed the line down. */
+.wkall{font:700 14px "Nunito Sans",sans-serif;color:var(--ink);background:none;border:0;text-decoration:underline;cursor:pointer;padding:12px;margin:-12px 0 -12px 2px}
 .wkc .n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
 a.wkc:hover .n{text-decoration:underline}
 .wkf{padding:10px 16px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);margin:0}
@@ -435,7 +440,7 @@ const KIND={Episode:['#c4302b','<rect x="2" y="5" width="20" height="14" rx="3"/
   Carousel:['#1b67a8','<rect x="2" y="7" width="14" height="14" rx="3"/><path d="M8 3h10a3 3 0 0 1 3 3v10"/>','carousels'],
   Picture:['#2b7349','<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M4 17l5-5 4 4 3-3 4 4"/><circle class="f" cx="15.5" cy="8.8" r="1.7"/>','pictures']};
 const kIcon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${KIND[k][1]}</svg>`,kChip=(k,t)=>`<span class="kc" style="--k:${KIND[k][0]}">${kIcon(k)}${esc(t)}</span>`;
-let igItems=null,igFail=false,wkOff=0;
+let igItems=null,igFail=false,wkOff=0;const wkKinds=new Set(); // kinds picked on the chips; empty = show everything. Stays while moving between weeks
 const addDays=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
 function renderWeek(){
   const now=Date.now(),today=dayKey(now,MTL),dow=(new Date(today+'T12:00:00Z').getUTCDay()+6)%7,mon=addDays(today,wkOff*7-dow),days=[...Array(7)].map((_,i)=>addDays(mon,i));
@@ -450,17 +455,20 @@ function renderWeek(){
   for(const x of ytShorts?.length?ytShorts:SHORTS)all.push({at:x.at,p:'YouTube',c:'#c4302b',kind:'Short',type:'Short',title:x.title.replace(/#Shorts/i,'').replace(/Québec French quiz/,'').trim(),st:x.at<=now?[SM.live[1],SM.live[2]]:[SM.scheduled[1],SM.scheduled[2]],url:x.url});
   for(const x of igItems||[])all.push({p:'Instagram',c:'#a2398f',kind:x.type,...x});
   const by={};for(const x of all.sort((a,b)=>a.at-b.at))(by[dayKey(x.at,MTL)]||=[]).push(x);
-  const wk=days.flatMap(d=>by[d]||[]),sum=Object.keys(KIND).map(k=>[k,wk.filter(x=>x.kind===k).length]).filter(x=>x[1]).map(([k,n])=>kChip(k,n+' '+(n>1?KIND[k][2]:k==='Episode'?'episode':k==='Short'||k==='Reel'?k:k.toLowerCase()))).join('');
+  const wk=days.flatMap(d=>by[d]||[]),cnt=k=>wk.filter(x=>x.kind===k).length,
+    // Counts always cover the whole week. A picked kind keeps its chip in a week that has none, so it can be tapped off.
+    sum=Object.keys(KIND).filter(k=>cnt(k)||wkKinds.has(k)).map(k=>{const n=cnt(k),on=wkKinds.has(k);
+      return `<button type="button" class="kc${wkKinds.size&&!on?' off':''}" data-kind="${k}" aria-pressed="${on}" style="--k:${KIND[k][0]}">${kIcon(k)}${n} ${n!==1?KIND[k][2]:k==='Short'||k==='Reel'?k:k.toLowerCase()}</button>`}).join('');
   const day=(k,o)=>fmt(Date.parse(k+'T12:00:00Z'),'UTC',o),h=(ms,tz)=>fmt(ms,tz,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const branch=x=>`<div class="br" style="--p:${x.c}"><span>${h(x.at,MTL)}<small>${esc(fmt(x.at,BKK,{weekday:'short'}))} ${h(x.at,BKK)} BKK</small></span></div>`;
   const box=x=>{const tag=x.url?'a':'div',ext=/^https:/.test(x.url),t=x.title.replace(/🇨🇦 ?/gu,'').trim();return `<${tag} class="wkc" title="${esc(t)}" style="--k:${KIND[x.kind][0]}"${x.url?` href="${esc(x.url)}"${ext?' target="_blank" rel="noopener"':''}`:''}><span class="kb">${kIcon(x.kind)}${esc(x.type)}</span><span class="n">${esc(t)}</span><span class="pill" style="--c:${x.st[1]}">${esc(x.st[0])}</span></${tag}>`};
   // Above the line the latest post sits highest, so on both sides the first post of the day is the one nearest the line.
-  const col=(d,i)=>{const xs=by[d]||[],ig=xs.filter(x=>x.p==='Instagram').reverse(),yt=xs.filter(x=>x.p==='YouTube'),c=`grid-column:${i+2}`,past=d<today?' past':'';
+  const col=(d,i)=>{const xs=(by[d]||[]).filter(x=>!wkKinds.size||wkKinds.has(x.kind)),ig=xs.filter(x=>x.p==='Instagram').reverse(),yt=xs.filter(x=>x.p==='YouTube'),c=`grid-column:${i+2}`,past=d<today?' past':'';
     return `<div class="wday${d===today?' today':''}${past}" style="${c}"><b>${d===today?'Today, ':esc(day(d,{weekday:'short'}))+' '}${esc(day(d,{day:'numeric',month:'short'}))}</b></div>
       <div class="up${past}" style="${c}">${ig.map(x=>box(x)+branch(x)).join('')}</div><div class="dn${past}" style="${c}">${yt.map(x=>branch(x)+box(x)).join('')}</div>`};
   const old=document.querySelector('.wkscroll'),keep=old&&old.dataset.seen&&old.dataset.k===mon?old.scrollLeft:null;
   const name=wkOff===0?'This week':wkOff===1?'Next week':wkOff===-1?'Last week':'Week of '+day(days[0],{day:'numeric',month:'long'});
-  document.getElementById('week').innerHTML=`<div class="wkh"><div><h2>${name}</h2><p>${esc(day(days[0],{day:'numeric',month:'short'}))} to ${esc(day(days[6],{day:'numeric',month:'short'}))}${sum?'':': nothing scheduled yet'}</p><div class="kcs">${sum}</div></div>
+  document.getElementById('week').innerHTML=`<div class="wkh"><div><h2>${name}</h2><p>${esc(day(days[0],{day:'numeric',month:'short'}))} to ${esc(day(days[6],{day:'numeric',month:'short'}))}${sum?'':': nothing scheduled yet'}${wkKinds.size?'<button type="button" class="wkall" data-kind="">Show all</button>':''}</p><div class="kcs" role="group" aria-label="Show only">${sum}</div></div>
     <div class="wkn"><button class="btn sm ghost" type="button" data-wk="-1" aria-label="Previous week">‹</button><button class="btn sm ghost" type="button" data-wk="0"${wkOff?'':' disabled'}>Today</button><button class="btn sm ghost" type="button" data-wk="1" aria-label="Next week">›</button></div></div>`
     +`<div class="wkscroll" data-k="${mon}" tabindex="0" role="region" aria-label="Week line, scrolls sideways"><div class="wkl"><div class="side" style="grid-row:1;--p:#a2398f"><span>Instagram</span></div><div class="side" style="grid-row:2"></div><div class="side" style="grid-row:3;--p:#c4302b"><span>YouTube</span></div>${days.map(col).join('')}</div></div>`
     +`<p class="wkf">Days and times are Montreal's; the Bangkok time is underneath.${igFail?' Instagram could not be read just now, so its posts are missing here.':igItems?'':' Loading Instagram…'}</p>`;
@@ -468,7 +476,9 @@ function renderWeek(){
   const sc=document.querySelector('.wkscroll'),td=sc.querySelector('.wday.today');if(sc.clientWidth)sc.dataset.seen='1'; // drawn while the page is still hidden, it can't scroll: don't keep that position
   sc.scrollLeft=keep??(td?td.offsetLeft-sc.querySelector('.wday').offsetLeft:0);
 }
-document.getElementById('week').addEventListener('click',ev=>{const b=ev.target.closest('[data-wk]');if(!b)return;const n=+b.dataset.wk;wkOff=n?wkOff+n:0;renderWeek();document.querySelector(`[data-wk="${n}"]`)?.focus()});
+document.getElementById('week').addEventListener('click',ev=>{const c=ev.target.closest('[data-kind]');
+  if(c){const k=c.dataset.kind;if(!k)wkKinds.clear();else if(!wkKinds.delete(k))wkKinds.add(k);renderWeek();(document.querySelector(`#week [data-kind="${k}"]`)||document.querySelector('#week [data-kind]'))?.focus({preventScroll:true});return}
+  const b=ev.target.closest('[data-wk]');if(!b)return;const n=+b.dataset.wk;wkOff=n?wkOff+n:0;renderWeek();document.querySelector(`[data-wk="${n}"]`)?.focus()});
 // Instagram Reels: read live from the Worker that posts them (workers/instagram-reels), so this shows what really
 // happened (posted, retrying, failed), not a plan. Its /status is public and sends CORS only to our own origins.
 const IG_STATUS='https://instagram-reels.pbfluffygaming.workers.dev/status';
