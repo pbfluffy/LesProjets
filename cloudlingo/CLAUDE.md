@@ -1,7 +1,7 @@
 # cloudlingo
 
-Bite-sized lessons for AWS certifications (CLF-C02, AIF-C01, SAA-C03, DVA-C02, SOA-C03, DEA-C01) and ITIL 4
-Foundation. Live: `/cloudlingo/`. **Plain static HTML/CSS/JS — no npm, no bundler, no build step.** `README.md`
+Bite-sized lessons for AWS certifications (CLF-C02, AIF-C01, SAA-C03, DVA-C02, SOA-C03, DEA-C01, AIP-C01) and
+ITIL 4 Foundation. Live: `/cloudlingo/`. **Plain static HTML/CSS/JS — no npm, no bundler, no build step.** `README.md`
 has the full feature list.
 
 ## Layout

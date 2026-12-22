@@ -2388,7 +2388,7 @@ let CLOUD_BANK = null;
 // The question bank, loaded from the app's own data files the first time the tab opens.
 function loadCloudBank(){
   if (CLOUD_BANK) return CLOUD_BANK;
-  const files = ['data','bank/clf','bank/aif','bank/saa','bank/dva','bank/soa','bank/dea','th/clf','th/aif','th/saa','th/dva','th/soa','th/dea'].map(f => '/cloudlingo/js/' + f + '.js');
+  const files = ['data','bank/clf','bank/aif','bank/saa','bank/dva','bank/soa','bank/dea','bank/aip','th/clf','th/aif','th/saa','th/dva','th/soa','th/dea','th/aip'].map(f => '/cloudlingo/js/' + f + '.js');
   CLOUD_BANK = files.reduce((p, src) => p.then(() => new Promise(res => {
     const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = res; document.head.appendChild(el);
   })), Promise.resolve()).then(() => {
