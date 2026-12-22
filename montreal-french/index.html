@@ -419,13 +419,19 @@ renderEvents();
 const SHORTS=[['2026-12-22','How do Montreal shops say hello?'],['2026-12-23','What does "il fait frette" mean?'],['2026-12-28','In Québec, "une liqueur" is…'],
   ['2026-12-29','"C\'est écœurant!" Disgusting or awesome?'],['2026-12-30','"Ça fait deux piasses" How much is that?']].map(([d,t])=>({title:t,at:mtlToUtc(d,'15:00'),url:''}));
 let ytShorts=null;try{ytShorts=JSON.parse(localStorage.getItem('mfYtShorts')||'null')}catch(e){}
+let ytEps=[];try{ytEps=JSON.parse(localStorage.getItem('mfYtEps')||'[]')}catch(e){}
 let igItems=null,igFail=false,wkOff=0;
 const addDays=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
 function renderWeek(){
   const now=Date.now(),today=dayKey(now,MTL),dow=(new Date(today+'T12:00:00Z').getUTCDay()+6)%7,mon=addDays(today,wkOff*7-dow),days=[...Array(7)].map((_,i)=>addDays(mon,i));
   const all=[];
-  for(const e of eps){const at=Date.parse(ytInfo[e.id]?.publishAt||e.release||'');if(!at)continue;const st=SM[effective(e)]||SM.todo;
-    all.push({at,p:'YouTube',c:'#c4302b',kind:'episode',type:epLabel(e),title:e.title,st:[st[1],st[2]],url:/^https:\/\//.test(e.url||'')?e.url:''})}
+  // Episodes, best source first: the schedule table, then what YouTube said at the last refresh, then the year plan with its
+  // stage (only from today on, so a day never looks empty when an episode is planned but not on YouTube yet).
+  const seen=new Set(),plan={};for(const d of year?.days||[])if(d.n!=null)plan[d.n]=d;
+  const ep=(n,at,title,st,url)=>{if(!at||seen.has(n))return;seen.add(n);all.push({at,p:'YouTube',c:'#c4302b',kind:'episode',type:epLabel({n}),title,st:[st[1],st[2]],url})};
+  for(const e of eps)ep(e.n,Date.parse(ytInfo[e.id]?.publishAt||e.release||''),e.title,SM[effective(e)]||SM.todo,/^https:\/\//.test(e.url||'')?e.url:'');
+  for(const x of ytEps)ep(x.n,x.at,plan[x.n]?.title||x.title,x.at<=now?SM.live:SM.scheduled,x.url);
+  for(const d of Object.values(plan))if(d.date>=today)ep(d.n,mtlToUtc(d.date,'15:00'),d.title,YST[YSI[ypStageOf(d)]??0],'');
   for(const x of ytShorts?.length?ytShorts:SHORTS)all.push({at:x.at,p:'YouTube',c:'#c4302b',kind:'Short',type:'Short',title:x.title.replace(/#Shorts/i,'').replace(/Québec French quiz/,'').trim(),st:x.at<=now?[SM.live[1],SM.live[2]]:[SM.scheduled[1],SM.scheduled[2]],url:x.url});
   for(const x of igItems||[])all.push({p:'Instagram',c:'#a2398f',kind:'Instagram post',...x});
   const by={};for(const x of all.sort((a,b)=>a.at-b.at))(by[dayKey(x.at,MTL)]||=[]).push(x);
@@ -532,7 +538,7 @@ function renderYear(){
 document.querySelector('.yeartab').addEventListener('click',ev=>{const b=ev.target.closest('[data-ypt]');if(!b)return;const t=b.dataset.ypt;
   ypTag=t==='all'||t===ypTag?'all':t;renderYear();if(b.classList.contains('chip'))document.getElementById('ypTags').scrollIntoView({block:'nearest'})});
 document.getElementById('ypQ').addEventListener('input',ev=>{ypQ=ev.target.value;renderYear()});
-fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))).then(j=>{year=j;renderYear()})
+fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))).then(j=>{year=j;renderYear();renderWeek()})
   .catch(e=>{document.getElementById('year').innerHTML=`<div class="state err">Could not load the year plan (${esc(e.message)}).</div>`});
 // Tabs: remembered in localStorage mfTab and in the address (#year), so a shared or reloaded link opens the same view.
 function setTab(t){document.body.classList.toggle('tab-year',t==='year');for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
@@ -636,7 +642,7 @@ save = async () => {
 // Uploading stays in YouTube Studio: videos uploaded through an unaudited API project are locked to private.
 const YT_WORKER = 'https://montreal-french-youtube.pbfluffygaming.workers.dev';
 const YT_API = 'https://www.googleapis.com/youtube/v3/';
-const SERIES = 'Montreal French with Pumba';
+const SERIES = 'Montreal French with Pumba'; // anywhere in the title: since the 22 Dec 2026 retitle it comes last ("… | Montreal French with Pumba Ep. 15")
 let ytToken = null, ytState = 'unknown', ytBusy = false, ytChannel = ''; // ytChannel: title (@handle) of the connected channel; ytState: unknown | connected | not_connected | error
 const ytMsg = (t, warn) => { $('ytMsg').textContent = t; $('ytMsg').style.color = warn ? 'var(--amber)' : ''; };
 function ytShowState() {
@@ -687,8 +693,8 @@ async function ytSync() {
         // (A video uploaded straight to public would be missed; the series always schedules.)
         const at = it.snippet?.publishedAt ? new Date(Date.parse(it.snippet.publishedAt)).toISOString() : '';
         if (id && at && it.status?.privacyStatus === 'public') publicAt[id] = at;
-        else if (id && at) seenUploads.push({ v: id, n: t.startsWith(SERIES) ? n : null, at });
-        if (id && n !== null && t.startsWith(SERIES) && !(n in found)) found[n] = id; // newest upload wins
+        else if (id && at) seenUploads.push({ v: id, n: t.includes(SERIES) ? n : null, at });
+        if (id && n !== null && t.includes(SERIES) && !(n in found)) found[n] = id; // newest upload wins
       }
       if (!(page = pl.nextPageToken)) break;
     }
@@ -714,6 +720,9 @@ async function ytSync() {
       const v = await yt('videos?part=status,snippet&id=' + ids.slice(i, i + 50).join(','));
       for (const it of v.items || []) vids[it.id] = it;
     }
+    // Every episode video with its real release time, for the week line: the schedule table holds only the first episodes.
+    ytEps = Object.entries(found).map(([n, id]) => ({ n: +n, v: vids[id] })).filter((x) => x.v).map(({ n, v }) => ({ n, title: v.snippet?.title || '', at: Date.parse(v.status?.publishAt || (v.status?.privacyStatus === 'public' ? v.snippet?.publishedAt : '') || ''), url: 'https://youtu.be/' + v.id })).filter((x) => x.at);
+    localStorage.setItem('mfYtEps', JSON.stringify(ytEps));
     // Shorts for the week view: public ones at their publish time, scheduled ones at publishAt, drafts left out.
     ytShorts = shortIds.map((id) => vids[id]).filter(Boolean).map((v) => ({ title: v.snippet?.title || '', at: Date.parse(v.status?.publishAt || (v.status?.privacyStatus === 'public' ? v.snippet?.publishedAt : '') || ''), url: 'https://youtu.be/' + v.id })).filter((x) => x.at);
     localStorage.setItem('mfYtShorts', JSON.stringify(ytShorts));
