@@ -38,6 +38,9 @@ The pictures come from the series folder (`node make-carousels.mjs` → `promo/c
 KV as `media:<id>-NN.jpg` and skips files already there. The Worker makes one container per picture, then the carousel,
 and publishes it on the next 15-minute run. Two rows on one day both go out that afternoon, one after the other.
 
+A **feed picture** row is `{ date, file: "p01-name.jpg", caption }`: one JPEG (4:5 to 1.91:1, ours are 1080x1350, 8 MB at most) from
+the series folder's `promo/feed/`. It stays on the profile, goes out in one run and may be up to 2 days late.
+
 A **story** row is `{ date, file: "s01-name.jpg", story: true, utc: "08:30", title }`: one 1080x1920 JPEG from the series folder's
 `promo/stories/` (`node make-story.mjs`). The API can't add link, poll or quiz stickers. A story goes out in one run and is
 never posted on a later day. Any row can set `utc` ("HH:MM", on a quarter hour; `date` is the Montreal day); without it, 20:00 UTC.

@@ -14,6 +14,7 @@ node -e "for (const x of require('./schedule.json')) for (const f of x.images ||
   if [ -z "${FORCE:-}" ] && grep -q "\"media:$f\"" <<<"$HAVE"; then echo "have $f"; continue; fi
   case "$f" in
     s[0-9]*.jpg) src="${STORY_DIR:-$HOME/Documents/AI documents/Montreal French/promo/stories}/$f" ;;   # stories
+    p[0-9]*.jpg) src="${FEED_DIR:-$HOME/Documents/AI documents/Montreal French/promo/feed}/$f" ;;   # single feed pictures
     *.jpg) id="${f%-*}"; src="$CAR/$id/${f##*-}" ;;
     *) src="$DIR/$f" ;;
   esac
