@@ -19,7 +19,7 @@ PUBLIC_URL = "https://instagram-reels.pbfluffygaming.workers.dev"
 # "1" = log what it would do, call nothing at Instagram. Set to "0" once the account is connected.
 DRY_RUN = "0"
 
-# Every 15 minutes from 20:00 to 20:59 UTC = 15:00 Montreal in winter (EST). Each run moves the day's Reel one step.
-# In summer (EDT) this is 16:00 Montreal; fine for Reels, change to "*/15 19 * * *" if 15:00 matters.
+# Every 15 minutes, all day: each schedule row has its own hour (20:00 UTC = 15:00 Montreal in winter, unless the row sets
+# `utc`), and runs outside it do nothing. In summer (EDT) 20:00 UTC is 16:00 Montreal: change DEFAULT_UTC in worker.js.
 [triggers]
-crons = ["*/15 20 * * *"]
+crons = ["*/15 * * * *"]
