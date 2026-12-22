@@ -2,13 +2,16 @@
 //
 // Why a Worker: Instagram's Content Publishing API only takes a video by public URL, and a Reel is published in two
 // steps (create a container, wait until Instagram has processed the video, then publish it). Processing takes from
-// seconds to a few minutes, so the cron runs every 15 minutes in one window (20:00–20:59 UTC = 15:00 Montreal in
-// winter, one day after the Short is live on YouTube) and each run moves the day's Reel one step on:
+// seconds to a few minutes, so the cron runs every 15 minutes and each run in a post's own hour moves it one step on.
+// That hour starts at 20:00 UTC (15:00 Montreal in winter), or at the row's own `utc` time, e.g. "08:30":
 //   no container yet          -> POST /<ig-user>/media (media_type=REELS, video_url, caption) and remember its id
 //   container IN_PROGRESS     -> wait for the next run
 //   container FINISHED        -> POST /<ig-user>/media_publish, remember the media id: done
 //   container ERROR / EXPIRED -> forget it so the next run starts over (at most 3 tries a Reel, then it is skipped)
 // A Reel whose day was missed (Worker down, token expired) is still posted up to 2 days late, never later.
+//
+// Stories ({ file: "x.jpg", story: true, utc, title }) are one 1080x1920 JPEG, live for 24 h. The API can't add stickers or
+// links to them. They go out in a single run (a picture is ready in seconds) and are never posted on a later day.
 //
 // Routes (all GET, nothing secret in them):
 //   /media/<file>.mp4   the video, read from KV. Instagram downloads it from here, so it must stay public.
@@ -78,42 +81,58 @@ async function graph(env, tok, method, path, params) {
 }
 
 // The Reel that is due now: the oldest not-done entry whose day has come, at most LATE_DAYS old.
-async function dueReel(env, today) {
+const DEFAULT_UTC = '20:00';
+const WINDOW_MIN = 60;                     // runs from a row's time until this many minutes later may work on it
+function inWindow(item, now) {
+  const [h, m] = (item.utc || DEFAULT_UTC).split(':').map(Number), d = new Date(now);
+  const since = d.getUTCHours() * 60 + d.getUTCMinutes() - (h * 60 + m);
+  return since >= 0 && since < WINDOW_MIN;
+}
+async function dueReel(env, today, now) {
   for (const item of [...SCHEDULE].sort((a, b) => a.date.localeCompare(b.date))) {
     const late = daysBetween(item.date, today);
     if (late < 0) break;
+    if (!inWindow(item, now)) continue;
     const s = await getState(env, item.file);
     if (s.step === 'done' || s.step === 'skipped') continue;
-    if (late > LATE_DAYS) { await putState(env, item.file, { ...s, step: 'skipped', error: 'missed its day by more than ' + LATE_DAYS + ' days' }); continue; }
+    const max = item.story ? 0 : LATE_DAYS;
+    if (late > max) { await putState(env, item.file, { ...s, step: 'skipped', error: 'missed its day' + (max ? ' by more than ' + max + ' days' : '') }); continue; }
     return { item, s };
   }
   return null;
 }
 
 async function step(env, now) {
-  const today = dayOf(now), due = await dueReel(env, today);
+  const today = dayOf(now), due = await dueReel(env, today, now);
   if (!due) return 'nothing due on ' + today;
-  const { item, s } = due, dry = env.DRY_RUN === '1';
+  const { item } = due; let { s } = due; const dry = env.DRY_RUN === '1';
   // A schedule row is a Reel ({ file: "x.mp4" }) or a carousel ({ file: "<id>", images: ["<id>-01.jpg", …] }, 2–10 JPEGs).
   const base = env.PUBLIC_URL.replace(/\/$/, '') + '/media/', videoUrl = base + item.file;
   const need = item.images || [item.file];
-  if (dry) return 'DRY RUN: would ' + (s.container ? 'check container of ' : 'create a ' + (item.images ? 'carousel' : 'Reel') + ' for ') + item.file;
+  if (dry) return 'DRY RUN: would ' + (s.container ? 'check container of ' : 'create a ' + (item.story ? 'story' : item.images ? 'carousel' : 'Reel') + ' for ') + item.file;
   for (const m of need) if (!(await env.REELS.list({ prefix: 'media:' + m })).keys.length) { await putState(env, item.file, { ...s, step: 'skipped', error: m + ' not uploaded to KV' }); return 'missing ' + m; }
   const tok = await token(env, now);
   try {
     if (!s.container) {
       let c;
-      if (item.images) {
+      if (item.story) c = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media', { media_type: 'STORIES', image_url: videoUrl });
+      else if (item.images) {
         // One container per picture, then the carousel container that holds them. Pictures are ready at once, so the
         // next run (15 min later) normally finds the carousel FINISHED and publishes it.
         const kids = [];
         for (const m of item.images) kids.push((await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media', { image_url: base + m, is_carousel_item: 'true' })).id);
         c = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media', { media_type: 'CAROUSEL', children: kids.join(','), caption: item.caption });
       } else c = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media', { media_type: 'REELS', video_url: videoUrl, caption: item.caption, share_to_feed: 'true' });
-      await putState(env, item.file, { ...s, step: 'processing', container: c.id, tries: (s.tries || 0) + 1, error: null });
-      return 'container made for ' + item.file;
+      s = { ...s, step: 'processing', container: c.id, tries: (s.tries || 0) + 1, error: null };
+      await putState(env, item.file, s);
+      if (!item.story) return 'container made for ' + item.file;
     }
-    const c = await graph(env, tok, 'GET', '/' + s.container, { fields: 'status_code,status' });
+    let c = await graph(env, tok, 'GET', '/' + s.container, { fields: 'status_code,status' });
+    // A story's picture is ready in seconds: wait here (20 s at most) so it goes out on time, not 15 minutes later.
+    for (let i = 0; item.story && c.status_code === 'IN_PROGRESS' && i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 4000));
+      c = await graph(env, tok, 'GET', '/' + s.container, { fields: 'status_code,status' });
+    }
     if (c.status_code === 'FINISHED') {
       const p = await graph(env, tok, 'POST', '/' + env.IG_USER_ID + '/media_publish', { creation_id: s.container });
       // The permalink lets the dashboard link straight to the Reel. Not worth failing a published Reel over.
@@ -148,7 +167,7 @@ export default {
     }
     if (url.pathname === '/status') {
       const rows = [];
-      for (const item of SCHEDULE) { const s = await getState(env, item.file); rows.push({ date: item.date, file: item.file, kind: item.images ? 'carousel' : 'reel', slides: item.images ? item.images.length : undefined, title: item.caption.split('\n')[0], lesson: (item.caption.match(/^Full lesson: (.+?)\.?$/m) || [])[1] || null, link: s.link || null, step: s.step, tries: s.tries || 0, media: s.media || null, error: s.error || null, at: s.at || null }); }
+      for (const item of SCHEDULE) { const s = await getState(env, item.file); rows.push({ date: item.date, file: item.file, utc: item.utc || DEFAULT_UTC, kind: item.story ? 'story' : item.images ? 'carousel' : 'reel', slides: item.images ? item.images.length : undefined, title: item.title || (item.caption || '').split('\n')[0], lesson: ((item.caption || '').match(/^Full lesson: (.+?)\.?$/m) || [])[1] || null, link: s.link || null, step: s.step, tries: s.tries || 0, media: s.media || null, error: s.error || null, at: s.at || null }); }
       // ?check=1 asks Meta who the token belongs to, what it may do and when it expires (all read-only), so the token
       // can be tested without anyone seeing it.
       let account;

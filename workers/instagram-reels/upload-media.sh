@@ -13,6 +13,7 @@ HAVE="$(npx wrangler kv key list --binding REELS --prefix media: $WHERE 2>/dev/n
 node -e "for (const x of require('./schedule.json')) for (const f of x.images || [x.file]) console.log(f)" | while read -r f; do
   if [ -z "${FORCE:-}" ] && grep -q "\"media:$f\"" <<<"$HAVE"; then echo "have $f"; continue; fi
   case "$f" in
+    s[0-9]*.jpg) src="${STORY_DIR:-$HOME/Documents/AI documents/Montreal French/promo/stories}/$f" ;;   # stories
     *.jpg) id="${f%-*}"; src="$CAR/$id/${f##*-}" ;;
     *) src="$DIR/$f" ;;
   esac

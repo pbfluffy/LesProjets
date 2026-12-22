@@ -200,9 +200,9 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
   <h2>Instagram</h2>
   <div class="igbar"><a href="https://www.instagram.com/pumbafluffydaily/" target="_blank" rel="noopener">@pumbafluffydaily ↗</a><span class="msg" id="igMsg">Loading the Reels schedule…</span></div>
   <div class="igcals" id="igCal"></div>
-  <div class="iglegend"><span><i>▶</i> Reel</span><span><i>▦</i> Carousel</span><span>Colour = status</span></div>
+  <div class="iglegend"><span><i>▶</i> Reel</span><span><i>▦</i> Carousel</span><span><i>●</i> Story</span><span>Colour = status</span></div>
   <div class="evlist" id="reels"></div>
-  <p class="note">Quiz Reels and swipeable word carousels, posted by the instagram-reels Worker on Cloudflare at 15:00 Montreal on their day (retries until 15:45, up to 2 days late). Nothing needs the PC. TikTok is still posted by hand.</p>
+  <p class="note">Quiz Reels, swipeable word carousels and stories, posted by the instagram-reels Worker on Cloudflare at the Montreal time shown (retries for 45 minutes; Reels and carousels up to 2 days late, stories never). Nothing needs the PC. TikTok is still posted by hand.</p>
 </div></section>
 <section class="band yeartab"><div class="wrap">
   <h2>Year plan</h2>
@@ -374,12 +374,14 @@ async function loadReels(){
     const r=await fetch(IG_STATUS,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
     const d=await r.json(),list=(d.reels||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
     const k=x=>x.step==='done'?'done':x.step==='skipped'?'skipped':x.step==='processing'?'posting':x.tries>0||x.date<d.today?'retry':'scheduled';
+    const igTime=x=>fmt(Date.parse(x.date+'T'+(x.utc||'20:00')+':00Z'),MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     const left=list.filter(x=>k(x)!=='done'&&k(x)!=='skipped');
     const done=list.filter(x=>k(x)==='done').length,lost=list.filter(x=>k(x)==='skipped').length;
-    msg.textContent=done+' of '+list.length+' posted'+(lost?' · '+lost+' not posted':'')+(left.length?' · next '+evDay(left[0].date)+', 15:00 Montreal':'')+(d.dryRun?' · DRY RUN, nothing is posted':'');
+    msg.textContent=done+' of '+list.length+' posted'+(lost?' · '+lost+' not posted':'')+(left.length?' · next '+evDay(left[0].date)+', '+igTime(left[0])+' Montreal':'')+(d.dryRun?' · DRY RUN, nothing is posted':'');
+    const mark=x=>x.kind==='story'?'●':x.kind==='carousel'?'▦':'▶',nm=x=>x.kind==='story'?'Story':x.kind==='carousel'?'Carousel':'Reel';
     const car=x=>x.kind==='carousel',cid=x=>'ig-'+x.file.replace(/\W/g,'-');
     const card=x=>{const s=IGS[k(x)];
-      return `<article class="ev ig" id="${cid(x)}" style="--c:${s[1]}"><div class="igh"><span class="when">${car(x)?'▦ Carousel · '+x.slides+' slides':'▶ Reel'} · ${esc(evDay(x.date))}, 15:00</span><span class="pill" style="--c:${s[1]}">${s[0]}</span></div>
+      return `<article class="ev ig" id="${cid(x)}" style="--c:${s[1]}"><div class="igh"><span class="when">${mark(x)} ${nm(x)}${car(x)?' · '+x.slides+' slides':''} · ${esc(evDay(x.date))}, ${igTime(x)}</span><span class="pill" style="--c:${s[1]}">${s[0]}</span></div>
       <b>${esc(x.title||x.file)}</b>${x.lesson?`<div class="ep"><span>Full lesson:</span> ${esc(x.lesson)}</div>`:''}
       ${x.error?`<div class="err">${esc(x.error)}</div>`:''}${x.link?`<div class="why"><a href="${esc(x.link)}" target="_blank" rel="noopener">Open on Instagram ↗</a></div>`:''}</article>`};
     // Calendar: every month from the first post to the last, Monday first.
@@ -391,7 +393,7 @@ async function loadReels(){
       const first=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7,days=new Date(Date.UTC(y,m,0)).getUTCDate();
       let cells=['M','T','W','T','F','S','S'].map(w=>`<span class="wd">${w}</span>`).join('')+'<span></span>'.repeat(first);
       for(let dd=1;dd<=days;dd++){const key=`${y}-${p2(m)}-${p2(dd)}`,xs=byDay[key]||[],t=key===d.today?' today':'';
-        cells+=xs.length?`<a class="d${t}" href="#${cid(xs[0])}" style="--c:${IGS[k(xs[0])][1]}" title="${esc(xs.map(x=>(car(x)?'Carousel: ':'Reel: ')+IGS[k(x)][0]).join(', '))}">${dd}<i>${xs.map(x=>car(x)?'▦':'▶').join('')}</i></a>`:`<span class="d${t}">${dd}</span>`}
+        cells+=xs.length?`<a class="d${t}" href="#${cid(xs[0])}" style="--c:${IGS[k(xs[0])][1]}" title="${esc(xs.map(x=>nm(x)+': '+IGS[k(x)][0]).join(', '))}">${dd}<i>${xs.map(mark).join('')}</i></a>`:`<span class="d${t}">${dd}</span>`}
       return `<div class="igcal"><h3>${esc(fmt(Date.UTC(y,m-1,15),'UTC',{month:'long',year:'numeric'}))}</h3><div class="g">${cells}</div></div>`}).join('');
     // Cards: what is still to come first; what is posted folds away.
     const posted=list.filter(x=>k(x)==='done'),rest=list.filter(x=>k(x)!=='done');
