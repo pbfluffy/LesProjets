@@ -5,10 +5,10 @@
 // once with its refresh button), and Claude updates this Worker after each step of its work.
 //
 // Routes:
-//   GET  /        -> { at, tasks: [{ name, pct }], codex: { fiveHour, weekly, weeklyResets, at } }   public (the
+//   GET  /        -> { at, tasks: [{ name, pct }], codex: { fiveHour, weekly, weeklyResets, images, at } }   public (the
 //                    widget can't send a key), so it holds only short task names and usage numbers, nothing private.
 //   PUT  /tasks   body { tasks: [...] }              replaces the task list   } need Authorization: Bearer PROGRESS_KEY
-//   PUT  /codex   body { fiveHour, weekly, weeklyResets }  replaces the usage }
+//   PUT  /codex   body { fiveHour, weekly, weeklyResets, images: { made, until } }  replaces the usage }
 // Storage: KV namespace PROGRESS, key "state".
 // Secret (typed by the owner, never in code, toml, chat or git): npx wrangler secret put PROGRESS_KEY
 
@@ -25,6 +25,12 @@ function sameKey(a, b) {
 }
 
 const pct = (v) => Math.max(0, Math.min(100, Math.round(+v || 0)));
+// Codex's separate 24-hour picture limit: pictures made (null = unknown) and, only while it blocks, the ISO time it ends.
+const images = (v) => {
+  if (!v || typeof v !== 'object') return null;
+  const until = Date.parse(v.until ?? '');
+  return { made: v.made == null ? null : Math.max(0, Math.min(99999, Math.round(+v.made || 0))), until: isNaN(until) ? null : new Date(until).toISOString() };
+};
 const short = (s, n) => String(s ?? '').slice(0, n);
 
 export default {
@@ -43,7 +49,7 @@ export default {
       state.tasks = body.tasks.slice(0, 40).map((t) => ({ name: short(t.name, 24), pct: pct(t.pct) }));
       state.at = now;
     } else {
-      state.codex = { fiveHour: pct(body.fiveHour), weekly: pct(body.weekly), weeklyResets: short(body.weeklyResets, 20), at: now };
+      state.codex = { fiveHour: pct(body.fiveHour), weekly: pct(body.weekly), weeklyResets: short(body.weeklyResets, 20), images: images(body.images), at: now };
     }
     await env.PROGRESS.put('state', JSON.stringify(state));
     return json({ ok: true, at: now });

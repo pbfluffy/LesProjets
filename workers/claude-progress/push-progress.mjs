@@ -31,7 +31,9 @@ if (cmd === 'tasks') {
   const u = codexUsage();
   if (u.five == null || u.week == null) { console.error('no Codex usage found'); process.exit(1); }
   const m = u.text.match(/Weekly limit.*?resets ([^,(]+)/);   // "Mon 28 Dec"
-  await put('/codex', { fiveHour: u.five, weekly: u.week, weeklyResets: m ? m[1].trim() : '' });
+  await put('/codex', { fiveHour: u.five, weekly: u.week, weeklyResets: m ? m[1].trim() : '',
+    // The separate 24-hour picture limit: how many were made, and until when it blocks (null when it doesn't).
+    images: { made: u.imagesMade, until: u.imageBlocked ? new Date(u.imageBlocked).toISOString() : null } });
 } else {
   console.error('usage: node push-progress.mjs tasks "Name=pct" ... | codex');
   process.exit(1);
