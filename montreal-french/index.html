@@ -123,6 +123,33 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .ev .ep{font-size:14px;margin-top:4px}.ev .ep span{color:var(--mute)}
 .ev .why{font-size:13px;color:var(--mute)}.ev .why a{font-weight:700}
 .ig .igh{display:flex;justify-content:space-between;gap:10px;align-items:baseline}.ig .err{font-size:13px;color:#c0392b}
+/* Week line (2026-12-22, the owner's own idea, after the month grid and a day list): one horizontal line with the seven days on
+   it, Instagram posts on branches above, YouTube on branches below, each branch carrying its time. Seven readable columns
+   don't fit a phone, so there the line scrolls sideways and starts at today. */
+.week{background:var(--card);color:var(--ink);border-radius:18px;margin-top:22px;overflow:hidden}
+.wkh{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;padding:16px 16px 12px}
+.wkh h2{margin:0;font-size:24px}.wkh p{margin:2px 0 0;font-size:14px;color:var(--mute)}.wkn{display:flex;gap:6px}
+.wkn .btn{min-height:44px}
+.wkscroll{overflow-x:auto;overscroll-behavior-x:contain;border-top:1px solid var(--line)}
+.wkl{display:grid;grid-template-columns:30px repeat(7,156px);grid-template-rows:auto auto auto;padding:14px 12px 14px 0;width:max-content}
+@media(min-width:1180px){.wkl{width:auto;grid-template-columns:30px repeat(7,minmax(0,1fr))}}
+.wkl .side{position:sticky;left:0;z-index:3;grid-column:1;background:var(--card);display:flex;align-items:center;justify-content:center}
+.wkl .side span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;font-weight:800;color:#fff;background:var(--p);border-radius:7px;padding:10px 3px}
+.wkl .up,.wkl .dn{display:flex;flex-direction:column;padding:0 5px;width:100%}.wkl .up{grid-row:1;justify-content:flex-end}.wkl .dn{grid-row:3}
+.wkl .past{opacity:.7}
+.wkl .wday{grid-row:2;position:relative;display:flex;justify-content:center}
+.wkl .wday::before{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;background:var(--mute)}
+.wkl .wday b{position:relative;background:var(--card);border:2px solid var(--mute);border-radius:99px;padding:4px 12px;font-family:Fredoka;font-weight:600;font-size:15px;line-height:1.3;white-space:nowrap}
+.wkl .wday.today b{background:var(--amber);border-color:var(--amber);color:#2a1a08}
+.br{position:relative;display:flex;justify-content:center;padding:9px 0}
+.br::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:var(--p)}
+.br span{position:relative;background:var(--card);border:1px solid var(--p);border-radius:9px;padding:1px 8px;font-weight:800;font-size:14px;line-height:1.25;text-align:center}
+.br small{display:block;font-weight:600;font-size:11px;color:var(--mute);white-space:nowrap}
+.wkc{display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:1px solid var(--line);border-top:4px solid var(--p);border-radius:11px;padding:8px 9px;background:var(--card);color:var(--ink);text-decoration:none;font-size:13.5px;line-height:1.3}
+.wkc b{font-size:13px}.wkc .n{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
+a.wkc:hover .n{text-decoration:underline}
+.wkf{padding:10px 16px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);margin:0}
+details.more>summary{cursor:pointer;font-weight:700;font-size:15px;padding:12px 0;min-height:44px}
 /* Instagram calendar: one month grid per month that has posts. A mark per post (▶ Reel, ▦ carousel) in its status colour;
    tapping a day jumps to its card. Fixed 7 columns, so cells shrink on a phone instead of wrapping. */
 .igcals{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:12px;margin:0 0 14px}
@@ -191,8 +218,10 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
     <div class="next" id="next"><div class="lbl">Loading the schedule…</div></div>
     <div class="figs" id="figs"></div>
   </div>
-  <div class="strip sched" id="strip"></div>
-  <div class="legend sched" id="legend"></div>
+  <section class="week sched" id="week" aria-label="This week"></section>
+  <details class="more sched"><summary>All episodes still to come</summary>
+  <div class="strip" id="strip" style="margin-top:6px"></div>
+  <div class="legend" id="legend"></div></details>
 </div></header>
 <main>
 <section class="band sched"><div class="wrap">
@@ -203,8 +232,10 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
 <section class="band sched" style="padding-top:0"><div class="wrap">
   <h2>Instagram</h2>
   <div class="igbar"><a href="https://www.instagram.com/pumbafluffydaily/" target="_blank" rel="noopener">@pumbafluffydaily ↗</a><span class="msg" id="igMsg">Loading the Reels schedule…</span></div>
+  <details class="more"><summary>Month view</summary>
   <div class="igcals" id="igCal"></div>
   <div class="iglegend"><span><i>▶</i> Reel</span><span><i>▦</i> Carousel</span><span><i>●</i> Story</span><span><i>◆</i> Picture</span><span>Colour = status</span></div>
+  </details>
   <div class="evlist" id="reels"></div>
   <p class="note">Quiz Reels, swipeable word carousels, single pictures and stories, posted by the instagram-reels Worker on Cloudflare at the Montreal time shown (retries for 45 minutes; up to 2 days late, stories never). Nothing needs the PC. TikTok is still posted by hand.</p>
   <details class="igrules" id="igRules"><summary>The rules Claude follows here</summary>
@@ -381,6 +412,43 @@ function renderEvents(){
 document.querySelector('.evfilter').addEventListener('click',ev=>{const b=ev.target.closest('[data-evf]');if(!b)return;evFilter=b.dataset.evf;
   for(const x of document.querySelectorAll('[data-evf]'))x.setAttribute('aria-pressed',x===b);renderEvents()});
 renderEvents();
+// Week line: YouTube episodes from the schedule, YouTube Shorts, and Instagram from its Worker, per day on one line.
+// Days are Montreal days, because that is when things go public; the Bangkok time is under each one.
+// Shorts are not in the episode list. SHORTS holds the five uploaded on 20 Dec; once "Refresh from YouTube" has run, what
+// YouTube says about every #Shorts video replaces it (kept in localStorage mfYtShorts).
+const SHORTS=[['2026-12-22','How do Montreal shops say hello?'],['2026-12-23','What does "il fait frette" mean?'],['2026-12-28','In Québec, "une liqueur" is…'],
+  ['2026-12-29','"C\'est écœurant!" Disgusting or awesome?'],['2026-12-30','"Ça fait deux piasses" How much is that?']].map(([d,t])=>({title:t,at:mtlToUtc(d,'15:00'),url:''}));
+let ytShorts=null;try{ytShorts=JSON.parse(localStorage.getItem('mfYtShorts')||'null')}catch(e){}
+let igItems=null,igFail=false,wkOff=0;
+const addDays=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
+function renderWeek(){
+  const now=Date.now(),today=dayKey(now,MTL),dow=(new Date(today+'T12:00:00Z').getUTCDay()+6)%7,mon=addDays(today,wkOff*7-dow),days=[...Array(7)].map((_,i)=>addDays(mon,i));
+  const all=[];
+  for(const e of eps){const at=Date.parse(ytInfo[e.id]?.publishAt||e.release||'');if(!at)continue;const st=SM[effective(e)]||SM.todo;
+    all.push({at,p:'YouTube',c:'#c4302b',kind:'episode',type:epLabel(e),title:e.title,st:[st[1],st[2]],url:/^https:\/\//.test(e.url||'')?e.url:''})}
+  for(const x of ytShorts?.length?ytShorts:SHORTS)all.push({at:x.at,p:'YouTube',c:'#c4302b',kind:'Short',type:'Short',title:x.title.replace(/#Shorts/i,'').replace(/Québec French quiz/,'').trim(),st:x.at<=now?[SM.live[1],SM.live[2]]:[SM.scheduled[1],SM.scheduled[2]],url:x.url});
+  for(const x of igItems||[])all.push({p:'Instagram',c:'#a2398f',kind:'Instagram post',...x});
+  const by={};for(const x of all.sort((a,b)=>a.at-b.at))(by[dayKey(x.at,MTL)]||=[]).push(x);
+  const wk=days.flatMap(d=>by[d]||[]),cnt=k=>wk.filter(x=>x.kind===k).length,say=(n,w)=>n?n+' '+w+(n>1?'s':''):'';
+  const sum=[say(cnt('episode'),'episode'),say(cnt('Short'),'Short'),say(cnt('Instagram post'),'Instagram post')].filter(Boolean).join(', ')||'Nothing scheduled yet';
+  const day=(k,o)=>fmt(Date.parse(k+'T12:00:00Z'),'UTC',o),h=(ms,tz)=>fmt(ms,tz,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const branch=x=>`<div class="br" style="--p:${x.c}"><span>${h(x.at,MTL)}<small>${esc(fmt(x.at,BKK,{weekday:'short'}))} ${h(x.at,BKK)} BKK</small></span></div>`;
+  const box=x=>{const tag=x.url?'a':'div',ext=/^https:/.test(x.url),t=x.title.replace(/🇨🇦 ?/gu,'').trim();return `<${tag} class="wkc" title="${esc(t)}" style="--p:${x.c}"${x.url?` href="${esc(x.url)}"${ext?' target="_blank" rel="noopener"':''}`:''}><b>${esc(x.type)}</b><span class="n">${esc(t)}</span><span class="pill" style="--c:${x.st[1]}">${esc(x.st[0])}</span></${tag}>`};
+  // Above the line the latest post sits highest, so on both sides the first post of the day is the one nearest the line.
+  const col=(d,i)=>{const xs=by[d]||[],ig=xs.filter(x=>x.p==='Instagram').reverse(),yt=xs.filter(x=>x.p==='YouTube'),c=`grid-column:${i+2}`,past=d<today?' past':'';
+    return `<div class="wday${d===today?' today':''}${past}" style="${c}"><b>${d===today?'Today, ':esc(day(d,{weekday:'short'}))+' '}${esc(day(d,{day:'numeric',month:'short'}))}</b></div>
+      <div class="up${past}" style="${c}">${ig.map(x=>box(x)+branch(x)).join('')}</div><div class="dn${past}" style="${c}">${yt.map(x=>branch(x)+box(x)).join('')}</div>`};
+  const old=document.querySelector('.wkscroll'),keep=old&&old.dataset.seen&&old.dataset.k===mon?old.scrollLeft:null;
+  const name=wkOff===0?'This week':wkOff===1?'Next week':wkOff===-1?'Last week':'Week of '+day(days[0],{day:'numeric',month:'long'});
+  document.getElementById('week').innerHTML=`<div class="wkh"><div><h2>${name}</h2><p>${esc(day(days[0],{day:'numeric',month:'short'}))} to ${esc(day(days[6],{day:'numeric',month:'short'}))}: ${sum}</p></div>
+    <div class="wkn"><button class="btn sm ghost" type="button" data-wk="-1" aria-label="Previous week">‹</button><button class="btn sm ghost" type="button" data-wk="0"${wkOff?'':' disabled'}>Today</button><button class="btn sm ghost" type="button" data-wk="1" aria-label="Next week">›</button></div></div>`
+    +`<div class="wkscroll" data-k="${mon}" tabindex="0" role="region" aria-label="Week line, scrolls sideways"><div class="wkl"><div class="side" style="grid-row:1;--p:#a2398f"><span>Instagram</span></div><div class="side" style="grid-row:2"></div><div class="side" style="grid-row:3;--p:#c4302b"><span>YouTube</span></div>${days.map(col).join('')}</div></div>`
+    +`<p class="wkf">Days and times are Montreal's; the Bangkok time is underneath.${igFail?' Instagram could not be read just now, so its posts are missing here.':igItems?'':' Loading Instagram…'}</p>`;
+  // Same week: stay where the owner scrolled to. New week: start at today, or at Monday.
+  const sc=document.querySelector('.wkscroll'),td=sc.querySelector('.wday.today');if(sc.clientWidth)sc.dataset.seen='1'; // drawn while the page is still hidden, it can't scroll: don't keep that position
+  sc.scrollLeft=keep??(td?td.offsetLeft-sc.querySelector('.wday').offsetLeft:0);
+}
+document.getElementById('week').addEventListener('click',ev=>{const b=ev.target.closest('[data-wk]');if(!b)return;const n=+b.dataset.wk;wkOff=n?wkOff+n:0;renderWeek();document.querySelector(`[data-wk="${n}"]`)?.focus()});
 // Instagram Reels: read live from the Worker that posts them (workers/instagram-reels), so this shows what really
 // happened (posted, retrying, failed), not a plan. Its /status is public and sends CORS only to our own origins.
 const IG_STATUS='https://instagram-reels.pbfluffygaming.workers.dev/status';
@@ -401,6 +469,7 @@ async function loadReels(){
       return `<article class="ev ig" id="${cid(x)}" style="--c:${s[1]}"><div class="igh"><span class="when">${mark(x)} ${nm(x)}${car(x)?' · '+x.slides+' slides':''} · ${esc(evDay(x.date))}, ${igTime(x)}</span><span class="pill" style="--c:${s[1]}">${s[0]}</span></div>
       <b>${esc(x.title||x.file)}</b>${x.lesson?`<div class="ep"><span>Full lesson:</span> ${esc(x.lesson)}</div>`:''}
       ${x.error?`<div class="err">${esc(x.error)}</div>`:''}${x.link?`<div class="why"><a href="${esc(x.link)}" target="_blank" rel="noopener">Open on Instagram ↗</a></div>`:''}</article>`};
+    igItems=list.map(x=>({at:Date.parse(x.date+'T'+(x.utc||'20:00')+':00Z'),type:nm(x),title:x.title||x.file,st:IGS[k(x)],url:x.link||'#'+cid(x)}));igFail=false;renderWeek();
     // Calendar: every month from the first post to the last, Monday first.
     const byDay={};for(const x of list)(byDay[x.date]||=[]).push(x);
     const months=[];if(list.length){let [y,m]=list[0].date.split('-').map(Number);const [ly,lm]=list.at(-1).date.split('-').map(Number);
@@ -415,7 +484,7 @@ async function loadReels(){
     // Cards: what is still to come first; what is posted folds away.
     const posted=list.filter(x=>k(x)==='done'),rest=list.filter(x=>k(x)!=='done');
     box.innerHTML=list.length?rest.map(card).join('')+(posted.length?`<details class="igdone"><summary>Posted (${posted.length})</summary><div class="evlist">${posted.map(card).join('')}</div></details>`:''):'<div class="state">Nothing scheduled. Add posts to the Worker\'s schedule.json.</div>';
-  }catch(e){msg.textContent="Couldn't reach the Reels Worker ("+e.message+'). Try again later.';}
+  }catch(e){msg.textContent="Couldn't reach the Reels Worker ("+e.message+'). Try again later.';igFail=true;renderWeek()}
 }
 loadReels();
 // Year plan (2026-12-17). year-plan.json is written by make-year-plan.cjs in the series folder: one row per storyboard
@@ -477,6 +546,7 @@ function render(){
   if(!loaded)return;
   eps.sort((a,b)=>a.n-b.n);
   const now=Date.now();
+  renderWeek();
   if(!eps.length){document.getElementById('tbl').innerHTML='<div class="state">No episodes saved yet.</div>';return}
   const upcoming=eps.filter(e=>e.release&&Date.parse(e.release)>now).sort((a,b)=>Date.parse(a.release)-Date.parse(b.release));
   const nx=upcoming[0];
@@ -604,12 +674,13 @@ async function ytSync() {
     const sn = ch.items?.[0]?.snippet; ytChannel = sn ? sn.title + (sn.customUrl ? ' (' + sn.customUrl + ')' : '') : '';
     const uploadsPl = ch.items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
     if (!uploadsPl) throw new Error('No YouTube channel on this Google account. Pick the channel\'s account when connecting.');
-    const found = {}, mine = new Set(), seenUploads = [], publicAt = {}; let page = '';
+    const found = {}, mine = new Set(), seenUploads = [], publicAt = {}, shortIds = []; let page = '';
     for (let i = 0; i < 4; i++) {
       const pl = await yt(`playlistItems?part=snippet,status&maxResults=50&playlistId=${uploadsPl}${page ? '&pageToken=' + page : ''}`);
       for (const it of pl.items || []) {
         const t = it.snippet?.title || '', n = epNumOf(t), id = it.snippet?.resourceId?.videoId;
         if (id) mine.add(id);
+        if (id && /#shorts/i.test(t)) shortIds.push(id);
         // For a private (scheduled) video, its time in the uploads list is when it was uploaded. Once it goes public that
         // time becomes the publish time (Ep. 2, uploaded 11 Dec and public 14 Dec, was logged as a 14 Dec upload), so
         // public videos are never logged from here: they were logged while still scheduled, or by SEED_UPLOADS.
@@ -637,12 +708,15 @@ async function ytSync() {
     }
     // Every episode number on the channel, for the Year plan's "On YouTube" stage (most episodes aren't in the schedule).
     yearYt = new Set(Object.keys(found).map(Number)); localStorage.setItem('mfYearYt', JSON.stringify([...yearYt]));
-    const ids = [...new Set(Object.values(found))];
+    const ids = [...new Set([...Object.values(found), ...shortIds])];
     const vids = {};
     for (let i = 0; i < ids.length; i += 50) {
       const v = await yt('videos?part=status,snippet&id=' + ids.slice(i, i + 50).join(','));
       for (const it of v.items || []) vids[it.id] = it;
     }
+    // Shorts for the week view: public ones at their publish time, scheduled ones at publishAt, drafts left out.
+    ytShorts = shortIds.map((id) => vids[id]).filter(Boolean).map((v) => ({ title: v.snippet?.title || '', at: Date.parse(v.status?.publishAt || (v.status?.privacyStatus === 'public' ? v.snippet?.publishedAt : '') || ''), url: 'https://youtu.be/' + v.id })).filter((x) => x.at);
+    localStorage.setItem('mfYtShorts', JSON.stringify(ytShorts));
     // 2. Fill the table from YouTube: links, upload day and status. A release time that differs is shown, not
     // overwritten, so a date planned here isn't lost; the row offers "Set on YouTube" or "Use YouTube's time".
     for (const k of Object.keys(ytInfo)) delete ytInfo[k];
