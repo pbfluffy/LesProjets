@@ -1,0 +1,12 @@
+name = "claude-progress"
+main = "worker.js"
+compatibility_date = "2026-06-05"
+workers_dev = true
+preview_urls = false
+
+# The widget's data (key "state"). The id is not a secret. Filled in after: npx wrangler kv namespace create PROGRESS
+[[kv_namespaces]]
+binding = "PROGRESS"
+id = "75a31a3c7ec74a868ec463579edff410"
+
+# PROGRESS_KEY is NOT here: it's an encrypted secret the owner sets (see README).
