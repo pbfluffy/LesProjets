@@ -47,7 +47,7 @@
   function loadThai() {
     if (window.TH_EXPLAIN && window.TH_GLOSS) return Promise.resolve();
     if (thaiLoading) return thaiLoading;
-    const files = ['glossary', 'clf', 'aif', 'saa', 'dva', 'soa', 'dea', 'itil', 'why-clf', 'why-aif', 'why-saa', 'why-itil', 'why-dva', 'why-soa', 'why-dea'].map(f => 'js/th/' + f + '.js' + (ASSET_V ? '?' + ASSET_V : ''));
+    const files = ['glossary', 'clf', 'aif', 'saa', 'dva', 'soa', 'dea', 'aip', 'itil', 'why-clf', 'why-aif', 'why-saa', 'why-itil', 'why-dva', 'why-soa', 'why-dea', 'why-aip'].map(f => 'js/th/' + f + '.js' + (ASSET_V ? '?' + ASSET_V : ''));
     thaiLoading = Promise.all(files.map(src => new Promise(res => {
       const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = res; document.head.appendChild(el);
     }))).then(() => { if (typeof refresh === 'function') refresh(); });
@@ -81,6 +81,7 @@
     'dva-1': 'code', 'dva-2': 'key', 'dva-3': 'rocket',
     'soa-1': 'activity', 'soa-2': 'repeat', 'soa-3': 'gear', 'soa-4': 'globe',
     'dea-1': 'inbox', 'dea-2': 'database', 'dea-3': 'lock',
+    'aip-1': 'puzzle', 'aip-2': 'code', 'aip-3': 'shieldlock', 'aip-4': 'bolt', 'aip-5': 'activity',
     'itil-1': 'book', 'itil-2': 'compass', 'itil-3': 'layers', 'itil-4': 'puzzle', 'itil-5': 'wrench'
   };
   const unitIcon = u => ICON(UNIT_ICON[u.id] || 'cloud');
@@ -1338,7 +1339,7 @@
   const BADGE_COLORS = {
     clf: ['#1f8ef1', '#12a594'], aif: ['#e2457a', '#8b5cf6'], saa: ['#8b5cf6', '#1f8ef1'],
     dva: ['#ea7a1c', '#e2457a'], soa: ['#12a594', '#2bb673'], dea: ['#f5a300', '#ea7a1c'],
-    itil: ['#6d28d9', '#0ea5e9']
+    aip: ['#4338ca', '#c026d3'], itil: ['#6d28d9', '#0ea5e9']
   };
   function certBadge(c) {
     const [a, b] = BADGE_COLORS[c.id] || ['#1f8ef1', '#8b5cf6'];
@@ -1346,9 +1347,9 @@
   }
 
   // ---------- Certification path ----------
-  // The 6 certifications by level, with progress, readiness and passed mock exams.
+  // The certifications by level, with progress, readiness and passed mock exams.
   // The suggested next one follows NEXT_CERT from the current certification.
-  const NEXT_CERT = { clf: 'saa', aif: 'saa', saa: 'dva', dva: 'soa', soa: 'dea', dea: 'saa' };
+  const NEXT_CERT = { clf: 'saa', aif: 'saa', saa: 'dva', dva: 'soa', soa: 'dea', dea: 'aip', aip: 'saa' };
   const passedCert = id => (S.exams || []).some(e => e.cert === id && e.pass);
   function suggestedCert() {
     let id = S.cert || 'clf';
@@ -1402,13 +1403,14 @@
       return cs.length ? `<section class="pathlevel"><h2 class="ic-title">${ICON(icon)} ${t('level_' + l)}</h2><p class="muted small">${t(sub)}</p>
       <div class="certlist">${cs.map(c => pathCard(c, next)).join('')}</div></section>` : '';
     };
-    const found = level('Foundational', 'sprout', 'path_found_sub'), assoc = level('Associate', 'award', 'path_assoc_sub'), itsm = level('ITSM', 'wrench', 'path_itsm_sub');
+    const found = level('Foundational', 'sprout', 'path_found_sub'), assoc = level('Associate', 'award', 'path_assoc_sub'),
+      prof = level('Professional', 'trophy', 'path_prof_sub'), itsm = level('ITSM', 'wrench', 'path_itsm_sub');
     return shell(`<h1 class="section-title">${t('path_title')}</h1><p class="muted" style="margin-bottom:18px">${t('path_sub')}</p>
       <section class="pathlevel pathmine"><h2 class="ic-title">${ICON('check')} ${t('mycerts_title')}</h2><p class="muted small">${tn('path_mine', mine.length)}</p>
         <div class="certlist">${mine.map(c => pathCard(c, next)).join('')}</div></section>
       ${rest.length ? `<div class="pathexplore"><h2 class="section-title" style="font-size:22px">${t('othercerts_title')}</h2><p class="muted small">${t('path_explore_sub')}</p></div>` : ''}
-      ${found}${found && assoc ? '<div class="patharrow" aria-hidden="true">↓</div>' : ''}${assoc}
-      ${found || assoc ? `<p class="muted small" style="margin-top:18px">${t('path_note')}</p>` : ''}
+      ${[found, assoc, prof].filter(Boolean).join('<div class="patharrow" aria-hidden="true">↓</div>')}
+      ${found || assoc || prof ? `<p class="muted small" style="margin-top:18px">${t('path_note')}</p>` : ''}
       ${itsm ? `<div style="margin-top:26px">${itsm}</div>` : ''}`);
   }
 
@@ -2056,6 +2058,7 @@
 
   // ---------- Mock exam ----------
   // Real exam length: 65 questions; 90 minutes for the foundational exams, 130 for associate.
+  // A course with another length sets its own (AIP-C01: 75 questions in 180 minutes).
   const examSpec = (c, mode) => mode === 'full'
     // AWS exams: 65 questions; a course can set its own real exam length (ITIL: 40 in 60 minutes).
     ? Object.assign({ questions: 65, minutes: c.level === 'Foundational' ? 90 : 130, pass: c.exam.pass }, c.full)
@@ -2063,9 +2066,9 @@
   // Mock exams use only the real exam's question types: one answer, or "choose two" (no true/false, fill-in or matching).
   const examQ = q => live(q) && ((q.t === 'mc' && !q.tf) || q.t === 'multi');
   const examPool = c => c.units.reduce((n, u) => n + u.questions.filter(examQ).length, 0);
-  // AWS reports a scaled score from 100 to 1,000 (700 to pass the Foundational exams, 720 the Associate ones) and doesn't
+  // AWS reports a scaled score from 100 to 1,000 (700 to pass the Foundational exams, 720 the Associate ones, 750 the Professional ones) and doesn't
   // publish how it converts. Estimate it so our pass mark lines up with theirs: below it maps to 100..pass, above to pass..1,000.
-  const AWS_PASS = { Foundational: 700, Associate: 720 };
+  const AWS_PASS = { Foundational: 700, Associate: 720, Professional: 750 };
   function scaledScore(c, pct, passPct) {
     const ps = AWS_PASS[c.level];
     if (!ps) return null;

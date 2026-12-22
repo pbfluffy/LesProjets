@@ -170,5 +170,22 @@ window.GLOSSARY = [
   { k: 'swarming', d: 'Many people working on an incident together until it’s clear who should take it forward.' },
   { k: 'continual improvement', d: 'Ongoing work, at every level, to keep services and practices aligned with changing needs.' },
   { k: 'PESTLE', d: 'Political, economic, social, technological, legal and environmental factors outside an organization.' },
-  { k: 'co-creation', d: 'Value is created together by the provider and the consumer, not by the provider alone.' }
+  { k: 'co-creation', d: 'Value is created together by the provider and the consumer, not by the provider alone.' },
+  // ---- Generative AI ----
+  { k: 'foundation model', also: ['foundation models'], d: 'A large general-purpose model that can do many jobs, such as writing, summarizing and answering questions.' },
+  { k: 'embeddings', also: ['embedding'], d: 'Numerical vectors that capture meaning, so that similar texts or images sit close together.' },
+  { k: 'chunks', also: ['chunk', 'chunking'], d: 'Smaller pieces of a document that are stored and retrieved separately.' },
+  { k: 'reranker', also: ['reranking'], d: 'A model that scores retrieved results again so the most relevant ones come first.' },
+  { k: 'knowledge base', also: ['knowledge bases', 'Knowledge Bases'], d: 'In Bedrock: a managed store that indexes your documents so a model can look things up in them.' },
+  { k: 'Guardrails', also: ['Bedrock Guardrails', 'guardrail', 'guardrails'], d: 'A Bedrock feature that filters prompts and answers using rules you set.' },
+  { k: 'AgentCore', also: ['Amazon Bedrock AgentCore', 'Bedrock AgentCore'], d: 'A set of Bedrock services for running and operating AI agents, whatever framework they are built with.' },
+  { k: 'Strands Agents', d: 'An open-source SDK from AWS for building AI agents in code.' },
+  { k: 'MCP', also: ['Model Context Protocol'], d: 'Model Context Protocol: an open standard for connecting AI apps to tools and data.' },
+  { k: 'LoRA', d: 'Low-rank adaptation: customizes a model by training a small add-on instead of all its weights.' },
+  { k: 'Converse API', also: ['Converse'], d: 'A Bedrock API with one request format for chatting with different models.' },
+  { k: 'inference profile', also: ['inference profiles'], d: 'A Bedrock resource you call instead of a model ID, to route requests across Regions or track usage.' },
+  { k: 'AppConfig', also: ['AWS AppConfig'], d: 'Changes app settings and feature flags safely without a new deployment.' },
+  { k: 'X-Ray', also: ['AWS X-Ray'], d: 'Follows a request through your services to show where time is spent and what fails.' },
+  { k: 'hallucination', also: ['hallucinations'], d: 'A model answer that sounds right but is false or made up.' },
+  { k: 'prompt injection', d: 'Text that tries to trick a model into ignoring its instructions.' }
 ];

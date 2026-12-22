@@ -4,6 +4,7 @@ Bite-sized daily lessons for AWS certifications and ITIL:
 
 - **Foundational:** CLF-C02 (Cloud Practitioner) and AIF-C01 (AI Practitioner)
 - **Associate:** SAA-C03 (Solutions Architect), DVA-C02 (Developer), SOA-C03 (CloudOps Engineer), and DEA-C01 (Data Engineer)
+- **Professional:** AIP-C01 (Generative AI Developer)
 - **IT service management:** ITIL 4 Foundation (ITIL® is a registered trademark of PeopleCert; Cloudlingo is not affiliated with PeopleCert or AXELOS)
 
 ## Run
@@ -31,7 +32,7 @@ A claude.ai Artifact copy also exists at https://claude.ai/artifact/SsWb1a26DY5i
 - **Question types**: multiple choice, select-N, true/false, fill-in-the-blank, and tap-to-match pairs. Every answer comes with an explanation.
 - **XP, daily goal, and streak**: hit your daily XP goal to extend your streak.
 - **Practice**: "Fix mistakes" brings back questions you missed (and keeps them until you get them right), plus quick practice and practice by topic.
-- **Mock exam**: a quick 20-question exam, or a full-length one with 65 questions and the real time limit (90 minutes for CLF/AIF, 130 for the associate exams). Both have a question palette, flags, a pass/fail result, a domain breakdown, and a review of your misses.
+- **Mock exam**: a quick 20-question exam, or a full-length one with the real exam’s length (65 questions in 90 minutes for CLF/AIF or 130 for the associate exams, 75 in 180 minutes for AIP). Both have a question palette, flags, a pass/fail result, a domain breakdown, and a review of your misses.
 - **Weekly leaderboard**: signed-in learners are ranked by XP earned since Monday (first name only). You can hide yourself. Scores are stored in `cloudlingoWeeks/{monday}/scores/{uid}`.
 - **Streak freezes**: earn one for every 7 days in a row (hold up to 2). Each one covers a missed day automatically.
 - **Spaced review**: every answered question moves through 5 boxes (due again after 1, 3, 7, 21 or 60 days); due questions show on Learn and Practice.

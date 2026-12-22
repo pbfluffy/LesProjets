@@ -855,8 +855,30 @@
     ['s3protect', /presigned|multipart|object lock|versioning|mfa delete|cross-region replication|same-region replication|s3 replication/i],
     ['xray', /x-ray|distributed tracing|annotations|sampling rules?/i],
   ];
+  // AIP-C01 has its own short list: its long scenarios name many services in passing, so the general
+  // rules above would often pick a diagram that isn't about the question. No match = no diagram.
+  const AIP_RULES = [
+    [null, /semantic cache|macie|glue data catalog|structured data store|x-ray/i],
+    ['guardrails', /guardrails? polic|contextual grounding|automated reasoning checks|prompt injection|guardrails enforcement|jailbreak/i],
+    ['aisec', /guardrailidentifier|interface vpc endpoint|model invocation logging/i],
+    ['fminfer', /provisioned throughput|bedrock batch inference/i],
+    ['sminfer', /asynchronous inference/i],
+    ['aigov', /model cards/i],
+    ['orgs', /\bscp\b/i],
+    ['datalake', /lake formation/i],
+    ['costtools', /cost anomaly detection/i],
+    ['cognito', /amazon cognito/i],
+    ['sqs', /\bsqs\b/i],
+    ['event', /sends an event to eventbridge/i],
+    ['apigw', /websocket api|model in api gateway/i],
+    ['monitor', /logs insights/i],
+    ['llm', /low temperature/i],
+    ['evals', /llm as a judge/i],
+    ['rag', /knowledge bases?|embeddings?\b|chunk|\brag\b|vector store|hybrid search/i],
+  ];
   // Rules marked 'itil' apply only to the ITIL course; the others only to the AWS courses.
   window.diagramFor = (text, course) => {
+    if (course === 'aip') return (AIP_RULES.find(([, re]) => re.test(text)) || [null])[0];
     const want = course === 'itil' ? 'itil' : undefined;
     for (const [id, re, only] of RULES) if (only === want && re.test(text)) return id;
     return null;
