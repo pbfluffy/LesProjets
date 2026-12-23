@@ -110,7 +110,7 @@ Installs as a standalone app on iOS / Android via the manifest + apple-touch-ico
 ### Don't let Cloudflare cache `sw.js`
 
 Installed copies only learn about a new deploy by fetching `sw.js` (then they
-show the "New version available · Reload" bar). Cloudflare's edge caches it for
+update themselves). Cloudflare's edge caches it for
 up to 4 hours by default, so after a deploy phones keep getting the old
 `sw.js` — and the old app — until that copy expires. This applies to every
 app on the domain with a service worker (bill-splitter, nutritions-thailand,

@@ -22,12 +22,20 @@ import { useBillHistory } from './hooks/useBillHistory'
 import { readDrafts, writeDrafts, isEmptyDraft } from './drafts'
 import { useCloudSync } from './hooks/useCloudSync'
 import { useSavedPayees } from './hooks/useSavedPayees'
+import { deletePhotos, photoIdsOf, tidyPhotos } from './receiptPhotos'
 import styles from './App.module.css'
 import { initLiff, isInLine } from './liff.js'
 
 // Read share data once at module load (before any component renders)
 const initialShare = readShareFromHash()
 const initialShortId = getShortLinkId()
+// The tab that was open when the app reloaded itself for an update (registerPwaUpdate.js). Used once.
+const RESUME_TAB_KEY = 'bs-resume-tab'
+let resumeTab = null
+try {
+  resumeTab = sessionStorage.getItem(RESUME_TAB_KEY)
+  sessionStorage.removeItem(RESUME_TAB_KEY)
+} catch { /* ignore */ }
 
 function ConflictModal({ t, lang, localEntries, cloudEntries, onUseLocal, onUseCloud }) {
   const [confirmingLocal, setConfirmingLocal] = useState(false)
@@ -48,7 +56,7 @@ function ConflictModal({ t, lang, localEntries, cloudEntries, onUseLocal, onUseC
   const bodyStyle = { margin: '0 0 16px', fontSize: 13, color: 'var(--color-text-muted, #666)', lineHeight: 1.5 }
   if (confirmingLocal) {
     return (
-      <div style={overlayStyle}>
+      <div style={overlayStyle} role="dialog" aria-modal="true">
         <div style={modalStyle}>
           <h2 style={titleStyle}>{t.syncConflictWarnTitle}</h2>
           <p style={bodyStyle}>{t.syncConflictWarnBody}</p>
@@ -65,7 +73,7 @@ function ConflictModal({ t, lang, localEntries, cloudEntries, onUseLocal, onUseC
   const newerBadgeStyle = { fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'var(--color-accent)', color: 'var(--color-accent-text)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }
   const tsStyle = (newer) => ({ fontSize: 11, color: newer ? 'var(--color-accent)' : 'var(--color-text-muted, #666)', fontWeight: newer ? 600 : 400 })
   return (
-    <div style={overlayStyle}>
+    <div style={overlayStyle} role="dialog" aria-modal="true">
       <div style={modalStyle}>
         <h2 style={titleStyle}>{t.syncConflictTitle}</h2>
         <p style={bodyStyle}>{t.syncConflictBody}</p>
@@ -114,8 +122,14 @@ function AppInner() {
     if (initialShare?.t) return initialShare.t
     const tabParam = new URLSearchParams(window.location.search).get('tab')
     if (tabParam === 'sushi' || tabParam === 'split' || (TRIPS_ENABLED && tabParam === 'trips')) return tabParam
+    if (['split', 'trips', 'sushi'].includes(resumeTab)) return resumeTab
     return 'split'
   })
+  useEffect(() => {
+    const keep = () => { try { sessionStorage.setItem(RESUME_TAB_KEY, activeTab) } catch { /* ignore */ } }
+    window.addEventListener('bs-before-update', keep)
+    return () => window.removeEventListener('bs-before-update', keep)
+  }, [activeTab])
   // Guided tour for new users (replaces the old "How to split a bill" card;
   // anyone who dismissed that card already knows the app). Not on shared links.
   const [showTour, setShowTour] = useState(() => {
@@ -244,6 +258,29 @@ function AppInner() {
     d[tab] = { state: snapshot, entryId: d[tab]?.entryId ?? null, savedAt: Date.now() }
     persistDrafts()
   }
+
+  // Receipt photos go with the bill: deleting bills deletes their photos, unless another bill or a draft still
+  // shows them. Anything missed is tidied up on a later start.
+  const photosInUse = (entries) => [
+    ...entries.flatMap(e => photoIdsOf(e.state)),
+    ...Object.values(draftsRef.current).flatMap(d => photoIdsOf(d.state)),
+  ]
+  const dropPhotos = (removed, kept) => {
+    const used = new Set(photosInUse(kept))
+    deletePhotos(removed.flatMap(e => photoIdsOf(e.state)).filter(id => !used.has(id)))
+  }
+  const handleRemoveEntry = (id) => {
+    dropPhotos(history.entries.filter(e => e.id === id), history.entries.filter(e => e.id !== id))
+    history.remove(id)
+  }
+  const handleClearHistory = () => {
+    dropPhotos(history.entries, [])
+    history.clear()
+  }
+  useEffect(() => {
+    tidyPhotos(photosInUse(history.entries))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Switch tab, picking up whichever saved entry that tab's draft is editing.
   const goTab = (id) => {
@@ -534,8 +571,8 @@ function AppInner() {
         <BillHistory
           entries={history.entries}
           onLoad={handleLoadEntry}
-          onRemove={history.remove}
-          onClear={history.clear}
+          onRemove={handleRemoveEntry}
+          onClear={handleClearHistory}
           onClose={() => setHistoryOpen(false)}
         />
       )}

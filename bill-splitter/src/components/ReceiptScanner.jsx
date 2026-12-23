@@ -7,6 +7,8 @@ import {
   getScanCount, bumpScanCount, resetScanCount, localizeError, compressImage, scanReceipt,
 } from './receiptScanUtils'
 import { money } from '../money'
+import { photoSrc, savePhoto } from '../receiptPhotos'
+import { ReceiptThumb } from './ReceiptPhotos'
 
 
 // Mirrors Nutritions PhotoTab BUG-02 Leak B fix — wrap object URL in try/finally
@@ -34,6 +36,7 @@ export default function ReceiptScanner({
   onSetServiceChargeRate,
   onSetCurrency,
   onSetBillDiscounts,
+  onAddPhoto,
 }) {
   const { t } = useLang()
   const [open, setOpen] = useState(false)
@@ -49,6 +52,7 @@ export default function ReceiptScanner({
   const [detectedCurrency, setDetectedCurrency] = useState(null)
   const [capReached, setCapReached] = useState(false)
   const [detectedDiscounts, setDetectedDiscounts] = useState([])  // [{ amount, label }]
+  const [photo, setPhoto] = useState(null) // base64 JPEG of the receipt being scanned
   const fileRef = useRef(null)
   // Monotonic request id — same pattern as Nutritions PhotoTab BUG-04 fix.
   const requestIdRef = useRef(0)
@@ -67,6 +71,7 @@ export default function ReceiptScanner({
     setMerchantEng('')
     setDetectedCurrency(null)
     setDetectedDiscounts([])
+    setPhoto(null)
     if (fileRef.current) fileRef.current.value = ''
   }
 
@@ -82,9 +87,12 @@ export default function ReceiptScanner({
     setLoading(true)
     setError(null)
     setItems(null)
+    setPhoto(null)
     setOpen(true)
     try {
       const base64 = await compressImage(f)
+      if (reqId !== requestIdRef.current) return
+      setPhoto(base64)
       const r = await scanReceipt(base64)
       if (reqId !== requestIdRef.current) return
       if (r.error) throw new Error(r.error)
@@ -178,6 +186,7 @@ export default function ReceiptScanner({
     if (merchant.trim()) onSetBillName?.(merchant.trim())
     if (detectedCurrency && onSetCurrency) onSetCurrency(detectedCurrency)
     if (detectedDiscounts.length > 0 && onSetBillDiscounts) onSetBillDiscounts(detectedDiscounts)
+    if (photo && onAddPhoto) savePhoto(photo).then((id) => { if (id) onAddPhoto(id) })
     reset()
   }
 
@@ -239,6 +248,7 @@ export default function ReceiptScanner({
             </div>
 
             <div className={styles.modalBody}>
+              {photo && <div style={{ marginBottom: 12 }}><ReceiptThumb src={photoSrc(photo)} /></div>}
               {loading && <p className={styles.loading}>{t.receiptScanning}</p>}
               {error && <p className={styles.error}>{error}</p>}
 

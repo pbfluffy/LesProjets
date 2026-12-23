@@ -50,6 +50,10 @@ export function useBillStore(initial) {
   const [promptPay, setPromptPay] = useState(initial?.promptPay ?? '')
   const [bankInfo, setBankInfo] = useState(initial?.bankInfo ?? '')
   const [notes, setNotes] = useState(initial?.notes ?? '')
+  // Ids only; the pictures stay on the device that scanned them (receiptPhotos.js).
+  const [receiptPhotos, setReceiptPhotos] = useState(() => (Array.isArray(initial?.receiptPhotos) ? initial.receiptPhotos : []))
+  const addReceiptPhoto = useCallback((id) => setReceiptPhotos(prev => [...prev, id]), [])
+  const removeReceiptPhoto = useCallback((id) => setReceiptPhotos(prev => prev.filter(p => p !== id)), [])
   const [currency, setCurrency] = useState(normaliseCurrency(initial?.currency) ?? DEFAULT_CURRENCY)
   const [billOwner, setBillOwnerState] = useState(
     initial?.members?.includes(initial?.billOwner) ? initial.billOwner : (initial?.members?.[0] ?? '')
@@ -189,5 +193,5 @@ export function useBillStore(initial) {
     [members, foods, vatEnabled, serviceChargeEnabled, serviceChargeRate, roundTotalEnabled, billOwner, billDiscounts]
   )
 
-  return { billName, setBillName, members, addMember, removeMember, billOwner, setBillOwner, foods, addFood, addFoods, updateFood, toggleFoodMember, removeFood, duplicateFood, restoreFood, setAllMembers, vatEnabled, setVatEnabled, serviceChargeEnabled, setServiceChargeEnabled, serviceChargeRate, setServiceChargeRate, promptPay, setPromptPay, bankInfo, setBankInfo, notes, setNotes, roundTotalEnabled, setRoundTotalEnabled, currency, setCurrency, billDiscounts, setBillDiscounts, addBillDiscount, addBillDiscounts, updateBillDiscount, removeBillDiscount, paid, togglePaid, setPaid, calculate }
+  return { billName, setBillName, members, addMember, removeMember, billOwner, setBillOwner, foods, addFood, addFoods, updateFood, toggleFoodMember, removeFood, duplicateFood, restoreFood, setAllMembers, vatEnabled, setVatEnabled, serviceChargeEnabled, setServiceChargeEnabled, serviceChargeRate, setServiceChargeRate, promptPay, setPromptPay, bankInfo, setBankInfo, notes, setNotes, roundTotalEnabled, setRoundTotalEnabled, currency, setCurrency, billDiscounts, setBillDiscounts, addBillDiscount, addBillDiscounts, updateBillDiscount, removeBillDiscount, paid, togglePaid, setPaid, receiptPhotos, addReceiptPhoto, removeReceiptPhoto, calculate }
 }

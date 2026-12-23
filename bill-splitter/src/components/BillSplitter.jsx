@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import MemberSection from './MemberSection'
 import FoodList from './FoodList'
 import ReceiptScanner from './ReceiptScanner'
+import ReceiptPhotos from './ReceiptPhotos'
 import ExtrasSection from './ExtrasSection'
 import ResultSection from './ResultSection'
 import StickyBottomBar from './StickyBottomBar'
@@ -33,6 +34,8 @@ export default function BillSplitter({ sharedState, readOnly, onSaveBill, onNewB
     billDiscounts: store.billDiscounts,
     // #91 mark-as-paid — persisted so it survives Save/reload/cloud sync.
     paid: [...store.paid],
+    // Left out when empty, so bills without a photo look exactly as before to cloud sync.
+    ...(store.receiptPhotos.length ? { receiptPhotos: store.receiptPhotos } : {}),
   }
   // Keep the app's draft of this bill current (not for read-only shared views).
   const snapshotKey = JSON.stringify(snapshot)
@@ -45,7 +48,8 @@ export default function BillSplitter({ sharedState, readOnly, onSaveBill, onNewB
   return (
     <div style={{ paddingBottom: 80 }}>
       <fieldset disabled={readOnly} style={fieldsetReset}>
-        <ReceiptScanner onAddItems={store.addFoods} onSetBillName={(name) => { if (!store.billName.trim()) store.setBillName(name) }} onSetVat={store.setVatEnabled} onSetServiceCharge={store.setServiceChargeEnabled} onSetServiceChargeRate={store.setServiceChargeRate} onSetCurrency={store.setCurrency} onSetBillDiscounts={store.addBillDiscounts} />
+        <ReceiptScanner onAddItems={store.addFoods} onSetBillName={(name) => { if (!store.billName.trim()) store.setBillName(name) }} onSetVat={store.setVatEnabled} onSetServiceCharge={store.setServiceChargeEnabled} onSetServiceChargeRate={store.setServiceChargeRate} onSetCurrency={store.setCurrency} onSetBillDiscounts={store.addBillDiscounts} onAddPhoto={store.addReceiptPhoto} />
+        <ReceiptPhotos ids={store.receiptPhotos} onRemove={store.removeReceiptPhoto} />
         <input
           type="text"
           className={appStyles.billNameInput}

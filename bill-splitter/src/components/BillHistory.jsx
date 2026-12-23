@@ -5,6 +5,7 @@ import { PLATES } from '../hooks/useSushiroStore'
 import { calcSplit } from '../billMath'
 
 import { money } from '../money'
+import { photoIdsOf } from '../receiptPhotos'
 function fmt(n) { return money(n) }
 
 function fmtWhen(ts, lang) {
@@ -99,7 +100,7 @@ export default function BillHistory({ entries, onLoad, onRemove, onClear, onClos
   ]
 
   return (
-    <div className={styles.overlay} onClick={onClose}>
+    <div className={styles.overlay} role="dialog" aria-modal="true" aria-label={t.historyTitle} onClick={onClose}>
       <div className={styles.panel} onClick={e => e.stopPropagation()}>
         <div className={styles.head}>
           <h2 className={styles.title}>{t.historyTitle}</h2>
@@ -159,7 +160,7 @@ export default function BillHistory({ entries, onLoad, onRemove, onClear, onClos
                         {entry.billName || (entry.tab === 'sushi' ? t.tabSushi : t.untitledBill)}
                       </span>
                       <span className={styles.rowMeta}>
-                        {entrySummary(entry, t)} · {fmtWhen(entry.savedAt, lang)}
+                        {entrySummary(entry, t)} · {fmtWhen(entry.savedAt, lang)}{photoIdsOf(entry.state).length > 0 ? ' · 📷' : ''}
                       </span>
                       <span className={styles.rowCue}>{t.historyCue}</span>
                       <span className={styles.rowChevron} aria-hidden="true">›</span>
