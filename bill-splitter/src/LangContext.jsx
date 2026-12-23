@@ -258,6 +258,12 @@ export const STRINGS = {
     receiptErrPaymentSlip: 'This looks like a payment slip, not an order receipt. Ask the restaurant for the itemized receipt (ใบเสร็จรับเงิน) and scan that instead.',
     receiptLowConfWarn: 'Low confidence \u2014 please verify each item.',
     receiptBillName: 'Bill name',
+    receiptPhoto: 'Receipt photo',
+    receiptPhotoTap: 'Tap to check it against the items',
+    receiptPhotoZoomIn: 'Tap the photo to zoom in',
+    receiptPhotoZoomOut: 'Tap the photo to zoom out',
+    receiptPhotoRemove: 'Remove photo',
+    receiptPhotoRemoveConfirm: 'Remove this photo from the bill? The items stay.',
   },
   th: {
     appName: '\u0E2B\u0E32\u0E23\u0E1A\u0E34\u0E25',
@@ -513,6 +519,12 @@ export const STRINGS = {
     receiptErrPaymentSlip: 'นี่คือสลิปการชำระเงิน ไม่ใช่ใบเสร็จรายการ กรุณาขอใบเสร็จรับเงินจากร้านแล้วสแกนใหม่',
     receiptLowConfWarn: '\u0E04\u0E27\u0E32\u0E21\u0E21\u0E31\u0E48\u0E19\u0E43\u0E08\u0E15\u0E48\u0E33 \u2014 \u0E42\u0E1B\u0E23\u0E14\u0E15\u0E23\u0E27\u0E08\u0E2A\u0E2D\u0E1A\u0E17\u0E38\u0E01\u0E23\u0E32\u0E22\u0E01\u0E32\u0E23',
     receiptBillName: '\u0E0A\u0E37\u0E48\u0E2D\u0E1A\u0E34\u0E25',
+    receiptPhoto: 'รูปใบเสร็จ',
+    receiptPhotoTap: 'แตะเพื่อเทียบกับรายการ',
+    receiptPhotoZoomIn: 'แตะรูปเพื่อซูมเข้า',
+    receiptPhotoZoomOut: 'แตะรูปเพื่อซูมออก',
+    receiptPhotoRemove: 'ลบรูป',
+    receiptPhotoRemoveConfirm: 'ลบรูปนี้ออกจากบิล? รายการยังอยู่เหมือนเดิม',
   },
 }
 

@@ -19,12 +19,16 @@ the feature list; this file is the working notes.
 ## Data
 
 - localStorage: `bill-splitter.history`, `bill-splitter.lang`, `theme` (plain string).
+- IndexedDB `bill-splitter-photos` (`src/receiptPhotos.js`): receipt photos, on the scanning device only. A bill holds just
+  the ids (`receiptPhotos`); `share.js` drops them from links, because links are public and receipts can show card details.
 - Firestore (when signed in): `userBills/{uid}` (+ `trips` subcollection), `userPayees/{uid}`, `shareLinks/{shortId}`
   (must stay **publicly readable** or the Worker's short-link previews fall back to the static tags).
   Rules live in the root `firestore.rules` — a new synced field may need a rule change.
 
 ## Gotchas
 
+- The app updates itself (`src/registerPwaUpdate.js`) once nobody is using it. A new screen that holds unsaved choices needs
+  `role="dialog" aria-modal="true"` or `data-update-hold`, or a reload can wipe them.
 - Shared bill links carry the whole bill in the URL; keep payload decoding backward compatible.
 - The Worker's `og:` rewrite is best-effort; direct `?d=` links work without it.
 - Worker changes are a manual `npx wrangler deploy` in `worker/`, not part of the Pages deploy.

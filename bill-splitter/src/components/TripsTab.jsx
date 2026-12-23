@@ -22,6 +22,8 @@ import PayTargetInput from './PayTargetInput'
 import { isValidPayTarget, parseBankTarget } from '../promptpay'
 import { getThbRates } from '../fx.js'
 import { money } from '../money'
+import { photoSrc, savePhoto } from '../receiptPhotos'
+import { ReceiptThumb } from './ReceiptPhotos'
 
 function fmtDate(ts) {
   if (!ts) return ''
@@ -40,7 +42,7 @@ function TripForm({ initial, onSave, onCancel, title }) {
   const [name, setName] = useState(initial?.name ?? '')
 
   return (
-    <div className={styles.form}>
+    <div className={styles.form} data-update-hold>
       <h2 className={styles.formTitle}>{title}</h2>
       <label className={styles.label}>{t.tripName ?? 'Trip name'}</label>
       <input
@@ -256,10 +258,11 @@ function TripSummarySection({ trip, summary, rate, rates, rateLoading, missingRa
 function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
   const { t } = useLang()
   const fileRef = useRef(null)
+  const savingRef = useRef(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [capReached, setCapReached] = useState(false)
-  const [preview, setPreview] = useState(null) // { items, billName, currency, vatIncluded, scIncluded, scRate }
+  const [preview, setPreview] = useState(null) // { photo, items, billName, currency, vatIncluded, scIncluded, scRate }
 
   async function onFile(e) {
     const f = e.target.files?.[0]
@@ -273,6 +276,7 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
       bumpScanCount()
       const items = Array.isArray(r.items) ? r.items.filter(i => i.price > 0) : []
       setPreview({
+        photo: base64,
         items,
         billName: r.merchantName || '',
         currency: normaliseCurrency(r.currency),
@@ -288,8 +292,11 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
     }
   }
 
-  function handleConfirm() {
-    if (!preview) return
+  async function handleConfirm() {
+    if (!preview || savingRef.current) return
+    savingRef.current = true // saving the photo takes a moment; a second tap must not add the bill twice
+    const photoId = await savePhoto(preview.photo)
+    savingRef.current = false
     const state = {
       billName: preview.billName,
       members: trip.members,
@@ -304,6 +311,7 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
       serviceChargeRate: String(preview.scRate),
       currency: preview.currency,
       promptPay: '', bankInfo: '', notes: '', roundTotalEnabled: false,
+      ...(photoId ? { receiptPhotos: [photoId] } : {}),
     }
     const entry = onSaveBill('split', state)
     if (entry && entry.ok === false) {
@@ -352,7 +360,7 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
 
       {/* Preview modal */}
       {preview && (
-        <div style={{
+        <div role="dialog" aria-modal="true" style={{
           position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
           zIndex: 1000, display: 'flex', alignItems: 'flex-end',
         }} onClick={e => { if (e.target === e.currentTarget) setPreview(null) }}>
@@ -366,6 +374,7 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
                 {CURRENCY_FLAGS[preview.currency] ?? ''} {preview.currency}
               </span>
             </div>
+            <div style={{ marginBottom: 12 }}><ReceiptThumb src={photoSrc(preview.photo)} /></div>
             {preview.items.map((item, i) => (
               <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, padding: '4px 0', borderBottom: '0.5px solid var(--color-border)' }}>
                 <span>{item.name}{item.originalName && item.originalName !== item.name ? ` (${item.originalName})` : ''}</span>
@@ -988,7 +997,7 @@ export default function TripsTab({ entries, onLoadBill, onNewBillForTrip, onSave
     }
 
     return (
-      <div className={styles.picker}>
+      <div className={styles.picker} data-update-hold>
         <div className={styles.pickerHeader}>
           <span>{t.tripPickBill ?? 'Select bills to add'}</span>
           <button className={styles.closeBtn} onClick={() => setAddingBill(false)}>×</button>

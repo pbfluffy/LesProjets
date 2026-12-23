@@ -8,15 +8,15 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // Feature #63 + #80 — offline shell with prompt-to-reload updates.
+      // Feature #63 + #80 — offline shell; the app updates itself when nobody is using it.
       // Precaches build output so the app boots offline after first visit;
       // manifest.json in public/ is left untouched (manifest: false).
       // #80: registerType 'prompt' (was 'autoUpdate') so a new deploy does NOT
-      // silently auto-reload. src/registerPwaUpdate.js polls for a new SW and
-      // shows a "New version — Reload" toast, so a refresh can't fire mid-edit
-      // and wipe an in-progress bill. injectRegister: false because we register
+      // reload the moment it lands. src/registerPwaUpdate.js polls for a new SW
+      // and applies it once the app is idle, so a refresh can't fire mid-edit
+      // and interrupt an in-progress bill. injectRegister: false because we register
       // manually there. clientsClaim keeps first-install control on the very
-      // first load; the waiting SW activates only when the user taps Reload
+      // first load; the waiting SW activates only when registerPwaUpdate.js says so
       // (updateSW posts SKIP_WAITING). cleanupOutdatedCaches prevents orphan
       // precache piles.
       registerType: 'prompt',

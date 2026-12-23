@@ -42,7 +42,10 @@ function generateShortId() {
 }
 
 export function encodeShare(tab, state) {
-  return utf8ToB64Url(JSON.stringify({ v: VERSION, t: tab, s: state }))
+  // Receipt photos stay on this device (receiptPhotos.js), so their ids mean nothing to whoever opens the link.
+  // eslint-disable-next-line no-unused-vars
+  const { receiptPhotos, ...shared } = state
+  return utf8ToB64Url(JSON.stringify({ v: VERSION, t: tab, s: shared }))
 }
 
 export function decodeShare(payload) {
