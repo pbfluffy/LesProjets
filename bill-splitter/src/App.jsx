@@ -17,7 +17,7 @@ getRedirectResult(auth).catch((e) => {
 const TRIPS_ENABLED = true
 import BillHistory from './components/BillHistory'
 import { LangProvider, useLang } from './LangContext'
-import { readShareFromHash, clearShareHash, getShortLinkId, resolveShortLink } from './share'
+import { readShareFromHash, clearShareHash, getShortLinkId, resolveShortLink, deleteExpiredSharedPhotos } from './share'
 import { useBillHistory } from './hooks/useBillHistory'
 import { readDrafts, writeDrafts, isEmptyDraft } from './drafts'
 import { useCloudSync } from './hooks/useCloudSync'
@@ -156,6 +156,8 @@ function AppInner() {
 
   // Feature #96 — saved payees (per-user, dedicated doc)
   const savedPayees = useSavedPayees(user)
+
+  useEffect(() => { if (user) deleteExpiredSharedPhotos() }, [user])
 
   // Feature #73 — remote error tracking (caps at 5 per session, writes silently)
   useEffect(() => {
@@ -523,6 +525,7 @@ function AppInner() {
           <BillSplitter
             key={`split-${loadEpoch}`}
             sharedState={splitInitial}
+            sharedLinkId={initialShortId}
             readOnly={!!shared}
             onSaveBill={handleSaveBill}
             onNewBill={handleNewBill}

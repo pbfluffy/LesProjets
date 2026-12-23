@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLang } from '../LangContext'
 import { loadPhotos } from '../receiptPhotos'
+import { loadSharedPhotos } from '../share'
 import styles from './ReceiptPhotos.module.css'
 
 // Full-screen look at a receipt. Tap the photo to zoom in, then scroll around it.
@@ -60,6 +61,26 @@ export function ReceiptThumb({ src, onRemove }) {
         />
       )}
     </>
+  )
+}
+
+// On a bill opened from a short link, when its owner included the photo.
+export function SharedReceiptPhotos({ shortId, count }) {
+  const { t } = useLang()
+  const [photos, setPhotos] = useState(null)
+  useEffect(() => {
+    let live = true
+    loadSharedPhotos(shortId, count)
+      .catch(() => [])
+      .then((p) => { if (live) setPhotos(p) })
+    return () => { live = false }
+  }, [shortId, count])
+  if (photos === null) return null
+  if (photos.length === 0) return <p className={styles.note}>{t.receiptPhotoMissing}</p>
+  return (
+    <div className={styles.list}>
+      {photos.map((p) => <ReceiptThumb key={p.id} src={p.src} />)}
+    </div>
   )
 }
 

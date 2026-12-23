@@ -209,6 +209,24 @@ service cloud.firestore {
                     || request.resource.data.createdBy == null);
       allow delete: if isAdmin();
       allow update: if false;
+
+      // Receipt photos the sharer chose to include (bill-splitter/src/share.js). As public as the link itself, but:
+      // never listable, unreadable once the 7 days are over, and only a signed-in user can add them, to a link
+      // of their own.
+      match /receipts/{n} {
+        allow get:    if resource.data.expiresAt > request.time;
+        allow create: if signedIn()
+                      && n in ['0', '1', '2']
+                      && request.resource.data.keys().hasOnly(['image', 'expiresAt', 'createdBy'])
+                      && request.resource.data.createdBy == request.auth.uid
+                      && getAfter(/databases/$(database)/documents/shareLinks/$(shortId)).data.createdBy == request.auth.uid
+                      && request.resource.data.image is string
+                      && request.resource.data.image.size() <= 600000
+                      && request.resource.data.expiresAt is timestamp
+                      && request.resource.data.expiresAt <= request.time + duration.value(8, 'd');
+        allow delete: if signedIn() && (resource == null || resource.data.createdBy == request.auth.uid || isAdmin());
+        allow update: if false;
+      }
     }
 
     // ── Bill Splitter — saved payees ─────────────────────────────────────────

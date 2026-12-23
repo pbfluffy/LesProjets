@@ -9,6 +9,7 @@ import Avatar from './Avatar'
 import { CopyIcon, ShareIcon, QrIcon, SmartphoneIcon, WarnIcon, BankIcon, NoteIcon } from './icons'
 import styles from './ResultSection.module.css'
 import { money } from '../money'
+import { loadPhotos, photoIdsOf } from '../receiptPhotos'
 
 function fmt(n) { return money(n) }
 
@@ -21,6 +22,19 @@ export default function ResultSection({ result, members, foods = [], promptPay, 
   const [moreOpen, setMoreOpen] = useState(false)
   const moreRef = useRef(null)
   const [creatingLink, setCreatingLink] = useState(false)
+  // Receipt photos on this device that a link could include. Off for every bill until switched on: anyone who
+  // has the link can see them.
+  const [photos, setPhotos] = useState([])
+  const [includePhoto, setIncludePhoto] = useState(false)
+  const photoKey = readOnly ? '' : photoIdsOf(snapshot).join()
+  useEffect(() => {
+    let live = true
+    setIncludePhoto(false)
+    loadPhotos(photoKey ? photoKey.split(',') : []).then((p) => { if (live) setPhotos(p) })
+    return () => { live = false }
+  }, [photoKey])
+  // The last link made, so sharing an unchanged bill again reuses it instead of uploading everything twice.
+  const lastLink = useRef(null)
   // #124 — currency converter: display-only, never mutates store prices
   const [converting, setConverting] = useState(false)
   const [convertRate, setConvertRate] = useState(null)   // rate: 1 foreignCurrency = X THB
@@ -83,9 +97,9 @@ export default function ResultSection({ result, members, foods = [], promptPay, 
   const rawGrand = Math.max(0, result.subtotal - (result.billDiscount ?? 0)) * result.multiplier
   const showRoundedFrom = roundTotalEnabled && rawGrand.toFixed(2) !== Number(result.grandTotal).toFixed(2)
 
-  const showToast = (msg) => {
+  const showToast = (msg, ms = 2000) => {
     setToast(msg)
-    setTimeout(() => setToast(''), 2000)
+    setTimeout(() => setToast(''), ms)
   }
 
   const buildSummaryText = () => {
@@ -127,15 +141,29 @@ export default function ResultSection({ result, members, foods = [], promptPay, 
     // #91 — paid is already part of `snapshot` (persisted via the store), so
     // share links carry it automatically; no separate payload needed.
     const shareSnapshot = snapshot
-    let url
-    setCreatingLink(true)
-    try {
-      url = await createShortLink(tab || 'split', shareSnapshot, user?.uid || null)
-    } catch (e) {
-      // Silent fallback to long URL on Firestore failure (network, rules, etc.)
-      url = buildShareUrl(tab || 'split', shareSnapshot)
+    const withPhotos = includePhoto && user ? photos.map(p => p.base64) : []
+    const linkKey = JSON.stringify([shareSnapshot, withPhotos.length, user?.uid || null])
+    let url = lastLink.current?.key === linkKey ? lastLink.current.url : null
+    if (!url) {
+      setCreatingLink(true)
+      const short = (pics) => createShortLink(tab || 'split', shareSnapshot, user?.uid || null, pics)
+      try {
+        url = await short(withPhotos)
+        if (withPhotos.length) lastLink.current = { key: linkKey, url }
+      } catch (e) {
+        if (withPhotos.length) {
+          // Never send a link that is missing the photo they asked for without saying so.
+          console.warn('[share] photo upload failed:', e)
+          setCreatingLink(false)
+          setIncludePhoto(false)
+          showToast(t.sharePhotoFailed, 5000)
+          return
+        }
+        // Silent fallback to long URL on Firestore failure (network, rules, etc.)
+        url = buildShareUrl(tab || 'split', shareSnapshot)
+      }
+      setCreatingLink(false)
     }
-    setCreatingLink(false)
     if (navigator.share) {
       try {
         await navigator.share({ title: (billName && billName.trim()) || t.appName, text, url })
@@ -147,7 +175,11 @@ export default function ResultSection({ result, members, foods = [], promptPay, 
     try {
       await navigator.clipboard.writeText(url)
       showToast(t.linkCopied)
-    } catch {}
+    } catch {
+      // Uploading a photo can outlast the tap: iOS then refuses to open the share sheet or copy. The link is made
+      // and kept, so the next tap shares it at once.
+      if (withPhotos.length) showToast(t.shareTapAgain, 5000)
+    }
   }
 
   const handleSave = () => {
@@ -395,6 +427,17 @@ export default function ResultSection({ result, members, foods = [], promptPay, 
           so they don't appear in the share image. */}
       {hasData && (
         <div data-snapshot-hide style={{ marginTop: 16 }}>
+          {photos.length > 0 && (
+            <div className={styles.photoRow}>
+              <span className={styles.currencyLabel}>
+                <span className={styles.roundLabel}>{t.sharePhoto}</span>
+                <span className={styles.photoHint}>{user ? t.sharePhotoHint : t.sharePhotoSignIn}</span>
+              </span>
+              <button type="button" role="switch" aria-checked={includePhoto && !!user} aria-label={t.sharePhoto} disabled={!user || creatingLink} className={styles.roundSwitch} onClick={() => setIncludePhoto(v => !v)}>
+                <span className={styles.roundSwitchKnob} />
+              </button>
+            </div>
+          )}
           {/* Row 1: Save · Share · Line (all in one row, compact) */}
           <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
             {onSave && (
