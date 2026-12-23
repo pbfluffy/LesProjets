@@ -31,6 +31,16 @@
   border: 0.5px solid rgba(255, 255, 255, 0.4); background: none; color: #fff;
   font: 500 14px/1 var(--font-body); cursor: pointer;
 }
+.viewerSwitch {
+  display: flex; justify-content: center; gap: 8px;
+  padding: 10px 12px calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+.viewerTab {
+  min-height: 40px; padding: 0 18px; border-radius: var(--radius-pill);
+  border: 0.5px solid rgba(255, 255, 255, 0.4); background: none; color: #fff;
+  font: 500 14px/1 var(--font-body); cursor: pointer;
+}
+.viewerTab[aria-pressed="true"] { background: #fff; color: #111; }
 .viewerBody { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
 .imgFit { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; }
 .imgZoomed { display: block; width: 250%; max-width: none; cursor: zoom-out; }
