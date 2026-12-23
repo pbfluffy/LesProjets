@@ -19,8 +19,6 @@ the feature list; this file is the working notes.
 ## Data
 
 - localStorage: `bill-splitter.history`, `bill-splitter.lang`, `theme` (plain string).
-- `src/cleanReceipt.js` makes the viewer's "Clear" copy (crop, even light, darker print) on the phone each time; it is never
-  stored, uploaded or scanned. It must never crop when unsure: a shadow across a full-frame receipt looks like an edge.
 - IndexedDB `bill-splitter-photos` (`src/receiptPhotos.js`): receipt photos, on the scanning device only. A bill holds just
   the ids (`receiptPhotos`), and `share.js` drops them from links. With the "Include receipt photo" switch on (off by default,
   signed-in users only) a smaller copy goes to `shareLinks/{shortId}/receipts/{0..2}`, readable by anyone with the link for 7 days.
