@@ -2,25 +2,13 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLang } from '../LangContext'
 import { loadPhotos } from '../receiptPhotos'
-import { cleanReceipt } from '../cleanReceipt'
 import { loadSharedPhotos } from '../share'
 import styles from './ReceiptPhotos.module.css'
 
-// Full-screen look at a receipt. Opens on a clearer copy when one can be made; the photo as taken is one tap away, so
-// anyone can check that nothing was changed. Tap to zoom in, then scroll around.
+// Full-screen look at a receipt. Tap the photo to zoom in, then scroll around it.
 export function ReceiptViewer({ src, onClose, onRemove }) {
   const { t } = useLang()
   const [zoomed, setZoomed] = useState(false)
-  const [clear, setClear] = useState(undefined) // undefined: still working, null: only the photo itself
-  const [original, setOriginal] = useState(false)
-  useEffect(() => {
-    let live = true
-    // A short pause lets the viewer appear before the work, which briefly blocks the phone.
-    const timer = setTimeout(() => {
-      cleanReceipt(src).catch(() => null).then((c) => { if (live) setClear(c) })
-    }, 60)
-    return () => { live = false; clearTimeout(timer) }
-  }, [src])
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -39,19 +27,13 @@ export function ReceiptViewer({ src, onClose, onRemove }) {
         <button type="button" className={styles.viewerBtn} onClick={onClose} autoFocus>{t.close}</button>
       </div>
       <div className={styles.viewerBody}>
-        {clear !== undefined && <img
-          src={clear && !original ? clear : src}
+        <img
+          src={src}
           alt={t.receiptPhoto}
           className={zoomed ? styles.imgZoomed : styles.imgFit}
           onClick={() => setZoomed((z) => !z)}
-        />}
+        />
       </div>
-      {clear && (
-        <div className={styles.viewerSwitch} role="group" aria-label={t.receiptPhoto}>
-          <button type="button" className={styles.viewerTab} aria-pressed={!original} onClick={() => setOriginal(false)}>{t.receiptPhotoClear}</button>
-          <button type="button" className={styles.viewerTab} aria-pressed={original} onClick={() => setOriginal(true)}>{t.receiptPhotoOriginal}</button>
-        </div>
-      )}
     </div>,
     document.body,
   )
