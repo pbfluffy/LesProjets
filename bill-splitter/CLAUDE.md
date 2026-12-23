@@ -24,9 +24,21 @@ the feature list; this file is the working notes.
 - IndexedDB `bill-splitter-photos` (`src/receiptPhotos.js`): receipt photos, on the scanning device only. A bill holds just
   the ids (`receiptPhotos`), and `share.js` drops them from links. With the "Include receipt photo" switch on (off by default,
   signed-in users only) a smaller copy goes to `shareLinks/{shortId}/receipts/{0..2}`, readable by anyone with the link for 7 days.
-- Firestore (when signed in): `userBills/{uid}` (+ `trips` subcollection), `userPayees/{uid}`, `shareLinks/{shortId}`
+- Firestore (when signed in): `userBills/{uid}` (bills and trips, see Sync), `userPayees/{uid}`, `shareLinks/{shortId}`
   (must stay **publicly readable** or the Worker's short-link previews fall back to the static tags).
   Rules live in the root `firestore.rules` — a new synced field may need a rule change.
+
+## Sync
+
+- Bills (`history`) and trips (`trips`) share ONE doc, `userBills/{uid}`. Never write it with a plain `setDoc`: that wiped the
+  trips on every saved bill. Always save through `src/cloudList.js` (transaction, own field only).
+- `src/syncMerge.js` combines this device's list with the cloud's, using what both last agreed on (`bill_sync_base_v1`,
+  `bill_trips_base_v1` in localStorage) to tell "new here" from "deleted there". The old "pick one side" question only shows
+  when the bills on the device were synced with another account.
+- The app keeps 100 bills; the `userBills` rule must allow at least as many.
+- `npm test` covers merging (with a random three-device simulation), receipt charges and the discount rule. Run it by hand; the
+  deploy does not.
+- Receipt scans: `receiptCharges()` decides VAT / service charge for both Split Bill and Trips, checked against the printed total.
 
 ## Gotchas
 

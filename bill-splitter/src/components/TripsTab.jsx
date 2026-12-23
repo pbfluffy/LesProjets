@@ -12,7 +12,7 @@ import { useLang } from '../LangContext'
 import { useTripsStore, calcBillResult, pairwiseSettlements } from '../hooks/useTripsStore'
 import Avatar from './Avatar'
 import styles from './TripsTab.module.css'
-import { compressImage, scanReceipt, localizeError, getScanCount, bumpScanCount, resetScanCount, SCAN_CAP, CURRENCY_FLAGS } from './receiptScanUtils'
+import { compressImage, receiptCharges, scanReceipt, localizeError, getScanCount, bumpScanCount, resetScanCount, SCAN_CAP, CURRENCY_FLAGS } from './receiptScanUtils'
 import { ShareIcon } from './icons'
 import { buildShareUrl, createShortLink, shareLink } from '../share'
 import { normaliseCurrency } from '../currencies'
@@ -55,11 +55,11 @@ function TripForm({ initial, onSave, onCancel, title }) {
         autoFocus
       />
       <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 6 }}>
-        {t.tripMembersAutoHint ?? 'Members and currency are detected automatically from your bills.'}
+        {t.tripMembersAutoHint}
       </div>
       <div className={styles.formActions}>
         <button className={styles.saveBtn} onClick={() => { if (name.trim()) onSave(name) }} disabled={!name.trim()}>
-          {title === 'Edit Trip' ? (t.tripSave ?? 'Save') : (t.tripCreate ?? 'Create trip')}
+          {initial ? t.tripSave : t.tripCreate}
         </button>
         <button className={styles.cancelBtn} onClick={onCancel}>{t.receiptCancel}</button>
       </div>
@@ -99,7 +99,7 @@ function TripSummarySection({ trip, summary, rate, rates, rateLoading, missingRa
   const currencyFlag = CURRENCY_FLAGS[summary.currency] ?? ''
   const currencyLabel = summary.mixedCurrencies
     ? (t.tripMixedCurrencies ?? 'Mixed currencies')
-    : `${currencyFlag ? `${currencyFlag} ` : ''}${summary.currency} Bill`
+    : `${currencyFlag ? `${currencyFlag} ` : ''}${summary.currency}`
 
   return (
     <div className={styles.summarySection}>
@@ -112,7 +112,7 @@ function TripSummarySection({ trip, summary, rate, rates, rateLoading, missingRa
               <strong>{currencyLabel}</strong>
               <span>{t.currencyDisplay}: {_converted ? 'THB' : summary.currency}</span>
               {rate && <span>1 {summary.currency} = ฿{rate.toFixed(4)}</span>}
-              {rates && !rate && <span>THB rates loaded</span>}
+              {rates && !rate && <span>{t.tripRatesLoaded}</span>}
             </div>
             <button
               onClick={onConvertToggle}
@@ -262,7 +262,7 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [capReached, setCapReached] = useState(false)
-  const [preview, setPreview] = useState(null) // { photo, items, billName, currency, vatIncluded, scIncluded, scRate }
+  const [preview, setPreview] = useState(null) // { photo, items, billName, currency, vat, scRate, discounts }
 
   async function onFile(e) {
     const f = e.target.files?.[0]
@@ -280,9 +280,7 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
         items,
         billName: r.merchantName || '',
         currency: normaliseCurrency(r.currency),
-        vatIncluded: !!r.vatIncluded,
-        scIncluded: !!r.serviceChargeIncluded,
-        scRate: r.serviceChargeRate || 10,
+        ...receiptCharges(r),
       })
     } catch (err) {
       setError(localizeError(err.message, t))
@@ -306,10 +304,11 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
         price: String(item.price),
         who: [...trip.members],
       })),
-      vatEnabled: preview.vatIncluded,
-      serviceChargeEnabled: preview.scIncluded,
-      serviceChargeRate: String(preview.scRate),
-      currency: preview.currency,
+      vatEnabled: preview.vat,
+      serviceChargeEnabled: preview.scRate !== null,
+      serviceChargeRate: String(preview.scRate ?? 10),
+      billDiscounts: preview.discounts.map((d, i) => ({ id: `d${i}`, amount: String(d.amount), label: d.label, who: null })),
+      currency: preview.currency ?? 'THB',
       promptPay: '', bankInfo: '', notes: '', roundTotalEnabled: false,
       ...(photoId ? { receiptPhotos: [photoId] } : {}),
     }
@@ -341,7 +340,7 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
           fontSize: 13, fontFamily: 'var(--font-body)', cursor: loading ? 'default' : 'pointer',
         }}
       >
-        <span>{loading ? (t.receiptScanning ?? 'Scanning…') : (t.tripScanNew ?? 'Scan receipt → add to trip')}</span>
+        <span>{loading ? (t.receiptScanning ?? 'Scanning…') : (t.tripScanNew)}</span>
       </button>
       {error && (
         <div style={{ fontSize: 12, color: 'var(--color-error,#c00)', marginTop: 6, padding: '0 4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -383,15 +382,19 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
             ))}
             {preview.items.length === 0 && <div style={{ fontSize: 13, color: 'var(--color-text-muted)', marginBottom: 12 }}>{t.noItemsDetected}</div>}
             <div style={{ marginTop: 12, fontSize: 12, color: 'var(--color-text-muted)' }}>
-              {preview.vatIncluded && 'VAT  '}{preview.scIncluded && `SC ${preview.scRate}%  `}
-              {trip.members.length > 0 && `Split: ${trip.members.join(', ')}`}
+              {[
+                preview.vat && `${t.vat} 7%`,
+                preview.scRate !== null && `${t.serviceCharge} ${preview.scRate}%`,
+                ...preview.discounts.map(d => `−${fmtAmount(d.amount, preview.currency ?? 'THB')}${d.label ? ` (${d.label})` : ''}`),
+              ].filter(Boolean).join(' · ')}
+              {trip.members.length > 0 && <div>{t.tripSplitBetween}: {trip.members.join(', ')}</div>}
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
               <button onClick={() => setPreview(null)} style={{ flex: 1, padding: '10px', borderRadius: 8, border: '1px solid var(--color-border)', background: 'none', fontFamily: 'var(--font-body)', cursor: 'pointer', color: 'var(--color-text)' }}>
                 {t.receiptCancel}
               </button>
               <button onClick={handleConfirm} style={{ flex: 2, padding: '10px', borderRadius: 8, border: 'none', background: 'var(--color-text)', color: 'var(--color-bg)', fontFamily: 'var(--font-body)', fontWeight: 600, cursor: 'pointer' }}>
-                {t.tripScanAdd ?? 'Add to trip'}
+                {t.tripScanAdd}
               </button>
             </div>
           </div>
@@ -402,7 +405,7 @@ function TripReceiptScanner({ trip, onSaveBill, onAddBillToTrip }) {
 }
 
 // ── Trip detail view ────────────────────────────────────────────────────────
-function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBill, onLoadBill, onEditTrip, onDeleteTrip, onSetPayer, onSaveBill, onAddBillToTrip, user, sharedSnapshot, onUpdateTrip, savedPayees = [] }) {
+function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBill, onLoadBill, onEditTrip, onDeleteTrip, onSetPayer, onSaveBill, onAddBillToTrip, user, sharedSnapshot, readOnly = false, onUpdateTrip, savedPayees = [] }) {
   const { t, lang } = useLang()
   const tripBills = trip.billIds.map(id => entries.find(e => e.id === id) ?? { id, _missing: true })
   const paidBy = trip.paidBy || {}
@@ -424,7 +427,7 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
     if (derived.length > 0) onUpdateTrip(trip.id, { members: derived })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.id, trip.members.length])
-  const summary = tripSummary(trip.id, entries) ?? (sharedSnapshot ? { ...sharedSnapshot, hasData: true, mixedCurrencies: false } : null)
+  const summary = tripSummary(trip.id, entries) ?? (sharedSnapshot ? { ...sharedSnapshot, hasData: true, mixedCurrencies: !!sharedSnapshot.mixedCurrencies } : null)
   const detailCurrency = summary?.currency ?? trip.currency
   const isTHB = detailCurrency === 'THB'
   const [fetchedRates, setRates] = useState(null) // null | { [currency]: thbRate }
@@ -473,6 +476,16 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
     // Rates came back without one of this trip's currencies: bypass the
     // same-day cache, since the cached map would be missing it too.
     if (!isTHB) fetchRates(missingRates.length > 0)
+  }
+  // A shared trip's "paid" is added up from its bills: the snapshot in older links could hold yen next to totals
+  // already in baht.
+  const sharedPaid = {}
+  if (sharedSnapshot && trip.id === '__shared__') {
+    tripBills.forEach(entry => {
+      const payer = paidBy[entry.id]
+      if (payer && entry._sharedBill) sharedPaid[payer] = (sharedPaid[payer] || 0) + (Number(entry._sharedBill.grandTotal) || 0)
+    })
+    if (summary) summary.paid = sharedPaid
   }
   const conv = (n) => rate !== null ? n * rate : n
   const dispCurrency = rate !== null ? 'THB' : detailCurrency
@@ -534,19 +547,19 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
     <div className={styles.detail}>
       <div className={styles.detailHeader}>
         <button className={styles.backBtn} onClick={onBack}>← {t.tripBack ?? 'Trips'}</button>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button className={styles.editBtn} onClick={onEditTrip}>✏️</button>
+        {!readOnly && <div style={{ display: 'flex', gap: 6 }}>
+          <button className={styles.editBtn} onClick={onEditTrip} aria-label={t.tripEdit}>✏️</button>
           <button
             className={styles.editBtn}
             onClick={() => {
-              if (window.confirm(t.tripDeleteConfirm ?? `Delete "${trip.name}"? This cannot be undone.`)) {
+              if (window.confirm(t.tripDeleteConfirm.replace('{name}', trip.name))) {
                 onDeleteTrip(trip.id)
               }
             }}
             style={{ color: 'var(--color-error, #c62828)' }}
-            title={t.tripDelete ?? 'Delete trip'}
+            title={t.tripDelete}
           >🗑️</button>
-        </div>
+        </div>}
       </div>
       <div ref={captureRef} style={{ padding: '0 0 8px', background: 'var(--color-bg)' }}>
       <h2 className={styles.tripTitle}>{trip.name}</h2>
@@ -585,9 +598,9 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
           <div key={entry.id} className={styles.billCard} style={{ flexDirection: 'column', alignItems: 'stretch', opacity: 0.5 }}>
             <div style={{ display: 'flex', alignItems: 'center', padding: '10px 14px' }}>
               <span style={{ flex: 1, fontSize: 13, color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
-                {t.tripBillMissing ?? '(Bill deleted from history)'}
+                {t.tripBillMissing}
               </span>
-              <button className={styles.billCardRemove} onClick={() => onRemoveBill(trip.id, entry.id)} aria-label="Remove from trip">×</button>
+              {!readOnly && <button className={styles.billCardRemove} onClick={() => onRemoveBill(trip.id, entry.id)} aria-label={t.tripRemoveBill}>×</button>}
             </div>
           </div>
         )
@@ -615,7 +628,7 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
                   </span>
                 )}
               </button>
-              <button className={styles.billCardRemove} onClick={() => onRemoveBill(trip.id, entry.id)} aria-label="Remove from trip" data-snapshot-hide>×</button>
+              {!readOnly && <button className={styles.billCardRemove} onClick={() => onRemoveBill(trip.id, entry.id)} aria-label={t.tripRemoveBill} data-snapshot-hide>×</button>}
             </div>
             {/* Per-person totals */}
             {trip.members.length > 0 && Object.keys(totals).some(m => trip.members.includes(m)) && (
@@ -631,10 +644,15 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
                 ) : null)}
               </div>
             )}
-            {trip.members.length > 0 && (
+            {readOnly && payer && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px 10px', borderTop: '0.5px solid var(--color-border)', fontSize: 12, color: 'var(--color-text-muted)' }}>
+                <Avatar name={payer} size={16} /> {payer} {t.tripPaidLabel}
+              </div>
+            )}
+            {!readOnly && trip.members.length > 0 && (
               <div data-snapshot-hide style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 14px 10px', borderTop: '0.5px solid var(--color-border)' }}>
                 <span style={{ fontSize: 12, color: 'var(--color-text-muted)', flexShrink: 0 }}>
-                  {payer ? '' : 'ใครจ่าย?'}
+                  {payer ? '' : t.tripWhoPaid}
                 </span>
                 {payer && <Avatar name={payer} size={16} />}
                 <select
@@ -651,7 +669,7 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
                     cursor: 'pointer',
                   }}
                 >
-                  <option value="">— เลือก —</option>
+                  <option value="">— {t.tripChoose} —</option>
                   {trip.members.map(m => (
                     <option key={m} value={m}>{m}</option>
                   ))}
@@ -661,12 +679,12 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
           </div>
         )
       })}
-      <div data-snapshot-hide style={{ marginBottom: 16 }}>
+      {!readOnly && <div data-snapshot-hide style={{ marginBottom: 16 }}>
         <button className={styles.addBillBtn} style={{ marginTop: 8 }} onClick={onAddBill}>
           + {t.tripAddBill ?? 'Add bill to trip'}
         </button>
         <TripReceiptScanner trip={trip} onSaveBill={onSaveBill} onAddBillToTrip={onAddBillToTrip} />
-      </div>
+      </div>}
 
       {/* Payment details (PromptPay / bank) — only for people who paid a bill:
           they're the only ones anyone transfers to. data-snapshot-hide so it
@@ -777,7 +795,8 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
                   bills: billsData,
                   snapshot: {
                     owed: snapOwed,
-                    paid: summary.paid,
+                    paid: rates ? convPaid : summary.paid,
+                    mixedCurrencies: !rates && summary.mixedCurrencies,
                     grandTotal: snapTotal,
                     settlements: snapSettlements,
                     hasPayers: summary.hasPayers,
@@ -787,7 +806,7 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
                 const url = user
                   ? await createShortLink('trips', payload, user.uid)
                   : buildShareUrl('trips', payload)
-                const result = await shareLink({ title: trip.name, text: `Trip: ${trip.name}`, url })
+                const result = await shareLink({ title: trip.name, text: `${t.tabTrips}: ${trip.name}`, url })
                 // Only show toast for clipboard copy — share sheet is its own confirmation
                 if (result !== 'shared') showToast(t.linkCopied)
               } catch { showToast(t.shareFailed) }
@@ -816,16 +835,16 @@ function TripDetail({ trip, entries, tripSummary, onBack, onAddBill, onRemoveBil
                 const dispTotal = rates ? Object.values(dispOwed).reduce((a, v) => a + (v || 0), 0) : (rate && !isTHB ? Math.round(summary.grandTotal * rate) : summary.grandTotal)
                 const lines = [trip.name, '']
                 if (summary?.hasPayers && dispSettlements?.length > 0) {
-                  lines.push('Who pays whom:')
+                  lines.push(`${t.tripSummaryTransfers}:`)
                   dispSettlements.forEach(s => lines.push(`  ${s.from} → ${s.to}: ${fmtAmount(s.amount, dispCurrency)}`))
                   lines.push('')
                 }
                 if (trip.members.length > 0 && dispOwed) {
-                  lines.push('Per person:')
+                  lines.push(`${t.tripPerPerson}:`)
                   trip.members.forEach(m => lines.push(`  ${m}: ${fmtAmount(dispOwed[m] ?? 0, dispCurrency)}`))
                   lines.push('')
                 }
-                lines.push(`Total: ${fmtAmount(dispTotal, dispCurrency)}`)
+                lines.push(`${t.tripSummaryTotal}: ${fmtAmount(dispTotal, dispCurrency)}`)
                 const text = lines.join('\n')
 
                 // Inside Line: skip image capture, go straight to shareTargetPicker
@@ -913,9 +932,9 @@ function TripList({ trips, onSelect, onNew, onDelete }) {
             style={{ position: 'absolute', top: 10, right: 10, fontSize: 16, opacity: 0.5 }}
             onClick={e => {
               e.stopPropagation()
-              if (window.confirm(t.tripDeleteConfirm ?? `Delete "${trip.name}"?`)) onDelete(trip.id)
+              if (window.confirm(t.tripDeleteConfirm.replace('{name}', trip.name))) onDelete(trip.id)
             }}
-            aria-label="Delete trip"
+            aria-label={t.tripDelete}
           >🗑️</button>
           <div className={styles.tripCardName} style={{ paddingRight: 28 }}>{trip.name}</div>
           <div className={styles.tripCardMeta}>
@@ -927,6 +946,72 @@ function TripList({ trips, onSelect, onNew, onDelete }) {
           </div>
         </div>
       ))}
+    </div>
+  )
+}
+
+// ── Bill picker ─────────────────────────────────────────────────────────────
+// Its own component, not one made inside TripsTab: that was a new component on every render, so a sync arriving
+// while someone was choosing cleared the ticks.
+function BillPicker({ trip, entries, onAdd, onClose }) {
+  const available = entries.filter(e => !trip.billIds.includes(e.id))
+  const { t } = useLang()
+  const [selected, setSelected] = useState(new Set())
+  const toggleSelect = (id) => setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const selectAll = () => setSelected(available.length === selected.size ? new Set() : new Set(available.map(e => e.id)))
+
+  const handleConfirmAdd = () => {
+    const ids = [...selected].filter(id => entries.some(e => e.id === id))
+    if (ids.length) onAdd(ids)
+  }
+
+  return (
+    <div className={styles.picker} data-update-hold>
+      <div className={styles.pickerHeader}>
+        <span>{t.tripPickBill ?? 'Select bills to add'}</span>
+        <button className={styles.closeBtn} onClick={onClose}>×</button>
+      </div>
+      {available.length === 0 && <p className={styles.empty}>{t.tripNoBillsToAdd ?? 'No saved bills to add'}</p>}
+      {available.length > 1 && (
+        <button onClick={selectAll} style={{ fontSize: 12, color: 'var(--color-text-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 12px 8px', fontFamily: 'var(--font-body)', display: 'block' }}>
+          {selected.size === available.length ? t.tripSelectNone : t.tripSelectAll}
+        </button>
+      )}
+      {available.map(entry => {
+        const isSelected = selected.has(entry.id)
+        const { grandTotal, currency: billCurr } = calcBillResult(entry)
+        return (
+          <button key={entry.id}
+            onClick={() => toggleSelect(entry.id)}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 10,
+              width: '100%', textAlign: 'left', padding: '10px 12px',
+              background: isSelected ? 'var(--color-surface-hover, rgba(0,0,0,0.04))' : 'none',
+              border: 'none', borderBottom: '0.5px solid var(--color-border)',
+              cursor: 'pointer', fontFamily: 'var(--font-body)',
+            }}
+          >
+            <span style={{
+              width: 18, height: 18, borderRadius: 4, flexShrink: 0,
+              border: `2px solid ${isSelected ? 'var(--color-text)' : 'var(--color-border)'}`,
+              background: isSelected ? 'var(--color-text)' : 'none',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: 'var(--color-bg)', fontSize: 11, fontWeight: 700,
+            }}>{isSelected ? '✓' : ''}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ fontSize: 14, fontWeight: 500, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--color-text)' }}>{entry.billName || (t.untitledBill ?? '(untitled)')}</span>
+              <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{fmtDate(entry.savedAt)}</span>
+            </span>
+            {grandTotal > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', flexShrink: 0 }}>{fmtAmount(grandTotal, billCurr ?? 'THB')}</span>}
+          </button>
+        )
+      })}
+      <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <button className={styles.cancelBtn} style={{ flex: 1 }} onClick={onClose}>{t.receiptCancel}</button>
+        <button className={styles.saveBtn} style={{ flex: 2, opacity: selected.size ? 1 : 0.4 }} disabled={!selected.size} onClick={handleConfirmAdd}>
+          + {t.tripAddBills.replace('{n}', selected.size)}
+        </button>
+      </div>
     </div>
   )
 }
@@ -974,77 +1059,6 @@ export default function TripsTab({ entries, onLoadBill, onNewBillForTrip, onSave
       if (!prev || prev.id !== tripId) return prev
       return { ...prev, paidBy: { ...(prev.paidBy || {}), [billId]: payer } }
     })
-  }
-
-  // Bill picker
-  const BillPicker = () => {
-    const available = entries.filter(e => !activeTrip.billIds.includes(e.id))
-    const { t } = useLang()
-    const [selected, setSelected] = useState(new Set())
-    const toggleSelect = (id) => setSelected(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n })
-    const selectAll = () => setSelected(available.length === selected.size ? new Set() : new Set(available.map(e => e.id)))
-
-    const handleConfirmAdd = () => {
-      if (!selected.size) return
-      const newBillIds = []
-      selected.forEach(id => {
-        if (!entries.find(e => e.id === id)) return
-        addBillToTrip(activeTrip.id, id, entries) // members auto-derived in useTripsStore
-        newBillIds.push(id)
-      })
-      setActiveTrip(prev => ({ ...prev, billIds: [...prev.billIds, ...newBillIds] }))
-      setAddingBill(false)
-    }
-
-    return (
-      <div className={styles.picker} data-update-hold>
-        <div className={styles.pickerHeader}>
-          <span>{t.tripPickBill ?? 'Select bills to add'}</span>
-          <button className={styles.closeBtn} onClick={() => setAddingBill(false)}>×</button>
-        </div>
-        {available.length === 0 && <p className={styles.empty}>{t.tripNoBillsToAdd ?? 'No saved bills to add'}</p>}
-        {available.length > 1 && (
-          <button onClick={selectAll} style={{ fontSize: 12, color: 'var(--color-text-muted)', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 12px 8px', fontFamily: 'var(--font-body)', display: 'block' }}>
-            {selected.size === available.length ? 'Deselect all' : 'Select all'}
-          </button>
-        )}
-        {available.map(entry => {
-          const isSelected = selected.has(entry.id)
-          const { grandTotal, currency: billCurr } = calcBillResult(entry)
-          return (
-            <button key={entry.id}
-              onClick={() => toggleSelect(entry.id)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 10,
-                width: '100%', textAlign: 'left', padding: '10px 12px',
-                background: isSelected ? 'var(--color-surface-hover, rgba(0,0,0,0.04))' : 'none',
-                border: 'none', borderBottom: '0.5px solid var(--color-border)',
-                cursor: 'pointer', fontFamily: 'var(--font-body)',
-              }}
-            >
-              <span style={{
-                width: 18, height: 18, borderRadius: 4, flexShrink: 0,
-                border: `2px solid ${isSelected ? 'var(--color-text)' : 'var(--color-border)'}`,
-                background: isSelected ? 'var(--color-text)' : 'none',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                color: 'var(--color-bg)', fontSize: 11, fontWeight: 700,
-              }}>{isSelected ? '✓' : ''}</span>
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ fontSize: 14, fontWeight: 500, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--color-text)' }}>{entry.billName || (t.untitledBill ?? '(untitled)')}</span>
-                <span style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{fmtDate(entry.savedAt)}</span>
-              </span>
-              {grandTotal > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-text)', flexShrink: 0 }}>{fmtAmount(grandTotal, billCurr ?? 'THB')}</span>}
-            </button>
-          )
-        })}
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-          <button className={styles.cancelBtn} style={{ flex: 1 }} onClick={() => setAddingBill(false)}>{t.receiptCancel}</button>
-          <button className={styles.saveBtn} style={{ flex: 2, opacity: selected.size ? 1 : 0.4 }} disabled={!selected.size} onClick={handleConfirmAdd}>
-            + {selected.size > 0 ? `Add ${selected.size} bill${selected.size !== 1 ? 's' : ''}` : 'Add bills'}
-          </button>
-        </div>
-      </div>
-    )
   }
 
   // Shared trip read-only view
@@ -1101,7 +1115,18 @@ export default function TripsTab({ entries, onLoadBill, onNewBillForTrip, onSave
     )
   }
 
-  if (addingBill && activeTrip) return <BillPicker />
+  if (addingBill && activeTrip) return (
+    <BillPicker
+      trip={getTrip(activeTrip.id) ?? activeTrip}
+      entries={entries}
+      onClose={() => setAddingBill(false)}
+      onAdd={(ids) => {
+        ids.forEach(id => addBillToTrip(activeTrip.id, id, entries)) // members auto-derived in useTripsStore
+        setActiveTrip(prev => ({ ...prev, billIds: [...prev.billIds, ...ids] }))
+        setAddingBill(false)
+      }}
+    />
+  )
   if (view === 'new') return <TripForm title={t.tripNew} onSave={handleCreate} onCancel={() => setView('list')} />
   if (view === 'edit' && activeTrip) {
     const trip = getTrip(activeTrip.id) ?? activeTrip

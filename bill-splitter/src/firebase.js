@@ -18,6 +18,7 @@ import {
   setDoc,
   deleteDoc,
   writeBatch,
+  runTransaction,
   serverTimestamp,
   onSnapshot,
 } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
@@ -35,7 +36,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export { onAuthStateChanged, doc, getDoc, setDoc, deleteDoc, writeBatch, serverTimestamp, onSnapshot, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut };
+export { onAuthStateChanged, doc, getDoc, setDoc, deleteDoc, writeBatch, runTransaction, serverTimestamp, onSnapshot, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut };
 
 // Save the signed-in user's name / email to userProfiles so the admin console
 // shows who they are. Previously only the landing page wrote this, so users

@@ -3,6 +3,7 @@ import { useLang } from '../LangContext'
 import styles from './BillHistory.module.css'
 import { PLATES } from '../hooks/useSushiroStore'
 import { calcSplit } from '../billMath'
+import { symbolFor } from '../currencies'
 
 import { money } from '../money'
 import { photoIdsOf } from '../receiptPhotos'
@@ -45,6 +46,7 @@ function entryTotal(entry) {
   return calcSplit(s).grandTotal
 }
 
+// "Highest total" still compares the plain numbers of different currencies.
 function entrySummary(entry, t) {
   const s = entry.state || {}
   const total = entryTotal(entry)
@@ -60,7 +62,7 @@ function entrySummary(entry, t) {
   }
   const members = Array.isArray(s.members) ? s.members : []
   const foods = Array.isArray(s.foods) ? s.foods : []
-  return `${members.length} ${t.people} · ${foods.length} ${t.items} · ฿${fmt(total)}`
+  return `${members.length} ${t.people} · ${foods.length} ${t.items} · ${symbolFor(s.currency)}${fmt(total)}`
 }
 
 // Names attached to an entry — members (split) or people (sushi) — for search.

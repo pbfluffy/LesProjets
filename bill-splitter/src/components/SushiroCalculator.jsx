@@ -344,7 +344,7 @@ export default function SushiroCalculator({ sharedState, readOnly, onSaveBill, o
         )}
       </fieldset>
 
-      {store.people.length > 0 && result.totalPlates > 0 && (
+      {store.people.length > 0 && result.subtotal > 0 && (
         <section ref={summaryRef} className={styles.section}>
           <div className={styles.sectionHeader}>
             <h2 className={styles.title}>{t.summary}</h2>

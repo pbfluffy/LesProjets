@@ -182,7 +182,7 @@ service cloud.firestore {
       allow write: if isUser(uid)
                    && (!('history' in request.resource.data)
                        || (request.resource.data.history is list
-                           && request.resource.data.history.size() <= 20))
+                           && request.resource.data.history.size() <= 100))
                    && (!('lastModified' in request.resource.data)
                        || request.resource.data.lastModified is timestamp
                        || request.resource.data.lastModified is number)
