@@ -3,8 +3,8 @@
 //   - localStorage is one small quota shared by every app on this origin; a few photos would fill it and
 //     bills would stop saving.
 //   - ids are harmless in cloud sync. On another device the id is simply not found and nothing is shown.
-//   - share links drop them (share.js): a receipt can show a card number or a member name, and share links
-//     are publicly readable.
+//   - share links drop them (share.js). A receipt can show a card number or a member name, and anyone with a link
+//     can read it, so the photo itself is only uploaded when the person switches it on for that link.
 import { v4 as uuid } from 'uuid'
 
 const DB = 'bill-splitter-photos'
@@ -40,6 +40,29 @@ async function run(mode, fn) {
 
 export const photoSrc = (base64) => `data:image/jpeg;base64,${base64}`
 
+// Smaller copy for a share link: quick to upload on mobile data, still readable, and safely under Firestore's
+// 1 MB per document (firestore.rules allows 600,000 characters).
+const SHARE_MAX_CHARS = 500000
+export async function shrinkForShare(base64) {
+  const img = await new Promise((resolve, reject) => {
+    const i = new Image()
+    i.onload = () => resolve(i)
+    i.onerror = () => reject(new Error('Could not load image'))
+    i.src = photoSrc(base64)
+  })
+  let out = base64
+  for (const [max, quality] of [[1400, 0.72], [1200, 0.65], [1000, 0.55], [800, 0.45]]) {
+    const scale = Math.min(1, max / Math.max(img.width, img.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(img.width * scale)
+    canvas.height = Math.round(img.height * scale)
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height)
+    out = canvas.toDataURL('image/jpeg', quality).split(',')[1]
+    if (out.length <= SHARE_MAX_CHARS) break
+  }
+  return out
+}
+
 // Saves the compressed JPEG the scanner already made. Returns its id, or null when this browser can't store it
 // (private mode, full disk): the scanned items still go into the bill.
 export async function savePhoto(base64) {
@@ -58,7 +81,7 @@ export async function loadPhotos(ids) {
   for (const id of ids) {
     try {
       const row = await run('readonly', (s) => s.get(id))
-      if (row?.base64) out.push({ id, src: photoSrc(row.base64) })
+      if (row?.base64) out.push({ id, src: photoSrc(row.base64), base64: row.base64 })
     } catch { /* not readable here: show the others */ }
   }
   return out

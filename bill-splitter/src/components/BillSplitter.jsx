@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import MemberSection from './MemberSection'
 import FoodList from './FoodList'
 import ReceiptScanner from './ReceiptScanner'
-import ReceiptPhotos from './ReceiptPhotos'
+import ReceiptPhotos, { SharedReceiptPhotos } from './ReceiptPhotos'
 import ExtrasSection from './ExtrasSection'
 import ResultSection from './ResultSection'
 import StickyBottomBar from './StickyBottomBar'
@@ -14,7 +14,7 @@ import appStyles from '../App.module.css'
 
 const fieldsetReset = { border: 0, padding: 0, margin: 0, minInlineSize: 'auto' }
 
-export default function BillSplitter({ sharedState, readOnly, onSaveBill, onNewBill, onDraftChange, savedPayees = [], onSavePayee, onRemovePayee, payeesEnabled, onShowTour }) {
+export default function BillSplitter({ sharedState, sharedLinkId, readOnly, onSaveBill, onNewBill, onDraftChange, savedPayees = [], onSavePayee, onRemovePayee, payeesEnabled, onShowTour }) {
   const { t } = useLang()
   const store = useBillStore(sharedState)
   const result = store.calculate()
@@ -47,6 +47,8 @@ export default function BillSplitter({ sharedState, readOnly, onSaveBill, onNewB
   const handleSave = (onSaveBill && !readOnly) ? () => onSaveBill('split', snapshot) : undefined
   return (
     <div style={{ paddingBottom: 80 }}>
+      {/* outside the fieldset: a disabled one would block the tap that opens the photo */}
+      {readOnly && sharedLinkId && sharedState?.sharedPhotos > 0 && <SharedReceiptPhotos shortId={sharedLinkId} count={sharedState.sharedPhotos} />}
       <fieldset disabled={readOnly} style={fieldsetReset}>
         <ReceiptScanner onAddItems={store.addFoods} onSetBillName={(name) => { if (!store.billName.trim()) store.setBillName(name) }} onSetVat={store.setVatEnabled} onSetServiceCharge={store.setServiceChargeEnabled} onSetServiceChargeRate={store.setServiceChargeRate} onSetCurrency={store.setCurrency} onSetBillDiscounts={store.addBillDiscounts} onAddPhoto={store.addReceiptPhoto} />
         <ReceiptPhotos ids={store.receiptPhotos} onRemove={store.removeReceiptPhoto} />

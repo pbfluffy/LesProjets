@@ -20,7 +20,8 @@ the feature list; this file is the working notes.
 
 - localStorage: `bill-splitter.history`, `bill-splitter.lang`, `theme` (plain string).
 - IndexedDB `bill-splitter-photos` (`src/receiptPhotos.js`): receipt photos, on the scanning device only. A bill holds just
-  the ids (`receiptPhotos`); `share.js` drops them from links, because links are public and receipts can show card details.
+  the ids (`receiptPhotos`), and `share.js` drops them from links. With the "Include receipt photo" switch on (off by default,
+  signed-in users only) a smaller copy goes to `shareLinks/{shortId}/receipts/{0..2}`, readable by anyone with the link for 7 days.
 - Firestore (when signed in): `userBills/{uid}` (+ `trips` subcollection), `userPayees/{uid}`, `shareLinks/{shortId}`
   (must stay **publicly readable** or the Worker's short-link previews fall back to the static tags).
   Rules live in the root `firestore.rules` — a new synced field may need a rule change.
