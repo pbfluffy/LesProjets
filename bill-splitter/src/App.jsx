@@ -361,6 +361,9 @@ function AppInner() {
   ]
 
   const sharedBillName = shared?.s?.billName?.trim()
+  // Someone who opened a shared link only came to read that bill: no account button or sync question until they
+  // start their own. Includes the moments a short link is loading, so the button doesn't flash up first.
+  const viaLink = !!shared || !!shortLinkStatus
 
   // Decide what `initial` to pass to each tab's store
   const splitInitial = shared && shared.t === 'split' ? shared.s : (draftsRef.current.split?.state ?? null)
@@ -419,7 +422,7 @@ function AppInner() {
               {dark ? <SunIcon /> : <MoonIcon />}
             </button>
             {/* Account */}
-            <div style={{ position: 'relative' }} ref={popoverWrapRef}>
+            {!viaLink && <div style={{ position: 'relative' }} ref={popoverWrapRef}>
               {/* Feature #66 — sync status dot (top corner of avatar button) */}
               {cloudSync && cloudSync.user && cloudSync.syncStatus && cloudSync.syncStatus !== 'idle' && (
                 <span
@@ -481,7 +484,7 @@ function AppInner() {
                   )}
                 </div>
               )}
-            </div>
+            </div>}
           </div>
         </div>
       </header>
@@ -584,7 +587,7 @@ function AppInner() {
           onClose={() => setHistoryOpen(false)}
         />
       )}
-      {cloudSync.syncStatus === 'awaiting-decision' && cloudSync.pendingServerEntries && (
+      {!viaLink && cloudSync.syncStatus === 'awaiting-decision' && cloudSync.pendingServerEntries && (
         <ConflictModal
           t={t}
           lang={lang}

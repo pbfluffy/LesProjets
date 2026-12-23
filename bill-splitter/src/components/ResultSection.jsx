@@ -9,11 +9,16 @@ import Avatar from './Avatar'
 import { CopyIcon, ShareIcon, QrIcon, SmartphoneIcon, WarnIcon, BankIcon, NoteIcon } from './icons'
 import styles from './ResultSection.module.css'
 import { money } from '../money'
-import { loadPhotos, photoIdsOf } from '../receiptPhotos'
+import { loadPhotos, photoIdsOf, savePhoto } from '../receiptPhotos'
+import { compressImage } from './receiptScanUtils'
 
 function fmt(n) { return money(n) }
 
-export default function ResultSection({ result, members, foods = [], promptPay, bankInfo, notes, billName, snapshot, tab, onSave, onNewBill, paid, onTogglePaid, billOwner, onBillOwnerChange, roundTotalEnabled, onRoundTotalChange, readOnly, currency = 'THB', currencySymbol = '฿' }) {
+const SHARE_PHOTO_KEY = 'bs_share_photo' // '0' once someone switched it off
+const readSharePhoto = () => { try { return localStorage.getItem(SHARE_PHOTO_KEY) !== '0' } catch { return true } }
+const writeSharePhoto = (on) => { try { localStorage.setItem(SHARE_PHOTO_KEY, on ? '1' : '0') } catch { /* best effort */ } }
+
+export default function ResultSection({ result, members, foods = [], promptPay, bankInfo, notes, billName, snapshot, tab, onSave, onNewBill, paid, onTogglePaid, billOwner, onBillOwnerChange, roundTotalEnabled, onRoundTotalChange, readOnly, currency = 'THB', currencySymbol = '฿', onAddPhoto }) {
   const { t, lang } = useLang()
   const [toast, setToast] = useState('')
   const [showQR, setShowQR] = useState(false)
@@ -22,17 +27,31 @@ export default function ResultSection({ result, members, foods = [], promptPay, 
   const [moreOpen, setMoreOpen] = useState(false)
   const moreRef = useRef(null)
   const [creatingLink, setCreatingLink] = useState(false)
-  // Receipt photos on this device that a link could include. Off for every bill until switched on: anyone who
-  // has the link can see them.
-  const [photos, setPhotos] = useState([])
-  const [includePhoto, setIncludePhoto] = useState(false)
+  // Receipt photos on this device that a link could include. On by default (people missed the switch and sent links
+  // without the photo), but anyone who has the link can see them, so switching it off is remembered on this device.
+  const [photos, setPhotos] = useState(null) // null until looked up, so "Add photo" doesn't flash up first
+  const [includePhoto, setIncludePhoto] = useState(readSharePhoto)
   const photoKey = readOnly ? '' : photoIdsOf(snapshot).join()
   useEffect(() => {
     let live = true
-    setIncludePhoto(false)
+    setIncludePhoto(readSharePhoto())
     loadPhotos(photoKey ? photoKey.split(',') : []).then((p) => { if (live) setPhotos(p) })
     return () => { live = false }
   }, [photoKey])
+  // Bills scanned before photos were kept, scanned on another device or typed by hand have none here. Without this the
+  // switch was simply missing, with nothing to say why.
+  const photoInput = useRef(null)
+  const [addingPhoto, setAddingPhoto] = useState(false)
+  const handleAddPhoto = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setAddingPhoto(true)
+    const id = await compressImage(file).then(savePhoto).catch(() => null)
+    setAddingPhoto(false)
+    if (id) onAddPhoto(id)
+    else showToast(t.receiptErrReadImage, 5000)
+  }
   // The last link made, so sharing an unchanged bill again reuses it instead of uploading everything twice.
   const lastLink = useRef(null)
   // #124 — currency converter: display-only, never mutates store prices
@@ -141,7 +160,7 @@ export default function ResultSection({ result, members, foods = [], promptPay, 
     // #91 — paid is already part of `snapshot` (persisted via the store), so
     // share links carry it automatically; no separate payload needed.
     const shareSnapshot = snapshot
-    const withPhotos = includePhoto && user ? photos.map(p => p.base64) : []
+    const withPhotos = includePhoto && user ? (photos || []).map(p => p.base64) : []
     const linkKey = JSON.stringify([shareSnapshot, withPhotos.length, user?.uid || null])
     let url = lastLink.current?.key === linkKey ? lastLink.current.url : null
     if (!url) {
@@ -427,13 +446,25 @@ export default function ResultSection({ result, members, foods = [], promptPay, 
           so they don't appear in the share image. */}
       {hasData && (
         <div data-snapshot-hide style={{ marginTop: 16 }}>
-          {photos.length > 0 && (
+          {photos?.length === 0 && onAddPhoto && !readOnly && (
+            <div className={styles.photoRow}>
+              <span className={styles.currencyLabel}>
+                <span className={styles.roundLabel}>{t.receiptPhoto}</span>
+                <span className={styles.photoHint}>{t.addPhotoHint}</span>
+              </span>
+              <input ref={photoInput} type="file" accept="image/*" hidden onChange={handleAddPhoto} />
+              <button type="button" className={styles.addPhotoBtn} disabled={addingPhoto} onClick={() => photoInput.current?.click()}>
+                {addingPhoto ? '…' : t.addPhoto}
+              </button>
+            </div>
+          )}
+          {photos?.length > 0 && (
             <div className={styles.photoRow}>
               <span className={styles.currencyLabel}>
                 <span className={styles.roundLabel}>{t.sharePhoto}</span>
                 <span className={styles.photoHint}>{user ? t.sharePhotoHint : t.sharePhotoSignIn}</span>
               </span>
-              <button type="button" role="switch" aria-checked={includePhoto && !!user} aria-label={t.sharePhoto} disabled={!user || creatingLink} className={styles.roundSwitch} onClick={() => setIncludePhoto(v => !v)}>
+              <button type="button" role="switch" aria-checked={includePhoto && !!user} aria-label={t.sharePhoto} disabled={!user || creatingLink} className={styles.roundSwitch} onClick={() => { writeSharePhoto(!includePhoto); setIncludePhoto(!includePhoto) }}>
                 <span className={styles.roundSwitchKnob} />
               </button>
             </div>
