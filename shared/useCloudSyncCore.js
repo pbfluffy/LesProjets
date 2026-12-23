@@ -23,6 +23,9 @@ import { useEffect, useRef, useState } from 'react'
 //   applyPending(p)      -> remote localData (applies pending + returns it)
 //   conflictFp(localData)-> string  (initial identical-state comparison)
 //   echoFp(localData)    -> string  (echo suppression / lastPushed tracking)
+//   mergeRemote(local, remote, uid) -> merged localData | null  (optional) combine both sides instead of
+//                        asking or replacing; null = can't tell, ask. Pushes when the result differs from the cloud
+//   onSynced(data, uid)  (optional) called with each list read back from the cloud, so it is what the cloud holds
 //   syncingOnChange      flip to 'syncing' immediately on local edit (Nutritions)
 //
 // Returns { user, syncStatus, lastSyncedAt, pendingServer,
@@ -37,6 +40,7 @@ export function useCloudSyncCore(config) {
     localData, applyRemote,
     hasData, serialize, readRemote, stashPending, applyPending,
     conflictFp, echoFp,
+    mergeRemote = null, onSynced = null,
     syncingOnChange = false,
     guardRedundantPush = true,
   } = config
@@ -71,6 +75,44 @@ export function useCloudSyncCore(config) {
       }
     })
   }, [])
+
+  // Only used with mergeRemote. Returns false when the app has to ask instead.
+  const settleMerge = (ref, remote, uid) => {
+    const merged = mergeRemote(dataRef.current, remote, uid)
+    if (!merged) return false
+    if (pushTimer.current) clearTimeout(pushTimer.current)
+    const rfp = echoFp(remote)
+    const fp = echoFp(merged)
+    onSynced?.(remote, uid)
+    initialSyncDone.current = true
+    lastConfirmedFingerprint.current = rfp
+    // Set before applying, so the change effect below sees it as already handled.
+    lastPushedFingerprint.current = fp
+    if (fp !== echoFp(dataRef.current)) {
+      dataRef.current = merged
+      applyRemote(merged)
+    }
+    if (fp === rfp) {
+      setLastSyncedAt(Date.now())
+      setSyncStatus('synced')
+      return true
+    }
+    pushInFlight.current = fp
+    setDoc(ref, { ...serialize(merged), lastModified: serverTimestamp() })
+      .then(() => {
+        pushInFlight.current = null
+        lastConfirmedFingerprint.current = fp
+        setLastSyncedAt(Date.now())
+        setSyncStatus('synced')
+      })
+      .catch((e) => {
+        pushInFlight.current = null
+        lastPushedFingerprint.current = lastConfirmedFingerprint.current
+        console.error(logPrefix + ' merge push failed:', e)
+        setSyncStatus('error')
+      })
+    return true
+  }
 
   useEffect(() => {
     if (!user) return
@@ -113,11 +155,14 @@ export function useCloudSyncCore(config) {
             const rfp = echoFp(remote)
             lastPushedFingerprint.current = rfp
             lastConfirmedFingerprint.current = rfp
+            onSynced?.(remote, user.uid)
             initialSyncDone.current = true
             setLastSyncedAt(Date.now())
             setSyncStatus('synced')
             return
           }
+
+          if (mergeRemote && settleMerge(ref, remote, user.uid)) return
 
           if (hasData(dataRef.current)) {
             setPendingServer(stashPending(snap))
@@ -141,10 +186,11 @@ export function useCloudSyncCore(config) {
         const remote = readRemote(snap)
         if (remote === null) return
         const rfp = echoFp(remote)
-        if (rfp === lastPushedFingerprint.current) return
+        if (rfp === lastPushedFingerprint.current) { onSynced?.(remote, user.uid); return }
         // #81: ignore the revert snapshot from a rejected push while one is in
         // flight, so it can't wipe the unsaved local change.
         if (pushInFlight.current !== null && rfp === lastConfirmedFingerprint.current) return
+        if (mergeRemote && settleMerge(ref, remote, user.uid)) return
 
         justPulled.current = true
         applyRemote(remote)
@@ -201,6 +247,7 @@ export function useCloudSyncCore(config) {
     const rfp = echoFp(remote)
     lastPushedFingerprint.current = rfp
     lastConfirmedFingerprint.current = rfp
+    onSynced?.(remote, user.uid)
     initialSyncDone.current = true
     setPendingServer(null)
     setLastSyncedAt(Date.now())

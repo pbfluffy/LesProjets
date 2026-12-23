@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import { useLang } from '../LangContext'
-import { normaliseCurrency } from '../currencies'
+import { normaliseCurrency, symbolFor } from '../currencies'
 import styles from './ReceiptScanner.module.css'
 import {
   CURRENCY_FLAGS, SCAN_CAP, SCAN_KEY,
-  getScanCount, bumpScanCount, resetScanCount, localizeError, compressImage, scanReceipt,
+  getScanCount, bumpScanCount, resetScanCount, localizeError, compressImage, receiptCharges, scanReceipt,
 } from './receiptScanUtils'
 import { money } from '../money'
 import { photoSrc, savePhoto } from '../receiptPhotos'
@@ -121,12 +121,10 @@ export default function ReceiptScanner({
       if (cleanItems.length === 0) throw new Error('no items')
       bumpScanCount()
       setItems(cleanItems)
-      setVatDetected(!!r.vatDetected)
-      setScRate(
-        Number.isFinite(Number(r.serviceChargeRate)) && Number(r.serviceChargeRate) > 0
-          ? Number(r.serviceChargeRate)
-          : null,
-      )
+      const charges = receiptCharges(r)
+      setVatDetected(charges.vat)
+      setScRate(charges.scRate)
+      setDetectedDiscounts(charges.discounts)
       setConfidence(
         ['high', 'medium', 'low'].includes(r.confidence) ? r.confidence : 'medium',
       )
@@ -138,14 +136,6 @@ export default function ReceiptScanner({
       )
       const detCurrency = normaliseCurrency(r.currency)
       setDetectedCurrency(detCurrency)
-      const rawDiscounts = Array.isArray(r.billDiscounts) ? r.billDiscounts : []
-      const cleanDiscounts = rawDiscounts
-        .map((d) => ({
-          amount: parseFloat(d?.amount),
-          label: typeof d?.label === 'string' ? d.label.trim().slice(0, 60) : '',
-        }))
-        .filter((d) => Number.isFinite(d.amount) && d.amount > 0)
-      setDetectedDiscounts(cleanDiscounts)
     } catch (err) {
       if (reqId !== requestIdRef.current) return
       const msg = err?.message || String(err)
@@ -290,7 +280,7 @@ export default function ReceiptScanner({
                       )}
                       {detectedDiscounts.map((d, i) => (
                         <span key={i} className={styles.badge} style={{ background: 'var(--color-green-bg)', color: 'var(--color-green)' }}>
-                          −฿{money(d.amount)}{d.label ? ` (${d.label})` : ''}
+                          −{symbolFor(detectedCurrency)}{money(d.amount)}{d.label ? ` (${d.label})` : ''}
                         </span>
                       ))}
                     </div>

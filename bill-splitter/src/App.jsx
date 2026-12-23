@@ -113,6 +113,7 @@ function AppInner() {
       } else {
         setShortLinkStatus(null)
         setShared(result.ok)
+        setLoadedEntryId(null)
         setActiveTab(result.ok.t)
         setLoadEpoch(e => e + 1)
       }
@@ -249,7 +250,7 @@ function AppInner() {
   }, [])
   const [loadEpoch, setLoadEpoch] = useState(0)
   const [loadedEntryId, setLoadedEntryId] = useState(() =>
-    initialShare || initialShortId ? null : (draftsRef.current[activeTab]?.entryId ?? null))
+    initialShare ? null : (draftsRef.current[activeTab]?.entryId ?? null))
 
   const handleDraftChange = (tab, snapshot) => {
     const d = draftsRef.current
@@ -296,9 +297,13 @@ function AppInner() {
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   }, [dark])
 
+  // Back to this device's own unfinished bill, or a blank one. Without the remount the friend's bill stayed on
+  // screen as if it were ours, took over our draft, and could be saved over the bill that draft was editing.
   const exitShared = () => {
     setShared(null)
     clearShareHash()
+    setLoadedEntryId(draftsRef.current[activeTab]?.entryId ?? null)
+    setLoadEpoch(e => e + 1)
   }
 
   // Once a bill is saved (or loaded) it stays the "current" entry, so saving
@@ -563,7 +568,7 @@ function AppInner() {
             onSaveBill={history.save}
             user={user}
             sharedTrip={shared?.t === 'trips' ? shared.s : null}
-            onExitShared={() => { setShared(null); clearShareHash() }}
+            onExitShared={exitShared}
             savedPayees={savedPayees.payees}
           />
         )}

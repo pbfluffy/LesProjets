@@ -14,7 +14,7 @@ export default function ExtrasSection({
   notes, onNotesChange,
   savedPayees = [], onSavePayee, onRemovePayee, payeesEnabled = false,
   billDiscounts = [], onAddBillDiscount, onUpdateBillDiscount, onRemoveBillDiscount,
-  members = [],
+  members = [], currencySymbol = '฿',
 }) {
   const { t, lang } = useLang()
   const [ppOpen, setPpOpen] = useState(false)
@@ -97,7 +97,7 @@ export default function ExtrasSection({
           {discountOpen
             ? t.close
             : totalDiscount > 0
-              ? <span className={styles.toggleBtnContent}>−฿{money(totalDiscount)}<span className={styles.toggleChevron}>{discountOpen ? '▲' : '▼'}</span></span>
+              ? <span className={styles.toggleBtnContent}>−{currencySymbol}{money(totalDiscount)}<span className={styles.toggleChevron}>{discountOpen ? '▲' : '▼'}</span></span>
               : <span className={styles.toggleBtnContent}>{t.add ?? '+ Add'}<span className={styles.toggleChevron}>▼</span></span>}
         </button>
       </div>
@@ -113,7 +113,7 @@ export default function ExtrasSection({
               maxLength={60}
             />
             <div className={styles.discountAmtField}>
-              <span className={styles.discountAmtIcon}>฿</span>
+              <span className={styles.discountAmtIcon}>{currencySymbol}</span>
               <input
                 type="number"
                 className={styles.discountAmtInput}

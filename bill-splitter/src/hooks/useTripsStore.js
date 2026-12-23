@@ -8,9 +8,11 @@ import { useState, useCallback, useEffect, useRef } from 'react'
 import { v4 as uuid } from 'uuid'
 import {
   auth, db,
-  onAuthStateChanged, doc, setDoc, serverTimestamp, onSnapshot,
+  onAuthStateChanged, doc, serverTimestamp,
 } from '../firebase.js'
 import { calcSplit } from '../billMath'
+import { makeListSaver, onServerSnapshot } from '../cloudList.js'
+import { fingerprint, makeBase, mergeLists, readBase, writeBase } from '../syncMerge.js'
 
 const TRIPS_KEY = 'bill_trips_v1'
 
@@ -42,6 +44,25 @@ function writeAll(trips) {
     localStorage.setItem(TRIPS_KEY, JSON.stringify(trips.slice(0, MAX_TRIPS)))
   } catch {}
 }
+
+const BASE_KEY = 'bill_trips_base_v1'
+const readTs = () => { try { return Number(JSON.parse(localStorage.getItem(TRIPS_TS_KEY) || '0')) || 0 } catch { return 0 } }
+const writeTs = (ts) => { try { localStorage.setItem(TRIPS_TS_KEY, JSON.stringify(ts)) } catch {} }
+
+// Both devices' trips, combined (syncMerge.js). When both changed the same trip, the later edit wins.
+function mergeTrips(local, remote, uid, data) {
+  const base = readBase(BASE_KEY)
+  const own = base?.uid === uid
+  // Trips synced with another account and untouched since are safe there; don't mix them into this one.
+  const mine = base && !own ? mergeLists({ local, remote: [], base, preferLocal: () => true, time: () => 0 }) : local
+  return mergeLists({
+    local: mine, remote,
+    base: own ? base : null,
+    preferLocal: () => readTs() > (data.tripsLastEdit || 0),
+    time: (t) => t.createdAt || 0,
+  }).slice(0, MAX_TRIPS)
+}
+const saveTrips = makeListSaver('trips', BASE_KEY, mergeTrips)
 
 // Recompute bill result from saved state (result is never persisted in snapshots)
 export function calcBillResult(entry) {
@@ -83,14 +104,17 @@ export function calcBillResult(entry) {
       })
       totals[owner] = round2(round2(grand) - othersSum)
     }
-    const currency = s.currency || null
+    const currency = s.currency || 'THB' // Sushiro is always baht
     return { grandTotal: round2(grand), totals, currency }
   }
 
   // Split bill — same calculation as the bill itself, so discounts and the
   // chosen bill owner are honoured and the trip never disagrees with the bill.
   const { grandTotal, totals } = calcSplit(s)
-  return { grandTotal, totals, currency: s.currency || null }
+  // No currency = saved before currency tracking, when every bill was THB.
+  // Defaulting here keeps the trip summary, the conversion and the settle-up
+  // in TripsTab agreeing (they used to fall back to three different currencies).
+  return { grandTotal, totals, currency: s.currency || 'THB' }
 }
 
 // Who pays whom on a trip: everyone pays the person who paid each bill they
@@ -131,8 +155,7 @@ export function useTripsStore() {
   const [trips, setTrips] = useState(() => readAll())
 
   const uidRef = useRef(null)
-  const pushInFlight = useRef(false)
-  const pushPending = useRef(null) // latest trips array waiting to push after in-flight completes
+  const merged = useRef(false) // whether the cloud's trips were read since sign-in
 
   // Cross-tab sync
   useEffect(() => {
@@ -148,77 +171,33 @@ export function useTripsStore() {
       if (unsub) { unsub(); unsub = null }
       uidRef.current = user?.uid ?? null
       if (!user) return
-      // On sign-in: if local trips exist but never pushed, push now
-      const localTrips = readAll()
-      const localTs = (() => { try { return JSON.parse(localStorage.getItem(TRIPS_TS_KEY) || '0') } catch { return 0 } })()
-      if (localTrips.length > 0 && localTs === 0) {
-        const now = Date.now()
-        localStorage.setItem(TRIPS_TS_KEY, JSON.stringify(now))
-        setDoc(doc(db, 'userBills', user.uid), { trips: localTrips, tripsLastEdit: now, lastModified: serverTimestamp() }, { merge: true })
-          .catch(e => console.warn('[tripsSync] initial push failed:', e?.code))
-      }
-      const ref = doc(db, 'userBills', user.uid)
-      unsub = onSnapshot(ref, (snap) => {
-        if (!snap.exists()) return
-        const remote = snap.data().trips
-        if (!Array.isArray(remote)) return
-        const remoteTs = snap.data().tripsLastEdit || 0
-        const localTs = (() => { try { return JSON.parse(localStorage.getItem(TRIPS_TS_KEY) || '0') } catch { return 0 } })()
-        // Pull remote if newer timestamp, OR if remote has trip IDs not in local
-        // (handles clock skew and cases where localTs > remoteTs but remote has new content)
-        const localTrips = readAll()
-        const localIds = new Set(localTrips.map(t => t.id))
-        const remoteHasNew = remote.some(t => !localIds.has(t.id))
-        if (remoteTs > localTs || remoteHasNew) {
-          // If remote is strictly newer: trust remote completely (handles deletes)
-          // If same timestamp but remote has new IDs: merge to handle concurrent offline creation
-          let merged = remote
-          if (remoteTs === localTs && remoteHasNew) {
-            const remoteIds = new Set(remote.map(t => t.id))
-            const localOnly = localTrips.filter(t => !remoteIds.has(t.id))
-            merged = localOnly.length > 0 ? [...remote, ...localOnly] : remote
-          }
-          writeAll(merged)
-          localStorage.setItem(TRIPS_TS_KEY, JSON.stringify(Math.max(remoteTs, localTs)))
-          setTrips(merged)
-        }
-      }, () => {}) // silently ignore permission errors (anon users)
+      merged.current = false
+      unsub = onServerSnapshot(doc(db, 'userBills', user.uid), (snap) => {
+        const data = snap.exists() ? snap.data() : {}
+        const local = readAll()
+        // No trips field at all doesn't mean "all deleted": older versions of the app wiped it.
+        const remote = Array.isArray(data.trips) ? data.trips : null
+        const base = readBase(BASE_KEY)
+        const otherAccount = base && base.uid !== user.uid
+        const next = remote || otherAccount ? mergeTrips(local, remote ?? [], user.uid, data) : local
+        if (remote) writeBase(BASE_KEY, makeBase(user.uid, remote))
+        merged.current = true
+        if (fingerprint(next) !== fingerprint(local)) { writeAll(next); setTrips(next) }
+        if (fingerprint(next) !== fingerprint(remote ?? [])) pushToCloudRef.current(next)
+      }, (e) => console.warn('[tripsSync] read failed:', e?.code))
     })
     return () => { unsubAuth(); if (unsub) unsub() }
   }, [])
 
-  // Use ref so the function can call itself recursively without useCallback circular dep
   const pushToCloudRef = useRef(null)
-  pushToCloudRef.current = async (next, force = false) => {
+  pushToCloudRef.current = (next) => {
     const uid = uidRef.current
-    if (!uid) return
-    // Serialize writes: if a push is already in-flight, queue this one
-    // (guarantees latest state wins and no out-of-order overwrites)
-    if (pushInFlight.current && !force) {
-      pushPending.current = next
-      return
-    }
-    pushInFlight.current = true
-    pushPending.current = null
-    try {
-      const now = Date.now()
-      await setDoc(doc(db, 'userBills', uid), {
-        trips: next,
-        tripsLastEdit: now,
-        lastModified: serverTimestamp(),
-      }, { merge: true })
-      localStorage.setItem(TRIPS_TS_KEY, JSON.stringify(now))
-    } catch (e) { console.warn('[tripsSync] push failed:', e?.code, e?.message) } finally {
-      pushInFlight.current = false
-      // If a newer mutation arrived while we were writing, push it now
-      if (pushPending.current !== null) {
-        const pending = pushPending.current
-        pushPending.current = null
-        pushToCloudRef.current(pending)
-      }
-    }
+    // Before the cloud's list was read there is nothing to do: reading it merges this device's edits in.
+    if (!uid || !merged.current) return
+    saveTrips(doc(db, 'userBills', uid), next, { tripsLastEdit: readTs() || Date.now(), lastModified: serverTimestamp() })
+      .catch(e => console.warn('[tripsSync] push failed:', e?.code, e?.message))
   }
-  const pushToCloud = useCallback((next, force = false) => pushToCloudRef.current(next, force), [])
+  const pushToCloud = useCallback((next) => { writeTs(Date.now()); pushToCloudRef.current(next) }, [])
 
   const createTrip = useCallback((name, members = [], currency = 'THB') => {
     const trip = { id: uuid(), name: name.trim().slice(0, 60), members, currency, createdAt: Date.now(), billIds: [], paidBy: {} }
@@ -234,7 +213,7 @@ export function useTripsStore() {
 
   const deleteTrip = useCallback((id) => {
     let _next
-    setTrips(prev => { _next = prev.filter(t => t.id !== id); writeAll(_next); pushToCloud(_next, true); return _next })
+    setTrips(prev => { _next = prev.filter(t => t.id !== id); writeAll(_next); pushToCloud(_next); return _next })
   }, [])
 
   const addBillToTrip = useCallback((tripId, billId, entries = []) => {
@@ -329,8 +308,7 @@ export function useTripsStore() {
       const entry = entries.find(e => e.id === billId)
       if (!entry) return
       const { grandTotal: billTotal, totals, currency: billCurrency } = calcBillResult(entry)
-      // null currency means bill was saved before currency tracking — treat as trip currency
-      billCurrencies.add(billCurrency ?? trip.currency)
+      billCurrencies.add(billCurrency) // always set — see calcBillResult
       grandTotal += billTotal
 
       // Accumulate per-member owed amounts
