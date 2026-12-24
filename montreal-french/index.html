@@ -691,6 +691,7 @@ save = async () => {
 const YT_WORKER = 'https://montreal-french-youtube.pbfluffygaming.workers.dev';
 const YT_API = 'https://www.googleapis.com/youtube/v3/';
 const SERIES = 'Montreal French with Pumba'; // anywhere in the title: since the 22 Dec 2026 retitle it comes last ("… | Montreal French with Pumba Ep. 15")
+const SERIES_PL = 'PLfcmum8PTRj0'; // the public series playlist
 let ytToken = null, ytState = 'unknown', ytBusy = false, ytChannel = ''; // ytChannel: title (@handle) of the connected channel; ytState: unknown | connected | not_connected | error
 const ytMsg = (t, warn) => { $('ytMsg').textContent = t; $('ytMsg').style.color = warn ? 'var(--amber)' : ''; };
 function ytShowState() {
@@ -745,6 +746,19 @@ async function ytSync() {
         if (id && n !== null && t.includes(SERIES) && !(n in found)) found[n] = id; // newest upload wins
       }
       if (!(page = pl.nextPageToken)) break;
+    }
+    // The uploads list can skip videos: on 24 Dec 2026 its second page repeated Ep. 5-7 and 9 and never sent Ep. 12-15 (it still
+    // said 59 in total). The series playlist holds every episode, so it fills the gaps. Only this channel's own videos count, and
+    // nothing is logged as an upload from here: a playlist's time is when the video was added to it.
+    const chId = ch.items[0].id; page = '';
+    for (let i = 0; i < 12 && chId; i++) {
+      const pl = await yt(`playlistItems?part=snippet&maxResults=50&playlistId=${SERIES_PL}${page ? '&pageToken=' + page : ''}`).catch(() => null);
+      for (const it of pl?.items || []) {
+        const t = it.snippet?.title || '', n = epNumOf(t), id = it.snippet?.resourceId?.videoId;
+        if (!id || it.snippet?.videoOwnerChannelId !== chId) continue;
+        mine.add(id); if (n !== null && t.includes(SERIES) && !(n in found)) found[n] = id;
+      }
+      if (!(page = pl?.nextPageToken)) break;
     }
     // A link typed into the table wins over the title match, but only if it is a video of the connected channel.
     // A link to another channel's video (the series moved from @NitiPoE to @PumbaFluffyDaily on 11 Dec 2026, and the old
