@@ -459,16 +459,21 @@ const KIND={Episode:['#c4302b','<rect x="2" y="5" width="20" height="14" rx="3"/
 const kIcon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${KIND[k][1]}</svg>`,kChip=(k,t)=>`<span class="kc" style="--k:${KIND[k][0]}">${kIcon(k)}${esc(t)}</span>`;
 let igItems=null,igFail=false,wkOff=0;const wkKinds=new Set(); // kinds picked on the chips; empty = show everything. Stays while moving between weeks
 const addDays=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().slice(0,10);
+// Every episode once, best source first: the schedule table (it holds only the first ones), then what YouTube said at the last
+// refresh, then the year plan with its stage (only from today on, so a day never looks empty when an episode is planned but
+// not on YouTube yet). The week line and the "Next release" box both read this, so they can't disagree.
+function epAll(today,now){
+  const out=[],seen=new Set(),plan={};for(const d of year?.days||[])if(d.n!=null)plan[d.n]=d;
+  const ep=(n,at,title,st,url,src)=>{if(!at||seen.has(n))return;seen.add(n);out.push({n,at,title,st,url,src})};
+  for(const e of eps)ep(e.n,Date.parse(ytInfo[e.id]?.publishAt||e.release||''),e.title,SM[effective(e)]||SM.todo,/^https:\/\//.test(e.url||'')?e.url:'','table');
+  for(const x of ytEps)ep(x.n,x.at,plan[x.n]?.title||x.title,x.at<=now?SM.live:SM.scheduled,x.url,'youtube');
+  for(const d of Object.values(plan))if(d.date>=today)ep(d.n,mtlToUtc(d.date,'15:00'),d.title,YST[YSI[ypStageOf(d)]??0],'','plan');
+  return out;
+}
 function renderWeek(){
   const now=Date.now(),today=dayKey(now,MTL),dow=(new Date(today+'T12:00:00Z').getUTCDay()+6)%7,mon=addDays(today,wkOff*7-dow),days=[...Array(7)].map((_,i)=>addDays(mon,i));
   const all=[];
-  // Episodes, best source first: the schedule table, then what YouTube said at the last refresh, then the year plan with its
-  // stage (only from today on, so a day never looks empty when an episode is planned but not on YouTube yet).
-  const seen=new Set(),plan={};for(const d of year?.days||[])if(d.n!=null)plan[d.n]=d;
-  const ep=(n,at,title,st,url)=>{if(!at||seen.has(n))return;seen.add(n);all.push({at,p:'YouTube',c:'#c4302b',kind:'Episode',type:epLabel({n}),title,st:[st[1],st[2]],url})};
-  for(const e of eps)ep(e.n,Date.parse(ytInfo[e.id]?.publishAt||e.release||''),e.title,SM[effective(e)]||SM.todo,/^https:\/\//.test(e.url||'')?e.url:'');
-  for(const x of ytEps)ep(x.n,x.at,plan[x.n]?.title||x.title,x.at<=now?SM.live:SM.scheduled,x.url);
-  for(const d of Object.values(plan))if(d.date>=today)ep(d.n,mtlToUtc(d.date,'15:00'),d.title,YST[YSI[ypStageOf(d)]??0],'');
+  for(const x of epAll(today,now))all.push({at:x.at,p:'YouTube',c:'#c4302b',kind:'Episode',type:epLabel(x),title:x.title,st:[x.st[1],x.st[2]],url:x.url});
   for(const x of ytShorts?.length?ytShorts:SHORTS)all.push({at:x.at,p:'YouTube',c:'#c4302b',kind:'Short',type:'Short',title:x.title.replace(/#Shorts/i,'').replace(/Québec French quiz/,'').trim(),st:x.at<=now?[SM.live[1],SM.live[2]]:[SM.scheduled[1],SM.scheduled[2]],url:x.url});
   for(const x of igItems||[])all.push({p:'Instagram',c:'#a2398f',kind:x.type,...x});
   const by={};for(const x of all.sort((a,b)=>a.at-b.at))(by[dayKey(x.at,MTL)]||=[]).push(x);
@@ -579,7 +584,7 @@ function renderYear(){
 document.querySelector('.yeartab').addEventListener('click',ev=>{const b=ev.target.closest('[data-ypt]');if(!b)return;const t=b.dataset.ypt;
   ypTag=t==='all'||t===ypTag?'all':t;renderYear();if(b.classList.contains('chip'))document.getElementById('ypTags').scrollIntoView({block:'nearest'})});
 document.getElementById('ypQ').addEventListener('input',ev=>{ypQ=ev.target.value;renderYear()});
-fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))).then(j=>{year=j;renderYear();renderWeek()})
+fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))).then(j=>{year=j;renderYear();loaded?render():renderWeek()})
   .catch(e=>{document.getElementById('year').innerHTML=`<div class="state err">Could not load the year plan (${esc(e.message)}).</div>`});
 // Tabs: remembered in localStorage mfTab and in the address (#year), so a shared or reloaded link opens the same view.
 function setTab(t){document.body.classList.toggle('tab-year',t==='year');for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
@@ -598,11 +603,13 @@ function render(){
   const upcoming=eps.filter(e=>e.release&&Date.parse(e.release)>now).sort((a,b)=>Date.parse(a.release)-Date.parse(b.release));
   const nx=upcoming[0];
   const nEl=document.getElementById('next');
-  if(nx){const ms=Date.parse(nx.release)-now,d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);
-    const ok=nx.status==='scheduled';
-    nEl.innerHTML=`<div class="lbl">Next release</div><div class="ep">${epLabel(nx)}: ${esc(nx.title)}</div><div class="cd">${d?d+'d ':''}${h}h ${String(m).padStart(2,'0')}m</div><div class="when">${esc(fmt(Date.parse(nx.release),MTL,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))} Montreal · ${esc(fmt(Date.parse(nx.release),BKK,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} Bangkok</div>${ok?'':'<div class="when" style="color:var(--amber);font-weight:700">Not scheduled on YouTube yet</div>'}`}
-  else nEl.innerHTML='<div class="lbl">Next release</div><div class="ep">Season complete</div>';
-  const live=eps.filter(e=>effective(e)==='live').length,sch=eps.filter(e=>effective(e)==='scheduled').length;
+  // The box follows every episode, not just the schedule table: that ran out at Ep. 10 and it said "Season complete".
+  const every=epAll(dayKey(now,MTL),now),nxA=every.filter(x=>x.at>now).sort((a,b)=>a.at-b.at)[0];
+  if(nxA){const ms=nxA.at-now,d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);
+    const ok=nxA.st===SM.scheduled,warn=ok?'':nxA.src==='plan'&&!ytEps.length?'From the year plan: refresh from YouTube to confirm':'Not scheduled on YouTube yet';
+    nEl.innerHTML=`<div class="lbl">Next release</div><div class="ep">${epLabel(nxA)}: ${esc(nxA.title)}</div><div class="cd">${d?d+'d ':''}${h}h ${String(m).padStart(2,'0')}m</div><div class="when">${esc(fmt(nxA.at,MTL,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))} Montreal · ${esc(fmt(nxA.at,BKK,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} Bangkok</div>${ok?'':`<div class="when" style="color:var(--amber);font-weight:700">${warn}</div>`}`}
+  else nEl.innerHTML='<div class="lbl">Next release</div><div class="ep">Nothing planned</div>';
+  const live=every.filter(x=>x.st===SM.live).length,sch=every.filter(x=>x.st===SM.scheduled).length;
   // From the upload log (deleted copies included); an episode whose video isn't in the log yet still counts by its upload day.
   const today=dayKey(now,BKK),logged=new Set(uploads.map(u=>u.v));
   const upToday=uploads.filter(u=>dayKey(Date.parse(u.at),BKK)===today).length+eps.filter(e=>e.uploadedOn===today&&!logged.has(videoIdOf(e.url))).length;
@@ -610,7 +617,7 @@ function render(){
   // The 11th upload was refused once (11 Dec), yet 13 went through between 13 Dec 17:24 and 14 Dec 08:18 Bangkok, so
   // which window YouTube uses isn't certain: the Bangkok day is the main figure, the last 24 h is shown under it.
   const sub24=last24.length?`<span class="sub">${last24.length} in the last 24 h${last24.length>=LIMIT?', a slot frees at '+esc(fmt(Date.parse(last24[last24.length-LIMIT].at)+864e5,BKK,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+' Bangkok':''}</span>`:'';
-  document.getElementById('figs').innerHTML=`<div class="fig1"><b>${live}/${eps.length}</b><span>live</span></div><div class="fig1"><b>${sch}</b><span>scheduled, waiting</span></div><div class="fig1"><b>${upToday}/${LIMIT}</b><span>uploads today (Bangkok)</span>${sub24}</div>`;
+  document.getElementById('figs').innerHTML=`<div class="fig1"><b>${live}</b><span>live</span></div><div class="fig1"><b>${sch}</b><span>scheduled, waiting</span></div><div class="fig1"><b>${upToday}/${LIMIT}</b><span>uploads today (Bangkok)</span>${sub24}</div>`;
   const pub=eps.filter(e=>effective(e)==='live'),rest=eps.filter(e=>effective(e)!=='live');
   const prow=e=>{const r=Date.parse(e.release),link=/^https:\/\//.test(e.url||''),inner=`<span class="pd">${esc(fmt(r,MTL,{weekday:'short',day:'numeric',month:'short'}))}</span><span class="pt"><b>${epLabel(e)}</b>${esc(e.title)}</span><span class="pw">${link?'Watch ↗':''}</span>`;return link?`<a class="prow" href="${esc(e.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="prow">${inner}</div>`};
   document.getElementById('strip').innerHTML=pubFold('strip',pub,`<div class="publist">${pub.map(prow).join('')}</div>`)+rest.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
