@@ -131,11 +131,13 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .wkh h2{margin:0;font-size:24px}.wkh p{margin:2px 0 0;font-size:14px;color:var(--mute)}.wkn{display:flex;gap:6px}
 .wkn .btn{min-height:44px}
 .wkscroll{overflow-x:auto;overscroll-behavior-x:contain;border-top:1px solid var(--line)}
-.wkl{display:grid;grid-template-columns:30px repeat(7,156px);grid-template-rows:auto auto auto;padding:14px 12px 14px 0;width:max-content}
+.wkl{display:grid;grid-template-columns:30px repeat(7,156px);grid-template-rows:auto auto auto auto;padding:14px 12px 14px 0;width:max-content}
 @media(min-width:1180px){.wkl{width:auto;grid-template-columns:30px repeat(7,minmax(0,1fr))}}
 .wkl .side{position:sticky;left:0;z-index:3;grid-column:1;background:var(--card);display:flex;align-items:center;justify-content:center}
 .wkl .side span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;font-weight:800;color:#fff;background:var(--p);border-radius:7px;padding:10px 3px}
-.wkl .up,.wkl .dn{display:flex;flex-direction:column;padding:0 5px;width:100%}.wkl .up{grid-row:1;justify-content:flex-end}.wkl .dn{grid-row:3}
+.wkl .up,.wkl .dn{display:flex;flex-direction:column;padding:0 5px;width:100%}.wkl .up{grid-row:1;justify-content:flex-end}.wkl .dn{grid-row:3}.wkl .dn.two{grid-row:4}
+/* A Short hangs under an episode: carry the branch down past a card that is shorter than its neighbours. */
+.wkl .dn.more::after{content:"";flex:1;width:3px;align-self:center;background:#c4302b}
 .wkl .past{opacity:.7}
 .wkl .wday{grid-row:2;position:relative;display:flex;justify-content:center}
 .wkl .wday::before{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;background:var(--mute)}
@@ -484,15 +486,17 @@ function renderWeek(){
   const day=(k,o)=>fmt(Date.parse(k+'T12:00:00Z'),'UTC',o),h=(ms,tz)=>fmt(ms,tz,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
   const branch=x=>`<div class="br" style="--p:${x.c}"><span>${h(x.at,MTL)}<small>${esc(fmt(x.at,BKK,{weekday:'short'}))} ${h(x.at,BKK)} BKK</small></span></div>`;
   const box=x=>{const tag=x.url?'a':'div',ext=/^https:/.test(x.url),t=x.title.replace(/🇨🇦 ?/gu,'').trim();return `<${tag} class="wkc" title="${esc(t)}" style="--k:${KIND[x.kind][0]}"${x.url?` href="${esc(x.url)}"${ext?' target="_blank" rel="noopener"':''}`:''}><span class="kb">${kIcon(x.kind)}${esc(x.type)}</span><span class="n">${esc(t)}</span><span class="pill" style="--c:${x.st[1]}">${esc(x.st[0])}</span></${tag}>`};
-  // Above the line the latest post sits highest, so on both sides the first post of the day is the one nearest the line.
-  const col=(d,i)=>{const xs=(by[d]||[]).filter(x=>!wkKinds.size||wkKinds.has(x.kind)),ig=xs.filter(x=>x.p==='Instagram').reverse(),yt=xs.filter(x=>x.p==='YouTube'),c=`grid-column:${i+2}`,past=d<today?' past':'';
+  // Above the line the latest post sits highest, so the first post of the day is the one nearest the line. Below it the
+  // episodes share one row across the week and Shorts sit in a second row, whatever their time (owner, 2026-12-24). A day
+  // with only Shorts keeps them on the first row, next to the line.
+  const col=(d,i)=>{const xs=(by[d]||[]).filter(x=>!wkKinds.size||wkKinds.has(x.kind)),ig=xs.filter(x=>x.p==='Instagram').reverse(),yt=xs.filter(x=>x.p==='YouTube'),full=yt.filter(x=>x.kind!=='Short'),row1=full.length?full:yt,row2=full.length?yt.filter(x=>x.kind==='Short'):[],down=l=>l.map(x=>branch(x)+box(x)).join(''),c=`grid-column:${i+2}`,past=d<today?' past':'';
     return `<div class="wday${d===today?' today':''}${past}" style="${c}"><b>${d===today?'Today, ':esc(day(d,{weekday:'short'}))+' '}${esc(day(d,{day:'numeric',month:'short'}))}</b></div>
-      <div class="up${past}" style="${c}">${ig.map(x=>box(x)+branch(x)).join('')}</div><div class="dn${past}" style="${c}">${yt.map(x=>branch(x)+box(x)).join('')}</div>`};
+      <div class="up${past}" style="${c}">${ig.map(x=>box(x)+branch(x)).join('')}</div><div class="dn${row2.length?' more':''}${past}" style="${c}">${down(row1)}</div>${row2.length?`<div class="dn two${past}" style="${c}">${down(row2)}</div>`:''}`};
   const old=document.querySelector('.wkscroll'),keep=old&&old.dataset.seen&&old.dataset.k===mon?old.scrollLeft:null;
   const name=wkOff===0?'This week':wkOff===1?'Next week':wkOff===-1?'Last week':'Week of '+day(days[0],{day:'numeric',month:'long'});
   document.getElementById('week').innerHTML=`<div class="wkh"><div><h2>${name}</h2><p>${esc(day(days[0],{day:'numeric',month:'short'}))} to ${esc(day(days[6],{day:'numeric',month:'short'}))}${sum?'':': nothing scheduled yet'}${wkKinds.size?'<button type="button" class="wkall" data-kind="">Show all</button>':''}</p><div class="kcs" role="group" aria-label="Show only">${sum}</div></div>
     <div class="wkn"><button class="btn sm ghost" type="button" data-wk="-1" aria-label="Previous week">‹</button><button class="btn sm ghost" type="button" data-wk="0"${wkOff?'':' disabled'}>Today</button><button class="btn sm ghost" type="button" data-wk="1" aria-label="Next week">›</button></div></div>`
-    +`<div class="wkscroll" data-k="${mon}" tabindex="0" role="region" aria-label="Week line, scrolls sideways"><div class="wkl"><div class="side" style="grid-row:1;--p:#a2398f"><span>Instagram</span></div><div class="side" style="grid-row:2"></div><div class="side" style="grid-row:3;--p:#c4302b"><span>YouTube</span></div>${days.map(col).join('')}</div></div>`
+    +`<div class="wkscroll" data-k="${mon}" tabindex="0" role="region" aria-label="Week line, scrolls sideways"><div class="wkl"><div class="side" style="grid-row:1;--p:#a2398f"><span>Instagram</span></div><div class="side" style="grid-row:2"></div><div class="side" style="grid-row:3/span 2;--p:#c4302b"><span>YouTube</span></div>${days.map(col).join('')}</div></div>`
     +`<p class="wkf">Days and times are Montreal's; the Bangkok time is underneath.${igFail?' Instagram could not be read just now, so its posts are missing here.':igItems?'':' Loading Instagram…'}</p>`;
   // Same week: stay where the owner scrolled to. New week: start at today, or at Monday.
   const sc=document.querySelector('.wkscroll'),td=sc.querySelector('.wday.today');if(sc.clientWidth)sc.dataset.seen='1'; // drawn while the page is still hidden, it can't scroll: don't keep that position
