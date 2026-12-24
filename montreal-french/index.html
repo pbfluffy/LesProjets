@@ -364,7 +364,8 @@ function ytCell(e){
 }
 // Offered only for a private video whose dashboard release is in the future (YouTube refuses a past publishAt).
 const ytPushBtn=e=>e.release&&Date.parse(e.release)>Date.now()+5*6e4?`<div class="yt"><button class="btn sm" type="button" data-yt-push="${esc(e.id)}">Set on YouTube</button></div>`:'';
-const epLabel=e=>e.n?'Ep. '+e.n:'Intro';
+// 901 and up are the Holiday Extras (28-30 Dec 2026): real daily episodes outside the Ep. numbering, which was already on YouTube.
+const epLabel=e=>e.n>900?'Extra '+(e.n-900):e.n?'Ep. '+e.n:'Intro';
 // Which "Published" folds are open (calendar / episode list); re-rendering keeps them as they were.
 let pubOpen={};try{pubOpen=JSON.parse(localStorage.getItem('mfPubOpen')||'{}')}catch(e){}
 document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.pub')){pubOpen[d.dataset.k]=d.open;localStorage.setItem('mfPubOpen',JSON.stringify(pubOpen))}},true);
@@ -425,10 +426,26 @@ document.querySelector('.evfilter').addEventListener('click',ev=>{const b=ev.tar
 renderEvents();
 // Week line: YouTube episodes from the schedule, YouTube Shorts, and Instagram from its Worker, per day on one line.
 // Days are Montreal days, because that is when things go public; the Bangkok time is under each one.
-// Shorts are not in the episode list. SHORTS holds the five uploaded on 20 Dec; once "Refresh from YouTube" has run, what
+// Shorts are not in the episode list. They are extras: 12:00 Montreal, three hours before the
+// day's episode (since 28 Dec 2026). SHORTS holds the planned ones (series folder, make-shorts-yt.cjs); once "Refresh from YouTube" has run, what
 // YouTube says about every #Shorts video replaces it (kept in localStorage mfYtShorts).
-const SHORTS=[['2026-12-22','How do Montreal shops say hello?'],['2026-12-23','What does "il fait frette" mean?'],['2026-12-28','In Québec, "une liqueur" is…'],
-  ['2026-12-29','"C\'est écœurant!" Disgusting or awesome?'],['2026-12-30','"Ça fait deux piasses" How much is that?']].map(([d,t])=>({title:t,at:mtlToUtc(d,'15:00'),url:''}));
+const SHORTS=[['2026-12-22',"How do Montreal shops say hello?",'15:00'],
+  ['2026-12-23',"What does \"il fait frette\" mean?",'15:00'],
+  ['2026-12-28',"In Québec, \"une liqueur\" is… (not what you think)",'12:00'],
+  ['2026-12-29',"\"C'est écœurant!\" Disgusting or awesome?",'12:00'],
+  ['2026-12-30',"\"Ça fait deux piasses\" How much is that?",'12:00'],
+  ['2027-01-04',"In Québec, \"une tuque\" is…",'12:00'],
+  ['2027-01-06',"\"On va magasiner!\" Where are we going?",'12:00'],
+  ['2027-01-08',"\"Un banc de neige\" is not a bench!",'12:00'],
+  ['2027-01-11',"What does \"Ayoye!\" mean?",'12:00'],
+  ['2027-01-13',"In Québec, \"le déjeuner\" is which meal?",'12:00'],
+  ['2027-01-15',"\"Il fait frette en titi!\" How cold is that?",'12:00'],
+  ['2027-01-18',"\"Je suis tanné!\" Tanned, sleepy or fed up?",'12:00'],
+  ['2027-01-20',"\"C'est plate!\" Not what you think",'12:00'],
+  ['2027-01-22',"What is \"un quatre et demi\" in Montreal?",'12:00'],
+  ['2027-01-25',"Why do Montrealers say \"Bienvenue!\" after merci?",'12:00'],
+  ['2027-01-27',"\"Ça te tente?\" What is Boréal asking?",'12:00'],
+  ['2027-01-29',"What is \"un cache-cou\"?",'12:00']].map(([d,t,h])=>({title:t,at:mtlToUtc(d,h),url:''}));
 let ytShorts=null;try{ytShorts=JSON.parse(localStorage.getItem('mfYtShorts')||'null')}catch(e){}
 let ytEps=[];try{ytEps=JSON.parse(localStorage.getItem('mfYtEps')||'[]')}catch(e){}
 // Kind of post: colour (white text on it passes 4.5:1), icon, plural. Shapes say it too: a wide screen is an episode, a tall one a
@@ -554,7 +571,7 @@ function renderYear(){
       const si=YSI[d.st]??0,s=YST[si];
       const bar=YST.map((_,i)=>`<i${i<=si?' class="on"':''}></i>`).join('');
       return `<div class="yprow${d.date===today?' today':''}"><span class="d">${esc(fmt(Date.parse(d.date+'T12:00:00Z'),'UTC',{weekday:'short',day:'numeric',month:'short'}))}</span>
-      <div class="t"><b>${d.n==null?'Short':'Ep. '+d.n}</b>${esc(d.title)}${d.phrases.length?`<small>${esc(d.phrases.join(' · '))}</small>`:''}
+      <div class="t"><b>${d.n==null?'Short':epLabel(d)}</b>${esc(d.title)}${d.phrases.length?`<small>${esc(d.phrases.join(' · '))}</small>`:''}
       <div class="tg">${d.tags.map(t=>`<button class="chip" type="button" data-ypt="${esc(t)}" aria-pressed="${ypTag===t}" style="--c:${tagColor(t)}">${esc(t)}</button>`).join('')}</div></div>
       <span class="prog" style="--c:${s[2]}" title="Stage: ${s[1]}"><span class="bar" aria-hidden="true">${bar}</span><small>${s[1]}</small></span></div>`}).join('')}</details>`}).join('');
 }
@@ -695,7 +712,7 @@ async function yt(path, opts = {}, retried = false) {
 }
 const videoIdOf = (url) => (String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/) || [])[1] || '';
 // Which episode a video title belongs to: "…, Ep. 4: …" is episode 4; "… (Start here)" is the intro (n 0).
-const epNumOf = (title) => { const m = title.match(/\bEp\.\s*(\d+)\b/); return m ? +m[1] : /start here/i.test(title) ? 0 : null; };
+const epNumOf = (title) => { const x = title.match(/\bHoliday Extra (\d+)\b/); if (x) return 900 + +x[1]; const m = title.match(/\bEp\.\s*(\d+)\b/); return m ? +m[1] : /start here/i.test(title) ? 0 : null; };
 async function ytSync() {
   if (ytBusy) return; ytBusy = true; ytMsg('Reading your videos from YouTube…');
   try {
