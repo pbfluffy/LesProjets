@@ -5,10 +5,12 @@
 // once with its refresh button), and Claude updates this Worker after each step of its work.
 //
 // Routes:
-//   GET  /        -> { at, tasks: [{ name, pct }], codex: { fiveHour, weekly, weeklyResets, images, at } }   public (the
-//                    widget can't send a key), so it holds only short task names and usage numbers, nothing private.
+//   GET  /        -> { at, tasks: [{ name, pct }], codex: { fiveHour, weekly, weeklyResets, images, at },
+//                      todo: { at, items: [{ who: 'you' | 'claude', text, short, due }] } }                      public (the
+//                    widget can't send a key), so it holds only short task names, to-dos and usage numbers, nothing private.
 //   PUT  /tasks   body { tasks: [...] }              replaces the task list   } need Authorization: Bearer PROGRESS_KEY
 //   PUT  /codex   body { fiveHour, weekly, weeklyResets, images: { made, until } }  replaces the usage }
+//   PUT  /todo    body { items: [...] }              replaces the to-do list  }
 // Storage: KV namespace PROGRESS, key "state".
 // Secret (typed by the owner, never in code, toml, chat or git): npx wrangler secret put PROGRESS_KEY
 
@@ -38,7 +40,7 @@ export default {
     const url = new URL(req.url);
     const state = (await env.PROGRESS.get('state', 'json')) || { at: null, tasks: [], codex: null };
     if (req.method === 'GET' && url.pathname === '/') return json(state);
-    if (req.method !== 'PUT' || !['/tasks', '/codex'].includes(url.pathname)) return json({ error: 'not found' }, 404);
+    if (req.method !== 'PUT' || !['/tasks', '/codex', '/todo'].includes(url.pathname)) return json({ error: 'not found' }, 404);
     if (!sameKey((req.headers.get('Authorization') || '').replace(/^Bearer /, ''), env.PROGRESS_KEY || '')) return json({ error: 'forbidden' }, 403);
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ error: 'bad json' }, 400);
@@ -48,6 +50,10 @@ export default {
       // The widget's small size fits 15 characters on a line; 40 rows is its list limit.
       state.tasks = body.tasks.slice(0, 40).map((t) => ({ name: short(t.name, 24), pct: pct(t.pct) }));
       state.at = now;
+    } else if (url.pathname === '/todo') {
+      if (!Array.isArray(body.items)) return json({ error: 'items must be a list' }, 400);
+      // short is for the narrow sizes (13 characters fit on a line); due is "by|from YYYY-MM-DD" or a word or two.
+      state.todo = { at: now, items: body.items.slice(0, 20).map((x) => ({ who: x.who === 'you' ? 'you' : 'claude', text: short(x.text, 40), short: short(x.short || x.text, 18), due: short(x.due, 20) })) };
     } else {
       state.codex = { fiveHour: pct(body.fiveHour), weekly: pct(body.weekly), weeklyResets: short(body.weeklyResets, 20), images: images(body.images), at: now };
     }

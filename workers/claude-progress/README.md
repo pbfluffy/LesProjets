@@ -4,16 +4,21 @@ The data behind the owner's **"Claude Task Progress"** iPhone widget (a Claude a
 at each reload, about every 15 minutes, and at once when you tap its refresh button. Claude updates the task list
 after each step of its work. A Windows scheduled task on the owner's PC sends the Codex usage every 15 minutes.
 
-Live: https://claude-progress.pbfluffygaming.workers.dev/ (read is public; it holds only short task names and usage %).
+Live: https://claude-progress.pbfluffygaming.workers.dev/ (read is public; it holds only short task names, short to-dos and usage %).
 
 ## Updating
 
 ```bash
 node push-progress.mjs tasks "Intro end screen=100" "IG profile photo=40"   # replaces the task list
 node push-progress.mjs codex                                                # current Codex usage (codex-usage.mjs)
+node push-progress.mjs todo                                                 # the to-do list, from TODO.md in the series folder
 ```
 
 Writes need the key in `%USERPROFILE%\.claude-progress-key`. The script reads it and sends it to the Worker, never prints it.
+
+The to-do list has one source, `TODO.md` in the Montreal French series folder. Only open lines with a widget note are sent:
+`- [ ] Full text <!-- widget: long name | short name | by 2026-12-28 -->`. The short name (13 characters at most) is for the small
+and medium sizes; the date can start with `by` (turns red once it has passed) or `from`, or be a word or two.
 
 ## One-time key setup (owner)
 

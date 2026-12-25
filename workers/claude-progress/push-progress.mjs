@@ -1,6 +1,7 @@
 // Updates the claude-progress Worker (the data behind the "Claude Task Progress" iPhone widget).
 //   node push-progress.mjs tasks "Intro end screen=100" "IG profile photo=40" ...   replaces the task list
 //   node push-progress.mjs codex                                                    sends the current Codex usage
+//   node push-progress.mjs todo                                                     sends the to-do list (TODO.md)
 // The write key is read from %USERPROFILE%\.claude-progress-key (made by the owner, see README). It is never printed,
 // and Claude never reads that file; this script only passes it to the Worker in the Authorization header.
 import { readFileSync } from 'node:fs';
@@ -9,7 +10,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const URL_BASE = 'https://claude-progress.pbfluffygaming.workers.dev';
-const SERIES = join(homedir(), 'Documents', 'AI documents', 'Montreal French', 'codex-usage.mjs');
+const FOLDER = join(homedir(), 'Documents', 'AI documents', 'Montreal French');
+const SERIES = join(FOLDER, 'codex-usage.mjs');
 
 let key;
 try { key = readFileSync(join(homedir(), '.claude-progress-key'), 'utf8').trim(); }
@@ -34,7 +36,19 @@ if (cmd === 'tasks') {
   await put('/codex', { fiveHour: u.five, weekly: u.week, weeklyResets: m ? m[1].trim() : '',
     // The separate 24-hour picture limit: how many were made, and until when it blocks (null when it doesn't).
     images: { made: u.imagesMade, until: u.imageBlocked ? new Date(u.imageBlocked).toISOString() : null } });
+} else if (cmd === 'todo') {
+  // Only open lines (- [ ]) with a widget note go to the phone, because the Worker's GET is public:
+  //   - [ ] The full text <!-- widget: Listen to the Holiday Extras | Hear the Extras | by 2026-12-28 -->
+  let who = null;
+  const items = [];
+  for (const l of readFileSync(join(FOLDER, 'TODO.md'), 'utf8').split(/\r?\n/)) {
+    if (l.startsWith('## ')) who = /^## Owner/.test(l) ? 'you' : /^## Claude/.test(l) ? 'claude' : null;
+    const m = who && l.match(/^- \[ \].*<!-- widget: (.*?) -->/);
+    if (m) { const [text, short, due] = m[1].split('|').map((s) => s.trim()); items.push({ who, text, short: short || text, due: due || '' }); }
+  }
+  await put('/todo', { items });
+  console.log(items.length, 'to-dos sent');
 } else {
-  console.error('usage: node push-progress.mjs tasks "Name=pct" ... | codex');
+  console.error('usage: node push-progress.mjs tasks "Name=pct" ... | codex | todo');
   process.exit(1);
 }
