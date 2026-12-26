@@ -126,7 +126,7 @@ export async function loadSharedPhotos(shortId, count) {
 // Resolves a short-link ID to a decoded share.
 // Returns:
 //   { ok: <data> }     - success
-//   { expired: true }  - doc missing (TTL expired or never existed)
+//   { expired: true }  - link over 7 days old (refused by firestore.rules), deleted, or never existed
 //   null               - network/decode error
 export async function resolveShortLink(shortId) {
   try {
@@ -135,6 +135,8 @@ export async function resolveShortLink(shortId) {
     const decoded = decodeShare(snap.data().payload)
     return decoded ? { ok: decoded } : null
   } catch (e) {
+    // The database refuses an expired link even before it is deleted.
+    if (e?.code === 'permission-denied') return { expired: true }
     console.error('[shortLink] resolve failed:', e)
     return null
   }

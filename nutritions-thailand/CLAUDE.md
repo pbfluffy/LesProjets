@@ -9,7 +9,7 @@ Live: `/nutritions-thailand/`. `README.md` has the tab-by-tab description and fi
 - `src/data/constants.js` — BMR/TDEE/macro/BMI maths; `src/data/meals.js` — categorized Thai food DB.
 - `src/i18n/strings.js` + `LangContext.jsx` — EN/TH dictionaries; add every new string to **both** languages.
 - `src/hooks/useWaterReminder.js` — browser-notification loop. `useCloudSync.js` — Firestore sync (shared core).
-- Photo tab calls a Gemini proxy Worker (`../workers/nutritions-photo-worker.js`); the key is a Worker secret.
+- Photo tab calls a Gemini proxy Worker (`../workers/nutritions-photo/`); the key is a Worker secret.
 
 ## Data
 

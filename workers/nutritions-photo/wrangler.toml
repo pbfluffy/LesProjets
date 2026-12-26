@@ -1,0 +1,25 @@
+name = "nutritions-photo"
+main = "worker.js"
+compatibility_date = "2026-05-12"
+workers_dev = true
+
+# GOOGLE_API_KEY is NOT set here. It's an encrypted Worker secret, typed by the owner:
+#   npx wrangler secret put GOOGLE_API_KEY
+
+# The limits (../shared/photoReader.js). The Worker refuses to work if one is missing.
+# Per person, per minute:
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "7711"
+simple = { limit = 10, period = 60 }
+
+# Everybody together, per minute:
+[[ratelimits]]
+name = "RATE_LIMITER_ALL"
+namespace_id = "7712"
+simple = { limit = 30, period = 60 }
+
+# Photos per day, both photo Workers together. Holds only a number per day. The id is not a secret.
+[[kv_namespaces]]
+binding = "PHOTO_COUNT"
+id = "6c46b2a7594d4fcea298008efb352c4a"

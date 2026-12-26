@@ -208,13 +208,21 @@ service cloud.firestore {
 
     // ── Bill Splitter — share links ─────────────────────────────────────────
     match /shareLinks/{shortId} {
-      allow read:   if true;
+      // Whoever has the link can open the bill, until it expires. Never "read" here: that includes listing, which
+      // showed every shared bill (names, PromptPay numbers) to anyone, without a link. "resource == null" lets the app
+      // tell a deleted link from a broken connection.
+      allow get:    if resource == null
+                    || (resource.data.expiresAt is timestamp && resource.data.expiresAt > request.time)
+                    || isAdmin();
+      allow list:   if isAdmin();
       // Anyone can share a bill, but the id must look like the app's own and nobody can sign it as someone else.
-      allow create: if shortId.matches('[A-Za-z0-9_-]{1,40}')
+      allow create: if shortId.matches('[A-Za-z0-9_-]{6,40}')
+                && request.resource.data.keys().hasOnly(['payload', 'createdAt', 'expiresAt', 'createdBy'])
                 && request.resource.data.payload    is string
                 && request.resource.data.payload.size() <= 100000
                 && (request.resource.data.createdAt is timestamp || request.resource.data.createdAt is number)
-                && (request.resource.data.expiresAt is timestamp || request.resource.data.expiresAt is number)
+                && request.resource.data.expiresAt is timestamp
+                && request.resource.data.expiresAt <= request.time + duration.value(8, 'd')
                 && (!('createdBy' in request.resource.data)
                     || request.resource.data.createdBy == null
                     || isUser(request.resource.data.createdBy));

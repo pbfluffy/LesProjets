@@ -30,8 +30,8 @@ automatic check on once: `git config core.hooksPath .githooks`.
 | `growing-up/` | Private yearly salary table (base, incentive, bonus, growth, USD), Excel paste; each signed-in account sees only its own. **Not on the landing page** | Static JS, Firestore | `admin-static` → 5178 | `/growing-up/` |
 
 Other root files: `index.html` (landing page with one card per app), `admindepum.html` (admin console: Pumgoda
-catalog editor, Cloudlingo reports…), `montreal-autumn-2026.html` + `montreal-manifest.json` (static trip page),
-`temp.html`. `workers/` holds legacy stand-alone Cloudflare Workers (`nutritions-photo`, `pumgoda-photo`,
+catalog editor, Cloudlingo reports…), `montreal-autumn-2026.html` + `montreal-manifest.json` (static trip page).
+`workers/` holds stand-alone Cloudflare Workers (`nutritions-photo`, `pumgoda-photo`,
 `bill-splitter-receipt`, `pumgoda-places-lookup`).
 
 ## Conventions
