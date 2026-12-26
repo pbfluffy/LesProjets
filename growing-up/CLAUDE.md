@@ -9,7 +9,8 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
 - **Sign-in**: any Google account, and each account only sees its own data. The rule `userGrowingUp/{uid}` leaves out
   admins on purpose, unlike most `user<Thing>` rules here. No figure goes to localStorage.
 - **Data**: `userGrowingUp/{uid}` = `{ years: { "2020": { position, company, base, incentive, bonusMonths, rate, note } },
-  bonuses: { "<id>": { year, half, salary, bonus, n } }, birthYear, currency, rate, hours, links: { "<company>": url }, updatedAt }`. Only typed values are stored; the other columns are calculated.
+  bonuses: { "<id>": { year, half, salary, bonus, n } }, birthYear, currency, rate, hours, links: { "<company>": url },
+  deductions: { social, fund, insurance, family, other }, updatedAt }`. Only typed values are stored; the other columns are calculated.
   A new top-level field needs the rule's `hasOnly` list updated and deployed first.
 - **Formulas** (top of `calc.js`) were inferred from the column titles of a screenshot with no figures: base and
   incentive are per month, bonus is in months of base, Wage/H is base / `hours` (per month). The paste dialog compares the sheet's
@@ -22,6 +23,8 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   else Settings, else today's from open.er-api.com. CAD: always today's, for every year (there is no typed CAD rate). Typing and storage stay in the home currency; growth is never converted.
 - **Hide details** (tick box, per device: `localStorage["growingup_less"]`): leaves out Wage/H, Incentive, Bonus H1/H2 and Bonus(M), the owner's pick.
   Only the display changes; draw columns from `cols()`, not `COLS`.
+- **Tax** (`thaiTax` in `calc.js`): the button under the income opens an estimate for the latest year: Thai rates, standard expenses, personal allowance
+  and the owner's own `deductions` (typed in that window; legal limits aren't checked). Shown only when the home currency is THB. Review `TAX_BANDS` and the 2026 wording in `index.html` every year.
 - **LinkedIn links** (Settings, one address per company): `linkedIn()` in `calc.js` accepts only linkedin.com addresses, both when saving and
   when drawing the link. Links open without telling LinkedIn which page they came from.
 - **Phones** (≤ 700 px): the table is replaced by one card per year (`renderCards`), newest first; tap to see every figure.

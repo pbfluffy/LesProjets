@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn } from '../calc.js';
+import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn, thaiTax } from '../calc.js';
 
 test('num: formatted, blank and junk', () => {
   assert.equal(num('฿45,000.50'), 45000.5);
@@ -94,4 +94,19 @@ test('linkedIn: only real LinkedIn addresses become links', () => {
   assert.equal(linkedIn('http://th.linkedin.com/company/acme/?trk=abc#x'), 'https://th.linkedin.com/company/acme/');
   for (const bad of ['', null, 'acme', 'https://linkedin.com/', 'https://evil.com/linkedin.com', 'https://linkedin.com.evil.com/company/a', 'https://notlinkedin.com/company/a',
     'https://linkedin.com@evil.com/a', 'https://me:pw@linkedin.com/company/a', 'javascript:alert(1)', 'javascript://linkedin.com/%0aalert(1)']) assert.equal(linkedIn(bad), null, String(bad));
+});
+
+test('thaiTax: standard deductions, each band and the edges', () => {
+  const t = thaiTax(1160000); // net 1,000,000: every band up to 20 % is full
+  assert.deepEqual([t.expenses, t.allowance, t.net, t.tax], [100000, 60000, 1000000, 115000]);
+  assert.deepEqual(t.bands.slice(0, 6).map((b) => b.tax), [0, 7500, 20000, 37500, 50000, 0]);
+  assert.equal(thaiTax(2160000).tax, 365000);
+  assert.equal(thaiTax(5160000).tax, 1265000);
+  assert.equal(thaiTax(5260000).tax, 1300000);
+  assert.equal(thaiTax(310000).tax, 0); // net exactly 150,000
+  assert.deepEqual([thaiTax(80000).expenses, thaiTax(80000).net, thaiTax(80000).tax], [40000, 0, 0]);
+  assert.equal(thaiTax(0).percent, 0);
+  assert.deepEqual([thaiTax(1500000).tax, thaiTax(1500000, 100000).tax], [200000, 175000]); // 25 % of the 100,000 saved
+  assert.deepEqual([thaiTax(200000, 999999).other, thaiTax(200000, 999999).net], [40000, 0]); // never below zero
+  assert.equal(thaiTax(1160000).percent.toFixed(2), '9.91');
 });

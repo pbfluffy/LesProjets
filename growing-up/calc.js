@@ -209,3 +209,24 @@ export function linkedIn(text) {
     return ours && !u.username && !u.port && u.pathname.length > 1 && u.pathname.length <= 300 ? `https://${u.hostname}${u.pathname}` : null;
   } catch { return null; }
 }
+
+// Thai personal income tax: [top of the band, rate %]. Unchanged since 2017; checked for 2026 against PwC (last reviewed
+// 24 Aug 2026) and Forvis Mazars (Nov 2026). Check again each year: deduction changes were being discussed for 2027.
+export const TAX_BANDS = [[150000, 0], [300000, 5], [500000, 10], [750000, 15], [1000000, 20], [2000000, 25], [5000000, 30], [Infinity, 35]];
+/**
+ * Estimated tax on a year's salary and bonus, in baht. Only what every employee gets is taken off: expenses (half the
+ * income, at most 100,000) and the 60,000 personal allowance, plus `own`: the person's other deductions, as they typed them
+ * (the legal limits on each kind are not checked).
+ */
+export function thaiTax(income, own = 0) {
+  const expenses = Math.min(income / 2, 100000), allowance = Math.min(60000, income - expenses);
+  const other = Math.min(own, income - expenses - allowance), net = income - expenses - allowance - other;
+  let from = 0;
+  const bands = TAX_BANDS.map(([to, rate]) => {
+    const part = Math.max(0, Math.min(net, to) - from), band = { from, to, rate, part, tax: part * rate / 100 };
+    from = to;
+    return band;
+  });
+  const tax = bands.reduce((s, b) => s + b.tax, 0);
+  return { income, expenses, allowance, other, net, bands, tax, percent: income > 0 ? tax / income * 100 : 0 };
+}
