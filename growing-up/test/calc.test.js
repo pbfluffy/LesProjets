@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, compute, averageGrowth, parseSheet } from '../calc.js';
+import { num, compute, computeBonuses, bonusMonthsByYear, averageGrowth, parseSheet } from '../calc.js';
 
 test('num: formatted, blank and junk', () => {
   assert.equal(num('฿45,000.50'), 45000.5);
@@ -48,4 +48,33 @@ test('parseSheet: no header uses the sheet order, and a different formula is rep
 test('parseSheet: rows without the Year column are refused', () => {
   assert.ok(parseSheet('Dev\t10000').error);
   assert.ok(parseSheet('').error);
+});
+
+const B = { a: { year: 2022, half: 'H2', salary: 1000, bonus: 1500, n: 1 }, b: { year: 2022, half: 'H1', salary: 1000, bonus: 500, n: 2 }, c: { year: 2022, half: 'M2', salary: 1000, bonus: null, n: 3 }, d: { year: 2020, half: 'H2', salary: 800, bonus: 0, n: 4 } };
+test('bonuses: order, ratio and hourly pay', () => {
+  const rows = computeBonuses(B, 160);
+  assert.deepEqual(rows.map((r) => r.year + r.half), ['2020H2', '2022M2', '2022H1', '2022H2']);
+  assert.deepEqual(rows.map((r) => r.ratio), [0, null, 0.5, 1.5]);
+  assert.equal(rows[0].wage, 5);
+  assert.equal(computeBonuses(B)[0].wage, null);
+});
+
+test('bonuses feed Bonus(M); other years keep the typed figure', () => {
+  assert.deepEqual(bonusMonthsByYear(B), { 2020: 0, 2022: 2 });
+  const rows = compute({ 2021: { base: 100, bonusMonths: 3 }, 2022: { base: 100, bonusMonths: 9 } }, { bonuses: B });
+  assert.deepEqual(rows.map((r) => r.bonusMonths), [3, 2]);
+  assert.equal(rows[1].aIn, 1400);
+});
+
+test('parseSheet: half-year table, repeated halves kept, hours found, blanks skipped', () => {
+  const p = parseSheet('Year\tHalf\tB.Salary\tBonus\tRatio\tWage/H\n2020\tH1\t17,600\t26,400\t1.5\t100\n2020\tH2\t17,600\t17,600\t100%\t100\n2020\tH2\t17,600\t8,800\t0.5\t100\n2021\tH1\t\t\t\t');
+  assert.equal(p.bonuses.length, 3);
+  assert.equal(p.hours, 176);
+  assert.deepEqual(p.differs, []);
+});
+
+test('parseSheet: half-year table without its header, different ratio reported', () => {
+  const p = parseSheet('2022\tM2\t1000\t500\t2\t');
+  assert.equal(p.bonuses[0].half, 'M2');
+  assert.deepEqual(p.differs, [{ name: 'Ratio', years: [2022], theirs: 2, ours: 0.5 }]);
 });

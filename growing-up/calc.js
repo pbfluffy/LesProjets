@@ -8,6 +8,10 @@
 //   USD/Year = A.In / rate
 //   B.Growth % and Growth % = change of base / A.In against the previous year that has a figure
 //   Age      = year - birth year
+// The second table has one row per bonus, usually two a year (H1, H2):
+//   Ratio  = bonus / B.Salary (so: how many months of salary)
+//   Wage/H = B.Salary / working hours per month (from Settings)
+// A year with bonuses there gets Bonus(M) = the sum of their ratios; the typed Bonus(M) is only used without them.
 
 /** "฿45,000.50" -> 45000.5. Blank or not a number -> null (never 0: a blank year must not count as zero pay). */
 export function num(v) {
@@ -18,11 +22,12 @@ export function num(v) {
 }
 
 /** years = { "2020": {position, company, base, incentive, bonusMonths, rate, note, mark} } -> rows, oldest first. */
-export function compute(years, { birthYear = null, rate = null } = {}) {
+export function compute(years, { birthYear = null, rate = null, bonuses = null } = {}) {
+  const fromBonuses = bonusMonthsByYear(bonuses);
   let lastBase = null, lastIn = null;
   return Object.keys(years || {}).map(Number).filter(Number.isInteger).sort((a, b) => a - b).map((year) => {
     const r = years[year] || {};
-    const base = num(r.base), incentive = num(r.incentive), bonusMonths = num(r.bonusMonths);
+    const base = num(r.base), incentive = num(r.incentive), bonusMonths = fromBonuses[year] ?? num(r.bonusMonths);
     const monthly = base === null ? null : base + (incentive ?? 0);
     const aSalary = monthly === null ? null : monthly * 12;
     const aIn = aSalary === null ? null : aSalary + (bonusMonths ?? 0) * base;
@@ -38,6 +43,28 @@ export function compute(years, { birthYear = null, rate = null } = {}) {
     if (base !== null) { lastBase = base; lastIn = aIn; }
     return row;
   });
+}
+
+// Order inside a year: H1 and H2 end in months 6 and 12, M2 is month 2. Anything else goes last.
+const monthOf = (half) => { const m = /^([HMQ])(\d+)$/i.exec(half || ''); return m ? m[2] * { H: 6, M: 1, Q: 3 }[m[1].toUpperCase()] : 99; };
+
+/** bonuses = { id: {year, half, salary, bonus, n} } -> rows, oldest first. The same half can appear twice. */
+export function computeBonuses(bonuses, hours = null) {
+  return Object.entries(bonuses || {}).map(([id, b]) => {
+    const salary = num(b.salary), bonus = num(b.bonus), h = num(hours);
+    return {
+      id, year: Number(b.year), half: b.half || '', n: b.n || 0, salary, bonus,
+      ratio: bonus === null || !salary ? null : bonus / salary,
+      wage: salary === null || !h ? null : salary / h,
+    };
+  }).sort((a, b) => a.year - b.year || monthOf(a.half) - monthOf(b.half) || a.n - b.n);
+}
+
+/** { 2020: 3.5 }: months of bonus per year. Years without a worked-out ratio are left out. */
+export function bonusMonthsByYear(bonuses) {
+  const out = {};
+  for (const b of computeBonuses(bonuses)) if (b.ratio !== null) out[b.year] = (out[b.year] || 0) + b.ratio;
+  return out;
 }
 
 /** Average yearly growth between the first and last year with income (compound), or null. */
@@ -75,14 +102,50 @@ const HEADERS = {
   monthly: 'monthly', bonusm: 'bonusMonths', bonus: 'bonusMonths', asalary: 'aSalary', ain: 'aIn', growth: 'growth',
   age: 'age', company: 'company', note: 'note', notes: 'note',
 };
+const BONUS_ORDER = ['year', 'half', 'salary', 'bonus', 'ratio', 'wage'];
+const BONUS_HEADERS = { year: 'year', half: 'half', bsalary: 'salary', salary: 'salary', bonus: 'bonus', ratio: 'ratio', wageh: 'wage' };
+const isYear = (s) => /^(19|20)\d\d$/.test(s || '');
+
+/** The half-year bonus table, or null when the pasted table isn't that one. */
+function parseBonuses(table, hours) {
+  const headAt = table.findIndex((r) => r.some((c) => /^year$/i.test(c)) && r.some((c) => /^half$/i.test(c)));
+  if (headAt < 0 && !table.some((r) => isYear(r[0]) && /^[HMQ]\d+$/i.test(r[1] || ''))) return null;
+  const cols = headAt < 0 ? BONUS_ORDER : table[headAt].map((h) => BONUS_HEADERS[h.toLowerCase().replace(/[^a-z]/g, '')] || null);
+  const bonuses = [], sheet = [];
+  for (const line of table.slice(headAt + 1)) {
+    const r = {};
+    cols.forEach((k, i) => { if (k) r[k] = line[i] || ''; });
+    const salary = num(r.salary), bonus = num(r.bonus);
+    if (!isYear(r.year) || (salary === null && bonus === null)) continue;
+    bonuses.push({ year: Number(r.year), half: (r.half || '').toUpperCase().slice(0, 10), salary, bonus, n: bonuses.length });
+    sheet.push({ ratio: num(r.ratio) === null ? null : num(r.ratio) / (r.ratio.includes('%') ? 100 : 1), wage: num(r.wage) });
+  }
+  if (!bonuses.length) return { error: 'No filled-in bonuses found. Copy the rows with their B.Salary and Bonus figures.' };
+  // The sheet doesn't say how many hours its Wage/H uses, but salary / wage gives it.
+  const found = bonuses.map((b, i) => b.salary / sheet[i].wage).filter((h) => h > 0 && Number.isFinite(h)).sort((a, b) => a - b);
+  const foundHours = found.length ? Math.round(found[Math.floor(found.length / 2)] * 10) / 10 : null;
+  const useHours = num(hours) || foundHours;
+  const ours = bonuses.map((b) => computeBonuses({ x: b }, useHours)[0]);
+  const differs = [];
+  // Sheets often show these rounded, so allow for one hidden decimal (ratio) or a whole unit (wage).
+  for (const [k, name, slack] of [['ratio', 'Ratio', 0.051], ['wage', 'Wage/H', 1]]) {
+    const bad = bonuses.map((_, i) => i).filter((i) => sheet[i][k] !== null && ours[i][k] !== null && Math.abs(sheet[i][k] - ours[i][k]) > Math.max(slack, Math.abs(sheet[i][k]) * 0.01));
+    if (bad.length) differs.push({ name, years: bad.map((i) => bonuses[i].year), theirs: sheet[bad[0]][k], ours: ours[bad[0]][k] });
+  }
+  return { bonuses, hours: foundHours, differs };
+}
 
 /**
  * Rows pasted from the sheet -> { years, birthYear, differs, error }.
  * Calculated columns are not imported; `differs` lists the ones where the sheet's own figure is more than 1% away
  * from ours, so a different formula in the sheet is shown instead of silently changing the numbers.
+ * The half-year table is recognised by its Half column and comes back as { bonuses, hours, differs } instead.
+ * saved = the stored doc: its bonuses and hours affect what the page will show.
  */
-export function parseSheet(text) {
+export function parseSheet(text, saved = {}) {
   const table = cells(text).filter((r) => r.some(Boolean));
+  const half = parseBonuses(table, saved.hours);
+  if (half) return half;
   let cols = ORDER;
   const headAt = table.findIndex((r) => r.some((c) => c.toLowerCase() === 'year'));
   if (headAt >= 0) {
@@ -95,7 +158,7 @@ export function parseSheet(text) {
   for (const line of table.slice(headAt + 1)) {
     const r = {};
     cols.forEach((k, i) => { if (k) r[k] = line[i] || ''; });
-    if (!/^(19|20)\d\d$/.test(r.year || '')) continue;
+    if (!isYear(r.year)) continue;
     if (!Object.entries(r).some(([k, v]) => k !== 'year' && v)) continue;
     years[r.year] = {
       position: (r.position || '').slice(0, 120), company: (r.company || '').slice(0, 120), note: (r.note || '').slice(0, 500),
@@ -108,7 +171,7 @@ export function parseSheet(text) {
   if (!Object.keys(years).length) return { error: 'No filled-in years found. Copy the rows with the Year column included.' };
   const birthYear = Number(Object.entries(births).sort((a, b) => b[1] - a[1])[0]?.[0]) || null;
   const differs = [];
-  const rows = compute(years);
+  const rows = compute(years, { bonuses: saved.bonuses });
   for (const [k, name] of [['monthly', 'Monthly'], ['aSalary', 'A.Salary'], ['aIn', 'A.In']]) {
     const bad = rows.filter((r) => {
       const theirs = num(sheet[r.year][k]);
