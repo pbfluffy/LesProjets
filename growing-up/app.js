@@ -1,13 +1,13 @@
 // Growing up: a private, sign-in-only version of the owner's spreadsheet. One row per year.
 // Data: Firestore userGrowingUp/{uid} = { years: { "2020": {...typed fields} }, bonuses: { id: {...} },
 // birthYear, currency, rate, hours, links: { company: LinkedIn address },
-// deductions: { social, fund, insurance, family, other }, updatedAt }.
+// deductions: { the names in GROUPS below }, updatedAt }.
 // Only the signed-in person can read their doc: the rule excludes admins too. No figure is kept in localStorage, so
 // signing out on a shared computer leaves none behind; only the "hide amounts" choice is, because it's per device.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 import { getFirestore, doc, onSnapshot, setDoc, updateDoc, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
-import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn, thaiTax } from './calc.js?v=dev';
+import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn, thaiTax, savedDeductions, ownDeductions } from './calc.js?v=dev';
 import { tx, language, setLanguage } from './lang.js?v=dev';
 
 const fb = initializeApp({
@@ -70,8 +70,8 @@ async function loadRate() {
 // key, title, kind (t = text, m = money, w = hourly pay, p = percent, d = up to 2 decimals, n = plain number)
 const COLS = [
   ['year', 'Year', 'n'], ['position', 'Position', 't'], ['base', 'Base', 'm'], ['wage', 'Wage/H', 'w'], ['incentive', 'Incentive', 'm'],
-  ['baseGrowth', 'B.Growth %', 'p'], ['monthly', 'Monthly', 'm'], ['h1', 'Bonus H1', 'm'], ['h2', 'Bonus H2', 'm'], ['bonusMonths', 'Bonus(M)', 'd'], ['aSalary', 'A.Salary', 'm'],
-  ['aIn', 'A.In', 'm'], ['growth', 'Growth %', 'p'], ['age', 'Age', 'n'], ['company', 'Company', 't'], ['note', 'Note', 't'],
+  ['baseGrowth', 'Base Growth %', 'p'], ['monthly', 'Monthly', 'm'], ['h1', 'Bonus H1', 'm'], ['h2', 'Bonus H2', 'm'], ['bonusMonths', 'Bonus(M)', 'd'], ['aSalary', 'Average Salary', 'm'],
+  ['aIn', 'Average In', 'm'], ['growth', 'Growth %', 'p'], ['age', 'Age', 'n'], ['company', 'Company', 't'], ['note', 'Note', 't'],
 ];
 
 /** Company name, as a link once its LinkedIn page is in Settings. Checked again here, so only a LinkedIn address becomes a link. */
@@ -84,7 +84,9 @@ function company(name) {
 // "Hide details" leaves these out of the table and the cards. Every figure is still worked out from them.
 const DETAILS = ['wage', 'incentive', 'h1', 'h2', 'bonusMonths'], LESS = 'growingup_less';
 let less = false, taxOn = null;
-const OWN = ['social', 'fund', 'insurance', 'family', 'other']; // the deductions typed in the tax window
+// The deductions typed in the tax window, by the group they're shown in.
+const GROUPS = { family: ['spouse', 'kids', 'kids2', 'parents'], insurance: ['social', 'life', 'health', 'parentHealth'], funds: ['fund', 'pension', 'rmf', 'esg'], more: ['home', 'give', 'give2', 'other'] };
+const OWN = Object.values(GROUPS).flat();
 try { less = localStorage.getItem(LESS) === '1'; } catch { /* storage blocked: all columns show */ }
 const cols = () => (less ? COLS.filter(([k]) => !DETAILS.includes(k)) : COLS);
 
@@ -129,7 +131,7 @@ function render() {
   $('sInLabel').textContent = last ? tx('Income in {0}, {1}', last.year, shown) : tx('Latest yearly income');
   // Thai tax only fits amounts kept in baht. It is worked out in baht whichever currency is shown.
   const paid = currency() === 'THB' ? home[home.length - 1] : null;
-  taxOn = paid ? { year: paid.year, ...thaiTax(paid.aIn, OWN.reduce((s, k) => s + (num(data.deductions?.[k]) || 0), 0)) } : null;
+  taxOn = paid ? { year: paid.year, ...thaiTax(paid.aIn, ownDeductions(paid.aIn, data.deductions).total) } : null;
   $('tax').classList.toggle('hidden', !taxOn);
   // The percentage gives the income away, so it hides with the amounts.
   $('tax').textContent = taxOn ? tx('Tax about {0} ›', hidden ? '••••' : taxOn.percent.toFixed(1) + '%') : '';
@@ -162,7 +164,7 @@ function renderCards(rows) {
   $('cards').innerHTML = [...rows].sort((a, b) => b.year - a.year).map((r) => {
     const more = cols().filter(([k]) => !['year', 'position', 'company', 'aIn', 'growth'].includes(k) && r[k] !== null && r[k] !== '')
       .map(([k, name, kind]) => `<div class="${kind === 't' ? 'wide' : ''}"><dt>${tx(name)}</dt><dd class="${kind === 'p' ? updown(r[k]) : ''}">${show[kind](r[k])}</dd></div>`).join('');
-    return `<details class="card ${tint(r.year)}" data-year="${r.year}"${openCards.has(r.year) ? ' open' : ''}><summary><b>${r.year}</b><span class="sum" data-label="${tx('A.In')}">${amount(r.aIn)}</span>`
+    return `<details class="card ${tint(r.year)}" data-year="${r.year}"${openCards.has(r.year) ? ' open' : ''}><summary><b>${r.year}</b><span class="sum" data-label="${tx('Average In')}">${amount(r.aIn)}</span>`
       + `<span class="job">${esc([r.position, r.company].filter(Boolean).join(' · '))}</span><span class="rise ${updown(r.growth)}">${r.growth === null ? '' : pct(r.growth)}</span></summary>`
       + `${more || linkOf(r.company) ? `<dl>${more}${linkOf(r.company) ? `<div class="wide"><dt>${tx('Company')}</dt><dd>${company(r.company)}</dd></div>` : ''}</dl>` : ''}<button type="button">${tx('Edit {0}', r.year)}</button></details>`;
   }).join('');
@@ -213,7 +215,7 @@ const bonusesOf = (year) => computeBonuses(data.bonuses).filter((b) => b.year ==
 function renderRowBonuses() {
   bonusField(editing);
   $('bonusList').innerHTML = bonusesOf(editing).map((b) =>
-    `<li><button type="button" data-bonus="${esc(b.id)}"><b>${esc(b.half)}</b><span>${amount(b.bonus)}</span><span>${b.ratio === null ? '' : `${dec(b.ratio)} × `}${tx('B.Salary')} ${amount(b.salary)}</span></button></li>`).join('')
+    `<li><button type="button" data-bonus="${esc(b.id)}"><b>${esc(b.half)}</b><span>${amount(b.bonus)}</span><span>${b.ratio === null ? '' : `${dec(b.ratio)} × `}${tx('Base Salary')} ${amount(b.salary)}</span></button></li>`).join('')
     || `<li class="note">${tx('None yet.')}</li>`;
 }
 $('rowForm').addEventListener('submit', (e) => {
@@ -272,7 +274,7 @@ $('bonusForm').addEventListener('submit', (e) => {
   if (!/^(19|20)\d\d$/.test(year)) return fail(tx('Enter a year such as 2020.'), bonusForm.year);
   if (!half) return fail(tx('Enter the half, such as H1.'), bonusForm.half);
   const salary = num(bonusForm.salary.value), bonus = num(bonusForm.bonus.value);
-  if (!(salary > 0)) return fail(tx('B.Salary must be a number above 0.'), bonusForm.salary);
+  if (!(salary > 0)) return fail(tx('Base Salary must be a number above 0.'), bonusForm.salary);
   if (bonusForm.bonus.value.trim() && !(bonus >= 0 && bonus !== null)) return fail(tx('{0} must be a number.', tx('Bonus')), bonusForm.bonus);
   const id = editingBonus || newId(), n = data.bonuses?.[id]?.n ?? Date.now();
   $('bonusDlg').close();
@@ -288,12 +290,33 @@ $('delBonus').addEventListener('click', () => {
 // ---------- tax ----------
 const taxForm = $('taxForm').elements;
 let helpOn = null; // the line whose "?" explanation is open
+const typedDeductions = () => Object.fromEntries(OWN.map((k) => [k, k === 'spouse' ? (taxForm.spouse.checked ? 1 : null) : num(taxForm[k].value)]));
+/** Beside each deduction: how much counts and what room is left. The limits depend on the income, so they hide with the amounts. */
+function drawOwn(own, t) {
+  for (const [k, { typed, counted, room }] of Object.entries(own.items)) {
+    const el = $('own').querySelector(`[data-room="${k}"]`);
+    if (!el) continue;
+    const over = typed > counted + 0.5, people = GROUPS.family.includes(k);
+    el.classList.toggle('over', over);
+    el.textContent = over ? tx('Only {0} counts: the limit is reached.', amount(counted))
+      : people || room === null ? (typed ? tx('Counts {0}.', amount(counted)) : '')
+        : !typed ? tx('Up to {0}.', amount(room)) : room < 1 ? tx('Counts {0}. Limit reached.', amount(counted)) : tx('Counts {0}. Room left: {1}.', amount(counted), amount(room));
+  }
+  for (const [g, keys] of Object.entries(GROUPS)) {
+    const sum = keys.reduce((s, k) => s + own.items[k].counted, 0);
+    $('own').querySelector(`[data-sum="${g}"]`).textContent = sum ? amount(sum) : '–';
+  }
+  const saved = thaiTax(t.income).tax - t.tax, next = t.tax - thaiTax(t.income, own.total + 10000).tax;
+  $('ownSaved').textContent = [saved >= 1 ? tx('Your deductions save you {0} in tax.', amount(saved)) : '',
+    t.tax < 1 ? tx('No tax to pay, so more deductions would change nothing.') : tx('Each further 10,000 deducted saves about {0}.', amount(next))].filter(Boolean).join(' ');
+}
 /** Drawn from what is typed in the window, so the result follows each change before it is saved. */
 function drawTax() {
-  const t = thaiTax(taxOn.income, OWN.reduce((s, k) => s + Math.max(0, num(taxForm[k].value) || 0), 0)), share = (n) => (hidden ? '••••' : n.toFixed(1) + '%');
+  const own = ownDeductions(taxOn.income, typedDeductions()), t = thaiTax(taxOn.income, own.total), share = (n) => (hidden ? '••••' : n.toFixed(1) + '%');
   const line = (name, value, big, help) => `<dt${big ? ' class="big"' : ''}>${name}${help ? `<button class="q" type="button" data-help="${help[0]}" aria-expanded="${helpOn === help[0]}" aria-label="${esc(tx('What does this mean? {0}', name))}">?</button>` : ''}</dt><dd${big ? ' class="big"' : ''}>${value}</dd>`
     + (help && helpOn === help[0] ? `<dd class="help">${help[1]}</dd>` : '');
   $('taxTitle').textContent = tx('Income tax for {0}, THB', taxOn.year);
+  drawOwn(own, t);
   // The band the last baht falls in. Under 1 baht is only rounding.
   const top = t.bands.findLast((b) => b.part >= 1);
   $('taxSum').innerHTML = `<dl>${line(tx('Income'), amount(t.income))}${line(tx('Expenses'), '−' + amount(t.expenses), false, ['expenses', tx('Every employee can take off half their income, up to 100,000 THB, for expenses.')])}${line(tx('Personal allowance'), '−' + amount(t.allowance), false, ['allowance', tx('A fixed 60,000 THB that every taxpayer can take off.')])}${t.other ? line(tx('Your deductions'), '−' + amount(t.other)) : ''}${line(tx('Taxable income'), amount(t.net), false, ['net', tx('Your income minus expenses, the personal allowance and your own deductions. Only this part is taxed.')])}`
@@ -303,7 +326,10 @@ function drawTax() {
     + t.bands.map((b) => `<tr class="${!hidden && b === top ? 'now' : ''}"><td>${b.to === Infinity ? tx('Over {0}', money(b.from)) : `${money(b.from ? b.from + 1 : 0)} – ${money(b.to)}`}</td><td>${b.rate}%</td><td>${amount(b.tax)}</td></tr>`).join('') + '</tbody></table>';
 }
 $('tax').addEventListener('click', () => {
-  for (const k of OWN) taxForm[k].value = data.deductions?.[k] ?? '';
+  const saved = savedDeductions(data.deductions);
+  for (const k of OWN) if (k === 'spouse') taxForm.spouse.checked = !!saved.spouse; else taxForm[k].value = saved[k] ?? '';
+  // Groups with something in them start open.
+  document.querySelectorAll('#own .group').forEach((g, i) => { g.open = Object.values(GROUPS)[i].some((k) => saved[k]); });
   $('taxErr').textContent = ''; helpOn = null; drawTax(); $('taxDlg').showModal(); $('taxDlg').scrollTop = 0;
 });
 $('taxForm').addEventListener('input', drawTax);
@@ -315,10 +341,12 @@ $('taxSum').addEventListener('click', (e) => {
 });
 $('taxForm').addEventListener('submit', (e) => {
   e.preventDefault();
-  const deductions = {};
+  // The first version's two fields are emptied: savedDeductions() has moved them.
+  const deductions = { insurance: null, family: null, spouse: taxForm.spouse.checked ? 1 : null };
   for (const k of OWN) {
+    if (k === 'spouse') continue;
     const typed = taxForm[k].value.trim(), n = num(typed);
-    if (typed && (n === null || n < 0)) { $('taxErr').textContent = tx('Deductions must be numbers, 0 or more.'); taxForm[k].focus(); return; }
+    if (typed && (n === null || n < 0)) { $('taxErr').textContent = tx('Deductions must be numbers, 0 or more.'); taxForm[k].closest('details').open = true; taxForm[k].focus(); return; }
     deductions[k] = typed ? n : null;
   }
   $('taxDlg').close();
@@ -496,7 +524,7 @@ onAuthStateChanged(auth, (u) => {
   who = null;
   unsub?.(); unsub = null; ref = null; data = {}; parsed = null; sort = { key: 'year', dir: 1 }; saves++; msg('');
   // Clear the page as well as hiding it, so no figures stay in it after signing out.
-  $('sheet').innerHTML = ''; $('cards').innerHTML = ''; openCards = new Set([thisYear()]); $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; $('links').innerHTML = ''; $('taxSum').innerHTML = ''; $('taxBands').innerHTML = ''; $('taxForm').reset(); $('tax').textContent = ''; taxOn = null; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
+  $('sheet').innerHTML = ''; $('cards').innerHTML = ''; openCards = new Set([thisYear()]); $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; $('links').innerHTML = ''; $('taxSum').innerHTML = ''; $('taxBands').innerHTML = ''; $('taxForm').reset(); $('ownSaved').textContent = ''; document.querySelectorAll('[data-room], [data-sum]').forEach((el) => { el.textContent = ''; }); $('tax').textContent = ''; taxOn = null; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
   $('pasteText').value = ''; $('pasteInfo').innerHTML = '';
   $('rowForm').reset(); $('setForm').reset(); $('bonusForm').reset();
   for (const id of ['sIn', 'sAvg', 'sTotal']) $(id).textContent = '–';
