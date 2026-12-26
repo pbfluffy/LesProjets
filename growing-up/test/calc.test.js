@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, compute, computeBonuses, bonusMonthsByYear, averageGrowth, parseSheet } from '../calc.js';
+import { num, compute, computeBonuses, bonusMonthsByYear, toUsd, averageGrowth, parseSheet } from '../calc.js';
 
 test('num: formatted, blank and junk', () => {
   assert.equal(num('฿45,000.50'), 45000.5);
@@ -11,17 +11,19 @@ test('num: formatted, blank and junk', () => {
 test('compute: every calculated column', () => {
   const [a, b] = compute({ 2021: { base: 1100, incentive: 0, bonusMonths: 0 }, 2020: { base: 1000, incentive: 200, bonusMonths: 2, rate: 40 } }, { birthYear: 1990, rate: 30 });
   assert.equal(a.year, 2020);
-  assert.deepEqual([a.monthly, a.aSalary, a.aIn, a.usd, a.age, a.baseGrowth, a.growth], [1200, 14400, 16400, 410, 30, null, null]);
+  assert.deepEqual([a.monthly, a.aSalary, a.aIn, a.fx, a.age, a.baseGrowth, a.growth], [1200, 14400, 16400, 40, 30, null, null]);
   assert.ok(Math.abs(b.baseGrowth - 10) < 1e-9);
   assert.ok(Math.abs(b.growth - (13200 / 16400 - 1) * 100) < 1e-9);
-  assert.equal(b.usd, 440);
+  assert.equal(b.fx, 30);
+  const [ua, ub] = toUsd([a, b]);
+  assert.deepEqual([ua.aIn, ub.aIn, ub.growth], [410, 440, b.growth]);
 });
 
 test('compute: a blank year stays blank and growth skips it', () => {
   const rows = compute({ 2019: { base: 100 }, 2020: { position: 'Break' }, 2021: { base: 150 } });
   assert.equal(rows[1].aIn, null);
   assert.equal(rows[1].growth, null);
-  assert.equal(rows[1].usd, null);
+  assert.equal(toUsd(rows)[0].aIn, null);
   assert.equal(rows[2].baseGrowth, 50);
 });
 
@@ -62,8 +64,9 @@ test('bonuses: order, ratio and hourly pay', () => {
 test('bonuses feed Bonus(M); other years keep the typed figure', () => {
   assert.deepEqual(bonusMonthsByYear(B), { 2020: 0, 2022: 2 });
   const rows = compute({ 2021: { base: 100, bonusMonths: 3 }, 2022: { base: 100, bonusMonths: 9 } }, { bonuses: B });
-  assert.deepEqual(rows.map((r) => r.bonusMonths), [3, 2]);
-  assert.equal(rows[1].aIn, 1400);
+  assert.deepEqual(rows.map((r) => [r.year, r.bonusMonths, r.h1, r.h2]), [[2020, 0, null, 0], [2021, 3, null, null], [2022, 2, 500, 1500]]);
+  assert.deepEqual(rows.map((r) => r.aIn), [null, 1500, 1400]);
+  assert.equal(compute({ 2021: { base: 160 } }, { hours: 160 })[0].wage, 1);
 });
 
 test('parseSheet: half-year table, repeated halves kept, hours found, blanks skipped', () => {
@@ -77,4 +80,9 @@ test('parseSheet: half-year table without its header, different ratio reported',
   const p = parseSheet('2022\tM2\t1000\t500\t2\t');
   assert.equal(p.bonuses[0].half, 'M2');
   assert.deepEqual(p.differs, [{ name: 'Ratio', years: [2022], theirs: 2, ours: 0.5 }]);
+});
+
+test('parseSheet: a yearly paste is fine when other years only have bonuses', () => {
+  const p = parseSheet('2021\tDev\t100\t\t\t\t100\t1\t1200\t1300\t\t\t\t', { bonuses: B });
+  assert.deepEqual(p.differs, []);
 });

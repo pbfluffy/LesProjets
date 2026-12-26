@@ -5,12 +5,12 @@
 //   Monthly  = base + incentive
 //   A.Salary = Monthly x 12
 //   A.In     = A.Salary + bonus months x base
-//   USD/Year = A.In / rate
+//   Wage/H   = base / working hours per month (from Settings)
 //   B.Growth % and Growth % = change of base / A.In against the previous year that has a figure
 //   Age      = year - birth year
-// The second table has one row per bonus, usually two a year (H1, H2):
-//   Ratio  = bonus / B.Salary (so: how many months of salary)
-//   Wage/H = B.Salary / working hours per month (from Settings)
+// Bonuses are stored one by one, usually two a year (H1, H2), and shown in the year's row:
+//   Ratio    = bonus / B.Salary (so: how many months of salary)
+//   Bonus H1 / Bonus H2 = the amounts paid in months 1-6 / 7-12
 // A year with bonuses there gets Bonus(M) = the sum of their ratios; the typed Bonus(M) is only used without them.
 
 /** "฿45,000.50" -> 45000.5. Blank or not a number -> null (never 0: a blank year must not count as zero pay). */
@@ -21,22 +21,31 @@ export function num(v) {
   return Number(s);
 }
 
-/** years = { "2020": {position, company, base, incentive, bonusMonths, rate, note} } -> rows, oldest first. */
-export function compute(years, { birthYear = null, rate = null, bonuses = null } = {}) {
+/**
+ * years = { "2020": {position, company, base, incentive, bonusMonths, rate, note} } -> rows, oldest first.
+ * A year that only has bonuses gets a row too, so they can't disappear from the page.
+ * fx = how much of the home currency one US dollar was: the year's own rate, else the general one.
+ */
+export function compute(years, { birthYear = null, rate = null, bonuses = null, hours = null } = {}) {
   const fromBonuses = bonusMonthsByYear(bonuses);
+  const halves = {};
+  for (const b of computeBonuses(bonuses)) {
+    const h = (halves[b.year] ||= { h1: null, h2: null }), k = monthOf(b.half) <= 6 ? 'h1' : 'h2';
+    if (b.bonus !== null) h[k] = (h[k] ?? 0) + b.bonus;
+  }
   let lastBase = null, lastIn = null;
-  return Object.keys(years || {}).map(Number).filter(Number.isInteger).sort((a, b) => a - b).map((year) => {
-    const r = years[year] || {};
+  return [...new Set([...Object.keys(years || {}), ...Object.keys(halves)])].map(Number).filter(Number.isInteger).sort((a, b) => a - b).map((year) => {
+    const r = years?.[year] || {};
     const base = num(r.base), incentive = num(r.incentive), bonusMonths = fromBonuses[year] ?? num(r.bonusMonths);
     const monthly = base === null ? null : base + (incentive ?? 0);
     const aSalary = monthly === null ? null : monthly * 12;
     const aIn = aSalary === null ? null : aSalary + (bonusMonths ?? 0) * base;
-    const fx = num(r.rate) || num(rate);
     const growth = (now, before) => (now === null || !before ? null : (now / before - 1) * 100);
     const row = {
       year, position: r.position || '', company: r.company || '', note: r.note || '',
-      base, incentive, bonusMonths, rate: num(r.rate), monthly, aSalary, aIn,
-      usd: aIn === null || !fx ? null : aIn / fx,
+      base, incentive, bonusMonths, monthly, aSalary, aIn, fx: num(r.rate) || num(rate) || null,
+      wage: base === null || !num(hours) ? null : base / num(hours),
+      h1: halves[year]?.h1 ?? null, h2: halves[year]?.h2 ?? null,
       baseGrowth: growth(base, lastBase), growth: growth(aIn, lastIn),
       age: birthYear ? year - birthYear : null,
     };
@@ -65,6 +74,12 @@ export function bonusMonthsByYear(bonuses) {
   const out = {};
   for (const b of computeBonuses(bonuses)) if (b.ratio !== null) out[b.year] = (out[b.year] || 0) + b.ratio;
   return out;
+}
+
+const MONEY = ['base', 'incentive', 'monthly', 'aSalary', 'aIn', 'wage', 'h1', 'h2'];
+/** The same rows in US dollars. Growth is left alone: it shows pay rises, not exchange rate moves. */
+export function toUsd(rows) {
+  return rows.map((r) => ({ ...r, ...Object.fromEntries(MONEY.map((k) => [k, r[k] === null || !r.fx ? null : r[k] / r.fx])) }));
 }
 
 /** Average yearly growth between the first and last year with income (compound), or null. */
@@ -174,7 +189,7 @@ export function parseSheet(text, saved = {}) {
   const rows = compute(years, { bonuses: saved.bonuses });
   for (const [k, name] of [['monthly', 'Monthly'], ['aSalary', 'A.Salary'], ['aIn', 'A.In']]) {
     const bad = rows.filter((r) => {
-      const theirs = num(sheet[r.year][k]);
+      const theirs = num(sheet[r.year]?.[k]);
       return theirs !== null && r[k] !== null && Math.abs(theirs - r[k]) > Math.max(1, Math.abs(theirs) * 0.01);
     });
     if (bad.length) differs.push({ name, years: bad.map((r) => r.year), theirs: num(sheet[bad[0].year][k]), ours: bad[0][k] });
