@@ -38,7 +38,7 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
 - **Icon** (`icons/*.png`, 512 and 192 rounded, 180 square because iOS rounds it): a real photo of Pumba, the owner's corgi, cut out on the
   app's green with a sprout growing from his head (owner's choice over cartoon versions). `icon-512-maskable.png` is a square version with everything inside the middle 80 %, for Android.
 - **Updates** (`update.js`): same as Stock Ranges. The version shows at the bottom; `version.json` is checked on opening, on coming back and every
-  5 minutes, and a new version reloads by itself, but never with a dialog open, a field focused or a save under way.
+  15 seconds while on screen (owner's request), and a new version reloads by itself (up to 5 tries), but never with a dialog open, a field focused or a save under way.
 - **PWA** (`manifest.webmanifest`, `sw.js`): installable. Offline it opens and says the figures need a connection: the service worker saves
   only the app's files, SDK and fonts, and Firestore keeps no copy on disk. Don't add `persistentLocalCache`: figures would stay on the device.
 - **Colours** follow the sheet: green = the current year (automatic; old docs may still hold an unused `mark`), yellow = a year still ahead (left out of the totals).
