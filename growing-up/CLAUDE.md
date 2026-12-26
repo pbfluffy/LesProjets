@@ -20,6 +20,8 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   (owner's choice). Pasting the sheet's bonus table replaces all bonuses of the years it contains.
 - **Currency switch** (replaced the USD/Year column): shows every amount in the home currency, USD or CAD. USD rate: the year's own,
   else Settings, else today's from open.er-api.com. CAD: always today's, for every year (there is no typed CAD rate). Typing and storage stay in the home currency; growth is never converted.
+- **Hide details** (tick box, per device: `localStorage["growingup_less"]`): leaves out Wage/H, Incentive, Bonus H1/H2 and Bonus(M), the owner's pick.
+  Only the display changes; draw columns from `cols()`, not `COLS`.
 - **LinkedIn links** (Settings, one address per company): `linkedIn()` in `calc.js` accepts only linkedin.com addresses, both when saving and
   when drawing the link. Links open without telling LinkedIn which page they came from.
 - **Phones** (≤ 700 px): the table is replaced by one card per year (`renderCards`), newest first; tap to see every figure.

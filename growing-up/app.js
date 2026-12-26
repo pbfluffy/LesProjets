@@ -74,6 +74,12 @@ function company(name) {
   return url ? `<a class="li" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open ${esc(name)} on LinkedIn">${esc(name)}</a>` : esc(name);
 }
 
+// "Hide details" leaves these out of the table and the cards. Every figure is still worked out from them.
+const DETAILS = ['wage', 'incentive', 'h1', 'h2', 'bonusMonths'], LESS = 'growingup_less';
+let less = false;
+try { less = localStorage.getItem(LESS) === '1'; } catch { /* storage blocked: all columns show */ }
+const cols = () => (less ? COLS.filter(([k]) => !DETAILS.includes(k)) : COLS);
+
 const updown = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 function cell(r, [k, , kind]) {
   const v = r[k];
@@ -130,17 +136,17 @@ function render() {
     return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sort.dir || a.year - b.year;
   });
   renderCards(rows);
-  $('sheet').innerHTML = `<table><thead><tr>${COLS.map(([k, name, kind]) => {
+  $('sheet').innerHTML = `<table><thead><tr>${cols().map(([k, name, kind]) => {
     const on = sort.key === k;
     return `<th scope="col" class="${kind === 't' ? 't' : ''}"${on ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${k}">${name}${on ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
-  }).join('')}</tr></thead><tbody>${rows.map((r) => `<tr data-year="${r.year}" class="${tint(r.year)}">${COLS.map((c) => cell(r, c)).join('')}</tr>`).join('')}</tbody></table>`;
+  }).join('')}</tr></thead><tbody>${rows.map((r) => `<tr data-year="${r.year}" class="${tint(r.year)}">${cols().map((c) => cell(r, c)).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 /** Phone version of the table (CSS shows one or the other): newest year first, empty figures left out. */
 function renderCards(rows) {
   const show = { m: amount, w: wage, d: dec, p: pct, n: String, t: esc };
   $('cards').innerHTML = [...rows].sort((a, b) => b.year - a.year).map((r) => {
-    const more = COLS.filter(([k]) => !['year', 'position', 'company', 'aIn', 'growth'].includes(k) && r[k] !== null && r[k] !== '')
+    const more = cols().filter(([k]) => !['year', 'position', 'company', 'aIn', 'growth'].includes(k) && r[k] !== null && r[k] !== '')
       .map(([k, name, kind]) => `<div class="${kind === 't' ? 'wide' : ''}"><dt>${name}</dt><dd class="${kind === 'p' ? updown(r[k]) : ''}">${show[kind](r[k])}</dd></div>`).join('');
     return `<details class="card ${tint(r.year)}" data-year="${r.year}"${openCards.has(r.year) ? ' open' : ''}><summary><b>${r.year}</b><span class="sum">${amount(r.aIn)}</span>`
       + `<span class="job">${esc([r.position, r.company].filter(Boolean).join(' · '))}</span><span class="rise ${updown(r.growth)}">${r.growth === null ? '' : pct(r.growth)}</span></summary>`
@@ -265,6 +271,14 @@ $('hide').checked = hidden;
 $('hide').addEventListener('change', () => {
   hidden = $('hide').checked;
   try { localStorage.setItem(HIDE, hidden ? '1' : '0'); } catch { /* applies until the page is reloaded */ }
+  render();
+});
+
+$('less').checked = less;
+$('less').addEventListener('change', () => {
+  less = $('less').checked;
+  try { localStorage.setItem(LESS, less ? '1' : '0'); } catch { /* applies until the page is reloaded */ }
+  if (less && DETAILS.includes(sort.key)) sort = { key: 'year', dir: 1 }; // don't stay sorted by a column nobody can see
   render();
 });
 
