@@ -30,6 +30,7 @@ const tint = (year) => (year === thisYear() ? 'now' : year > thisYear() ? 'futur
 
 let ref = null, unsub = null, data = {}, editing = null, editingBonus = null, parsed = null;
 let sort = { key: 'year', dir: 1 };
+let openCards = new Set([new Date().getFullYear()]);
 // Amounts are typed and stored in the home currency; the switch only changes what the table shows.
 let view = 'home', live = null; // view = 'home', 'USD' or 'CAD'
 const currency = () => data.currency || 'THB';
@@ -60,11 +61,12 @@ const COLS = [
   ['aIn', 'A.In', 'm'], ['growth', 'Growth %', 'p'], ['age', 'Age', 'n'], ['company', 'Company', 't'], ['note', 'Note', 't'],
 ];
 
+const updown = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 function cell(r, [k, , kind]) {
   const v = r[k];
   if (k === 'year') return `<th scope="row"><button type="button" aria-label="Edit ${v}">${v}</button></th>`;
   if (kind === 't') return `<td class="t" title="${esc(v)}">${esc(v)}</td>`;
-  if (kind === 'p') return `<td class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${pct(v)}</td>`;
+  if (kind === 'p') return `<td class="${updown(v)}">${pct(v)}</td>`;
   return `<td>${kind === 'm' ? money(v) : kind === 'd' ? dec(v) : v ?? '–'}</td>`;
 }
 
@@ -101,6 +103,7 @@ function render() {
   $('sTotal').textContent = past.length ? money(past.reduce((s, r) => s + r.aIn, 0)) : '–';
 
   if (!all.length) {
+    $('cards').innerHTML = '';
     $('sheet').innerHTML = '<div class="empty"><p>No years yet. Paste your Excel sheet to bring them all in at once, or add them one by one.</p><div class="row"><button class="main" type="button" data-do="paste">Paste from Excel</button><button type="button" data-do="add">Add a year</button></div></div>';
     return;
   }
@@ -111,10 +114,23 @@ function render() {
     if (gone(x) || gone(y)) return gone(x) - gone(y) || a.year - b.year;
     return (typeof x === 'string' ? x.localeCompare(y) : x - y) * sort.dir || a.year - b.year;
   });
+  renderCards(rows);
   $('sheet').innerHTML = `<table><thead><tr>${COLS.map(([k, name, kind]) => {
     const on = sort.key === k;
     return `<th scope="col" class="${kind === 't' ? 't' : ''}"${on ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${k}">${name}${on ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
   }).join('')}</tr></thead><tbody>${rows.map((r) => `<tr data-year="${r.year}" class="${tint(r.year)}">${COLS.map((c) => cell(r, c)).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+/** Phone version of the table (CSS shows one or the other): newest year first, empty figures left out. */
+function renderCards(rows) {
+  const show = { m: money, d: dec, p: pct, n: String, t: esc };
+  $('cards').innerHTML = [...rows].sort((a, b) => b.year - a.year).map((r) => {
+    const more = COLS.filter(([k]) => !['year', 'position', 'company', 'aIn', 'growth'].includes(k) && r[k] !== null && r[k] !== '')
+      .map(([k, name, kind]) => `<div class="${kind === 't' ? 'wide' : ''}"><dt>${name}</dt><dd class="${kind === 'p' ? updown(r[k]) : ''}">${show[kind](r[k])}</dd></div>`).join('');
+    return `<details class="card ${tint(r.year)}" data-year="${r.year}"${openCards.has(r.year) ? ' open' : ''}><summary><b>${r.year}</b><span class="sum">${money(r.aIn)}</span>`
+      + `<span class="job">${esc([r.position, r.company].filter(Boolean).join(' · '))}</span><span class="rise ${updown(r.growth)}">${r.growth === null ? '' : pct(r.growth)}</span></summary>`
+      + `${more ? `<dl>${more}</dl>` : ''}<button type="button">Edit ${r.year}</button></details>`;
+  }).join('');
 }
 
 // ---------- saving ----------
@@ -153,7 +169,7 @@ function bonusField(year) {
   if (auto !== undefined) rowForm.bonusMonths.value = dec(auto);
   else if (rowForm.bonusMonths.disabled) rowForm.bonusMonths.value = data.years?.[year]?.bonusMonths ?? '';
   rowForm.bonusMonths.disabled = auto !== undefined;
-  $('bonusHint').textContent = auto !== undefined ? 'Added up from the bonuses below.' : '';
+  $('bonusHint').textContent = auto !== undefined ? 'Bonus months are added up from the bonuses below.' : '';
 }
 const bonusesOf = (year) => computeBonuses(data.bonuses).filter((b) => b.year === year);
 function renderRowBonuses() {
@@ -308,6 +324,9 @@ $('switch').addEventListener('click', (e) => {
   if (view !== 'home') loadRate();
 });
 $('company').addEventListener('change', render);
+$('cards').addEventListener('click', (e) => { if (e.target.matches('button')) openRow(Number(e.target.closest('.card').dataset.year)); });
+// Remember which cards are open: saving or switching currency redraws them. "toggle" doesn't bubble, hence capture.
+$('cards').addEventListener('toggle', (e) => { openCards[e.target.open ? 'add' : 'delete'](Number(e.target.dataset.year)); }, true);
 $('sheet').addEventListener('click', (e) => {
   const go = e.target.closest('[data-do]'), head = e.target.closest('[data-sort]'), tr = e.target.closest('tr[data-year]');
   if (go) return go.dataset.do === 'add' ? openRow(null) : openPaste();
@@ -347,7 +366,7 @@ getRedirectResult(auth).catch((e) => console.warn('Redirect sign-in error:', e))
 onAuthStateChanged(auth, (u) => {
   unsub?.(); unsub = null; ref = null; data = {}; parsed = null; sort = { key: 'year', dir: 1 }; saves++; msg('');
   // Clear the page as well as hiding it, so no figures stay in it after signing out.
-  $('sheet').innerHTML = ''; $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
+  $('sheet').innerHTML = ''; $('cards').innerHTML = ''; openCards = new Set([thisYear()]); $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
   $('pasteText').value = ''; $('pasteInfo').innerHTML = '';
   $('rowForm').reset(); $('setForm').reset(); $('bonusForm').reset();
   for (const id of ['sIn', 'sAvg', 'sTotal']) $(id).textContent = '–';

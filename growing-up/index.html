@@ -100,6 +100,52 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .end{justify-content:flex-end}.end .danger{margin-right:auto}
 #pasteInfo{margin:12px 0;font-size:14px}
 #pasteInfo p{margin:0 0 6px}
+#bonusHint:empty{display:none}
+#cards{display:none}
+/* Phones: 16 columns don't fit, so each year is a card that opens to show the rest. */
+@media(max-width:700px){
+#app{padding-top:14px}
+.top{margin-bottom:14px}
+#who,#profile span:last-child{display:none}
+#profile{padding:0;border:0;background:none}
+.face{width:44px;height:44px;font-size:18px}
+.stats{grid-template-columns:1fr 1fr;margin-bottom:14px}
+.stats div:first-child{grid-column:1/-1;padding-bottom:0}
+.stats div:first-child b{font-size:34px}
+.stats b{font-size:20px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tools button{padding:0 8px}
+.tools select{width:100%;max-width:none;grid-column:1/-1}
+.switch{grid-column:1/-1}
+.switch button{flex:1}
+#msg{grid-column:1/-1;min-height:0;margin:0}
+.sheet:has(table){display:none}
+#cards{display:grid;gap:10px}
+.card{border:1px solid var(--strong);border-radius:14px;background:var(--surface);overflow:hidden}
+.card.now{background:var(--green-bg)}
+.card.future{background:var(--amber-bg)}
+.card summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 16px;cursor:pointer;list-style:none}
+.card summary::-webkit-details-marker{display:none}
+.card summary:focus-visible{outline-offset:-3px;border-radius:14px}
+.card b{font:600 18px/1.4 'IBM Plex Mono',monospace}
+.card b::after{content:'▾';display:inline-block;margin-left:8px;color:var(--mute);font-size:14px}
+.card[open] b::after{transform:rotate(180deg)}
+.card .sum{font:600 18px/1.4 'IBM Plex Mono',monospace;text-align:right}
+.card .sum::before{content:'A.In ';color:var(--mute);font-weight:400;font-size:13px}
+.card .job{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.card .rise{font:14px/1.5 'IBM Plex Mono',monospace;text-align:right}
+.card dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:0;padding:12px 16px;border-top:1px solid var(--line)}
+.card dt{color:var(--mute);font-size:13px}
+.card dd{margin:0;font:16px/1.4 'IBM Plex Mono',monospace}
+.card dl .wide dd{font-family:inherit;overflow-wrap:anywhere;white-space:pre-line}
+.card>button{display:block;width:calc(100% - 32px);margin:0 16px 16px}
+dialog{padding:16px}
+#rowForm .grid{grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+#rowForm label{font-size:13px}
+/* Save stays in reach while a long form scrolls. */
+dialog .end{position:sticky;bottom:-16px;margin:0 -16px -16px;padding:12px 16px 16px;background:var(--surface);border-top:1px solid var(--line)}
+dialog .end button{padding:0 14px}
+}
 </style>
 </head>
 <body>
@@ -111,7 +157,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </section>
 
 <main id="app" class="hidden">
- <div class="row top"><h1>Growing up</h1><button id="profile" type="button" popovertarget="profileMenu"><span class="face" id="face" aria-hidden="true"></span><span id="who"></span><span aria-hidden="true">▾</span></button></div>
+ <div class="row top"><h1>Growing up</h1><button id="profile" type="button" aria-label="Your account" popovertarget="profileMenu"><span class="face" id="face" aria-hidden="true"></span><span id="who"></span><span aria-hidden="true">▾</span></button></div>
  <div id="profileMenu" popover role="group" aria-label="Your account"><p class="note">Signed in as</p><p><b id="meName"></b></p><p id="meEmail"></p><button id="signout" type="button">Sign out</button></div>
  <div class="stats">
   <div><b id="sIn">–</b><span id="sInLabel">Latest yearly income</span></div>
@@ -128,6 +174,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <span id="msg" role="status"></span>
  </div>
  <div class="sheet" id="sheet"></div>
+ <div id="cards"></div>
  <p class="note key" id="fxNote"></p>
  <p class="note key">Click a year to edit it and its bonuses. Monthly = base + incentive. A.Salary = monthly × 12. A.In = A.Salary + bonus months × base. Wage/H = base ÷ working hours per month. The current year is green. Years still ahead are yellow.</p>
 </main>
@@ -140,8 +187,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <label class="wide">Position<input name="position" maxlength="120"></label>
   <label>Base per month, <span class="cur"></span><input name="base" inputmode="decimal"></label>
   <label>Incentive per month, <span class="cur"></span><input name="incentive" inputmode="decimal"></label>
-  <label>Bonus, in months of base<input name="bonusMonths" inputmode="decimal"><small id="bonusHint"></small></label>
+  <label>Bonus, in months of base<input name="bonusMonths" inputmode="decimal"></label>
   <label><span id="rateLabel">1 USD that year</span><input name="rate" inputmode="decimal"></label>
+  <p class="note wide" id="bonusHint"></p>
   <label class="wide">Note<textarea name="note" maxlength="500" rows="2"></textarea></label>
  </div>
  <div class="half" id="rowBonuses"><div class="row"><h3>Bonuses</h3><button id="rowAddBonus" type="button">Add a bonus</button></div><ul id="bonusList"></ul></div>
