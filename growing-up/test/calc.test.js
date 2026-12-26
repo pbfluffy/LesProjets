@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, compute, computeBonuses, bonusMonthsByYear, toUsd, averageGrowth, parseSheet } from '../calc.js';
+import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet } from '../calc.js';
 
 test('num: formatted, blank and junk', () => {
   assert.equal(num('฿45,000.50'), 45000.5);
@@ -15,15 +15,17 @@ test('compute: every calculated column', () => {
   assert.ok(Math.abs(b.baseGrowth - 10) < 1e-9);
   assert.ok(Math.abs(b.growth - (13200 / 16400 - 1) * 100) < 1e-9);
   assert.equal(b.fx, 30);
-  const [ua, ub] = toUsd([a, b]);
+  const [ua, ub] = convert([a, b]);
   assert.deepEqual([ua.aIn, ub.aIn, ub.growth], [410, 440, b.growth]);
+  assert.deepEqual(convert([a, b], 20).map((r) => r.aIn), [820, 660]);
+  assert.equal(convert([a], null)[0].aIn, null);
 });
 
 test('compute: a blank year stays blank and growth skips it', () => {
   const rows = compute({ 2019: { base: 100 }, 2020: { position: 'Break' }, 2021: { base: 150 } });
   assert.equal(rows[1].aIn, null);
   assert.equal(rows[1].growth, null);
-  assert.equal(toUsd(rows)[0].aIn, null);
+  assert.equal(convert(rows)[0].aIn, null);
   assert.equal(rows[2].baseGrowth, 50);
 });
 

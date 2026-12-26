@@ -6,7 +6,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 import { getFirestore, doc, onSnapshot, setDoc, updateDoc, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
-import { num, compute, computeBonuses, bonusMonthsByYear, toUsd, averageGrowth, parseSheet } from './calc.js?v=dev';
+import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet } from './calc.js?v=dev';
 
 const fb = initializeApp({
   apiKey: 'AIzaSyCDciJLEz3jOkMSVMOUjEN6_jPkSdKpU_c',
@@ -31,22 +31,25 @@ const tint = (year) => (year === thisYear() ? 'now' : year > thisYear() ? 'futur
 let ref = null, unsub = null, data = {}, editing = null, editingBonus = null, parsed = null;
 let sort = { key: 'year', dir: 1 };
 // Amounts are typed and stored in the home currency; the switch only changes what the table shows.
-let view = 'home', live = null;
+let view = 'home', live = null; // view = 'home', 'USD' or 'CAD'
 const currency = () => data.currency || 'THB';
-const inUsd = () => view === 'usd' && currency() !== 'USD';
-const liveRate = () => num(live?.[currency()]);
+const shownIn = () => (view === 'home' || view === currency() ? currency() : view);
+// Today's price of one unit of a currency, in the home currency. `live` holds units per US dollar.
+const liveRate = (code) => (live?.[code] && live[currency()] ? live[currency()] / live[code] : null);
 const rowsNow = () => {
-  const rows = compute(data.years, { ...data, rate: num(data.rate) || liveRate() });
-  return inUsd() ? toUsd(rows) : rows;
+  const rows = compute(data.years, { ...data, rate: num(data.rate) || liveRate('USD') });
+  // Typed rates are for the US dollar only, so other currencies use today's rate for every year.
+  return shownIn() === currency() ? rows : shownIn() === 'USD' ? convert(rows) : convert(rows, liveRate(shownIn()));
 };
-// Same free daily rates as Stock Ranges and Bill Splitter. The request names only the dollar, never an amount.
+// Same free daily rates as Stock Ranges and Bill Splitter. The request never includes an amount.
 async function loadRate() {
   if (live) return;
   try {
     const res = await fetch('https://open.er-api.com/v6/latest/USD');
     live = (await res.json()).rates || null;
   } catch (e) { console.warn('Exchange rate failed:', e); }
-  if (!liveRate() && !data.rate && inUsd()) msg("Couldn't get today's rate. Enter one in Settings.", true);
+  const to = shownIn();
+  if (to !== currency() && !liveRate(to) && !(to === 'USD' && data.rate)) msg(`Couldn't get today's ${to} rate.${to === 'USD' ? ' Enter one in Settings.' : ' Try again later.'}`, true);
   render();
 }
 
@@ -66,14 +69,14 @@ function cell(r, [k, , kind]) {
 }
 
 function renderSwitch() {
-  $('switch').classList.toggle('hidden', currency() === 'USD');
-  for (const b of $('switch').children) {
-    if (b.dataset.view === 'home') b.textContent = currency();
-    b.setAttribute('aria-pressed', String(b.dataset.view === view));
-  }
+  const codes = [currency(), ...['USD', 'CAD'].filter((c) => c !== currency())];
+  // Rebuilt only when the home currency changes, so a clicked button keeps its focus.
+  if ($('switch').textContent !== codes.join('')) $('switch').innerHTML = codes.map((c, i) => `<button type="button" data-view="${i ? c : 'home'}">${esc(c)}</button>`).join('');
+  for (const b of $('switch').children) b.setAttribute('aria-pressed', String(b.textContent === shownIn()));
   document.querySelectorAll('.cur').forEach((s) => { s.textContent = currency(); });
-  const general = num(data.rate) || liveRate(), own = Object.values(data.years || {}).some((r) => num(r.rate));
-  $('fxNote').textContent = !inUsd() || !general ? '' : `1 USD = ${dec(general)} ${currency()} (${num(data.rate) ? 'from Settings' : "today's rate"})${own ? ', except years with their own rate' : ''}. Growth stays based on ${currency()}.`;
+  const to = shownIn(), usd = to === 'USD', typed = usd && num(data.rate);
+  const general = typed || liveRate(to), own = usd && Object.values(data.years || {}).some((r) => num(r.rate));
+  $('fxNote').textContent = to === currency() || !general ? '' : `1 ${to} = ${dec(general)} ${currency()} (${typed ? 'from Settings' : "today's rate"}${usd ? '' : ', used for every year'})${own ? ', except years with their own rate' : ''}. Growth stays based on ${currency()}.`;
 }
 
 function render() {
@@ -91,7 +94,7 @@ function render() {
   const earned = (r) => r.year <= now && r.aIn !== null;
   const past = all.filter(earned), last = past[past.length - 1], home = compute(data.years, data).filter(earned);
   $('sIn').textContent = last ? money(last.aIn) : '–';
-  const shown = inUsd() ? 'USD' : currency();
+  const shown = shownIn();
   $('sInLabel').textContent = last ? `Income in ${last.year}, ${shown}` : 'Latest yearly income';
   $('sTotalLabel').textContent = `Total earned so far, ${shown}`;
   $('sAvg').textContent = pct(averageGrowth(home));
@@ -302,7 +305,7 @@ $('switch').addEventListener('click', (e) => {
   const b = e.target.closest('[data-view]');
   if (!b) return;
   view = b.dataset.view; render();
-  if (view === 'usd') loadRate();
+  if (view !== 'home') loadRate();
 });
 $('company').addEventListener('change', render);
 $('sheet').addEventListener('click', (e) => {
