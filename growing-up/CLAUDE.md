@@ -4,11 +4,12 @@ Private, sign-in-only version of the owner's salary spreadsheet: one row per yea
 Live: `/growing-up/`. `noindex`, not on the landing page.
 
 - **Static, no build**: `index.html` (markup + CSS), `app.js` (page + Firebase), `calc.js` (pure maths and Excel-paste
-  parsing, tested by `npm test`). `deploy.yml` copies the three files and `icons/` and stamps the commit into `?v=dev`.
+  parsing, tested by `npm test`). `deploy.yml` copies the three files, `sw.js`, the manifest and `icons/`, and stamps the commit into `?v=dev`
+  and the `VERSION` in `sw.js`. A new file must be added to that copy step.
 - **Sign-in**: any Google account, and each account only sees its own data. The rule `userGrowingUp/{uid}` leaves out
   admins on purpose, unlike most `user<Thing>` rules here. No figure goes to localStorage.
 - **Data**: `userGrowingUp/{uid}` = `{ years: { "2020": { position, company, base, incentive, bonusMonths, rate, note } },
-  bonuses: { "<id>": { year, half, salary, bonus, n } }, birthYear, currency, rate, hours, updatedAt }`. Only typed values are stored; the other columns are calculated.
+  bonuses: { "<id>": { year, half, salary, bonus, n } }, birthYear, currency, rate, hours, links: { "<company>": url }, updatedAt }`. Only typed values are stored; the other columns are calculated.
   A new top-level field needs the rule's `hasOnly` list updated and deployed first.
 - **Formulas** (top of `calc.js`) were inferred from the column titles of a screenshot with no figures: base and
   incentive are per month, bonus is in months of base, Wage/H is base / `hours` (per month). The paste dialog compares the sheet's
@@ -19,9 +20,13 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   (owner's choice). Pasting the sheet's bonus table replaces all bonuses of the years it contains.
 - **Currency switch** (replaced the USD/Year column): shows every amount in the home currency, USD or CAD. USD rate: the year's own,
   else Settings, else today's from open.er-api.com. CAD: always today's, for every year (there is no typed CAD rate). Typing and storage stay in the home currency; growth is never converted.
+- **LinkedIn links** (Settings, one address per company): `linkedIn()` in `calc.js` accepts only linkedin.com addresses, both when saving and
+  when drawing the link. Links open without telling LinkedIn which page they came from.
 - **Phones** (≤ 700 px): the table is replaced by one card per year (`renderCards`), newest first; tap to see every figure.
-- **Hide amounts** (Settings, per device: `localStorage["growingup_hide"]`): every amount on the page must be printed with
+- **Hide amounts** (tick box by the currency switch, moved out of Settings at the owner's request; per device: `localStorage["growingup_hide"]`): every amount on the page must be printed with
   `amount()` or `wage()`, never `money()` directly, or it won't be masked. The paste preview is left readable on purpose.
 - **Icon** (`icons/*.png`, 512 and 192 rounded, 180 square because iOS rounds it): a real photo of Pumba, the owner's corgi, cut out on the
-  app's green with a sprout growing from his head (owner's choice over cartoon versions). Not a PWA: no manifest or service worker.
+  app's green with a sprout growing from his head (owner's choice over cartoon versions). `icon-512-maskable.png` is a square version with everything inside the middle 80 %, for Android.
+- **PWA** (`manifest.webmanifest`, `sw.js`): installable. Offline it opens and says the figures need a connection: the service worker saves
+  only the app's files, SDK and fonts, and Firestore keeps no copy on disk. Don't add `persistentLocalCache`: figures would stay on the device.
 - **Colours** follow the sheet: green = the current year (automatic; old docs may still hold an unused `mark`), yellow = a year still ahead (left out of the totals).

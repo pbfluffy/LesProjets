@@ -1,12 +1,12 @@
 // Growing up: a private, sign-in-only version of the owner's spreadsheet. One row per year.
 // Data: Firestore userGrowingUp/{uid} = { years: { "2020": {...typed fields} }, bonuses: { id: {...} },
-// birthYear, currency, rate, hours, updatedAt }.
+// birthYear, currency, rate, hours, links: { company: LinkedIn address }, updatedAt }.
 // Only the signed-in person can read their doc: the rule excludes admins too. No figure is kept in localStorage, so
 // signing out on a shared computer leaves none behind; only the "hide amounts" choice is, because it's per device.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 import { getFirestore, doc, onSnapshot, setDoc, updateDoc, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
-import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet } from './calc.js?v=dev';
+import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn } from './calc.js?v=dev';
 
 const fb = initializeApp({
   apiKey: 'AIzaSyCDciJLEz3jOkMSVMOUjEN6_jPkSdKpU_c',
@@ -17,6 +17,8 @@ const fb = initializeApp({
   appId: '1:675478948836:web:3ad94d736b6a677d8495f1',
 });
 const auth = getAuth(fb), db = getFirestore(fb);
+// Installable app: sw.js saves the app's files, never any figures.
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker not registered:', e));
 const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
 
 const $ = (id) => document.getElementById(id);
@@ -67,10 +69,18 @@ const COLS = [
   ['aIn', 'A.In', 'm'], ['growth', 'Growth %', 'p'], ['age', 'Age', 'n'], ['company', 'Company', 't'], ['note', 'Note', 't'],
 ];
 
+/** Company name, as a link once its LinkedIn page is in Settings. Checked again here, so only a LinkedIn address becomes a link. */
+const linkOf = (name) => (Object.hasOwn(data.links || {}, name) ? linkedIn(data.links[name]) : null);
+function company(name) {
+  const url = linkOf(name);
+  return url ? `<a class="li" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open ${esc(name)} on LinkedIn">${esc(name)}</a>` : esc(name);
+}
+
 const updown = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 function cell(r, [k, , kind]) {
   const v = r[k];
   if (k === 'year') return `<th scope="row"><button type="button" aria-label="Edit ${v}">${v}</button></th>`;
+  if (k === 'company' && linkOf(v)) return `<td class="t">${company(v)}</td>`;
   if (kind === 't') return `<td class="t" title="${esc(v)}">${esc(v)}</td>`;
   if (kind === 'p') return `<td class="${updown(v)}">${pct(v)}</td>`;
   return `<td>${kind === 'm' ? amount(v) : kind === 'w' ? wage(v) : kind === 'd' ? dec(v) : v ?? '–'}</td>`;
@@ -136,7 +146,7 @@ function renderCards(rows) {
       .map(([k, name, kind]) => `<div class="${kind === 't' ? 'wide' : ''}"><dt>${name}</dt><dd class="${kind === 'p' ? updown(r[k]) : ''}">${show[kind](r[k])}</dd></div>`).join('');
     return `<details class="card ${tint(r.year)}" data-year="${r.year}"${openCards.has(r.year) ? ' open' : ''}><summary><b>${r.year}</b><span class="sum">${amount(r.aIn)}</span>`
       + `<span class="job">${esc([r.position, r.company].filter(Boolean).join(' · '))}</span><span class="rise ${updown(r.growth)}">${r.growth === null ? '' : pct(r.growth)}</span></summary>`
-      + `${more ? `<dl>${more}</dl>` : ''}<button type="button">Edit ${r.year}</button></details>`;
+      + `${more || linkOf(r.company) ? `<dl>${more}${linkOf(r.company) ? `<div class="wide"><dt>Company</dt><dd>${company(r.company)}</dd></div>` : ''}</dl>` : ''}<button type="button">Edit ${r.year}</button></details>`;
   }).join('');
 }
 
@@ -252,11 +262,23 @@ $('delBonus').addEventListener('click', () => {
   save(() => updateDoc(ref, { [`bonuses.${id}`]: deleteField(), updatedAt: serverTimestamp() }));
 });
 
+// ---------- hide amounts ----------
+$('hide').checked = hidden;
+$('hide').addEventListener('change', () => {
+  hidden = $('hide').checked;
+  try { localStorage.setItem(HIDE, hidden ? '1' : '0'); } catch { /* applies until the page is reloaded */ }
+  render();
+});
+
 // ---------- settings ----------
 const setForm = $('setForm').elements;
+let linkNames = [];
 $('settings').addEventListener('click', () => {
   setForm.birthYear.value = data.birthYear ?? ''; setForm.currency.value = currency(); setForm.rate.value = data.rate ?? ''; setForm.hours.value = data.hours ?? '';
-  setForm.hide.checked = hidden;
+  linkNames = [...new Set(Object.values(data.years || {}).map((r) => r.company).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  $('links').classList.toggle('hidden', !linkNames.length);
+  $('links').innerHTML = '<legend>LinkedIn pages</legend><p class="note">Paste a company\'s LinkedIn address to turn its name into a link.</p>'
+    + linkNames.map((c, i) => `<label>${esc(c)}<input name="link${i}" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="linkedin.com/company/…" value="${esc(linkOf(c) || '')}"></label>`).join('');
   $('setErr').textContent = ''; $('setDlg').showModal();
 });
 $('setForm').addEventListener('submit', (e) => {
@@ -267,11 +289,15 @@ $('setForm').addEventListener('submit', (e) => {
   if (!/^[A-Z]{3}$/.test(cur)) return fail('Currency is three letters, such as THB.', setForm.currency);
   if (rt && !(num(rt) > 0)) return fail('The exchange rate must be a number above 0.', setForm.rate);
   if (hr && !(num(hr) > 0)) return fail('Working hours must be a number above 0.', setForm.hours);
-  hidden = setForm.hide.checked;
-  try { localStorage.setItem(HIDE, hidden ? '1' : '0'); } catch { /* applies until the page is reloaded */ }
-  render();
+  const links = {};
+  for (const [i, c] of linkNames.entries()) {
+    const typed = setForm[`link${i}`].value.trim(), url = linkedIn(typed);
+    if (typed && !url) return fail(`That isn't a LinkedIn address for ${c}. It should look like linkedin.com/company/name.`, setForm[`link${i}`]);
+    if (url !== linkOf(c)) links[c] = url || deleteField();
+  }
   $('setDlg').close();
-  save(() => setDoc(ref, { birthYear: by ? Number(by) : null, currency: cur, rate: rt ? num(rt) : null, hours: hr ? num(hr) : null, updatedAt: serverTimestamp() }, { merge: true }));
+  // An empty map in a merge would wipe every saved link, so `links` is only sent when one changed.
+  save(() => setDoc(ref, { ...(Object.keys(links).length ? { links } : {}), birthYear: by ? Number(by) : null, currency: cur, rate: rt ? num(rt) : null, hours: hr ? num(hr) : null, updatedAt: serverTimestamp() }, { merge: true }));
 });
 
 // ---------- paste from Excel ----------
@@ -339,6 +365,7 @@ $('cards').addEventListener('click', (e) => { if (e.target.matches('button')) op
 // Remember which cards are open: saving or switching currency redraws them. "toggle" doesn't bubble, hence capture.
 $('cards').addEventListener('toggle', (e) => { openCards[e.target.open ? 'add' : 'delete'](Number(e.target.dataset.year)); }, true);
 $('sheet').addEventListener('click', (e) => {
+  if (e.target.closest('a')) return; // a company link, not a click on the row
   const go = e.target.closest('[data-do]'), head = e.target.closest('[data-sort]'), tr = e.target.closest('tr[data-year]');
   if (go) return go.dataset.do === 'add' ? openRow(null) : openPaste();
   if (head) {
@@ -377,14 +404,17 @@ getRedirectResult(auth).catch((e) => console.warn('Redirect sign-in error:', e))
 onAuthStateChanged(auth, (u) => {
   unsub?.(); unsub = null; ref = null; data = {}; parsed = null; sort = { key: 'year', dir: 1 }; saves++; msg('');
   // Clear the page as well as hiding it, so no figures stay in it after signing out.
-  $('sheet').innerHTML = ''; $('cards').innerHTML = ''; openCards = new Set([thisYear()]); $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
+  $('sheet').innerHTML = ''; $('cards').innerHTML = ''; openCards = new Set([thisYear()]); $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; $('links').innerHTML = ''; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
   $('pasteText').value = ''; $('pasteInfo').innerHTML = '';
   $('rowForm').reset(); $('setForm').reset(); $('bonusForm').reset();
   for (const id of ['sIn', 'sAvg', 'sTotal']) $(id).textContent = '–';
   if (!u) { gate('Sign in to open your page. Each account only sees its own figures.', true, false); return; }
   gate('Loading…', false, false);
   ref = doc(db, 'userGrowingUp', u.uid);
-  unsub = onSnapshot(ref, (snap) => {
+  // Offline, Firestore answers "no such document" from its empty memory. Showing that would look like every year was lost,
+  // so wait for the server. includeMetadataChanges: without it, a new account's real "nothing yet" answer never arrives.
+  unsub = onSnapshot(ref, { includeMetadataChanges: true }, (snap) => {
+    if (!snap.exists() && snap.metadata.fromCache) { gate('You\'re offline. Your figures are safe in your account and will show once you\'re connected.', false, false); return; }
     data = snap.exists() ? snap.data() : {};
     const name = u.displayName || u.email || 'Your account';
     $('who').textContent = $('meName').textContent = name;

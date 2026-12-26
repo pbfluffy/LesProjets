@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet } from '../calc.js';
+import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn } from '../calc.js';
 
 test('num: formatted, blank and junk', () => {
   assert.equal(num('฿45,000.50'), 45000.5);
@@ -87,4 +87,11 @@ test('parseSheet: half-year table without its header, different ratio reported',
 test('parseSheet: a yearly paste is fine when other years only have bonuses', () => {
   const p = parseSheet('2021\tDev\t100\t\t\t\t100\t1\t1200\t1300\t\t\t\t', { bonuses: B });
   assert.deepEqual(p.differs, []);
+});
+
+test('linkedIn: only real LinkedIn addresses become links', () => {
+  assert.equal(linkedIn(' linkedin.com/company/acme '), 'https://linkedin.com/company/acme');
+  assert.equal(linkedIn('http://th.linkedin.com/company/acme/?trk=abc#x'), 'https://th.linkedin.com/company/acme/');
+  for (const bad of ['', null, 'acme', 'https://linkedin.com/', 'https://evil.com/linkedin.com', 'https://linkedin.com.evil.com/company/a', 'https://notlinkedin.com/company/a',
+    'https://linkedin.com@evil.com/a', 'https://me:pw@linkedin.com/company/a', 'javascript:alert(1)', 'javascript://linkedin.com/%0aalert(1)']) assert.equal(linkedIn(bad), null, String(bad));
 });
