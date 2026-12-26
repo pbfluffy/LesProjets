@@ -1,8 +1,8 @@
 // Growing up: a private, sign-in-only version of the owner's spreadsheet. One row per year.
 // Data: Firestore userGrowingUp/{uid} = { years: { "2020": {...typed fields} }, bonuses: { id: {...} },
 // birthYear, currency, rate, hours, updatedAt }.
-// Only the signed-in person can read their doc: the rule excludes admins too. Nothing is kept in localStorage, so
-// signing out on a shared computer leaves no salary figures behind.
+// Only the signed-in person can read their doc: the rule excludes admins too. No figure is kept in localStorage, so
+// signing out on a shared computer leaves none behind; only the "hide amounts" choice is, because it's per device.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 import { getFirestore, doc, onSnapshot, setDoc, updateDoc, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
@@ -24,6 +24,12 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const money = (n) => (n === null ? '–' : Math.round(n).toLocaleString('en-US'));
 const pct = (n) => (n === null ? '–' : (n > 0 ? '+' : '') + n.toFixed(1) + '%');
 const dec = (n) => (n === null ? '–' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
+const HIDE = 'growingup_hide';
+let hidden = false;
+try { hidden = localStorage.getItem(HIDE) === '1'; } catch { /* storage blocked: amounts show */ }
+// Every amount on the page goes through these two, so none is missed when they're hidden.
+const mask = (fmt) => (n) => (hidden && n !== null ? '••••••' : fmt(n));
+const amount = mask(money), wage = mask(dec);
 const thisYear = () => new Date().getFullYear();
 // Green = the current year, yellow = still ahead.
 const tint = (year) => (year === thisYear() ? 'now' : year > thisYear() ? 'future' : '');
@@ -54,9 +60,9 @@ async function loadRate() {
   render();
 }
 
-// key, title, kind (t = text, m = money, p = percent, d = up to 2 decimals, n = plain number)
+// key, title, kind (t = text, m = money, w = hourly pay, p = percent, d = up to 2 decimals, n = plain number)
 const COLS = [
-  ['year', 'Year', 'n'], ['position', 'Position', 't'], ['base', 'Base', 'm'], ['wage', 'Wage/H', 'd'], ['incentive', 'Incentive', 'm'],
+  ['year', 'Year', 'n'], ['position', 'Position', 't'], ['base', 'Base', 'm'], ['wage', 'Wage/H', 'w'], ['incentive', 'Incentive', 'm'],
   ['baseGrowth', 'B.Growth %', 'p'], ['monthly', 'Monthly', 'm'], ['h1', 'Bonus H1', 'm'], ['h2', 'Bonus H2', 'm'], ['bonusMonths', 'Bonus(M)', 'd'], ['aSalary', 'A.Salary', 'm'],
   ['aIn', 'A.In', 'm'], ['growth', 'Growth %', 'p'], ['age', 'Age', 'n'], ['company', 'Company', 't'], ['note', 'Note', 't'],
 ];
@@ -67,7 +73,7 @@ function cell(r, [k, , kind]) {
   if (k === 'year') return `<th scope="row"><button type="button" aria-label="Edit ${v}">${v}</button></th>`;
   if (kind === 't') return `<td class="t" title="${esc(v)}">${esc(v)}</td>`;
   if (kind === 'p') return `<td class="${updown(v)}">${pct(v)}</td>`;
-  return `<td>${kind === 'm' ? money(v) : kind === 'd' ? dec(v) : v ?? '–'}</td>`;
+  return `<td>${kind === 'm' ? amount(v) : kind === 'w' ? wage(v) : kind === 'd' ? dec(v) : v ?? '–'}</td>`;
 }
 
 function renderSwitch() {
@@ -82,6 +88,7 @@ function renderSwitch() {
 }
 
 function render() {
+  document.documentElement.classList.toggle('hide', hidden);
   renderSwitch();
   if (editing) renderRowBonuses();
   const all = rowsNow(), now = thisYear();
@@ -95,12 +102,12 @@ function render() {
   // Years ahead are plans: they stay out of the "latest", average and total figures.
   const earned = (r) => r.year <= now && r.aIn !== null;
   const past = all.filter(earned), last = past[past.length - 1], home = compute(data.years, data).filter(earned);
-  $('sIn').textContent = last ? money(last.aIn) : '–';
+  $('sIn').textContent = last ? amount(last.aIn) : '–';
   const shown = shownIn();
   $('sInLabel').textContent = last ? `Income in ${last.year}, ${shown}` : 'Latest yearly income';
   $('sTotalLabel').textContent = `Total earned so far, ${shown}`;
   $('sAvg').textContent = pct(averageGrowth(home));
-  $('sTotal').textContent = past.length ? money(past.reduce((s, r) => s + r.aIn, 0)) : '–';
+  $('sTotal').textContent = past.length ? amount(past.reduce((s, r) => s + r.aIn, 0)) : '–';
 
   if (!all.length) {
     $('cards').innerHTML = '';
@@ -123,11 +130,11 @@ function render() {
 
 /** Phone version of the table (CSS shows one or the other): newest year first, empty figures left out. */
 function renderCards(rows) {
-  const show = { m: money, d: dec, p: pct, n: String, t: esc };
+  const show = { m: amount, w: wage, d: dec, p: pct, n: String, t: esc };
   $('cards').innerHTML = [...rows].sort((a, b) => b.year - a.year).map((r) => {
     const more = COLS.filter(([k]) => !['year', 'position', 'company', 'aIn', 'growth'].includes(k) && r[k] !== null && r[k] !== '')
       .map(([k, name, kind]) => `<div class="${kind === 't' ? 'wide' : ''}"><dt>${name}</dt><dd class="${kind === 'p' ? updown(r[k]) : ''}">${show[kind](r[k])}</dd></div>`).join('');
-    return `<details class="card ${tint(r.year)}" data-year="${r.year}"${openCards.has(r.year) ? ' open' : ''}><summary><b>${r.year}</b><span class="sum">${money(r.aIn)}</span>`
+    return `<details class="card ${tint(r.year)}" data-year="${r.year}"${openCards.has(r.year) ? ' open' : ''}><summary><b>${r.year}</b><span class="sum">${amount(r.aIn)}</span>`
       + `<span class="job">${esc([r.position, r.company].filter(Boolean).join(' · '))}</span><span class="rise ${updown(r.growth)}">${r.growth === null ? '' : pct(r.growth)}</span></summary>`
       + `${more ? `<dl>${more}</dl>` : ''}<button type="button">Edit ${r.year}</button></details>`;
   }).join('');
@@ -175,7 +182,7 @@ const bonusesOf = (year) => computeBonuses(data.bonuses).filter((b) => b.year ==
 function renderRowBonuses() {
   bonusField(editing);
   $('bonusList').innerHTML = bonusesOf(editing).map((b) =>
-    `<li><button type="button" data-bonus="${esc(b.id)}"><b>${esc(b.half)}</b><span>${money(b.bonus)}</span><span>${b.ratio === null ? '' : `${dec(b.ratio)} × `}B.Salary ${money(b.salary)}</span></button></li>`).join('')
+    `<li><button type="button" data-bonus="${esc(b.id)}"><b>${esc(b.half)}</b><span>${amount(b.bonus)}</span><span>${b.ratio === null ? '' : `${dec(b.ratio)} × `}B.Salary ${amount(b.salary)}</span></button></li>`).join('')
     || '<li class="note">None yet.</li>';
 }
 $('rowForm').addEventListener('submit', (e) => {
@@ -249,6 +256,7 @@ $('delBonus').addEventListener('click', () => {
 const setForm = $('setForm').elements;
 $('settings').addEventListener('click', () => {
   setForm.birthYear.value = data.birthYear ?? ''; setForm.currency.value = currency(); setForm.rate.value = data.rate ?? ''; setForm.hours.value = data.hours ?? '';
+  setForm.hide.checked = hidden;
   $('setErr').textContent = ''; $('setDlg').showModal();
 });
 $('setForm').addEventListener('submit', (e) => {
@@ -259,6 +267,9 @@ $('setForm').addEventListener('submit', (e) => {
   if (!/^[A-Z]{3}$/.test(cur)) return fail('Currency is three letters, such as THB.', setForm.currency);
   if (rt && !(num(rt) > 0)) return fail('The exchange rate must be a number above 0.', setForm.rate);
   if (hr && !(num(hr) > 0)) return fail('Working hours must be a number above 0.', setForm.hours);
+  hidden = setForm.hide.checked;
+  try { localStorage.setItem(HIDE, hidden ? '1' : '0'); } catch { /* applies until the page is reloaded */ }
+  render();
   $('setDlg').close();
   save(() => setDoc(ref, { birthYear: by ? Number(by) : null, currency: cur, rate: rt ? num(rt) : null, hours: hr ? num(hr) : null, updatedAt: serverTimestamp() }, { merge: true }));
 });
