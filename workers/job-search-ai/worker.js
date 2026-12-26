@@ -18,7 +18,7 @@
 // Nothing is stored here: the page keeps the CV text and results in its own Firestore doc (userJobSearch/{uid}).
 
 import Anthropic from '@anthropic-ai/sdk';
-import * as z from 'zod/v4'; // the SDK's zod helper is built on zod v4 (zod 3.25 ships it as zod/v4)
+import * as z from 'zod/v4'; // the SDK's zod helper is built on zod v4
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 
 const ALLOW = ['https://pumbafluffycorgi.com', 'http://localhost:5178'];

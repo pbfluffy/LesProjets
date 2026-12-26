@@ -110,3 +110,12 @@ export function calcSplit(s) {
     grandTotal, multiplier,
   }
 }
+
+// The one total to show for a bill as a whole (bottom bar, saved list). Until
+// someone is picked under "Who eats", nothing is split and grandTotal is 0, so
+// show the plain food total instead of ฿0.00. A bill that a discount really
+// takes to 0 stays 0.
+export function shownTotal(result) {
+  if (result.grandTotal > 0 || result.subtotal > 0) return result.grandTotal
+  return result.rawSubtotal ?? 0
+}

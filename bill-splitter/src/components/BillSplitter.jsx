@@ -10,6 +10,7 @@ import HowToUseLink from './WelcomeGuide'
 import { useBillStore } from '../hooks/useBillStore'
 import { useLang } from '../LangContext'
 import { symbolFor } from '../currencies'
+import { shownTotal } from '../billMath'
 import appStyles from '../App.module.css'
 
 const fieldsetReset = { border: 0, padding: 0, margin: 0, minInlineSize: 'auto' }
@@ -67,7 +68,7 @@ export default function BillSplitter({ sharedState, sharedLinkId, readOnly, onSa
       </fieldset>
       <ResultSection result={result} members={store.members} foods={store.foods} promptPay={store.promptPay} bankInfo={store.bankInfo} notes={store.notes} billName={store.billName} snapshot={snapshot} tab="split" onSave={handleSave} onNewBill={!readOnly ? onNewBill : undefined} paid={store.paid} onTogglePaid={store.togglePaid} billOwner={store.billOwner} onBillOwnerChange={store.setBillOwner} roundTotalEnabled={store.roundTotalEnabled} onRoundTotalChange={store.setRoundTotalEnabled} readOnly={readOnly} currency={store.currency} currencySymbol={currencySymbol} onAddPhoto={store.addReceiptPhoto} />
       {!readOnly && onShowTour && <HowToUseLink onClick={onShowTour} />}
-      <StickyBottomBar memberCount={store.members.length} grandTotal={result.grandTotal} rawSubtotal={result.rawSubtotal} currencySymbol={currencySymbol} />
+      <StickyBottomBar total={shownTotal(result)} currencySymbol={currencySymbol} />
     </div>
   )
 }
