@@ -6,7 +6,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 import { getFirestore, doc, onSnapshot, setDoc, updateDoc, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
-import { num, compute, computeBonuses, bonusMonthsByYear, averageGrowth, parseSheet } from './calc.js?v=dev';
+import { num, compute, computeBonuses, bonusMonthsByYear, toUsd, averageGrowth, parseSheet } from './calc.js?v=dev';
 
 const fb = initializeApp({
   apiKey: 'AIzaSyCDciJLEz3jOkMSVMOUjEN6_jPkSdKpU_c',
@@ -30,13 +30,30 @@ const tint = (year) => (year === thisYear() ? 'now' : year > thisYear() ? 'futur
 
 let ref = null, unsub = null, data = {}, editing = null, editingBonus = null, parsed = null;
 let sort = { key: 'year', dir: 1 };
+// Amounts are typed and stored in the home currency; the switch only changes what the table shows.
+let view = 'home', live = null;
 const currency = () => data.currency || 'THB';
-const rowsNow = () => compute(data.years, data);
+const inUsd = () => view === 'usd' && currency() !== 'USD';
+const liveRate = () => num(live?.[currency()]);
+const rowsNow = () => {
+  const rows = compute(data.years, { ...data, rate: num(data.rate) || liveRate() });
+  return inUsd() ? toUsd(rows) : rows;
+};
+// Same free daily rates as Stock Ranges and Bill Splitter. The request names only the dollar, never an amount.
+async function loadRate() {
+  if (live) return;
+  try {
+    const res = await fetch('https://open.er-api.com/v6/latest/USD');
+    live = (await res.json()).rates || null;
+  } catch (e) { console.warn('Exchange rate failed:', e); }
+  if (!liveRate() && !data.rate && inUsd()) msg("Couldn't get today's rate. Enter one in Settings.", true);
+  render();
+}
 
-// key, title, kind (t = text, m = money, p = percent, n = plain number)
+// key, title, kind (t = text, m = money, p = percent, d = up to 2 decimals, n = plain number)
 const COLS = [
-  ['year', 'Year', 'n'], ['position', 'Position', 't'], ['base', 'Base', 'm'], ['usd', 'USD/Year', 'm'], ['incentive', 'Incentive', 'm'],
-  ['baseGrowth', 'B.Growth %', 'p'], ['monthly', 'Monthly', 'm'], ['bonusMonths', 'Bonus(M)', 'n'], ['aSalary', 'A.Salary', 'm'],
+  ['year', 'Year', 'n'], ['position', 'Position', 't'], ['base', 'Base', 'm'], ['wage', 'Wage/H', 'd'], ['incentive', 'Incentive', 'm'],
+  ['baseGrowth', 'B.Growth %', 'p'], ['monthly', 'Monthly', 'm'], ['h1', 'Bonus H1', 'm'], ['h2', 'Bonus H2', 'm'], ['bonusMonths', 'Bonus(M)', 'd'], ['aSalary', 'A.Salary', 'm'],
   ['aIn', 'A.In', 'm'], ['growth', 'Growth %', 'p'], ['age', 'Age', 'n'], ['company', 'Company', 't'], ['note', 'Note', 't'],
 ];
 
@@ -45,18 +62,23 @@ function cell(r, [k, , kind]) {
   if (k === 'year') return `<th scope="row"><button type="button" aria-label="Edit ${v}">${v}</button></th>`;
   if (kind === 't') return `<td class="t" title="${esc(v)}">${esc(v)}</td>`;
   if (kind === 'p') return `<td class="${v > 0 ? 'up' : v < 0 ? 'down' : ''}">${pct(v)}</td>`;
-  return `<td>${kind === 'm' ? money(v) : k === 'bonusMonths' ? dec(v) : v ?? '–'}</td>`;
+  return `<td>${kind === 'm' ? money(v) : kind === 'd' ? dec(v) : v ?? '–'}</td>`;
 }
 
-function renderBonuses() {
-  const rows = computeBonuses(data.bonuses, data.hours);
-  $('bonuses').innerHTML = !rows.length ? '<div class="empty"><p style="margin:0">No bonuses yet. Add one, or paste your Excel table.</p></div>'
-    : `<table><thead><tr>${['Year', 'Half', 'B.Salary', 'Bonus', 'Ratio', 'Wage/H'].map((h, i) => `<th scope="col" class="plain${i === 1 ? ' t' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((b) =>
-      `<tr data-bonus="${esc(b.id)}" class="${tint(b.year)}"><th scope="row"><button type="button" aria-label="Edit ${b.year} ${esc(b.half)} bonus">${b.year}</button></th><td class="t">${esc(b.half)}</td><td>${money(b.salary)}</td><td>${money(b.bonus)}</td><td>${dec(b.ratio)}</td><td>${dec(b.wage)}</td></tr>`).join('')}</tbody></table>`;
+function renderSwitch() {
+  $('switch').classList.toggle('hidden', currency() === 'USD');
+  for (const b of $('switch').children) {
+    if (b.dataset.view === 'home') b.textContent = currency();
+    b.setAttribute('aria-pressed', String(b.dataset.view === view));
+  }
+  document.querySelectorAll('.cur').forEach((s) => { s.textContent = currency(); });
+  const general = num(data.rate) || liveRate(), own = Object.values(data.years || {}).some((r) => num(r.rate));
+  $('fxNote').textContent = !inUsd() || !general ? '' : `1 USD = ${dec(general)} ${currency()} (${num(data.rate) ? 'from Settings' : "today's rate"})${own ? ', except years with their own rate' : ''}. Growth stays based on ${currency()}.`;
 }
 
 function render() {
-  renderBonuses();
+  renderSwitch();
+  if (editing) renderRowBonuses();
   const all = rowsNow(), now = thisYear();
   const companies = [...new Set(all.map((r) => r.company).filter(Boolean))];
   const picked = companies.includes($('company').value) ? $('company').value : '';
@@ -66,11 +88,13 @@ function render() {
   $('companies').innerHTML = companies.map((c) => `<option value="${esc(c)}">`).join('');
 
   // Years ahead are plans: they stay out of the "latest", average and total figures.
-  const past = all.filter((r) => r.year <= now && r.aIn !== null), last = past[past.length - 1];
+  const earned = (r) => r.year <= now && r.aIn !== null;
+  const past = all.filter(earned), last = past[past.length - 1], home = compute(data.years, data).filter(earned);
   $('sIn').textContent = last ? money(last.aIn) : '–';
-  $('sInLabel').textContent = last ? `Income in ${last.year}, ${currency()}` : 'Latest yearly income';
-  $('sUsd').textContent = last && last.usd !== null ? '$' + money(last.usd) : '–';
-  $('sAvg').textContent = pct(averageGrowth(past));
+  const shown = inUsd() ? 'USD' : currency();
+  $('sInLabel').textContent = last ? `Income in ${last.year}, ${shown}` : 'Latest yearly income';
+  $('sTotalLabel').textContent = `Total earned so far, ${shown}`;
+  $('sAvg').textContent = pct(averageGrowth(home));
   $('sTotal').textContent = past.length ? money(past.reduce((s, r) => s + r.aIn, 0)) : '–';
 
   if (!all.length) {
@@ -106,12 +130,13 @@ function openRow(year) {
   editing = year;
   const keys = Object.keys(data.years || {}).map(Number), latest = keys.length ? Math.max(...keys) : null;
   // A new year starts from the latest one: usually only the pay changes.
-  const from = year ? data.years[year] : latest ? { ...data.years[latest], bonusMonths: null, rate: null, note: '' } : {};
+  const from = year ? data.years?.[year] || {} : latest ? { ...data.years[latest], bonusMonths: null, rate: null, note: '' } : {};
   for (const k of ['company', 'position', 'base', 'incentive', 'bonusMonths', 'rate', 'note']) rowForm[k].value = from[k] ?? '';
-  bonusField(year);
+  if (year) renderRowBonuses(); else bonusField(null);
+  $('rowBonuses').classList.toggle('hidden', !year);
   rowForm.year.value = year || (latest ? latest + 1 : thisYear());
   rowForm.year.readOnly = !!year;
-  rowForm.rate.placeholder = data.rate ? `${data.rate} (from Settings)` : '';
+  rowForm.rate.placeholder = data.rate ? `${data.rate} (from Settings)` : "Today's rate";
   $('rateLabel').textContent = `1 USD that year, in ${currency()}`;
   $('rowTitle').textContent = year ? `Edit ${year}` : 'Add a year';
   $('del').classList.toggle('hidden', !year);
@@ -121,9 +146,18 @@ function openRow(year) {
 // A year with half-year bonuses takes its Bonus(M) from them, so there is nothing to type here.
 function bonusField(year) {
   const auto = year ? bonusMonthsByYear(data.bonuses)[year] : undefined;
-  rowForm.bonusMonths.disabled = auto !== undefined;
+  // Bonuses can be added or deleted while this form is open: put the typed figure back when the last one goes.
   if (auto !== undefined) rowForm.bonusMonths.value = dec(auto);
-  $('bonusHint').textContent = auto !== undefined ? 'Added up from the bonuses table.' : '';
+  else if (rowForm.bonusMonths.disabled) rowForm.bonusMonths.value = data.years?.[year]?.bonusMonths ?? '';
+  rowForm.bonusMonths.disabled = auto !== undefined;
+  $('bonusHint').textContent = auto !== undefined ? 'Added up from the bonuses below.' : '';
+}
+const bonusesOf = (year) => computeBonuses(data.bonuses).filter((b) => b.year === year);
+function renderRowBonuses() {
+  bonusField(editing);
+  $('bonusList').innerHTML = bonusesOf(editing).map((b) =>
+    `<li><button type="button" data-bonus="${esc(b.id)}"><b>${esc(b.half)}</b><span>${money(b.bonus)}</span><span>${b.ratio === null ? '' : `${dec(b.ratio)} × `}B.Salary ${money(b.salary)}</span></button></li>`).join('')
+    || '<li class="note">None yet.</li>';
 }
 $('rowForm').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -139,26 +173,29 @@ $('rowForm').addEventListener('submit', (e) => {
     row[k] = v;
   }
   // Keep the typed figure underneath: it comes back if the year's bonuses are deleted.
-  if (rowForm.bonusMonths.disabled) row.bonusMonths = data.years[editing]?.bonusMonths ?? null;
+  if (rowForm.bonusMonths.disabled) row.bonusMonths = data.years?.[editing]?.bonusMonths ?? null;
   if (row.base === null && (row.incentive || row.bonusMonths)) return fail('Enter the base too: income is worked out from it.', rowForm.base);
   $('rowDlg').close();
   // merge writes this year only, so another open device can't be overwritten with an old copy of the rest.
   save(() => setDoc(ref, { years: { [year]: row }, updatedAt: serverTimestamp() }, { merge: true }));
 });
 $('del').addEventListener('click', () => {
-  const year = editing;
-  if (!confirm(`Delete ${year}? This can't be undone.`)) return;
+  const year = editing, gone = bonusesOf(year);
+  if (!confirm(`Delete ${year}${gone.length ? ` and its ${gone.length === 1 ? 'bonus' : `${gone.length} bonuses`}` : ''}? This can't be undone.`)) return;
   $('rowDlg').close();
-  save(() => updateDoc(ref, { [`years.${year}`]: deleteField(), updatedAt: serverTimestamp() }));
+  save(() => updateDoc(ref, { [`years.${year}`]: deleteField(), ...Object.fromEntries(gone.map((b) => [`bonuses.${b.id}`, deleteField()])), updatedAt: serverTimestamp() }));
 });
 
 // ---------- one bonus ----------
 const bonusForm = $('bonusForm').elements;
-function openBonus(id) {
+function openBonus(id, year) {
   editingBonus = id;
   const rows = computeBonuses(data.bonuses), last = rows[rows.length - 1];
-  let b = id ? data.bonuses[id] : { year: thisYear(), half: 'H1' };
-  if (!id && last) {
+  let b = id ? data.bonuses[id] : { year: year || thisYear(), half: 'H1' };
+  if (!id && year) {
+    if (bonusesOf(year).some((x) => x.half === 'H1')) b.half = 'H2';
+    b.salary = data.years?.[year]?.base;
+  } else if (!id && last) {
     b = last.half === 'H1' ? { year: last.year, half: 'H2' } : { year: last.year + 1, half: 'H1' };
     b.salary = data.years?.[b.year]?.base ?? last.salary;
   } else if (!id) b.salary = data.years?.[b.year]?.base;
@@ -258,7 +295,15 @@ $('pasteForm').addEventListener('submit', (e) => {
 $('add').addEventListener('click', () => openRow(null));
 $('paste').addEventListener('click', openPaste);
 $('addBonus').addEventListener('click', () => openBonus(null));
-$('bonuses').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-bonus]'); if (tr) openBonus(tr.dataset.bonus); });
+$('rowAddBonus').addEventListener('click', () => openBonus(null, editing));
+$('bonusList').addEventListener('click', (e) => { const b = e.target.closest('[data-bonus]'); if (b) openBonus(b.dataset.bonus); });
+$('rowDlg').addEventListener('close', () => { editing = null; });
+$('switch').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-view]');
+  if (!b) return;
+  view = b.dataset.view; render();
+  if (view === 'usd') loadRate();
+});
 $('company').addEventListener('change', render);
 $('sheet').addEventListener('click', (e) => {
   const go = e.target.closest('[data-do]'), head = e.target.closest('[data-sort]'), tr = e.target.closest('tr[data-year]');
@@ -290,9 +335,9 @@ getRedirectResult(auth).catch((e) => console.warn('Redirect sign-in error:', e))
 onAuthStateChanged(auth, (u) => {
   unsub?.(); unsub = null; ref = null; data = {}; parsed = null; sort = { key: 'year', dir: 1 }; saves++; msg('');
   // Clear the page as well as hiding it, so no figures stay in it after signing out.
-  $('sheet').innerHTML = ''; $('bonuses').innerHTML = ''; $('company').innerHTML = ''; $('companies').innerHTML = ''; $('who').textContent = ''; $('pasteText').value = ''; $('pasteInfo').innerHTML = '';
+  $('sheet').innerHTML = ''; $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; $('who').textContent = ''; $('pasteText').value = ''; $('pasteInfo').innerHTML = '';
   $('rowForm').reset(); $('setForm').reset(); $('bonusForm').reset();
-  for (const id of ['sIn', 'sUsd', 'sAvg', 'sTotal']) $(id).textContent = '–';
+  for (const id of ['sIn', 'sAvg', 'sTotal']) $(id).textContent = '–';
   if (!u) { gate('Sign in to open your page. Each account only sees its own figures.', true, false); return; }
   gate('Loading…', false, false);
   ref = doc(db, 'userGrowingUp', u.uid);

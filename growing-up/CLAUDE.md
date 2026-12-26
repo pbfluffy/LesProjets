@@ -1,6 +1,6 @@
 # growing-up
 
-Private, sign-in-only version of the owner's salary spreadsheet: one row per year, same columns in the same order.
+Private, sign-in-only version of the owner's salary spreadsheet: one row per year, based on the sheet's columns.
 Live: `/growing-up/`. `noindex`, not on the landing page.
 
 - **Static, no build**: `index.html` (markup + CSS), `app.js` (page + Firebase), `calc.js` (pure maths and Excel-paste
@@ -11,9 +11,12 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   bonuses: { "<id>": { year, half, salary, bonus, n } }, birthYear, currency, rate, hours, updatedAt }`. Only typed values are stored; the other columns are calculated.
   A new top-level field needs the rule's `hasOnly` list updated and deployed first.
 - **Formulas** (top of `calc.js`) were inferred from the column titles of a screenshot with no figures: base and
-  incentive are per month, bonus is in months of base, USD/Year is A.In / rate. The paste dialog compares the sheet's
+  incentive are per month, bonus is in months of base, Wage/H is base / `hours` (per month). The paste dialog compares the sheet's
   own Monthly, A.Salary and A.In with ours and says where they differ.
-- **Half-year bonuses** (second table): Ratio = bonus / B.Salary, Wage/H = B.Salary / `hours` (per month; owner's answer).
+- **Half-year bonuses** were a second table and are now in the year's row (owner's request): Bonus H1 = months 1-6, H2 = the rest;
+  each one, with its Ratio = bonus / B.Salary, is edited inside the year. A.In still uses Bonus(M) × base, not the amounts.
   Rows have ids because a half can appear twice in a year. Ratios add up to that year's Bonus(M), replacing the typed one
-  (owner's choice). Pasting this table replaces all bonuses of the years it contains.
+  (owner's choice). Pasting the sheet's bonus table replaces all bonuses of the years it contains.
+- **Currency switch** (replaced the USD/Year column): shows every amount in the home currency or USD. Rate: the year's own, else
+  Settings, else today's from open.er-api.com. Typing and storage stay in the home currency; growth is never converted.
 - **Colours** follow the sheet: green = the current year (automatic; old docs may still hold an unused `mark`), yellow = a year still ahead (left out of the totals).

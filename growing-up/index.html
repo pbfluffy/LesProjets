@@ -52,7 +52,6 @@ td{font-family:'IBM Plex Mono','Noto Sans Thai',monospace;font-variant-numeric:t
 .t{text-align:left;font-family:inherit}
 td.t{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 thead th{background:var(--alt);font-size:13px;padding:0}
-thead th.plain{padding:0 12px}
 thead button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;padding:0 12px;line-height:44px}
 thead button:focus-visible{outline:3px solid var(--green);outline-offset:-3px}
 /* Year stays in view while the other columns scroll sideways on a phone. */
@@ -70,11 +69,18 @@ tr.future>*{background:var(--amber-bg)}
 .empty p{margin:0 0 16px;color:var(--mute)}
 .empty .row{justify-content:center}
 .key{margin-top:12px}
-.half{margin-top:36px}
-.half h2{margin:0}
-.half .tools{justify-content:space-between}
-#bonuses{max-width:760px}
-.half .tools{max-width:760px}
+.key:empty{display:none}
+.switch{display:flex}
+.switch button:first-child{border-radius:10px 0 0 10px}
+.switch button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.switch [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.half{border-top:1px solid var(--line);padding-top:14px;margin-bottom:14px}
+.half h3{font-size:16px;margin:0}
+.half .row{justify-content:space-between}
+.half ul{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px}
+.half li button{width:100%;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:8px 14px;font-weight:400;text-align:left}
+.half li b{min-width:36px}
+.half li span:last-child{margin-left:auto;color:var(--mute)}
 dialog{border:1px solid var(--strong);border-radius:14px;padding:20px;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin-bottom:14px}
@@ -98,24 +104,21 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
  <div class="row top"><h1>Growing up</h1><div class="row"><span class="note" id="who"></span><button id="signout" type="button">Sign out</button></div></div>
  <div class="stats">
   <div><b id="sIn">–</b><span id="sInLabel">Latest yearly income</span></div>
-  <div><b id="sUsd">–</b><span>In US dollars</span></div>
   <div><b id="sAvg">–</b><span>Average growth per year</span></div>
-  <div><b id="sTotal">–</b><span>Total earned so far</span></div>
+  <div><b id="sTotal">–</b><span id="sTotalLabel">Total earned so far</span></div>
  </div>
  <div class="row tools">
   <button class="main" id="add" type="button">Add a year</button>
+  <button id="addBonus" type="button">Add a bonus</button>
   <button id="paste" type="button">Paste from Excel</button>
   <button id="settings" type="button">Settings</button>
   <select id="company" aria-label="Filter by company"></select>
+  <div class="switch" id="switch" role="group" aria-label="Show amounts in"><button type="button" data-view="home"></button><button type="button" data-view="usd">USD</button></div>
   <span id="msg" role="status"></span>
  </div>
  <div class="sheet" id="sheet"></div>
- <p class="note key">Click a year to edit it. Monthly = base + incentive. A.Salary = monthly × 12. A.In = A.Salary + bonus months × base. The current year is green. Years still ahead are yellow.</p>
- <section class="half" aria-labelledby="halfTitle">
-  <div class="row tools"><h2 id="halfTitle">Bonuses by half-year</h2><button id="addBonus" type="button">Add a bonus</button></div>
-  <div class="sheet" id="bonuses"></div>
-  <p class="note key">Ratio = bonus ÷ B.Salary. Wage/H = B.Salary ÷ working hours per month, from Settings. Each year's ratios add up to its Bonus(M) in the table above.</p>
- </section>
+ <p class="note key" id="fxNote"></p>
+ <p class="note key">Click a year to edit it and its bonuses. Monthly = base + incentive. A.Salary = monthly × 12. A.In = A.Salary + bonus months × base. Wage/H = base ÷ working hours per month. The current year is green. Years still ahead are yellow.</p>
 </main>
 
 <dialog id="rowDlg" aria-labelledby="rowTitle"><form id="rowForm" novalidate>
@@ -124,12 +127,13 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <label>Year<input name="year" inputmode="numeric" maxlength="4"></label>
   <label>Company<input name="company" maxlength="120" list="companies"></label>
   <label class="wide">Position<input name="position" maxlength="120"></label>
-  <label>Base per month<input name="base" inputmode="decimal"></label>
-  <label>Incentive per month<input name="incentive" inputmode="decimal"></label>
+  <label>Base per month, <span class="cur"></span><input name="base" inputmode="decimal"></label>
+  <label>Incentive per month, <span class="cur"></span><input name="incentive" inputmode="decimal"></label>
   <label>Bonus, in months of base<input name="bonusMonths" inputmode="decimal"><small id="bonusHint"></small></label>
   <label><span id="rateLabel">1 USD that year</span><input name="rate" inputmode="decimal"></label>
   <label class="wide">Note<textarea name="note" maxlength="500" rows="2"></textarea></label>
  </div>
+ <div class="half" id="rowBonuses"><div class="row"><h3>Bonuses</h3><button id="rowAddBonus" type="button">Add a bonus</button></div><ul id="bonusList"></ul></div>
  <p class="err" id="rowErr" role="alert"></p>
  <div class="row end"><button class="danger" id="del" type="button">Delete year</button><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
 </form></dialog>
@@ -140,8 +144,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
  <div class="grid">
   <label>Year<input name="year" inputmode="numeric" maxlength="4"></label>
   <label>Half<input name="half" maxlength="10" list="halves"><small>H1 or H2. Other labels, such as M2, are fine.</small></label>
-  <label>B.Salary per month<input name="salary" inputmode="decimal"></label>
-  <label>Bonus amount<input name="bonus" inputmode="decimal"></label>
+  <label>B.Salary per month, <span class="cur"></span><input name="salary" inputmode="decimal"></label>
+  <label>Bonus amount, <span class="cur"></span><input name="bonus" inputmode="decimal"></label>
  </div>
  <p class="err" id="bonusErr" role="alert"></p>
  <div class="row end"><button class="danger" id="delBonus" type="button">Delete bonus</button><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
@@ -153,7 +157,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
  <div class="grid">
   <label>Birth year<input name="birthYear" inputmode="numeric" maxlength="4"><small>Used for the Age column.</small></label>
   <label>Currency<input name="currency" maxlength="3"><small>Three letters, such as THB.</small></label>
-  <label>1 USD equals<input name="rate" inputmode="decimal"><small>Used for every year without its own rate.</small></label>
+  <label>1 USD equals<input name="rate" inputmode="decimal"><small>For years without their own rate. Leave empty to use today's rate.</small></label>
   <label>Working hours per month<input name="hours" inputmode="decimal"><small>Used for the Wage/H column.</small></label>
  </div>
  <p class="err" id="setErr" role="alert"></p>
