@@ -19,4 +19,5 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   (owner's choice). Pasting the sheet's bonus table replaces all bonuses of the years it contains.
 - **Currency switch** (replaced the USD/Year column): shows every amount in the home currency, USD or CAD. USD rate: the year's own,
   else Settings, else today's from open.er-api.com. CAD: always today's, for every year (there is no typed CAD rate). Typing and storage stay in the home currency; growth is never converted.
+- **Phones** (≤ 700 px): the table is replaced by one card per year (`renderCards`), newest first; tap to see every figure.
 - **Colours** follow the sheet: green = the current year (automatic; old docs may still hold an unused `mark`), yellow = a year still ahead (left out of the totals).
