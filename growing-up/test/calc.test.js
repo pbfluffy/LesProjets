@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn, thaiTax } from '../calc.js';
+import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn, thaiTax, ownDeductions } from '../calc.js';
 
 test('num: formatted, blank and junk', () => {
   assert.equal(num('฿45,000.50'), 45000.5);
@@ -46,7 +46,7 @@ test('parseSheet: with the sheet\'s header, blank years skipped', () => {
 test('parseSheet: no header uses the sheet order, and a different formula is reported', () => {
   const p = parseSheet('2020\tDev\t10000\t\t2000\t\t12000\t1\t144000\t999999\t\t30\tAcme\t');
   assert.equal(p.years[2020].company, 'Acme');
-  assert.deepEqual(p.differs, [{ name: 'A.In', years: [2020], theirs: 999999, ours: 154000 }]);
+  assert.deepEqual(p.differs, [{ name: 'Average In', years: [2020], theirs: 999999, ours: 154000 }]);
 });
 
 test('parseSheet: rows without the Year column are refused', () => {
@@ -109,4 +109,35 @@ test('thaiTax: standard deductions, each band and the edges', () => {
   assert.deepEqual([thaiTax(1501100).tax, thaiTax(1501100, 100000).tax], [200275, 175275]); // 25 % of the 100,000 saved
   assert.deepEqual([thaiTax(200000, 999999).other, thaiTax(200000, 999999).net], [40000, 0]); // never below zero
   assert.equal(thaiTax(1160000).percent.toFixed(2), '9.91');
+});
+
+test('ownDeductions: each limit, the shared ones and donations', () => {
+  const at = (d, income = 1000000) => { const r = ownDeductions(income, d); return Object.fromEntries(Object.entries(r.items).filter(([, v]) => v.typed).map(([k, v]) => [k, v.counted])); };
+  assert.equal(ownDeductions(1000000, undefined).total, 0);
+  assert.deepEqual(at({ spouse: 1, kids: 2, kids2: 1, parents: 2 }), { spouse: 60000, kids: 60000, kids2: 30000, parents: 60000 });
+  assert.deepEqual(at({ kids: 1, kids2: 1, parents: 9 }), { kids: 30000, kids2: 0, parents: 120000 }); // a first child gets no extra
+  assert.deepEqual(at({ social: 20000, life: 90000, health: 25000, parentHealth: 20000 }), { social: 10500, life: 90000, health: 10000, parentHealth: 15000 });
+  assert.deepEqual(at({ fund: 200000, pension: 200000, rmf: 400000, esg: 400000 }), { fund: 150000, pension: 150000, rmf: 200000, esg: 300000 }); // 500,000 shared
+  assert.deepEqual(at({ rmf: 100000, esg: 100000 }, 200000), { rmf: 60000, esg: 60000 });
+  assert.deepEqual(at({ home: 150000, other: 70000 }), { home: 100000, other: 70000 });
+  // net before donations: 1,000,000 - 160,000 = 840,000, so 84,000 at most
+  assert.deepEqual(at({ give2: 20000, give: 60000 }), { give2: 40000, give: 44000 });
+  assert.equal(ownDeductions(1000000, { give2: 20000, give: 60000 }).total, 84000);
+  assert.deepEqual(at({ insurance: 30000, family: 60000, other: 5000 }), { life: 30000, other: 65000 }); // the first version's fields
+});
+
+test('parseSheet: the sheet\'s titles and the page\'s longer ones both work', () => {
+  const row = '2020\t100\t1200\t9999\n', got = (t) => parseSheet(t + row).differs.map((d) => d.name);
+  assert.deepEqual(got('Year\tBase\tA.Salary\tA.In\n'), ['Average In']);
+  assert.deepEqual(got('Year\tBase\tAverage Salary\tAverage In\n'), ['Average In']);
+  assert.equal(parseSheet('Year\tHalf\tBase Salary\tBonus\n2020\tH1\t100\t50').bonuses[0].salary, 100);
+});
+
+test('ownDeductions: room left follows the shared limits', () => {
+  const room = (d) => Object.fromEntries(Object.entries(ownDeductions(1000000, d).items).map(([k, v]) => [k, v.room]));
+  assert.deepEqual([room({ life: 90000, health: 25000 }).life, room({ life: 60000, health: 10000 }).life, room({ life: 60000, health: 10000 }).health], [0, 30000, 15000]);
+  const funds = room({ fund: 150000, rmf: 280000 });
+  assert.deepEqual([funds.fund, funds.pension, funds.rmf], [0, 70000, 20000]);
+  assert.deepEqual([room({ give: 24000 }).give, room({ give: 24000 }).give2], [60000, 30000]); // 84,000 at most, education counts twice
+  assert.equal(room({}).other, null);
 });

@@ -294,7 +294,7 @@ service cloud.firestore {
                    && (!('links' in request.resource.data)
                        || (request.resource.data.links is map && request.resource.data.links.size() <= 80))
                    && (!('deductions' in request.resource.data)
-                       || (request.resource.data.deductions is map && request.resource.data.deductions.size() <= 10))
+                       || (request.resource.data.deductions is map && request.resource.data.deductions.size() <= 30))
                    && (!('hours' in request.resource.data)
                        || request.resource.data.hours == null || request.resource.data.hours is number)
                    && (!('birthYear' in request.resource.data)

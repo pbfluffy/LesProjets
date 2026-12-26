@@ -116,12 +116,12 @@ function cells(text) {
 // The owner's sheet, left to right. Used as is when the header row wasn't copied.
 const ORDER = ['year', 'position', 'base', 'usd', 'incentive', 'baseGrowth', 'monthly', 'bonusMonths', 'aSalary', 'aIn', 'growth', 'age', 'company', 'note'];
 const HEADERS = {
-  year: 'year', position: 'position', base: 'base', usdyear: 'usd', incentive: 'incentive', bgrowth: 'baseGrowth',
-  monthly: 'monthly', bonusm: 'bonusMonths', bonus: 'bonusMonths', asalary: 'aSalary', ain: 'aIn', growth: 'growth',
+  year: 'year', position: 'position', base: 'base', usdyear: 'usd', incentive: 'incentive', bgrowth: 'baseGrowth', basegrowth: 'baseGrowth',
+  monthly: 'monthly', bonusm: 'bonusMonths', bonus: 'bonusMonths', asalary: 'aSalary', averagesalary: 'aSalary', ain: 'aIn', averagein: 'aIn', growth: 'growth',
   age: 'age', company: 'company', note: 'note', notes: 'note',
 };
 const BONUS_ORDER = ['year', 'half', 'salary', 'bonus', 'ratio', 'wage'];
-const BONUS_HEADERS = { year: 'year', half: 'half', bsalary: 'salary', salary: 'salary', bonus: 'bonus', ratio: 'ratio', wageh: 'wage' };
+const BONUS_HEADERS = { year: 'year', half: 'half', bsalary: 'salary', basesalary: 'salary', salary: 'salary', bonus: 'bonus', ratio: 'ratio', wageh: 'wage' };
 const isYear = (s) => /^(19|20)\d\d$/.test(s || '');
 
 /** The half-year bonus table, or null when the pasted table isn't that one. */
@@ -190,7 +190,7 @@ export function parseSheet(text, saved = {}) {
   const birthYear = Number(Object.entries(births).sort((a, b) => b[1] - a[1])[0]?.[0]) || null;
   const differs = [];
   const rows = compute(years, { bonuses: saved.bonuses });
-  for (const [k, name] of [['monthly', 'Monthly'], ['aSalary', 'A.Salary'], ['aIn', 'A.In']]) {
+  for (const [k, name] of [['monthly', 'Monthly'], ['aSalary', 'Average Salary'], ['aIn', 'Average In']]) {
     const bad = rows.filter((r) => {
       const theirs = num(sheet[r.year]?.[k]);
       return theirs !== null && r[k] !== null && Math.abs(theirs - r[k]) > Math.max(1, Math.abs(theirs) * 0.01);
@@ -215,8 +215,7 @@ export function linkedIn(text) {
 export const TAX_BANDS = [[150000, 0], [300000, 5], [500000, 10], [750000, 15], [1000000, 20], [2000000, 25], [5000000, 30], [Infinity, 35]];
 /**
  * Estimated tax on a year's salary and bonus, in baht. Only what every employee gets is taken off: expenses (half the
- * income, at most 100,000) and the 60,000 personal allowance, plus `own`: the person's other deductions, as they typed them
- * (the legal limits on each kind are not checked).
+ * income, at most 100,000) and the 60,000 personal allowance, plus `own`: the person's other deductions, from ownDeductions().
  */
 export function thaiTax(income, own = 0) {
   const expenses = Math.min(income / 2, 100000), allowance = Math.min(60000, income - expenses);
@@ -229,4 +228,50 @@ export function thaiTax(income, own = 0) {
   });
   const tax = bands.reduce((s, b) => s + b.tax, 0);
   return { income, expenses, allowance, other, net, bands, tax, percent: income > 0 ? tax / income * 100 : 0 };
+}
+
+/** Deductions as saved. The first version had one amount for insurance and one for family: they become life insurance and "other". */
+export function savedDeductions(d) {
+  const { insurance, family, ...rest } = d || {};
+  if (num(insurance) && num(rest.life) === null) rest.life = num(insurance);
+  if (num(family)) rest.other = (num(rest.other) || 0) + num(family);
+  return rest;
+}
+/**
+ * What the law lets someone deduct in 2026 from what they typed -> { items: { key: { typed, counted, room } }, total }.
+ * room = how much more can be typed there and still count, given the others; null when it isn't checked. spouse, kids, kids2 and
+ * parents are counts, everything else is baht. Checked against PwC (Aug 2026), Forvis Mazars (Nov 2026) and Thairath Money (Nov 2026).
+ * Simplified: percentages are of the whole year's income, and all donations share one 10 % limit.
+ * Review every year: from 2027 the Thai ESG limit goes back to 100,000.
+ */
+export function ownDeductions(income, saved) {
+  const d = savedDeductions(saved), typed = (k) => Math.max(0, num(d[k]) || 0), items = {};
+  const put = (k, amount, limit) => {
+    const counted = limit === null ? amount : Math.min(amount, Math.max(0, limit));
+    items[k] = { typed: amount, counted, room: limit === null ? null : Math.max(0, limit - counted) };
+    return counted;
+  };
+  const sharing = (keys, left) => { for (const k of keys) items[k].room = Math.max(0, Math.min(items[k].room, left)); };
+  const people = (k) => Math.floor(typed(k)), kids = people('kids');
+  let total = put('spouse', typed('spouse') ? 60000 : 0, 60000) + put('kids', kids * 30000, null)
+    + put('kids2', people('kids2') * 30000, Math.max(0, kids - 1) * 30000) // 30,000 more for each child after the first born from 2018
+    + put('parents', people('parents') * 30000, 120000); // your own and your spouse's
+  total += put('social', typed('social'), 10500);
+  const life = put('life', typed('life'), 100000);
+  total += life + put('health', typed('health'), Math.min(25000, 100000 - life)) + put('parentHealth', typed('parentHealth'), 15000);
+  sharing(['life', 'health'], 100000 - life - items.health.counted);
+  // Provident fund, pension insurance and RMF share 500,000.
+  let shared = 500000;
+  for (const [k, part, most] of [['fund', 0.15, 500000], ['pension', 0.15, 200000], ['rmf', 0.3, 500000]]) {
+    const counted = put(k, typed(k), Math.min(income * part, most, shared));
+    shared -= counted; total += counted;
+  }
+  sharing(['fund', 'pension', 'rmf'], shared);
+  total += put('esg', typed('esg'), Math.min(income * 0.3, 300000)) + put('home', typed('home'), 100000) + put('other', typed('other'), null);
+  // Donations: 10 % of what is left after everything else. Education, sports and state hospitals count double, inside that limit.
+  const most = thaiTax(income, total).net * 0.1, twice = put('give2', typed('give2') * 2, most);
+  total += twice + put('give', typed('give'), most - twice);
+  sharing(['give', 'give2'], most - twice - items.give.counted);
+  items.give2.room /= 2; // typed once, counted twice
+  return { items, total };
 }
