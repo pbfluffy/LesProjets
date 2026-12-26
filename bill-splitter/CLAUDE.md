@@ -14,7 +14,7 @@ the feature list; this file is the working notes.
 - `src/liff.js` — LINE LIFF integration. `src/share.js` — text/image share (html2canvas + Web Share).
 - `worker/` — `bill-splitter-og-meta` Worker on the zone route `pumbafluffycorgi.com/bill-splitter/*`; rewrites
   `og:` tags (HTMLRewriter) for shared links `?d=<payload>` / `?s=<shortId>`. Not called by the app.
-- `../workers/bill-splitter-receipt-worker.js` — separate receipt Worker.
+- `../workers/bill-splitter-receipt/` — receipt Worker, with the prompt (`prompt.js`) and the limits (`../shared/photoReader.js`). Deployed by hand.
 
 ## Data
 

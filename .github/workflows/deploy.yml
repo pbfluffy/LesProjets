@@ -55,6 +55,10 @@ jobs:
       # LINE sign-in must never be handed over without its code (village-77/worker/src/index.js).
       - name: Test LINE sign-in Worker
         run: node --test village-77/worker/test/line.test.mjs
+      # The photo readers cost money per photo: strangers must not get past their limits or ask Gemini anything else.
+      - name: Test photo Workers
+        run: node --test workers/test/photo.test.mjs
+
       # Same for the growing-up formulas and Excel-paste reader.
       - name: Test growing-up logic
         working-directory: growing-up
@@ -105,7 +109,6 @@ jobs:
           # shared/lineCode.js: the LINE sign-in code window, also loaded by Cloudlingo.
           mkdir -p _site/shared && cp shared/tour.js shared/lineCode.js _site/shared/
           cp admindepum.html _site/admindepum.html
-          cp temp.html _site/temp.html
           cp cicd-explained.html _site/cicd-explained.html
           cp montreal-autumn-2026.html _site/montreal-autumn-2026.html
           mkdir -p _site/backyard-rampage && cp -r backyard-rampage/. _site/backyard-rampage/

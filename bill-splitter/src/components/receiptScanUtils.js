@@ -16,7 +16,7 @@ export function bumpScanCount() {
 }
 // The cap is a soft per-session reminder, not a hard limit: mobile browsers
 // keep a "session" alive for days, so users can reset it themselves. Real
-// cost protection is the receipt Worker's per-IP rate limit.
+// cost protection is in the receipt Worker (per person, per minute, per day).
 export function resetScanCount() {
   try { sessionStorage.removeItem(SCAN_KEY) } catch {}
 }
@@ -63,31 +63,6 @@ export async function compressImage(file) {
   }
 }
 
-const PROMPT = `You are extracting line items from a restaurant or shop receipt photo.
-
-Respond ONLY with valid JSON, no markdown fences, no preamble:
-
-{
-  "merchantName": "<the restaurant or shop name translated to English; null if not legible>",
-  "currency": "<ISO 4217 currency code detected from the receipt, e.g. THB, KRW, JPY, USD; null if unknown>",
-  "items": [
-    {"name": "<item name translated to English>", "originalName": "<item name in original language, omit if already English>", "price": <number>}
-  ],
-  "vatAdded": <true if VAT is charged ON TOP of the item prices; false if the item prices already include VAT (e.g. "VAT INCLUDED", or a VAT line that only shows how much of the total is VAT); null if VAT is not mentioned>,
-  "serviceChargeAdded": <true if a service charge is added ON TOP of the item prices; false if included or none; null if unknown>,
-  "serviceChargeRate": <the printed service charge percentage as a number, else null>,
-  "total": <the final amount to pay as printed, as a number; null if not legible>,
-  "billDiscounts": [
-    {"amount": <positive number>, "label": "<short description of the discount reason e.g. promo name, coupon code, member discount; empty string if no clear label>"}
-  ],
-  "confidence": "<high|medium|low>"
-}
-
-IMPORTANT: Do NOT include discount line items inside "items". Extract each one as a separate entry in "billDiscounts" instead — if the receipt shows multiple separate discount/coupon/promo/member-discount lines, list each as its own entry rather than combining them into one number. If there are no discounts, "billDiscounts" must be an empty array.
-If the image is not a receipt or is a payment slip:
-{"error": "no receipt"}
-{"error": "payment slip"}`
-
 // What a scan means for the bill's switches, the same for Split Bill and Trips: { vat, scRate, discounts }.
 // `vat` / `scRate` say what to ADD to the item prices (the app always adds, it has no "included" setting).
 // The model's reading of "added or included?" is checked against the printed total, which settles it whenever
@@ -121,12 +96,9 @@ export async function scanReceipt(base64Image) {
   const response = await fetch(WORKER_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
+    // Only the picture: the Worker adds the question (workers/bill-splitter-receipt/prompt.js).
     body: JSON.stringify({
-      contents: [{ parts: [
-        { inline_data: { mime_type: 'image/jpeg', data: base64Image } },
-        { text: PROMPT },
-      ]}],
-      generationConfig: { responseMimeType: 'application/json' },
+      contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: base64Image } }] }],
     }),
   })
   if (!response.ok) {

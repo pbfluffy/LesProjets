@@ -17,5 +17,5 @@ Read `nutritions-thailand/CLAUDE.md` first.
 
 ## Ship
 1. `npm run build`, then the ESLint `no-undef` gate (root `CLAUDE.md`).
-2. Merge to `main` for the Pages deploy. Photo Worker (`workers/nutritions-photo-worker.js`) and Firestore rules are
+2. Merge to `main` for the Pages deploy. Photo Worker (`workers/nutritions-photo/`) and Firestore rules are
    manual (skills `deploy-worker`, `deploy-firestore-rules`).
