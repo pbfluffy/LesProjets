@@ -134,11 +134,16 @@ jobs:
           # …stamp the commit into its ?v= link so browsers fetch the new app.js after each deploy.
           sed -i "s/?v=dev/?v=${GITHUB_SHA::8}/g" _site/job-search/index.html
           # Growing up: private static page, no build, not linked from the home page.
-          mkdir -p _site/growing-up && cp -r growing-up/index.html growing-up/app.js growing-up/calc.js growing-up/sw.js growing-up/manifest.webmanifest growing-up/icons _site/growing-up/
+          mkdir -p _site/growing-up && cp -r growing-up/index.html growing-up/app.js growing-up/calc.js growing-up/update.js growing-up/sw.js growing-up/manifest.webmanifest growing-up/icons _site/growing-up/
           # …stamp the commit into its ?v= links so browsers fetch the new scripts after each deploy.
           sed -i "s/?v=dev/?v=${GITHUB_SHA::8}/g" _site/growing-up/index.html _site/growing-up/app.js _site/growing-up/manifest.webmanifest
           # …and into its service worker, so each deploy replaces the installed app's saved files.
           sed -i "s/const VERSION = 'dev'/const VERSION = '${GITHUB_SHA::8}'/" _site/growing-up/sw.js
+          # Version label and version.json, which open copies check so they reload onto a new version (same as Stock Ranges).
+          # Numbered like shared/viteBuildInfo.js: only commits to growing-up count, so other apps' deploys don't reload it.
+          GU_VERSION=$(printf '1.%04d' "$(git rev-list --count 7fb161f4..HEAD -- growing-up)")
+          sed -i "s/const BUILD = 'dev'/const BUILD = '$GU_VERSION'/" _site/growing-up/update.js
+          echo "{\"v\":\"$GU_VERSION\"}" > _site/growing-up/version.json
           cp -r bill-splitter/dist/. _site/bill-splitter/
           cp -r nutritions-thailand/dist/. _site/nutritions-thailand/
           cp -r pumgoda/dist/. _site/pumgoda/

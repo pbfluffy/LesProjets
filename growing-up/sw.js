@@ -7,7 +7,7 @@
 const VERSION = 'dev';
 const CACHE = 'growing-up-' + VERSION;
 const CDN = ['https://www.gstatic.com/firebasejs/', 'https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
-const FILES = ['./', 'app.js', 'calc.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png']
+const FILES = ['./', 'app.js', 'calc.js', 'update.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png']
   .map((f) => (f === './' ? f : `${f}?v=${VERSION}`));
 
 self.addEventListener('install', (event) => {
@@ -48,6 +48,7 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
+  // version.json (the update check) has none, so it always comes from the network.
   // Everything else we keep has a version in its address, so the saved copy is always the right one.
   if ((ours && url.searchParams.has('v')) || CDN.some((p) => req.url.startsWith(p))) {
     event.respondWith((async () => {
