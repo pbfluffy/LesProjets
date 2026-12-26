@@ -134,7 +134,7 @@ jobs:
           # …stamp the commit into its ?v= link so browsers fetch the new app.js after each deploy.
           sed -i "s/?v=dev/?v=${GITHUB_SHA::8}/g" _site/job-search/index.html
           # Growing up: private static page, no build, not linked from the home page.
-          mkdir -p _site/growing-up && cp growing-up/index.html growing-up/app.js growing-up/calc.js _site/growing-up/
+          mkdir -p _site/growing-up && cp -r growing-up/index.html growing-up/app.js growing-up/calc.js growing-up/icons _site/growing-up/
           # …stamp the commit into its ?v= links so browsers fetch the new scripts after each deploy.
           sed -i "s/?v=dev/?v=${GITHUB_SHA::8}/g" _site/growing-up/index.html _site/growing-up/app.js
           cp -r bill-splitter/dist/. _site/bill-splitter/
