@@ -48,6 +48,10 @@ jobs:
         working-directory: stock-ranges
         run: npm test
 
+      # The check that keeps private data out of this public repo must itself keep working.
+      - name: Test the privacy check
+        run: node --test .github/lint/privacy-check.test.cjs
+
       # LINE sign-in must never be handed over without its code (village-77/worker/src/index.js).
       - name: Test LINE sign-in Worker
         run: node --test village-77/worker/test/line.test.mjs

@@ -3,6 +3,7 @@ name: growing-up
 description: Run, verify and ship changes to the private growing-up page (yearly salary table, Excel paste; static, Firestore, sign-in only). Use when editing anything under growing-up/.
 ---
 
+0. Follow skill `security-first`: this page holds real pay. Never copy a figure from it, or from chat, into a file.
 1. Read `growing-up/CLAUDE.md` (data shape, formulas, privacy).
 2. Edit, then run `npm test` in `growing-up/` and the ESLint gate on `growing-up` (command in the root `CLAUDE.md`).
 3. Preview. Sign-in only works on the real auth domain, so test a copy: replace the three gstatic Firebase imports with

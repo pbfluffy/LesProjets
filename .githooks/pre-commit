@@ -1,0 +1,3 @@
+#!/bin/sh
+# Private data and secrets must be caught before they enter this public repo. Skill: security-first.
+exec node .github/lint/privacy-check.cjs

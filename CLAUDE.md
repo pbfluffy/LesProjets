@@ -4,6 +4,13 @@ Monorepo for **pumbafluffycorgi.com** — a set of small apps that share one ori
 (`pumgoda`) and one GitHub Pages deploy. Per-app detail is in each app's own `CLAUDE.md`; per-app
 playbooks (run / verify / ship) are project skills in `.claude/skills/`.
 
+## Security and privacy come before features
+
+The owner's standing rule. Follow the skill `security-first` for every change, however small, and before every commit and release.
+This repo is public: never commit real figures, names, emails or anything else private, not even in a test. What the owner shows in
+chat is private by default. If a feature can't be built safely, say so and offer the safer version. On a new computer or clone, turn the
+automatic check on once: `git config core.hooksPath .githooks`.
+
 ## Apps
 
 | Dir | What | Stack | Dev (launch.json name → port) | Live path |

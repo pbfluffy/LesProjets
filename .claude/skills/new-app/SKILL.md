@@ -6,6 +6,7 @@ description: Add a new app to the LesProjets monorepo (scaffold, deploy wiring, 
 Model new Vite apps on an existing one (`village-77/` for a small app, `stock-ranges/` for PWA + Worker). Static pages follow
 `studio/`. Confirm with the user before publishing anything outward-facing (landing-page card, merge to `main`).
 
+0. Follow skill `security-first` from the start: decide who may read and write the data before building the page.
 1. **Scaffold** `<app>/` with `package.json`, `vite.config.js` (`base: process.env.VITE_BASE_PATH || '/<app>/'`,
    `buildInfoDefine()` from `../shared/viteBuildInfo.js`), `index.html` (theme bootstrap script, `noindex` if private),
    `src/main.jsx` importing `../../shared/theme-tokens.css` first.
