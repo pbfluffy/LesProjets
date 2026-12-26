@@ -132,6 +132,22 @@ tr.future>*{background:var(--amber-bg)}
 #profileMenu button{width:100%;margin-top:14px}
 dialog{border:1px solid var(--strong);border-radius:14px;padding:20px;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
+/* Title and × stay in view while a window scrolls. */
+.head{position:sticky;top:-20px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-20px -20px 8px;padding:10px 10px 6px 20px;background:var(--surface)}
+.head h2{margin:0}
+.x{flex:none;width:44px;padding:0;border-color:transparent;background:none;font-size:26px;font-weight:400;line-height:1}
+.x:hover{background:var(--alt)}
+#ownSaved{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--green-bg);font-size:14px;font-weight:600}
+.group{border:1px solid var(--line);border-radius:10px;margin-bottom:8px}
+.group summary{display:flex;gap:12px;align-items:center;min-height:48px;padding:8px 14px;cursor:pointer;font-weight:600;font-size:15px;list-style:none}
+.group summary::-webkit-details-marker{display:none}
+.group summary b{margin-left:auto;font:14px 'IBM Plex Mono',monospace}
+.group summary::after{content:'▾';color:var(--mute)}
+.group[open] summary::after{transform:rotate(180deg)}
+.group .grid{margin:0;padding:6px 14px 14px;align-items:start}
+.group .check small{margin-top:2px}
+.room:empty{display:none}
+label small.room{color:var(--green)}label small.over{color:var(--amber);font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin-bottom:14px}
 .wide{grid-column:1/-1}
 .err{color:var(--red);font-size:14px;margin:0 0 12px}
@@ -143,6 +159,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #cards{display:none}
 /* Phones: 16 columns don't fit, so each year is a card that opens to show the rest. */
 @media(max-width:700px){
+.head{top:-16px;margin:-16px -16px 8px;padding-left:16px}
 h1{font-size:clamp(19px,6.4vw,26px)}
 .top{gap:8px}
 #app{padding-top:14px}
@@ -222,13 +239,13 @@ dialog .end button{padding:0 14px}
  <div class="sheet" id="sheet"></div>
  <div id="cards"></div>
  <p class="note key" id="fxNote"></p>
- <p class="note key">Click a year to edit it and its bonuses. Monthly = base + incentive. A.Salary = monthly × 12. A.In = A.Salary + bonus months × base. Wage/H = base ÷ working hours per month. The current year is green. Years still ahead are yellow.</p>
+ <p class="note key">Click a year to edit it and its bonuses. Monthly = base + incentive. Average Salary = monthly × 12. Average In = Average Salary + bonus months × base. Wage/H = base ÷ working hours per month. The current year is green. Years still ahead are yellow.</p>
 </main>
 
 <dialog id="rowDlg" aria-labelledby="rowTitle"><form id="rowForm" novalidate>
- <h2 id="rowTitle">Add a year</h2>
+ <div class="head"><h2 id="rowTitle">Add a year</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
  <div class="grid">
-  <label>Year<input name="year" inputmode="numeric" maxlength="4"></label>
+  <label>Year<input name="year" inputmode="numeric" maxlength="4" autofocus></label>
   <label>Company<input name="company" maxlength="120" list="companies"></label>
   <label class="wide">Position<input name="position" maxlength="120"></label>
   <label>Base per month, <span class="cur"></span><input class="amt" name="base" inputmode="decimal"></label>
@@ -245,11 +262,11 @@ dialog .end button{padding:0 14px}
 <datalist id="companies"></datalist>
 
 <dialog id="bonusDlg" aria-labelledby="bonusTitle"><form id="bonusForm" novalidate>
- <h2 id="bonusTitle">Add a bonus</h2>
+ <div class="head"><h2 id="bonusTitle">Add a bonus</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
  <div class="grid">
-  <label>Year<input name="year" inputmode="numeric" maxlength="4"></label>
+  <label>Year<input name="year" inputmode="numeric" maxlength="4" autofocus></label>
   <label>Half<input name="half" maxlength="10" list="halves"><small>H1 or H2. Other labels, such as M2, are fine.</small></label>
-  <label>B.Salary per month, <span class="cur"></span><input class="amt" name="salary" inputmode="decimal"></label>
+  <label>Base Salary per month, <span class="cur"></span><input class="amt" name="salary" inputmode="decimal"></label>
   <label>Bonus amount, <span class="cur"></span><input class="amt" name="bonus" inputmode="decimal"></label>
  </div>
  <p class="err" id="bonusErr" role="alert"></p>
@@ -258,9 +275,9 @@ dialog .end button{padding:0 14px}
 <datalist id="halves"><option value="H1"><option value="H2"></datalist>
 
 <dialog id="setDlg" aria-labelledby="setTitle"><form id="setForm" novalidate>
- <h2 id="setTitle">Settings</h2>
+ <div class="head"><h2 id="setTitle">Settings</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
  <div class="grid">
-  <label>Birth year<input name="birthYear" inputmode="numeric" maxlength="4"><small>Used for the Age column.</small></label>
+  <label>Birth year<input name="birthYear" autofocus inputmode="numeric" maxlength="4"><small>Used for the Age column.</small></label>
   <label>Currency<input name="currency" maxlength="3"><small>Three letters, such as THB.</small></label>
   <label>1 USD equals<input name="rate" inputmode="decimal"><small>For USD amounts in years without their own rate. Leave empty to use today's rate.</small></label>
   <label>Working hours per month<input name="hours" inputmode="decimal"><small>Used for the Wage/H column.</small></label>
@@ -271,28 +288,46 @@ dialog .end button{padding:0 14px}
 </form></dialog>
 
 <dialog id="taxDlg" aria-labelledby="taxTitle"><form id="taxForm" novalidate>
- <h2 id="taxTitle" tabindex="-1" autofocus>Income tax</h2>
+ <div class="head"><h2 id="taxTitle" tabindex="-1" autofocus>Income tax</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
  <div id="taxSum"></div>
  <fieldset id="own">
   <legend>Your deductions</legend>
-  <p class="note">Amounts for the whole year, in THB. Enter only what you are allowed to deduct: legal limits aren't checked here.</p>
-  <div class="grid">
-   <label>Social security<input class="amt" name="social" inputmode="decimal"><small>At most 10,500 in 2026.</small></label>
-   <label>Provident fund<input class="amt" name="fund" inputmode="decimal"></label>
-   <label>Life and health insurance<input class="amt" name="insurance" inputmode="decimal"></label>
-   <label>Family<input class="amt" name="family" inputmode="decimal"><small>Spouse, children, parents.</small></label>
-   <label class="wide">Other<input class="amt" name="other" inputmode="decimal"><small>RMF, Thai ESG, home loan interest, donations and so on, added together.</small></label>
-  </div>
+  <p class="note">Open a group and enter what you pay or have for the whole year. The 2026 limits are applied for you.</p>
+  <p id="ownSaved" role="status"></p>
+  <details class="group"><summary><span>Family</span><b data-sum="family"></b></summary><div class="grid">
+    <label class="check wide"><input type="checkbox" name="spouse"><span>Spouse without income<small>60,000, if married for the whole year.</small></span></label>
+    <label>Number of children<input name="kids" inputmode="numeric" maxlength="2"><small>30,000 each.</small><small class="room" data-room="kids"></small></label>
+    <label>Of these, second or later children born from 2018<input name="kids2" inputmode="numeric" maxlength="2"><small>30,000 more each.</small><small class="room" data-room="kids2"></small></label>
+    <label>Number of parents you support<input name="parents" inputmode="numeric" maxlength="2"><small>30,000 each, aged 60 or over with income of 30,000 or less. Your spouse’s parents too, if your spouse has no income.</small><small class="room" data-room="parents"></small></label>
+  </div></details>
+  <details class="group"><summary><span>Insurance</span><b data-sum="insurance"></b></summary><div class="grid">
+    <label>Social security<input class="amt" name="social" inputmode="decimal"><small>Shown on your payslip.</small><small class="room" data-room="social"></small></label>
+    <label>Life insurance<input class="amt" name="life" inputmode="decimal"><small>Policies of 10 years or more.</small><small class="room" data-room="life"></small></label>
+    <label>Your health insurance<input class="amt" name="health" inputmode="decimal"><small>Shares its limit with life insurance.</small><small class="room" data-room="health"></small></label>
+    <label>Parents' health insurance<input class="amt" name="parentHealth" inputmode="decimal"><small class="room" data-room="parentHealth"></small></label>
+  </div></details>
+  <details class="group"><summary><span>Retirement and funds</span><b data-sum="funds"></b></summary><div class="grid">
+    <label>Provident fund<input class="amt" name="fund" inputmode="decimal"><small>Your own part, not your employer’s.</small><small class="room" data-room="fund"></small></label>
+    <label>Pension insurance<input class="amt" name="pension" inputmode="decimal"><small class="room" data-room="pension"></small></label>
+    <label>RMF<input class="amt" name="rmf" inputmode="decimal"><small>Shares 500,000 with the provident fund and pension insurance.</small><small class="room" data-room="rmf"></small></label>
+    <label>Thai ESG<input class="amt" name="esg" inputmode="decimal"><small class="room" data-room="esg"></small></label>
+  </div></details>
+  <details class="group"><summary><span>Home, donations and other</span><b data-sum="more"></b></summary><div class="grid">
+    <label>Home loan interest<input class="amt" name="home" inputmode="decimal"><small class="room" data-room="home"></small></label>
+    <label>Donations<input class="amt" name="give" inputmode="decimal"><small class="room" data-room="give"></small></label>
+    <label>Donations to education, sports or state hospitals<input class="amt" name="give2" inputmode="decimal"><small>Enter what you gave: it counts double.</small><small class="room" data-room="give2"></small></label>
+    <label>Other<input class="amt" name="other" inputmode="decimal"><small>Political parties, solar rooftop, disability care and so on. Limits not checked.</small><small class="room" data-room="other"></small></label>
+  </div></details>
  </fieldset>
  <div id="taxBands"></div>
- <p class="note">An estimate with Thailand's 2026 rates. Every employee gets 50% of income, up to 100,000, for expenses and a 60,000 personal allowance. Income is taken as the amount before tax.</p>
+ <p class="note">An estimate with Thailand's 2026 rates. Income is taken as the amount before tax. Check with the Revenue Department before you file.</p>
  <p class="err" id="taxErr" role="alert"></p>
  <div class="row end"><button type="button" data-close>Close</button><button class="main" type="submit">Save</button></div>
 </form></dialog>
 
 <dialog id="pasteDlg" aria-labelledby="pasteTitle"><form id="pasteForm">
- <h2 id="pasteTitle">Paste from Excel</h2>
- <label>In your sheet, select one table from its Year title down to the last row, copy, then paste here<textarea id="pasteText" rows="7" wrap="off" spellcheck="false"></textarea></label>
+ <div class="head"><h2 id="pasteTitle">Paste from Excel</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+ <label>In your sheet, select one table from its Year title down to the last row, copy, then paste here<textarea id="pasteText" autofocus rows="7" wrap="off" spellcheck="false"></textarea></label>
  <div id="pasteInfo" role="status"></div>
  <div class="row end"><button type="button" data-close>Cancel</button><button class="main" id="pasteGo" type="submit" disabled>Add to my page</button></div>
 </form></dialog>

@@ -10,11 +10,13 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   admins on purpose, unlike most `user<Thing>` rules here. No figure goes to localStorage.
 - **Data**: `userGrowingUp/{uid}` = `{ years: { "2020": { position, company, base, incentive, bonusMonths, rate, note } },
   bonuses: { "<id>": { year, half, salary, bonus, n } }, birthYear, currency, rate, hours, links: { "<company>": url },
-  deductions: { social, fund, insurance, family, other }, updatedAt }`. Only typed values are stored; the other columns are calculated.
+  deductions: { spouse, kids, kids2, parents (counts), social, life, health, … (baht; `GROUPS` in `app.js`) }, updatedAt }`. Only typed values are stored; the other columns are calculated.
   A new top-level field needs the rule's `hasOnly` list updated and deployed first.
 - **Formulas** (top of `calc.js`) were inferred from the column titles of a screenshot with no figures: base and
   incentive are per month, bonus is in months of base, Wage/H is base / `hours` (per month). The paste dialog compares the sheet's
   own Monthly, A.Salary and A.In with ours and says where they differ.
+- **Column names**: the page says "Average Salary", "Average In", "Base Growth %" and "Base Salary" (owner's words) for the sheet's A.Salary, A.In, B.Growth and
+  B.Salary. The two "Average" ones are yearly totals. Pasting accepts both spellings.
 - **Half-year bonuses** were a second table and are now in the year's row (owner's request): Bonus H1 = months 1-6, H2 = the rest;
   each one, with its Ratio = bonus / B.Salary, is edited inside the year. A.In still uses Bonus(M) × base, not the amounts.
   Rows have ids because a half can appear twice in a year. Ratios add up to that year's Bonus(M), replacing the typed one
@@ -24,7 +26,7 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
 - **Hide details** (tick box, per device: `localStorage["growingup_less"]`): leaves out Wage/H, Incentive, Bonus H1/H2 and Bonus(M), the owner's pick.
   Only the display changes; draw columns from `cols()`, not `COLS`.
 - **Tax** (`thaiTax` in `calc.js`): the button under the income opens an estimate for the latest year: Thai rates, standard expenses, personal allowance
-  and the owner's own `deductions` (typed in that window; legal limits aren't checked). Shown only when the home currency is THB. Review `TAX_BANDS` and the 2026 wording in `index.html` every year.
+  and the person's own `deductions`: `ownDeductions` applies the 2026 legal limits and the window shows what counts, the room left and the tax saved. Shown only when the home currency is THB. Review `TAX_BANDS`, `ownDeductions` and the 2026 wording every year (Thai ESG drops to 100,000 in 2027).
 - **Languages** (`lang.js`): English, Thai, French. The English text is the key: write fixed texts in English in `index.html`, use `tx('…')` in `app.js`
   (`say`/`msg`/`gate` translate by themselves), and add both translations to `WORDS`; `npm test` fails on a missing one. Don't put a ternary inside `tx()`, or the test can't see the texts.
   French is stored as `localStorage["growingup_lang"]` because the shared `lang` key only knows th/en. Number format is the same in every language.
