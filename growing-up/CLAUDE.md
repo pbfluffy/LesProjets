@@ -22,6 +22,6 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
 - **Phones** (≤ 700 px): the table is replaced by one card per year (`renderCards`), newest first; tap to see every figure.
 - **Hide amounts** (Settings, per device: `localStorage["growingup_hide"]`): every amount on the page must be printed with
   `amount()` or `wage()`, never `money()` directly, or it won't be masked. The paste preview is left readable on purpose.
-- **Icon**: `icons/icon.svg` is the source (sprout on rising steps, nothing about pay); the PNGs are renders of it at 512, 192
-  (rounded) and 180 (square, iOS rounds it). Not a PWA: no manifest or service worker.
+- **Icon** (`icons/*.png`, 512 and 192 rounded, 180 square because iOS rounds it): a real photo of Pumba, the owner's corgi, cut out on the
+  app's green with a sprout growing from his head (owner's choice over cartoon versions). Not a PWA: no manifest or service worker.
 - **Colours** follow the sheet: green = the current year (automatic; old docs may still hold an unused `mark`), yellow = a year still ahead (left out of the totals).
