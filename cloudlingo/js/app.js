@@ -441,7 +441,9 @@
   // connected to a Google account on the home page opens that same account.
   // On phones LINE may send the person back to a different browser than the
   // one they started in; then that browser parks the sign-in on the Worker
-  // under a one-time id, and the starting browser collects it when they return.
+  // under a one-time id and shows a 6-digit code, and the starting browser
+  // collects it when they return and type the code (shared/lineCode.js).
+  const lineCode = () => import('/shared/lineCode.js');
   const LINE_WORKER = 'https://village-77.pbfluffygaming.workers.dev';
   const LINE_CHANNEL_ID = '2012133281';
   const LINE_REDIRECT = location.origin + location.pathname.replace(/index\.html$/, '');
@@ -462,7 +464,7 @@
   async function postLine(path, body) {
     const res = await fetch(LINE_WORKER + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) { const err = new Error(data.error || 'LINE request failed'); err.status = res.status; throw err; }
+    if (!res.ok) { const err = new Error(data.error || 'LINE request failed'); err.status = res.status; err.data = data; throw err; }
     return data;
   }
   async function signInWithLine(result) {
@@ -493,8 +495,8 @@
     try {
       if (startedHere) await signInWithLine(await postLine('/line-auth', { code, redirectUri: LINE_REDIRECT }));
       else if (!pending) {
-        await postLine('/line-auth', { code, redirectUri: LINE_REDIRECT, handoff: id });
-        infoModal(t('line_elsewhere_t'), t('line_elsewhere'), 'happy');
+        const parked = await postLine('/line-auth', { code, redirectUri: LINE_REDIRECT, handoff: id });
+        (await lineCode()).showLineCode({ code: parked.code, lang });
       } else infoModal(t('signin_failed'), t('line_failed'));
     } catch { infoModal(t('signin_failed'), t('line_failed')); }
     return true;
@@ -505,13 +507,23 @@
     if (!pending) { clearLinePending(); return; }
     if (collectingLine || !fb || fb.auth.currentUser) return;
     collectingLine = true;
+    const handoff = pending.state.slice(1);
     try {
-      const res = await fetch(LINE_WORKER + '/line-handoff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ handoff: pending.state.slice(1) }) });
-      if (res.status !== 404) { // 404: not finished in the other browser yet
-        clearLinePending();
-        if (res.ok) await signInWithLine(await res.json());
-      }
-    } catch { /* try again next time the page is shown */ }
+      await postLine('/line-handoff', { handoff });
+    } catch (e) {
+      try {
+        if (e.status === 404 && e.data.needsCode) { // finished in the other browser, which shows the code
+          (await lineCode()).askLineCode({
+            lang, onCancel: clearLinePending,
+            submit: async code => {
+              try { await signInWithLine(await postLine('/line-handoff', { handoff, code })); }
+              catch (err) { if (err.status !== 403) clearLinePending(); throw err; }
+              clearLinePending();
+            },
+          });
+        } else if (e.status && e.status !== 404) clearLinePending();
+      } catch { /* the code window didn't load: try again next time the page is shown */ }
+    }
     collectingLine = false;
   }
 

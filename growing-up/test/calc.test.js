@@ -106,7 +106,7 @@ test('thaiTax: standard deductions, each band and the edges', () => {
   assert.equal(thaiTax(310000).tax, 0); // net exactly 150,000
   assert.deepEqual([thaiTax(80000).expenses, thaiTax(80000).net, thaiTax(80000).tax], [40000, 0, 0]);
   assert.equal(thaiTax(0).percent, 0);
-  assert.deepEqual([thaiTax(1501100).tax, thaiTax(1501100, 100000).tax], [200275, 175275]); // 25 % of the 100,000 saved
+  assert.deepEqual([thaiTax(1500000).tax, thaiTax(1500000, 100000).tax], [200000, 175000]); // 25 % of the 100,000 saved
   assert.deepEqual([thaiTax(200000, 999999).other, thaiTax(200000, 999999).net], [40000, 0]); // never below zero
   assert.equal(thaiTax(1160000).percent.toFixed(2), '9.91');
 });

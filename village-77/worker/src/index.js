@@ -1,17 +1,19 @@
 // village-77 Worker for the village app:
 //
 //   POST /line-auth   { code, redirectUri }  or  { idToken }  (from LIFF, inside LINE)
-//       With { handoff } (iPhone home-screen app) the sign-in is parked for
-//   POST /line-handoff { handoff }  — the app collects it after LINE ends in Safari.
+//       With { handoff } (iPhone home-screen app) the sign-in is parked and answered with a
+//       6-digit code, shown to the person.
+//   POST /line-handoff { handoff, code }  — the app collects it, with that code typed in,
+//       after LINE ends in Safari.
 //       Sign in with LINE. Trades the LINE Login authorization code for the
 //       user's LINE profile, then mints a Firebase custom token (uid
 //       "line:<LINE user id>") the app signs in with. Firebase has no LINE
 //       provider, so this is the bridge.
 //
-//   POST /line-link-start, /line-unlink, /line-link-status (Authorization:
-//       Bearer <Firebase ID token>) and /line-link { code, redirectUri,
-//       linkState } — the site's home page: connect LINE to a Google
-//       account, so LINE sign-in there opens it (see handleLineLink).
+//   POST /line-link-start, /line-link-confirm, /line-unlink, /line-link-status
+//       (Authorization: Bearer <Firebase ID token>) and /line-link { code,
+//       redirectUri, linkState } — the site's home page: connect LINE to a
+//       Google account, so LINE sign-in there opens it (see handleLineLink).
 //
 //   POST /upload      multipart "file"  (Authorization: Bearer <Firebase ID token>)
 //       Stores a post photo in R2 and returns its URL. Photos used to live
@@ -172,11 +174,15 @@ async function handleLineAuth(request, env, origin) {
   // Started from the iPhone home-screen app: LINE sent the user back to
   // Safari, not to the app. Park the sign-in under the app's one-time
   // hand-off id; the app collects it with /line-handoff when it's reopened.
+  // The id alone isn't enough: it sits in a link anyone can make and send to
+  // somebody else, who would then sign in *for the sender*. So this browser
+  // gets a code to show, and the app must send that too.
   if (isHandoffId(handoff)) {
+    const typed = newCode()
     await env.BUCKET.put(HANDOFF_PREFIX + handoff, JSON.stringify({
-      customToken, name, picture, expires: Date.now() + HANDOFF_TTL_MS,
+      customToken, name, picture, code: typed, tries: 0, expires: Date.now() + HANDOFF_TTL_MS,
     }))
-    return json({ handedOff: true }, 200, origin)
+    return json({ handedOff: true, code: typed }, 200, origin)
   }
   return json({ customToken, name, picture }, 200, origin)
 }
@@ -245,9 +251,13 @@ async function requestUser(request) {
 //       one-time id (10 minutes) to the signed-in account; the page puts it
 //       in LINE's `state` ("l" + id).
 //   POST /line-link { code, redirectUri, linkState: id } — from whichever
-//       browser LINE returned to: connects that LINE account to the account
-//       the id was made for. Only the starting browser and LINE ever see the
-//       id, so nobody else can connect their LINE to someone's account.
+//       browser LINE returned to. Signed in there as the account the id was
+//       made for (Bearer): connected at once. Otherwise it answers with a
+//       6-digit code to show, and
+//   POST /line-link-confirm { code } (Bearer) — from the starting browser,
+//       with that code typed in, connects them. Without this step somebody
+//       could send their own link to another person, whose LINE would then
+//       open the sender's account.
 // One LINE account per Firebase account; connecting another LINE replaces
 // the old one. LINE sign-in on the home page then opens this same account.
 const LINK_STATE_PREFIX = '_linkstate/'          // _linkstate/<id> -> { uid, expires }
@@ -273,16 +283,38 @@ async function handleLineLink(request, env, origin) {
   if (!isHandoffId(linkState)) return json({ error: 'bad link id' }, 400, origin)
   const started = await env.BUCKET.get(LINK_STATE_PREFIX + linkState)
   if (!started) return json({ error: 'link expired — start again' }, 410, origin)
-  const { uid, expires } = JSON.parse(await started.text())
+  const { uid, expires, sub: waiting } = JSON.parse(await started.text())
   // One use only, whatever happens next.
   await env.BUCKET.delete([LINK_STATE_PREFIX + linkState, LINK_STATE_UID_PREFIX + uid])
-  if (expires < Date.now()) return json({ error: 'link expired — start again' }, 410, origin)
+  if (waiting || expires < Date.now()) return json({ error: 'link expired — start again' }, 410, origin)
   if (!MAIN_REDIRECTS.includes(redirectUri)) return json({ error: 'bad redirectUri' }, 400, origin)
-  const user = { sub: uid }
   const r = await lineProfile(env, { code, redirectUri })
   if (r.error) return json({ error: r.error }, r.status, origin)
   const sub = r.profile.sub
 
+  const user = await requestUser(request)
+  if (user && user.sub === uid) return connectLine(env, uid, sub, origin)
+  const typed = newCode()
+  await env.BUCKET.put(LINK_STATE_PREFIX + linkState, JSON.stringify({ uid, sub, code: typed, tries: 0, expires: Date.now() + LINK_STATE_TTL_MS }))
+  await env.BUCKET.put(LINK_STATE_UID_PREFIX + uid, linkState)
+  return json({ needsCode: true, code: typed }, 200, origin)
+}
+
+async function handleLineLinkConfirm(request, env, origin) {
+  const user = await requestUser(request)
+  if (!user) return json({ error: 'sign in first' }, 401, origin)
+  const { code } = await request.json().catch(() => ({}))
+  const open = await env.BUCKET.get(LINK_STATE_UID_PREFIX + user.sub)
+  if (!open) return json({ error: 'link expired — start again' }, 410, origin)
+  const r = await redeem(env, LINK_STATE_PREFIX + (await open.text()), code)
+  if (r.error) return json({ error: r.error }, r.status, origin)
+  await env.BUCKET.delete(LINK_STATE_UID_PREFIX + user.sub)
+  if (r.parked.uid !== user.sub) return json({ error: 'link expired — start again' }, 410, origin)
+  return connectLine(env, user.sub, r.parked.sub, origin)
+}
+
+async function connectLine(env, uid, sub, origin) {
+  const user = { sub: uid }
   const existing = await env.BUCKET.get(LINK_PREFIX + sub)
   if (existing && (await existing.text()) !== user.sub) {
     return json({ error: 'This LINE account is connected to another account', code: 'taken' }, 409, origin)
@@ -307,29 +339,72 @@ async function handleLineUnlink(request, env, origin) {
   return json({ linked: false }, 200, origin)
 }
 
-// POST /line-link-status (Bearer) → { linked }
+// POST /line-link-status (Bearer) → { linked, needsCode } (needsCode: LINE is done, the code is still to be typed)
 async function handleLineLinkStatus(request, env, origin) {
   const user = await requestUser(request)
   if (!user) return json({ error: 'sign in first' }, 401, origin)
-  return json({ linked: !!(await env.BUCKET.head(LINK_UID_PREFIX + user.sub)) }, 200, origin)
+  const open = await env.BUCKET.get(LINK_STATE_UID_PREFIX + user.sub)
+  const started = open && await env.BUCKET.get(LINK_STATE_PREFIX + (await open.text()))
+  const state = started ? JSON.parse(await started.text()) : null
+  return json({
+    linked: !!(await env.BUCKET.head(LINK_UID_PREFIX + user.sub)),
+    needsCode: !!(state && state.sub && state.expires > Date.now()),
+  }, 200, origin)
+}
+
+// The 6-digit code that proves the browser that started and the one LINE
+// returned to belong to the same person (shared/lineCode.js shows and asks).
+const CODE_TRIES = 5
+function newCode() {
+  // Rejection sampling, so every code is equally likely.
+  const n = new Uint32Array(1)
+  do crypto.getRandomValues(n); while (n[0] >= 4294000000)
+  return String(n[0] % 1000000).padStart(6, '0')
+}
+
+// Checks a typed code against a parked object { code, tries, expires, … }.
+// → { parked } (and it's gone: one use only) or { error, status }:
+// 404 not there yet or no code sent, 403 wrong, 409 two at once, 410 over.
+// The try is counted *before* comparing, and only if nobody else wrote in
+// between, so sending many guesses at the same moment gains nothing.
+async function redeem(env, key, code) {
+  const obj = await env.BUCKET.get(key)
+  if (!obj) return { error: 'not finished yet', status: 404 }
+  const parked = JSON.parse(await obj.text())
+  if (parked.expires < Date.now() || parked.tries >= CODE_TRIES) {
+    await env.BUCKET.delete(key)
+    return { error: 'expired', status: 410 }
+  }
+  if (!parked.code) return { error: 'not finished yet', status: 404 }
+  if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return { error: 'needs the code', status: 404, needsCode: true }
+  parked.tries += 1
+  const counted = await env.BUCKET.put(key, JSON.stringify(parked), { onlyIf: { etagMatches: obj.etag } })
+  if (!counted) return { error: 'try again', status: 409 }
+  if (code !== parked.code) {
+    if (parked.tries < CODE_TRIES) return { error: 'wrong code', status: 403 }
+    await env.BUCKET.delete(key)
+    return { error: 'too many tries', status: 410 }
+  }
+  await env.BUCKET.delete(key)
+  return { parked }
 }
 
 // Home-screen app sign-in hand-off (see handleLineAuth). The id is 32 random
 // hex characters made by the app; a parked sign-in can be collected once,
-// within 10 minutes.
+// within 10 minutes, with the code shown where LINE ended. Without a code the
+// answer stays 404 (older copies of the apps then simply keep waiting) plus
+// needsCode once there is something to collect.
 const HANDOFF_PREFIX = '_handoff/'
 const HANDOFF_TTL_MS = 10 * 60 * 1000
 const isHandoffId = (id) => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id)
 
 async function handleHandoff(request, env, origin) {
-  const { handoff } = await request.json().catch(() => ({}))
+  const { handoff, code } = await request.json().catch(() => ({}))
   if (!isHandoffId(handoff)) return json({ error: 'bad handoff id' }, 400, origin)
-  const obj = await env.BUCKET.get(HANDOFF_PREFIX + handoff)
-  if (!obj) return json({ pending: true }, 404, origin)
-  await env.BUCKET.delete(HANDOFF_PREFIX + handoff) // one use only
-  const parked = JSON.parse(await obj.text())
-  if (parked.expires < Date.now()) return json({ error: 'expired' }, 410, origin)
-  const { customToken, name, picture } = parked
+  const r = await redeem(env, HANDOFF_PREFIX + handoff, code)
+  if (r.status === 404) return json({ pending: true, needsCode: !!r.needsCode }, 404, origin)
+  if (r.error) return json({ error: r.error }, r.status, origin)
+  const { customToken, name, picture } = r.parked
   console.log('[line-auth] ok via home-screen hand-off')
   return json({ customToken, name, picture }, 200, origin)
 }
@@ -524,6 +599,7 @@ export default {
       if (request.method === 'POST' && url.pathname === '/line-handoff') return await handleHandoff(request, env, origin)
       if (request.method === 'POST' && url.pathname === '/line-link-start') return await handleLineLinkStart(request, env, origin)
       if (request.method === 'POST' && url.pathname === '/line-link') return await handleLineLink(request, env, origin)
+      if (request.method === 'POST' && url.pathname === '/line-link-confirm') return await handleLineLinkConfirm(request, env, origin)
       if (request.method === 'POST' && url.pathname === '/line-unlink') return await handleLineUnlink(request, env, origin)
       if (request.method === 'POST' && url.pathname === '/line-link-status') return await handleLineLinkStatus(request, env, origin)
       if (request.method === 'POST' && url.pathname === '/log') return await handleClientLog(request, origin)

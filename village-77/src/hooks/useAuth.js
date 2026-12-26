@@ -5,6 +5,7 @@ import {
 } from '../firebase'
 import { WORKER_URL, LINE_CHANNEL_ID, OWNER_UID } from '../config'
 import { liffIdToken } from '../liff'
+import { showLineCode, askLineCode } from '../../../shared/lineCode.js'
 
 // LINE Login: the app sends the visitor to LINE, LINE sends them back to
 // this page with ?code=…&state=…, and the Worker trades the code for a
@@ -24,8 +25,9 @@ export const lineConfigured = !!LINE_CHANNEL_ID
 // in Safari and LINE sends the user back to Safari, not to the installed
 // app — which has its own, separate sign-in. So from the installed app the
 // sign-in is handed off: the app makes a one-time id and puts it in the
-// LINE `state` ("h" + id); Safari finishes the login and parks it on the
-// Worker under that id; the app collects it when the user switches back.
+// LINE `state` ("h" + id); Safari finishes the login, parks it on the Worker
+// under that id and shows a 6-digit code; the app collects it when the user
+// switches back and types the code (shared/lineCode.js says why it's needed).
 const isHomeScreenApp = window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true
 const HANDOFF_KEY = 'village_line_handoff' // { id, started } while waiting
 const HANDOFF_MAX_MS = 10 * 60 * 1000 // the Worker drops parked sign-ins after this
@@ -98,8 +100,11 @@ async function finishLineLogin() {
 
   // Started from the home-screen app: park the sign-in for it (see above).
   const handoff = /^h[0-9a-f]{32}$/.test(state) ? state.slice(1) : null
-  if (handoff) {
-    await postWorker('/line-auth', { code, redirectUri: REDIRECT_URI, handoff })
+  if (handoff && readHandoff()?.id === handoff) {
+    clearHandoff() // LINE came back to the app itself (Android does): nothing to hand over
+  } else if (handoff) {
+    const parked = await postWorker('/line-auth', { code, redirectUri: REDIRECT_URI, handoff })
+    showLineCode({ code: parked.code, lang: siteLang() })
     return 'handedOff'
   }
   await signInViaWorker({ code, redirectUri: REDIRECT_URI })
@@ -112,9 +117,13 @@ async function postWorker(path, body) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'LINE sign-in failed')
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    throw Object.assign(new Error(data.error || 'LINE sign-in failed'), { status: res.status, needsCode: data.needsCode })
+  }
   return res.json()
 }
+const siteLang = () => { try { return localStorage.getItem('lang') || 'th' } catch { return 'th' } }
 
 // Worker trades a LINE code or ID token for a Firebase custom token.
 async function signInViaWorker(body) {
@@ -201,18 +210,30 @@ export function useAuth() {
         return setWaitingHandoff(false)
       }
       busy = true
+      const over = () => { clearHandoff(); setWaitingHandoff(false) }
       try {
-        const res = await fetch(WORKER_URL + '/line-handoff', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ handoff: h.id }),
-        })
-        if (res.status === 404) return // Safari hasn't finished yet
-        clearHandoff()
-        setWaitingHandoff(false)
-        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'LINE sign-in failed')
-        await completeSignIn(await res.json())
+        await postWorker('/line-handoff', { handoff: h.id })
       } catch (e) {
+        if (!e.status) return // offline for a moment: the next check tries again
+        if (e.status === 404) {
+          // needsCode: Safari has finished and shows the code. Otherwise it hasn't finished yet.
+          if (e.needsCode) {
+            askLineCode({
+              lang: siteLang(), onCancel: over,
+              submit: async (code) => {
+                try {
+                  await completeSignIn(await postWorker('/line-handoff', { handoff: h.id, code }))
+                } catch (err) {
+                  if (err.status !== 403) over()
+                  throw err
+                }
+                over()
+              },
+            })
+          }
+          return
+        }
+        over()
         console.error('[village] home-screen sign-in failed:', e)
         setLoginError(e.message)
       } finally {
