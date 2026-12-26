@@ -21,7 +21,7 @@ export function num(v) {
   return Number(s);
 }
 
-/** years = { "2020": {position, company, base, incentive, bonusMonths, rate, note, mark} } -> rows, oldest first. */
+/** years = { "2020": {position, company, base, incentive, bonusMonths, rate, note} } -> rows, oldest first. */
 export function compute(years, { birthYear = null, rate = null, bonuses = null } = {}) {
   const fromBonuses = bonusMonthsByYear(bonuses);
   let lastBase = null, lastIn = null;
@@ -34,7 +34,7 @@ export function compute(years, { birthYear = null, rate = null, bonuses = null }
     const fx = num(r.rate) || num(rate);
     const growth = (now, before) => (now === null || !before ? null : (now / before - 1) * 100);
     const row = {
-      year, position: r.position || '', company: r.company || '', note: r.note || '', mark: !!r.mark,
+      year, position: r.position || '', company: r.company || '', note: r.note || '',
       base, incentive, bonusMonths, rate: num(r.rate), monthly, aSalary, aIn,
       usd: aIn === null || !fx ? null : aIn / fx,
       baseGrowth: growth(base, lastBase), growth: growth(aIn, lastIn),
@@ -162,7 +162,7 @@ export function parseSheet(text, saved = {}) {
     if (!Object.entries(r).some(([k, v]) => k !== 'year' && v)) continue;
     years[r.year] = {
       position: (r.position || '').slice(0, 120), company: (r.company || '').slice(0, 120), note: (r.note || '').slice(0, 500),
-      base: num(r.base), incentive: num(r.incentive), bonusMonths: num(r.bonusMonths), rate: null, mark: false,
+      base: num(r.base), incentive: num(r.incentive), bonusMonths: num(r.bonusMonths), rate: null,
     };
     sheet[r.year] = r;
     const age = num(r.age);

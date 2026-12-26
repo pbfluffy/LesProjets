@@ -7,7 +7,7 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   parsing, tested by `npm test`). `deploy.yml` copies the three files and stamps the commit into `?v=dev`.
 - **Sign-in**: any Google account, and each account only sees its own data. The rule `userGrowingUp/{uid}` leaves out
   admins on purpose, unlike most `user<Thing>` rules here. Nothing goes to localStorage.
-- **Data**: `userGrowingUp/{uid}` = `{ years: { "2020": { position, company, base, incentive, bonusMonths, rate, note, mark } },
+- **Data**: `userGrowingUp/{uid}` = `{ years: { "2020": { position, company, base, incentive, bonusMonths, rate, note } },
   bonuses: { "<id>": { year, half, salary, bonus, n } }, birthYear, currency, rate, hours, updatedAt }`. Only typed values are stored; the other columns are calculated.
   A new top-level field needs the rule's `hasOnly` list updated and deployed first.
 - **Formulas** (top of `calc.js`) were inferred from the column titles of a screenshot with no figures: base and
@@ -16,4 +16,4 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
 - **Half-year bonuses** (second table): Ratio = bonus / B.Salary, Wage/H = B.Salary / `hours` (per month; owner's answer).
   Rows have ids because a half can appear twice in a year. Ratios add up to that year's Bonus(M), replacing the typed one
   (owner's choice). Pasting this table replaces all bonuses of the years it contains.
-- **Colours** follow the sheet: green = a year the user marked, yellow = a year still ahead (left out of the totals).
+- **Colours** follow the sheet: green = the current year (automatic; old docs may still hold an unused `mark`), yellow = a year still ahead (left out of the totals).

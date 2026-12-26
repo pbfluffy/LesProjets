@@ -62,8 +62,8 @@ tbody th button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;paddin
 tbody th button:focus-visible{outline:3px solid var(--green);outline-offset:-3px}
 tbody tr{cursor:pointer}
 tbody tr:hover>*{background:var(--alt)}
-/* Same meaning as the sheet's colours: green = a year you marked, yellow = still ahead. */
-tr.mark>*{background:var(--green-bg)}
+/* The sheet's colours: green = the current year, yellow = still ahead. */
+tr.now>*{background:var(--green-bg)}
 tr.future>*{background:var(--amber-bg)}
 .up{color:var(--green)}.down{color:var(--red)}
 .empty{padding:36px 20px;text-align:center}
@@ -79,8 +79,6 @@ dialog{border:1px solid var(--strong);border-radius:14px;padding:20px;width:min(
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin-bottom:14px}
 .wide{grid-column:1/-1}
-.check{display:flex;gap:10px;align-items:center;min-height:44px}
-.check input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--green)}
 .err{color:var(--red);font-size:14px;margin:0 0 12px}
 .err:empty{display:none}
 .end{justify-content:flex-end}.end .danger{margin-right:auto}
@@ -112,7 +110,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <span id="msg" role="status"></span>
  </div>
  <div class="sheet" id="sheet"></div>
- <p class="note key">Click a year to edit it. Monthly = base + incentive. A.Salary = monthly × 12. A.In = A.Salary + bonus months × base. Yellow years are still ahead.</p>
+ <p class="note key">Click a year to edit it. Monthly = base + incentive. A.Salary = monthly × 12. A.In = A.Salary + bonus months × base. The current year is green. Years still ahead are yellow.</p>
  <section class="half" aria-labelledby="halfTitle">
   <div class="row tools"><h2 id="halfTitle">Bonuses by half-year</h2><button id="addBonus" type="button">Add a bonus</button></div>
   <div class="sheet" id="bonuses"></div>
@@ -132,7 +130,6 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <label><span id="rateLabel">1 USD that year</span><input name="rate" inputmode="decimal"></label>
   <label class="wide">Note<textarea name="note" maxlength="500" rows="2"></textarea></label>
  </div>
- <label class="check"><input type="checkbox" name="mark">Mark this year in green</label>
  <p class="err" id="rowErr" role="alert"></p>
  <div class="row end"><button class="danger" id="del" type="button">Delete year</button><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
 </form></dialog>
