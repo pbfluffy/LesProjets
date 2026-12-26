@@ -17,8 +17,6 @@ const fb = initializeApp({
   appId: '1:675478948836:web:3ad94d736b6a677d8495f1',
 });
 const auth = getAuth(fb), db = getFirestore(fb);
-// Installable app: sw.js saves the app's files, never any figures.
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Service worker not registered:', e));
 const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt: 'select_account' });
 
 const $ = (id) => document.getElementById(id);

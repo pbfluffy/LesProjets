@@ -4,7 +4,7 @@ Private, sign-in-only version of the owner's salary spreadsheet: one row per yea
 Live: `/growing-up/`. `noindex`, not on the landing page.
 
 - **Static, no build**: `index.html` (markup + CSS), `app.js` (page + Firebase), `calc.js` (pure maths and Excel-paste
-  parsing, tested by `npm test`). `deploy.yml` copies the three files, `sw.js`, the manifest and `icons/`, and stamps the commit into `?v=dev`
+  parsing, tested by `npm test`). `deploy.yml` copies the three files, `update.js`, `sw.js`, the manifest and `icons/`, and stamps the commit into `?v=dev`
   and the `VERSION` in `sw.js`. A new file must be added to that copy step.
 - **Sign-in**: any Google account, and each account only sees its own data. The rule `userGrowingUp/{uid}` leaves out
   admins on purpose, unlike most `user<Thing>` rules here. No figure goes to localStorage.
@@ -27,6 +27,8 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   `amount()` or `wage()`, never `money()` directly, or it won't be masked. The paste preview is left readable on purpose.
 - **Icon** (`icons/*.png`, 512 and 192 rounded, 180 square because iOS rounds it): a real photo of Pumba, the owner's corgi, cut out on the
   app's green with a sprout growing from his head (owner's choice over cartoon versions). `icon-512-maskable.png` is a square version with everything inside the middle 80 %, for Android.
+- **Updates** (`update.js`): same as Stock Ranges. The version shows at the bottom; `version.json` is checked on opening, on coming back and every
+  5 minutes, and a new version reloads by itself, but never with a dialog open, a field focused or a save under way.
 - **PWA** (`manifest.webmanifest`, `sw.js`): installable. Offline it opens and says the figures need a connection: the service worker saves
   only the app's files, SDK and fonts, and Firestore keeps no copy on disk. Don't add `persistentLocalCache`: figures would stay on the device.
 - **Colours** follow the sheet: green = the current year (automatic; old docs may still hold an unused `mark`), yellow = a year still ahead (left out of the totals).
