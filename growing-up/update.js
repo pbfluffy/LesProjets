@@ -5,6 +5,8 @@
 // BUILD is replaced at deploy (deploy.yml): 1.0000 plus 0.0001 per commit to this folder, so other apps' deploys don't reload it.
 const BUILD = 'dev';
 const CHECK_MS = 5 * 60 * 1000, RETRY_MS = 5 * 1000, SW_WAIT_MS = 8000, TRIED = 'gu-update';
+// Here and not in lang.js, so this file depends on nothing else.
+const PILL = { en: 'Updating to the latest version…', th: 'กำลังอัปเดตเป็นเวอร์ชันล่าสุด…', fr: 'Mise à jour vers la dernière version…' };
 let registration = null, pending = false;
 
 const label = document.createElement('div');
@@ -16,7 +18,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then
 
 function busy() {
   if (document.querySelector('dialog[open], [popover]:popover-open')) return true;
-  if (document.getElementById('msg').textContent === 'Saving…') return true;
+  if (document.getElementById('msg').dataset.busy) return true;
   return !!document.activeElement?.matches('input:not([type=checkbox]), textarea, select');
 }
 
@@ -39,7 +41,7 @@ async function apply() {
   await newestWorker();
   if (busy()) { setTimeout(apply, RETRY_MS); return; } // a form was opened while we waited
   const pill = document.createElement('div');
-  pill.id = 'updating'; pill.setAttribute('role', 'status'); pill.textContent = 'Updating to the latest version…';
+  pill.id = 'updating'; pill.setAttribute('role', 'status'); pill.textContent = PILL[document.documentElement.lang] || PILL.en;
   document.body.append(pill);
   setTimeout(() => {
     if (busy()) { pill.remove(); setTimeout(apply, RETRY_MS); } else location.reload();

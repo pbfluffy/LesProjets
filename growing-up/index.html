@@ -51,6 +51,7 @@ label small{display:block;font-weight:400;color:var(--mute)}
 #taxBands th,#taxBands td{position:static;height:36px;padding:0 6px;border-right:0;background:none;font-size:14px}
 #taxBands tr>:first-child{text-align:left}
 @media(max-width:400px){#taxBands td{font-size:13px}#taxBands th,#taxBands td{padding:0 4px}}
+#taxBands th{white-space:normal;line-height:1.25}
 #taxBands tr.now>*{background:var(--green-bg)}
 #build{padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);text-align:center;color:var(--mute);font:12px/1.4 'IBM Plex Mono',monospace}
 #updating{position:fixed;z-index:9;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:999px;background:var(--accent);color:var(--on);font-size:14px;font-weight:600;white-space:nowrap}
@@ -106,6 +107,14 @@ tr.future>*{background:var(--amber-bg)}
 .switch button:first-child{border-radius:10px 0 0 10px}
 .switch button:last-child{border-radius:0 10px 10px 0}
 .switch [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.langs button{min-width:42px;padding:0 8px;font-size:13px}
+.top .langs{margin-left:auto}
+.gate .langs{justify-content:center;margin-bottom:24px}
+/* The small "?" beside a word in the tax window. Its tap area is larger than the circle. */
+.q{position:relative;min-height:0;width:22px;height:22px;padding:0;margin-left:6px;border-radius:50%;font-size:13px;line-height:1;color:var(--mute)}
+.q::after{content:'';position:absolute;inset:-5px -12px}
+.q[aria-expanded=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+#taxSum .help{grid-column:1/-1;text-align:left;font:14px/1.5 'Noto Sans Thai',system-ui,sans-serif;padding:8px 12px;border-radius:10px;background:var(--alt)}
 .half{border-top:1px solid var(--line);padding-top:14px;margin-bottom:14px}
 .half h3{font-size:16px;margin:0}
 .half .row{justify-content:space-between}
@@ -134,6 +143,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 #cards{display:none}
 /* Phones: 16 columns don't fit, so each year is a card that opens to show the rest. */
 @media(max-width:700px){
+h1{font-size:clamp(19px,6.4vw,26px)}
+.top{gap:8px}
 #app{padding-top:14px}
 .top{margin-bottom:14px}
 #who,#profile span:last-child{display:none}
@@ -162,7 +173,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .card b::after{content:'▾';display:inline-block;margin-left:8px;color:var(--mute);font-size:14px}
 .card[open] b::after{transform:rotate(180deg)}
 .card .sum{font:600 18px/1.4 'IBM Plex Mono',monospace;text-align:right}
-.card .sum::before{content:'A.In ';color:var(--mute);font-weight:400;font-size:13px}
+.card .sum::before{content:attr(data-label) ' ';color:var(--mute);font-weight:400;font-size:13px}
 .card .job{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
 .card .rise{font:14px/1.5 'IBM Plex Mono',monospace;text-align:right}
 .card dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:0;padding:12px 16px;border-top:1px solid var(--line)}
@@ -177,10 +188,12 @@ dialog{padding:16px}
 dialog .end{position:sticky;bottom:-16px;margin:0 -16px -16px;padding:12px 16px 16px;background:var(--surface);border-top:1px solid var(--line)}
 dialog .end button{padding:0 14px}
 }
+@media(max-width:360px){.top h1{font-size:18px;white-space:nowrap}.langs button{min-width:36px;padding:0 6px}}
 </style>
 </head>
 <body>
 <section class="gate" id="gate">
+ <div class="switch langs" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="th">TH</button><button type="button" data-lang="fr">FR</button></div>
  <h1>Growing up</h1>
  <p id="gateMsg">Checking sign-in…</p>
  <button class="main hidden" id="signin" type="button">Sign in with Google</button>
@@ -188,7 +201,7 @@ dialog .end button{padding:0 14px}
 </section>
 
 <main id="app" class="hidden">
- <div class="row top"><h1>Growing up</h1><button id="profile" type="button" aria-label="Your account" popovertarget="profileMenu"><span class="face" id="face" aria-hidden="true"></span><span id="who"></span><span aria-hidden="true">▾</span></button></div>
+ <div class="row top"><h1>Growing up</h1><div class="switch langs" role="group" aria-label="Language"><button type="button" data-lang="en">EN</button><button type="button" data-lang="th">TH</button><button type="button" data-lang="fr">FR</button></div><button id="profile" type="button" aria-label="Your account" popovertarget="profileMenu"><span class="face" id="face" aria-hidden="true"></span><span id="who"></span><span aria-hidden="true">▾</span></button></div>
  <div id="profileMenu" popover role="group" aria-label="Your account"><p class="note">Signed in as</p><p><b id="meName"></b></p><p id="meEmail"></p><button id="signout" type="button">Sign out</button></div>
  <div class="stats">
   <div><b id="sIn">–</b><span id="sInLabel">Latest yearly income</span><button class="hidden" id="tax" type="button" aria-haspopup="dialog"></button></div>
