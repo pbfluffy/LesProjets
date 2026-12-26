@@ -136,7 +136,6 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tools button{padding:0 8px}
 .tools select{width:100%;max-width:none;grid-column:1/-1}
-.tools .check{grid-column:1/-1}
 .card dd a{display:inline-flex;align-items:center;min-height:44px}
 .switch{grid-column:1/-1}
 .switch button{flex:1}
@@ -194,6 +193,7 @@ dialog .end button{padding:0 14px}
   <select id="company" aria-label="Filter by company"></select>
   <div class="switch" id="switch" role="group" aria-label="Show amounts in"></div>
   <label class="check"><input type="checkbox" id="hide" autocomplete="off">Hide amounts</label>
+  <label class="check" title="Wage/H, Incentive, Bonus H1, Bonus H2 and Bonus(M)"><input type="checkbox" id="less" autocomplete="off">Hide details</label>
   <span id="msg" role="status"></span>
  </div>
  <div class="sheet" id="sheet"></div>
