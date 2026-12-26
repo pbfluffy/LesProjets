@@ -1,0 +1,7 @@
+#!/bin/sh
+# Checks every commit about to become public, not only the last one: old commits stay readable on GitHub.
+zero=0000000000000000000000000000000000000000
+while read -r _ local _ _; do
+  [ "$local" = "$zero" ] && continue
+  node .github/lint/privacy-check.cjs --range "$local" --not --remotes=origin || exit 1
+done
