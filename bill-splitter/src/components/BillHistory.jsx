@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react'
 import { useLang } from '../LangContext'
 import styles from './BillHistory.module.css'
 import { PLATES } from '../hooks/useSushiroStore'
-import { calcSplit } from '../billMath'
+import { calcSplit, shownTotal } from '../billMath'
 import { symbolFor } from '../currencies'
 
 import { money } from '../money'
@@ -43,7 +43,7 @@ function entryTotal(entry) {
     if (s.vatEnabled) mul *= 1.07
     return subtotal * mul
   }
-  return calcSplit(s).grandTotal
+  return shownTotal(calcSplit(s))
 }
 
 // "Highest total" still compares the plain numbers of different currencies.
