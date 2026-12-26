@@ -3,6 +3,11 @@
 Cloudflare Worker for the village app (`../`):
 
 - `POST /line-auth` — Sign in with LINE. Trades a LINE Login code for a Firebase custom token (uid `line:<LINE user id>`).
+  When LINE returns to another browser than the one that started (iPhone home-screen app, some phones), the sign-in is parked and
+  that browser shows a 6-digit code; `POST /line-handoff` only gives the sign-in out with that code (5 tries, 10 minutes, once).
+  Connecting LINE to a Google account works the same way (`/line-link`, `/line-link-confirm`). **Never drop the code**: the id alone
+  is in a link that anyone can send to somebody else, who would then sign in for the sender. Window: `../../shared/lineCode.js`.
+  Test: `node --test village-77/worker/test/line.test.mjs`.
 - `POST /upload` — stores a post photo in R2 (needs a Firebase ID token), returns its URL.
 - `GET /p/<key>` — serves a stored photo.
 - `GET /s/<postId>` (also `pumbafluffycorgi.com/village-77/s/<postId>`, routed in wrangler.toml) — shared post link: og: tags for the LINE link preview, then forwards to the post in the app (LIFF).

@@ -48,6 +48,9 @@ jobs:
         working-directory: stock-ranges
         run: npm test
 
+      # LINE sign-in must never be handed over without its code (village-77/worker/src/index.js).
+      - name: Test LINE sign-in Worker
+        run: node --test village-77/worker/test/line.test.mjs
       # Same for the growing-up formulas and Excel-paste reader.
       - name: Test growing-up logic
         working-directory: growing-up
@@ -95,7 +98,8 @@ jobs:
           mkdir -p _site/bill-splitter _site/nutritions-thailand _site/pumgoda _site/studio _site/stock-ranges _site/village-77
           cp index.html _site/index.html
           # The home page loads the guided tour every app shares (shared/tour.js).
-          mkdir -p _site/shared && cp shared/tour.js _site/shared/tour.js
+          # shared/lineCode.js: the LINE sign-in code window, also loaded by Cloudlingo.
+          mkdir -p _site/shared && cp shared/tour.js shared/lineCode.js _site/shared/
           cp admindepum.html _site/admindepum.html
           cp temp.html _site/temp.html
           cp cicd-explained.html _site/cicd-explained.html

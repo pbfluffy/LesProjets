@@ -418,8 +418,6 @@
         acctLineDisconnect: "ยกเลิกการเชื่อม",
         acctLineHint: "เมื่อเชื่อมแล้ว กด \"ดำเนินการต่อด้วย LINE\" ก็เข้าบัญชีนี้ได้เลย",
         lineLinked: "เชื่อม LINE แล้ว ✓",
-        lineLinkedElsewhere: "เชื่อม LINE แล้ว ✓ กลับไปที่เบราว์เซอร์ที่เริ่มไว้ได้เลย",
-        lineSignedInElsewhere: "เข้าสู่ระบบด้วย LINE แล้ว ✓ กลับไปที่เบราว์เซอร์ที่เริ่มไว้ (เช่น Chrome) แล้วกดย้อนกลับมาที่ pumbafluffycorgi.com — จะเข้าสู่ระบบให้เอง",
         acctLineAppHint: "บนมือถือ ให้กด \"Log-in with LINE app\" ในหน้าของ LINE เพื่อใช้แอป LINE",
         lineTaken: "บัญชี LINE นี้เชื่อมกับบัญชีอื่นอยู่แล้ว",
         lineFailed: "เข้าสู่ระบบด้วย LINE ไม่สำเร็จ ลองใหม่อีกครั้ง",
@@ -493,8 +491,6 @@
         acctLineDisconnect: "Disconnect",
         acctLineHint: "Then \"Continue with LINE\" opens this account too.",
         lineLinked: "LINE connected ✓",
-        lineLinkedElsewhere: "LINE connected ✓ — you can go back to the browser where you started.",
-        lineSignedInElsewhere: "Signed in with LINE ✓ — go back to the browser where you started (e.g. Chrome) and return to pumbafluffycorgi.com; you'll be signed in there.",
         acctLineAppHint: "On a phone, tap \"Log-in with LINE app\" on LINE's page to use the app.",
         lineTaken: "That LINE account is already connected to another account.",
         lineFailed: "LINE sign-in didn't work — please try again.",
@@ -637,6 +633,7 @@
   import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, signInWithCustomToken, updateProfile } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js'
   import { getFirestore, doc, getDoc, setDoc, serverTimestamp, collection, addDoc, getDocs, query, orderBy, limit, deleteDoc } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
   import { startTour, tourDone } from './shared/tour.js'
+  import { showLineCode, askLineCode } from './shared/lineCode.js'
 
   const firebaseConfig = {
     apiKey: 'AIzaSyCDciJLEz3jOkMSVMOUjEN6_jPkSdKpU_c',
@@ -677,10 +674,12 @@
   // the one they started in (iPhone: Safari, after "Log-in with LINE app"),
   // so the LINE `state` carries a one-time id:
   //   "h<id>" sign in — a browser that didn't start it parks the sign-in on
-  //           the Worker under <id>; the starting browser collects it when
-  //           the person comes back (collectLineHandoff).
+  //           the Worker under <id> and shows a 6-digit code; the starting
+  //           browser collects it when the person comes back and types the
+  //           code (collectLineHandoff).
   //   "l<id>" connect — the Worker tied <id> to the Google account before
-  //           leaving (/line-link-start), so it completes in any browser.
+  //           leaving (/line-link-start). In a browser not signed in to that
+  //           account it also ends with a code to type where it started.
   const LINE_WORKER = 'https://village-77.pbfluffygaming.workers.dev'
   const LINE_CHANNEL_ID = '2012133281'
   const LINE_REDIRECT = location.origin + '/'
@@ -711,7 +710,7 @@
     if (user) headers.Authorization = 'Bearer ' + await user.getIdToken()
     const res = await fetch(LINE_WORKER + path, { method: 'POST', headers, body: JSON.stringify(body || {}) })
     const data = await res.json().catch(() => ({}))
-    if (!res.ok) { const err = new Error(data.error || 'LINE request failed'); err.code = data.code; throw err }
+    if (!res.ok) { const err = new Error(data.error || 'LINE request failed'); err.code = data.code; err.status = res.status; err.data = data; throw err }
     return data
   }
 
@@ -741,7 +740,27 @@
   async function refreshLineRow(user) {
     lineRow.hidden = !user || user.uid.startsWith('line:')
     if (lineRow.hidden) return
-    try { setLineLinked((await postLine('/line-link-status', {}, user)).linked) }
+    try {
+      const status = await postLine('/line-link-status', {}, user)
+      setLineLinked(status.linked)
+      const pending = readLinePending()
+      // Connecting was started here and finished in another browser: ask for the code it shows.
+      if (status.needsCode && pending && pending.state[0] === 'l') {
+        askLineCode({
+          lang: curLang(), onCancel: clearLinePending,
+          submit: async (code) => {
+            try { await postLine('/line-link-confirm', { code }, user) }
+            catch (e) {
+              if (e.status !== 403) clearLinePending()
+              if (e.code === 'taken') alert(txt('lineTaken'))
+              throw e
+            }
+            clearLinePending()
+            setLineLinked(true)
+          },
+        })
+      }
+    }
     catch (e) { console.warn('[line] status failed:', e) }
   }
 
@@ -765,15 +784,16 @@
     if (!/^[0-9a-f]{32}$/.test(id)) { alert(txt('lineFailed')); return true }
     try {
       if (state[0] === 'l') {
-        await postLine('/line-link', { code, redirectUri: LINE_REDIRECT, linkState: id })
-        setLineLinked(true)
-        alert(txt(startedHere ? 'lineLinked' : 'lineLinkedElsewhere'))
+        await auth.authStateReady() // signed in here as the account being connected: no code needed
+        const linked = await postLine('/line-link', { code, redirectUri: LINE_REDIRECT, linkState: id }, auth.currentUser)
+        if (linked.needsCode) showLineCode({ code: linked.code, lang: curLang(), connect: true })
+        else { setLineLinked(true); alert(txt('lineLinked')) }
       } else if (state[0] === 'h' && startedHere) {
         await signInWithLine(await postLine('/line-auth', { code, redirectUri: LINE_REDIRECT }))
       } else if (state[0] === 'h' && !pending) {
         // Started in another browser: park it there for collectLineHandoff.
-        await postLine('/line-auth', { code, redirectUri: LINE_REDIRECT, handoff: id })
-        alert(txt('lineSignedInElsewhere'))
+        const parked = await postLine('/line-auth', { code, redirectUri: LINE_REDIRECT, handoff: id })
+        showLineCode({ code: parked.code, lang: curLang() })
       } else {
         // This browser is waiting on a different LINE sign-in — not this code.
         alert(txt('lineFailed'))
@@ -794,14 +814,25 @@
     if (pending.state[0] === 'l') { refreshLineRow(auth.currentUser); return }
     if (collectingLine || auth.currentUser) return
     collectingLine = true
+    const handoff = pending.state.slice(1)
     try {
-      const res = await fetch(LINE_WORKER + '/line-handoff', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ handoff: pending.state.slice(1) }),
-      })
-      if (res.status === 404) return // not finished in the other browser yet
-      clearLinePending()
-      if (res.ok) await signInWithLine(await res.json())
+      await postLine('/line-handoff', { handoff })
     } catch (e) {
+      if (e.status === 404) {
+        // needsCode: finished in the other browser, which shows the code.
+        if (e.data.needsCode) {
+          askLineCode({
+            lang: curLang(), onCancel: clearLinePending,
+            submit: async (code) => {
+              try { await signInWithLine(await postLine('/line-handoff', { handoff, code })) }
+              catch (err) { if (err.status !== 403) clearLinePending(); throw err }
+              clearLinePending()
+            },
+          })
+        }
+        return
+      }
+      if (e.status) clearLinePending()
       console.warn('[line] hand-off failed:', e)
     } finally {
       collectingLine = false

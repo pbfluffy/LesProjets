@@ -40,6 +40,9 @@ catalog editor, Cloudlingo reports…), `montreal-autumn-2026.html` + `montreal-
 - **Firebase**: one project, `pumgoda`. Each app has its own `src/firebase.js` (npm package or gstatic CDN —
   copy the pattern of the app you're editing). Per-user data lives in `user<Thing>/{uid}` docs.
 - **Styling**: CSS Modules per component + `theme-tokens.css` variables. Don't hard-code colors that break dark mode.
+- **One origin = one trust zone**: every app here shares the sign-in, so injected code in any page can read the owner's private data
+  (salaries included). Escape everything from the database before `innerHTML` (ids, numbers and picture addresses too) and never put
+  it inside `onclick="…('…')"`. This matters most in `admindepum.html`, which shows text from people who aren't signed in.
 - **Comments**: this codebase explains *why* in comments (past outages, platform quirks). Keep that habit.
 
 ## What deploys automatically, and what does not
@@ -55,7 +58,7 @@ Pushing to `main` runs `.github/workflows/deploy.yml` → builds every app → p
   keep the old app after a deploy.
 
 Pre-deploy gate: ESLint `no-undef` over every app's `src/` + `shared/` (config in `.github/lint/`), and
-`.github/lint/cloudlingo-check.cjs` for Cloudlingo, and `npm test` in `stock-ranges/` (Node's built-in runner,
+`.github/lint/cloudlingo-check.cjs` for Cloudlingo, the LINE sign-in test of the village-77 Worker, and `npm test` in `stock-ranges/` (Node's built-in runner,
 no install needed). A failing check blocks the deploy. Run the lint locally:
 
 ```bash

@@ -104,8 +104,15 @@ service cloud.firestore {
     // targetPlaceId (optional) marks this as an edit-suggestion for an
     // existing place rather than a new-place suggestion; admin console
     // resolves it against places/{targetPlaceId} instead of creating new.
+    // Open to people who aren't signed in, and shown in the admin console: photos must be ones our own photo
+    // Worker stored (PUBLIC_BASE in workers/pumgoda-photo-worker.js), so no other text can pose as an address.
     match /placeSuggestions/{suggestionId} {
-      allow create: if request.resource.data.name is string
+      function ourPhoto(list, i) {
+        return list.size() <= i || (list[i] is string
+          && list[i].matches('https://pub-def11107571946c7943260f18e42bb2d[.]r2[.]dev/[A-Za-z0-9/._-]{1,200}'));
+      }
+      allow create: if suggestionId.matches('[A-Za-z0-9_-]{1,40}')
+                    && request.resource.data.name is string
                     && request.resource.data.name.size() > 0
                     && request.resource.data.name.size() <= 200
                     && (!('googleMapsUrl' in request.resource.data)
@@ -126,7 +133,10 @@ service cloud.firestore {
                         || request.resource.data.priceTier == null
                         || request.resource.data.priceTier in ['', '$', '$$', '$$$'])
                     && (!('photos' in request.resource.data)
-                        || (request.resource.data.photos is list && request.resource.data.photos.size() <= 5))
+                        || (request.resource.data.photos is list && request.resource.data.photos.size() <= 5
+                            && ourPhoto(request.resource.data.photos, 0) && ourPhoto(request.resource.data.photos, 1)
+                            && ourPhoto(request.resource.data.photos, 2) && ourPhoto(request.resource.data.photos, 3)
+                            && ourPhoto(request.resource.data.photos, 4)))
                     && (!('targetPlaceId' in request.resource.data)
                         || (request.resource.data.targetPlaceId is string && request.resource.data.targetPlaceId.size() <= 200));
       allow read, delete: if isAdmin() || isPumgodaAdmin();
@@ -199,14 +209,15 @@ service cloud.firestore {
     // ── Bill Splitter — share links ─────────────────────────────────────────
     match /shareLinks/{shortId} {
       allow read:   if true;
-      allow create: if true
+      // Anyone can share a bill, but the id must look like the app's own and nobody can sign it as someone else.
+      allow create: if shortId.matches('[A-Za-z0-9_-]{1,40}')
                 && request.resource.data.payload    is string
                 && request.resource.data.payload.size() <= 100000
                 && (request.resource.data.createdAt is timestamp || request.resource.data.createdAt is number)
                 && (request.resource.data.expiresAt is timestamp || request.resource.data.expiresAt is number)
                 && (!('createdBy' in request.resource.data)
-                    || request.resource.data.createdBy is string
-                    || request.resource.data.createdBy == null);
+                    || request.resource.data.createdBy == null
+                    || isUser(request.resource.data.createdBy));
       allow delete: if isAdmin();
       allow update: if false;
 

@@ -8,6 +8,10 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   and the `VERSION` in `sw.js`. A new file must be added to that copy step.
 - **Sign-in**: any Google account, and each account only sees its own data. The rule `userGrowingUp/{uid}` leaves out
   admins on purpose, unlike most `user<Thing>` rules here. No figure goes to localStorage.
+- **Content-Security-Policy** (top of `index.html`): only the listed scripts run and data only goes to the listed services. A new
+  service, script or picture host must be added there, and the hash updated when the inline script changes (`npm test` prints it).
+  No inline `onclick`. Don't add a "no-referrer" rule: the Firebase key only answers pages that say they are pumbafluffycorgi.com.
+- **Public repo**: never use the owner's real figures in tests, comments or pull requests; make figures up.
 - **Data**: `userGrowingUp/{uid}` = `{ years: { "2020": { position, company, base, incentive, bonusMonths, rate, note } },
   bonuses: { "<id>": { year, half, salary, bonus, n } }, birthYear, currency, rate, hours, links: { "<company>": url },
   deductions: { spouse, kids, kids2, parents (counts), social, life, health, … (baht; `GROUPS` in `app.js`) }, updatedAt }`. Only typed values are stored; the other columns are calculated.
