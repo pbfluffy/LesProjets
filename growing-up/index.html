@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Growing up</title>
+<meta name="robots" content="noindex,nofollow">
+<script>
+// Shared site theme: localStorage["theme"] is the plain string "dark"/"light" (never JSON). No value = follow the system.
+(function(){var t=null;try{t=localStorage.getItem('theme')}catch(e){}
+document.documentElement.setAttribute('data-theme',t==='dark'||t==='light'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Values copied from shared/theme-tokens.css (static page, no bundler to import it through). */
+:root{color-scheme:light;--bg:#f7f6f2;--surface:#fff;--alt:#f0eeea;--line:#e4e1db;--strong:#ccc9c2;--ink:#1a1916;--mute:#6b6862;--accent:#1a1916;--on:#fff;--green:#2d6a4f;--green-bg:#d8f3dc;--amber:#7d5a00;--amber-bg:#fef3cd;--red:#922b21}
+[data-theme=dark]{color-scheme:dark;--bg:#161614;--surface:#1e1e1b;--alt:#272723;--line:#2e2e2a;--strong:#3e3e39;--ink:#f0ede8;--mute:#a19e96;--accent:#f0ede8;--on:#1a1916;--green:#74c69d;--green-bg:#1a3a28;--amber:#e8c84a;--amber-bg:#2a2008;--red:#f1948a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Noto Sans Thai',system-ui,sans-serif}
+.hidden{display:none!important}
+h1{font-size:26px;line-height:1.2;margin:0}h2{font-size:20px;margin:0 0 12px}
+#app{max-width:1500px;margin:0 auto;padding:20px max(16px,2vw) 48px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top{justify-content:space-between;margin-bottom:20px}
+.note{color:var(--mute);font-size:14px;margin:0}
+button{font:600 15px 'Noto Sans Thai',system-ui,sans-serif;min-height:44px;padding:0 16px;border:1px solid var(--strong);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button.danger{color:var(--red)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+input,select,textarea{font:16px 'Noto Sans Thai',system-ui,sans-serif;width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--strong);border-radius:10px;background:var(--surface);color:var(--ink)}
+textarea{resize:vertical}
+label{display:block;font-size:14px;font-weight:600}
+label input,label textarea{margin-top:4px;font-weight:400}
+label small{display:block;font-weight:400;color:var(--mute)}
+.gate{max-width:440px;margin:16vh auto;padding:0 20px;text-align:center}
+.gate p{color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-block:1px solid var(--strong);margin-bottom:20px}
+.stats div{padding:12px 16px 12px 0}
+.stats b{display:block;font:600 24px/1.3 'IBM Plex Mono',monospace}
+.stats span{color:var(--mute);font-size:14px}
+.tools{margin-bottom:12px}
+.tools select{width:auto;max-width:220px}
+#msg{min-height:22px;font-size:14px;color:var(--mute);margin-left:auto}
+#msg.err{color:var(--red);font-weight:600}
+.sheet{overflow-x:auto;background:var(--surface);border:1px solid var(--strong);border-radius:10px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:15px}
+th,td{padding:0 12px;height:44px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
+td{font-family:'IBM Plex Mono','Noto Sans Thai',monospace;font-variant-numeric:tabular-nums}
+.t{text-align:left;font-family:inherit}
+td.t{max-width:260px;overflow:hidden;text-overflow:ellipsis}
+thead th{background:var(--alt);font-size:13px;padding:0}
+thead button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;padding:0 12px;line-height:44px}
+thead button:focus-visible{outline:3px solid var(--green);outline-offset:-3px}
+/* Year stays in view while the other columns scroll sideways on a phone. */
+tr>:first-child{position:sticky;left:0;z-index:1;padding:0;background:var(--surface);border-right:1px solid var(--strong)}
+thead tr>:first-child{background:var(--alt)}
+tbody th button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;padding:0 12px;line-height:44px;font:600 15px/44px 'IBM Plex Mono',monospace;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--strong)}
+tbody th button:focus-visible{outline:3px solid var(--green);outline-offset:-3px}
+tbody tr{cursor:pointer}
+tbody tr:hover>*{background:var(--alt)}
+/* Same meaning as the sheet's colours: green = a year you marked, yellow = still ahead. */
+tr.mark>*{background:var(--green-bg)}
+tr.future>*{background:var(--amber-bg)}
+.up{color:var(--green)}.down{color:var(--red)}
+.empty{padding:36px 20px;text-align:center}
+.empty p{margin:0 0 16px;color:var(--mute)}
+.empty .row{justify-content:center}
+.key{margin-top:12px}
+dialog{border:1px solid var(--strong);border-radius:14px;padding:20px;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin-bottom:14px}
+.wide{grid-column:1/-1}
+.check{display:flex;gap:10px;align-items:center;min-height:44px}
+.check input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--green)}
+.err{color:var(--red);font-size:14px;margin:0 0 12px}
+.err:empty{display:none}
+.end{justify-content:flex-end}.end .danger{margin-right:auto}
+#pasteInfo{margin:12px 0;font-size:14px}
+#pasteInfo p{margin:0 0 6px}
+</style>
+</head>
+<body>
+<section class="gate" id="gate">
+ <h1>Growing up</h1>
+ <p id="gateMsg">Checking sign-in…</p>
+ <button class="main hidden" id="signin" type="button">Sign in with Google</button>
+ <button class="hidden" id="gateOut" type="button">Sign out</button>
+</section>
+
+<main id="app" class="hidden">
+ <div class="row top"><h1>Growing up</h1><div class="row"><span class="note" id="who"></span><button id="signout" type="button">Sign out</button></div></div>
+ <div class="stats">
+  <div><b id="sIn">–</b><span id="sInLabel">Latest yearly income</span></div>
+  <div><b id="sUsd">–</b><span>In US dollars</span></div>
+  <div><b id="sAvg">–</b><span>Average growth per year</span></div>
+  <div><b id="sTotal">–</b><span>Total earned so far</span></div>
+ </div>
+ <div class="row tools">
+  <button class="main" id="add" type="button">Add a year</button>
+  <button id="paste" type="button">Paste from Excel</button>
+  <button id="settings" type="button">Settings</button>
+  <select id="company" aria-label="Filter by company"></select>
+  <span id="msg" role="status"></span>
+ </div>
+ <div class="sheet" id="sheet"></div>
+ <p class="note key">Click a year to edit it. Monthly = base + incentive. A.Salary = monthly × 12. A.In = A.Salary + bonus months × base. Yellow years are still ahead.</p>
+</main>
+
+<dialog id="rowDlg" aria-labelledby="rowTitle"><form id="rowForm" novalidate>
+ <h2 id="rowTitle">Add a year</h2>
+ <div class="grid">
+  <label>Year<input name="year" inputmode="numeric" maxlength="4"></label>
+  <label>Company<input name="company" maxlength="120" list="companies"></label>
+  <label class="wide">Position<input name="position" maxlength="120"></label>
+  <label>Base per month<input name="base" inputmode="decimal"></label>
+  <label>Incentive per month<input name="incentive" inputmode="decimal"></label>
+  <label>Bonus, in months of base<input name="bonusMonths" inputmode="decimal"></label>
+  <label><span id="rateLabel">1 USD that year</span><input name="rate" inputmode="decimal"></label>
+  <label class="wide">Note<textarea name="note" maxlength="500" rows="2"></textarea></label>
+ </div>
+ <label class="check"><input type="checkbox" name="mark">Mark this year in green</label>
+ <p class="err" id="rowErr" role="alert"></p>
+ <div class="row end"><button class="danger" id="del" type="button">Delete year</button><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
+</form></dialog>
+<datalist id="companies"></datalist>
+
+<dialog id="setDlg" aria-labelledby="setTitle"><form id="setForm" novalidate>
+ <h2 id="setTitle">Settings</h2>
+ <div class="grid">
+  <label>Birth year<input name="birthYear" inputmode="numeric" maxlength="4"><small>Used for the Age column.</small></label>
+  <label>Currency<input name="currency" maxlength="3"><small>Three letters, such as THB.</small></label>
+  <label>1 USD equals<input name="rate" inputmode="decimal"><small>Used for every year without its own rate.</small></label>
+ </div>
+ <p class="err" id="setErr" role="alert"></p>
+ <div class="row end"><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
+</form></dialog>
+
+<dialog id="pasteDlg" aria-labelledby="pasteTitle"><form id="pasteForm">
+ <h2 id="pasteTitle">Paste from Excel</h2>
+ <label>In your sheet, select from the Year title down to the last row, copy, then paste here<textarea id="pasteText" rows="7" wrap="off" spellcheck="false"></textarea></label>
+ <div id="pasteInfo" role="status"></div>
+ <div class="row end"><button type="button" data-close>Cancel</button><button class="main" id="pasteGo" type="submit" disabled>Add years</button></div>
+</form></dialog>
+<script type="module" src="app.js?v=dev"></script>
+</body>
+</html>

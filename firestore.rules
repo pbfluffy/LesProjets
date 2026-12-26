@@ -281,6 +281,23 @@ service cloud.firestore {
       }
     }
 
+    // ── Growing up — each person's own pay, nobody else's ────────────────
+    // Admins are left out on purpose. One map entry per year; rules can't check each entry, so the count is capped.
+    match /userGrowingUp/{uid} {
+      allow read, delete: if isUser(uid);
+      allow create, update: if isUser(uid)
+                   && request.resource.data.keys().hasOnly(['years', 'birthYear', 'currency', 'rate', 'updatedAt'])
+                   && (!('years' in request.resource.data)
+                       || (request.resource.data.years is map && request.resource.data.years.size() <= 80))
+                   && (!('birthYear' in request.resource.data)
+                       || request.resource.data.birthYear == null || request.resource.data.birthYear is int)
+                   && (!('currency' in request.resource.data)
+                       || (request.resource.data.currency is string && request.resource.data.currency.size() == 3))
+                   && (!('rate' in request.resource.data)
+                       || request.resource.data.rate == null || request.resource.data.rate is number)
+                   && request.resource.data.updatedAt == request.time;
+    }
+
     // ── Stock Ranges — user watchlist ───────────────────────────────────────
     match /userStockRanges/{uid} {
       allow read:  if isUser(uid) || isAdmin();
