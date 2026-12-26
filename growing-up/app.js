@@ -25,6 +25,8 @@ const money = (n) => (n === null ? '–' : Math.round(n).toLocaleString('en-US')
 const pct = (n) => (n === null ? '–' : (n > 0 ? '+' : '') + n.toFixed(1) + '%');
 const dec = (n) => (n === null ? '–' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
 const thisYear = () => new Date().getFullYear();
+// Green = the current year, yellow = still ahead.
+const tint = (year) => (year === thisYear() ? 'now' : year > thisYear() ? 'future' : '');
 
 let ref = null, unsub = null, data = {}, editing = null, editingBonus = null, parsed = null;
 let sort = { key: 'year', dir: 1 };
@@ -50,7 +52,7 @@ function renderBonuses() {
   const rows = computeBonuses(data.bonuses, data.hours);
   $('bonuses').innerHTML = !rows.length ? '<div class="empty"><p style="margin:0">No bonuses yet. Add one, or paste your Excel table.</p></div>'
     : `<table><thead><tr>${['Year', 'Half', 'B.Salary', 'Bonus', 'Ratio', 'Wage/H'].map((h, i) => `<th scope="col" class="plain${i === 1 ? ' t' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((b) =>
-      `<tr data-bonus="${esc(b.id)}" class="${b.year > thisYear() ? 'future' : ''}"><th scope="row"><button type="button" aria-label="Edit ${b.year} ${esc(b.half)} bonus">${b.year}</button></th><td class="t">${esc(b.half)}</td><td>${money(b.salary)}</td><td>${money(b.bonus)}</td><td>${dec(b.ratio)}</td><td>${dec(b.wage)}</td></tr>`).join('')}</tbody></table>`;
+      `<tr data-bonus="${esc(b.id)}" class="${tint(b.year)}"><th scope="row"><button type="button" aria-label="Edit ${b.year} ${esc(b.half)} bonus">${b.year}</button></th><td class="t">${esc(b.half)}</td><td>${money(b.salary)}</td><td>${money(b.bonus)}</td><td>${dec(b.ratio)}</td><td>${dec(b.wage)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function render() {
@@ -85,7 +87,7 @@ function render() {
   $('sheet').innerHTML = `<table><thead><tr>${COLS.map(([k, name, kind]) => {
     const on = sort.key === k;
     return `<th scope="col" class="${kind === 't' ? 't' : ''}"${on ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${k}">${name}${on ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
-  }).join('')}</tr></thead><tbody>${rows.map((r) => `<tr data-year="${r.year}" class="${r.mark ? 'mark' : r.year > now ? 'future' : ''}">${COLS.map((c) => cell(r, c)).join('')}</tr>`).join('')}</tbody></table>`;
+  }).join('')}</tr></thead><tbody>${rows.map((r) => `<tr data-year="${r.year}" class="${tint(r.year)}">${COLS.map((c) => cell(r, c)).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 // ---------- saving ----------
@@ -104,9 +106,8 @@ function openRow(year) {
   editing = year;
   const keys = Object.keys(data.years || {}).map(Number), latest = keys.length ? Math.max(...keys) : null;
   // A new year starts from the latest one: usually only the pay changes.
-  const from = year ? data.years[year] : latest ? { ...data.years[latest], bonusMonths: null, rate: null, note: '', mark: false } : {};
+  const from = year ? data.years[year] : latest ? { ...data.years[latest], bonusMonths: null, rate: null, note: '' } : {};
   for (const k of ['company', 'position', 'base', 'incentive', 'bonusMonths', 'rate', 'note']) rowForm[k].value = from[k] ?? '';
-  rowForm.mark.checked = !!from.mark;
   bonusField(year);
   rowForm.year.value = year || (latest ? latest + 1 : thisYear());
   rowForm.year.readOnly = !!year;
@@ -130,7 +131,7 @@ $('rowForm').addEventListener('submit', (e) => {
   const fail = (text, el) => { $('rowErr').textContent = text; el.focus(); };
   if (!/^(19|20)\d\d$/.test(year)) return fail('Enter a year such as 2020.', rowForm.year);
   if (!editing && data.years?.[year]) return fail(`${year} is already in the table. Click it there to edit it.`, rowForm.year);
-  const row = { company: rowForm.company.value.trim(), position: rowForm.position.value.trim(), note: rowForm.note.value.trim(), mark: rowForm.mark.checked };
+  const row = { company: rowForm.company.value.trim(), position: rowForm.position.value.trim(), note: rowForm.note.value.trim() };
   for (const [k, name] of [['base', 'Base'], ['incentive', 'Incentive'], ['bonusMonths', 'Bonus'], ['rate', 'The exchange rate']]) {
     const text = rowForm[k].value.trim(), v = num(text);
     if (text && (v === null || v < 0)) return fail(`${name} must be a number.`, rowForm[k]);
@@ -245,8 +246,8 @@ $('pasteForm').addEventListener('submit', (e) => {
     save(() => setDoc(ref, patch, { merge: true }));
     return;
   }
-  // The sheet has no rate or green mark to copy: keep the ones already set here.
-  const years = Object.fromEntries(Object.entries(parsed.years).map(([y, r]) => [y, { ...r, rate: data.years?.[y]?.rate ?? null, mark: !!data.years?.[y]?.mark }]));
+  // The sheet has no rate to copy: keep the one already set here.
+  const years = Object.fromEntries(Object.entries(parsed.years).map(([y, r]) => [y, { ...r, rate: data.years?.[y]?.rate ?? null }]));
   const patch = { years, updatedAt: serverTimestamp() };
   if (parsed.birthYear && !data.birthYear) patch.birthYear = parsed.birthYear;
   $('pasteDlg').close();
