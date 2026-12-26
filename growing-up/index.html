@@ -42,13 +42,23 @@ textarea{resize:vertical}
 label{display:block;font-size:14px;font-weight:600}
 label input,label textarea{margin-top:4px;font-weight:400}
 label small{display:block;font-weight:400;color:var(--mute)}
+#tax{display:block;min-height:44px;margin:8px 0 4px;padding:0 14px;font-size:14px;color:var(--green)}
+#taxSum dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:0 0 16px}
+#taxSum dt{color:var(--mute)}#taxSum dd{margin:0;text-align:right;font-family:'IBM Plex Mono',monospace}
+#own{margin-bottom:16px}#taxTitle:focus{outline:0}
+#taxSum .big{color:var(--ink);font-weight:600}
+#taxBands table{margin-bottom:12px;border-top:1px solid var(--line)}
+#taxBands th,#taxBands td{position:static;height:36px;padding:0 6px;border-right:0;background:none;font-size:14px}
+#taxBands tr>:first-child{text-align:left}
+@media(max-width:400px){#taxBands td{font-size:13px}#taxBands th,#taxBands td{padding:0 4px}}
+#taxBands tr.now>*{background:var(--green-bg)}
 #build{padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);text-align:center;color:var(--mute);font:12px/1.4 'IBM Plex Mono',monospace}
 #updating{position:fixed;z-index:9;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;transform:translateX(-50%);padding:10px 18px;border-radius:999px;background:var(--accent);color:var(--on);font-size:14px;font-weight:600;white-space:nowrap}
 a.li{color:var(--green);text-underline-offset:3px}
 a.li::after{content:' ↗'}
-#links{border:0;border-top:1px solid var(--line);margin:16px 0 0;padding:12px 0 0;min-width:0}
-#links legend{float:left;width:100%;padding:0;font-weight:600}
-#links .note{clear:both;margin-bottom:10px}
+#links,#own{border:0;border-top:1px solid var(--line);margin:16px 0 0;padding:12px 0 0;min-width:0}
+#links legend,#own legend{float:left;width:100%;padding:0;font-weight:600}
+#links .note,#own .note{clear:both;margin-bottom:10px}
 #links label+label{margin-top:12px}
 .check{display:flex;gap:10px;align-items:center;min-height:44px;padding-right:8px;cursor:pointer}
 .check input{flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--green)}
@@ -181,7 +191,7 @@ dialog .end button{padding:0 14px}
  <div class="row top"><h1>Growing up</h1><button id="profile" type="button" aria-label="Your account" popovertarget="profileMenu"><span class="face" id="face" aria-hidden="true"></span><span id="who"></span><span aria-hidden="true">▾</span></button></div>
  <div id="profileMenu" popover role="group" aria-label="Your account"><p class="note">Signed in as</p><p><b id="meName"></b></p><p id="meEmail"></p><button id="signout" type="button">Sign out</button></div>
  <div class="stats">
-  <div><b id="sIn">–</b><span id="sInLabel">Latest yearly income</span></div>
+  <div><b id="sIn">–</b><span id="sInLabel">Latest yearly income</span><button class="hidden" id="tax" type="button" aria-haspopup="dialog"></button></div>
   <div><b id="sAvg">–</b><span>Average growth per year</span></div>
   <div><b id="sTotal">–</b><span id="sTotalLabel">Total earned so far</span></div>
  </div>
@@ -245,6 +255,26 @@ dialog .end button{padding:0 14px}
  <fieldset id="links"></fieldset>
  <p class="err" id="setErr" role="alert"></p>
  <div class="row end"><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
+</form></dialog>
+
+<dialog id="taxDlg" aria-labelledby="taxTitle"><form id="taxForm" novalidate>
+ <h2 id="taxTitle" tabindex="-1" autofocus>Income tax</h2>
+ <div id="taxSum"></div>
+ <fieldset id="own">
+  <legend>Your deductions</legend>
+  <p class="note">Amounts for the whole year, in THB. Enter only what you are allowed to deduct: legal limits aren't checked here.</p>
+  <div class="grid">
+   <label>Social security<input class="amt" name="social" inputmode="decimal"><small>At most 10,500 in 2026.</small></label>
+   <label>Provident fund<input class="amt" name="fund" inputmode="decimal"></label>
+   <label>Life and health insurance<input class="amt" name="insurance" inputmode="decimal"></label>
+   <label>Family<input class="amt" name="family" inputmode="decimal"><small>Spouse, children, parents.</small></label>
+   <label class="wide">Other<input class="amt" name="other" inputmode="decimal"><small>RMF, Thai ESG, home loan interest, donations and so on, added together.</small></label>
+  </div>
+ </fieldset>
+ <div id="taxBands"></div>
+ <p class="note">An estimate with Thailand's 2026 rates. Every employee gets 50% of income, up to 100,000, for expenses and a 60,000 personal allowance. Income is taken as the amount before tax.</p>
+ <p class="err" id="taxErr" role="alert"></p>
+ <div class="row end"><button type="button" data-close>Close</button><button class="main" type="submit">Save</button></div>
 </form></dialog>
 
 <dialog id="pasteDlg" aria-labelledby="pasteTitle"><form id="pasteForm">

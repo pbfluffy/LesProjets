@@ -1,12 +1,13 @@
 // Growing up: a private, sign-in-only version of the owner's spreadsheet. One row per year.
 // Data: Firestore userGrowingUp/{uid} = { years: { "2020": {...typed fields} }, bonuses: { id: {...} },
-// birthYear, currency, rate, hours, links: { company: LinkedIn address }, updatedAt }.
+// birthYear, currency, rate, hours, links: { company: LinkedIn address },
+// deductions: { social, fund, insurance, family, other }, updatedAt }.
 // Only the signed-in person can read their doc: the rule excludes admins too. No figure is kept in localStorage, so
 // signing out on a shared computer leaves none behind; only the "hide amounts" choice is, because it's per device.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 import { getFirestore, doc, onSnapshot, setDoc, updateDoc, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
-import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn } from './calc.js?v=dev';
+import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn, thaiTax } from './calc.js?v=dev';
 
 const fb = initializeApp({
   apiKey: 'AIzaSyCDciJLEz3jOkMSVMOUjEN6_jPkSdKpU_c',
@@ -76,7 +77,8 @@ function company(name) {
 
 // "Hide details" leaves these out of the table and the cards. Every figure is still worked out from them.
 const DETAILS = ['wage', 'incentive', 'h1', 'h2', 'bonusMonths'], LESS = 'growingup_less';
-let less = false;
+let less = false, taxOn = null;
+const OWN = ['social', 'fund', 'insurance', 'family', 'other']; // the deductions typed in the tax window
 try { less = localStorage.getItem(LESS) === '1'; } catch { /* storage blocked: all columns show */ }
 const cols = () => (less ? COLS.filter(([k]) => !DETAILS.includes(k)) : COLS);
 
@@ -119,6 +121,12 @@ function render() {
   $('sIn').textContent = last ? amount(last.aIn) : '–';
   const shown = shownIn();
   $('sInLabel').textContent = last ? `Income in ${last.year}, ${shown}` : 'Latest yearly income';
+  // Thai tax only fits amounts kept in baht. It is worked out in baht whichever currency is shown.
+  const paid = currency() === 'THB' ? home[home.length - 1] : null;
+  taxOn = paid ? { year: paid.year, ...thaiTax(paid.aIn, OWN.reduce((s, k) => s + (num(data.deductions?.[k]) || 0), 0)) } : null;
+  $('tax').classList.toggle('hidden', !taxOn);
+  // The percentage gives the income away, so it hides with the amounts.
+  $('tax').textContent = taxOn ? `Tax about ${hidden ? '••••' : taxOn.percent.toFixed(1) + '%'} ›` : '';
   $('sTotalLabel').textContent = `Total earned so far, ${shown}`;
   $('sAvg').textContent = pct(averageGrowth(home));
   $('sTotal').textContent = past.length ? amount(past.reduce((s, r) => s + r.aIn, 0)) : '–';
@@ -264,6 +272,38 @@ $('delBonus').addEventListener('click', () => {
   if (!confirm(`Delete the ${b.year} ${b.half} bonus? This can't be undone.`)) return;
   $('bonusDlg').close();
   save(() => updateDoc(ref, { [`bonuses.${id}`]: deleteField(), updatedAt: serverTimestamp() }));
+});
+
+// ---------- tax ----------
+const taxForm = $('taxForm').elements;
+/** Drawn from what is typed in the window, so the result follows each change before it is saved. */
+function drawTax() {
+  const t = thaiTax(taxOn.income, OWN.reduce((s, k) => s + Math.max(0, num(taxForm[k].value) || 0), 0)), share = (n) => (hidden ? '••••' : n.toFixed(1) + '%');
+  const line = (name, value, big) => `<dt${big ? ' class="big"' : ''}>${name}</dt><dd${big ? ' class="big"' : ''}>${value}</dd>`;
+  $('taxTitle').textContent = `Income tax for ${taxOn.year}, THB`;
+  // The band the last baht falls in. Under 1 baht is only rounding.
+  const top = t.bands.findLast((b) => b.part >= 1);
+  $('taxSum').innerHTML = `<dl>${line('Income', amount(t.income))}${line('Expenses', '−' + amount(t.expenses))}${line('Personal allowance', '−' + amount(t.allowance))}${t.other ? line('Your deductions', '−' + amount(t.other)) : ''}${line('Taxable income', amount(t.net))}`
+    + `${line('Tax for the year', amount(t.tax), true)}${line('Share of your income', share(t.percent), true)}${line('Left after tax', amount(t.income - t.tax))}${line('Left per month, on average', amount((t.income - t.tax) / 12))}</dl>`;
+  $('taxBands').innerHTML = '<table><thead><tr><th scope="col">Taxable income</th><th scope="col">Rate</th><th scope="col">Your tax</th></tr></thead><tbody>'
+    // Highlighting it would show the income range, so not while amounts are hidden.
+    + t.bands.map((b) => `<tr class="${!hidden && b === top ? 'now' : ''}"><td>${b.to === Infinity ? `Over ${money(b.from)}` : `${money(b.from ? b.from + 1 : 0)} – ${money(b.to)}`}</td><td>${b.rate}%</td><td>${amount(b.tax)}</td></tr>`).join('') + '</tbody></table>';
+}
+$('tax').addEventListener('click', () => {
+  for (const k of OWN) taxForm[k].value = data.deductions?.[k] ?? '';
+  $('taxErr').textContent = ''; drawTax(); $('taxDlg').showModal(); $('taxDlg').scrollTop = 0;
+});
+$('taxForm').addEventListener('input', drawTax);
+$('taxForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const deductions = {};
+  for (const k of OWN) {
+    const typed = taxForm[k].value.trim(), n = num(typed);
+    if (typed && (n === null || n < 0)) { $('taxErr').textContent = 'Deductions must be numbers, 0 or more.'; taxForm[k].focus(); return; }
+    deductions[k] = typed ? n : null;
+  }
+  $('taxDlg').close();
+  save(() => setDoc(ref, { deductions, updatedAt: serverTimestamp() }, { merge: true }));
 });
 
 // ---------- hide amounts ----------
@@ -416,7 +456,7 @@ getRedirectResult(auth).catch((e) => console.warn('Redirect sign-in error:', e))
 onAuthStateChanged(auth, (u) => {
   unsub?.(); unsub = null; ref = null; data = {}; parsed = null; sort = { key: 'year', dir: 1 }; saves++; msg('');
   // Clear the page as well as hiding it, so no figures stay in it after signing out.
-  $('sheet').innerHTML = ''; $('cards').innerHTML = ''; openCards = new Set([thisYear()]); $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; $('links').innerHTML = ''; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
+  $('sheet').innerHTML = ''; $('cards').innerHTML = ''; openCards = new Set([thisYear()]); $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; $('links').innerHTML = ''; $('taxSum').innerHTML = ''; $('taxBands').innerHTML = ''; $('taxForm').reset(); $('tax').textContent = ''; taxOn = null; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
   $('pasteText').value = ''; $('pasteInfo').innerHTML = '';
   $('rowForm').reset(); $('setForm').reset(); $('bonusForm').reset();
   for (const id of ['sIn', 'sAvg', 'sTotal']) $(id).textContent = '–';
