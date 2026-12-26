@@ -52,6 +52,7 @@ td{font-family:'IBM Plex Mono','Noto Sans Thai',monospace;font-variant-numeric:t
 .t{text-align:left;font-family:inherit}
 td.t{max-width:260px;overflow:hidden;text-overflow:ellipsis}
 thead th{background:var(--alt);font-size:13px;padding:0}
+thead th.plain{padding:0 12px}
 thead button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;padding:0 12px;line-height:44px}
 thead button:focus-visible{outline:3px solid var(--green);outline-offset:-3px}
 /* Year stays in view while the other columns scroll sideways on a phone. */
@@ -69,6 +70,11 @@ tr.future>*{background:var(--amber-bg)}
 .empty p{margin:0 0 16px;color:var(--mute)}
 .empty .row{justify-content:center}
 .key{margin-top:12px}
+.half{margin-top:36px}
+.half h2{margin:0}
+.half .tools{justify-content:space-between}
+#bonuses{max-width:760px}
+.half .tools{max-width:760px}
 dialog{border:1px solid var(--strong);border-radius:14px;padding:20px;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin-bottom:14px}
@@ -107,6 +113,11 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
  </div>
  <div class="sheet" id="sheet"></div>
  <p class="note key">Click a year to edit it. Monthly = base + incentive. A.Salary = monthly × 12. A.In = A.Salary + bonus months × base. Yellow years are still ahead.</p>
+ <section class="half" aria-labelledby="halfTitle">
+  <div class="row tools"><h2 id="halfTitle">Bonuses by half-year</h2><button id="addBonus" type="button">Add a bonus</button></div>
+  <div class="sheet" id="bonuses"></div>
+  <p class="note key">Ratio = bonus ÷ B.Salary. Wage/H = B.Salary ÷ working hours per month, from Settings. Each year's ratios add up to its Bonus(M) in the table above.</p>
+ </section>
 </main>
 
 <dialog id="rowDlg" aria-labelledby="rowTitle"><form id="rowForm" novalidate>
@@ -117,7 +128,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <label class="wide">Position<input name="position" maxlength="120"></label>
   <label>Base per month<input name="base" inputmode="decimal"></label>
   <label>Incentive per month<input name="incentive" inputmode="decimal"></label>
-  <label>Bonus, in months of base<input name="bonusMonths" inputmode="decimal"></label>
+  <label>Bonus, in months of base<input name="bonusMonths" inputmode="decimal"><small id="bonusHint"></small></label>
   <label><span id="rateLabel">1 USD that year</span><input name="rate" inputmode="decimal"></label>
   <label class="wide">Note<textarea name="note" maxlength="500" rows="2"></textarea></label>
  </div>
@@ -127,12 +138,26 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </form></dialog>
 <datalist id="companies"></datalist>
 
+<dialog id="bonusDlg" aria-labelledby="bonusTitle"><form id="bonusForm" novalidate>
+ <h2 id="bonusTitle">Add a bonus</h2>
+ <div class="grid">
+  <label>Year<input name="year" inputmode="numeric" maxlength="4"></label>
+  <label>Half<input name="half" maxlength="10" list="halves"><small>H1 or H2. Other labels, such as M2, are fine.</small></label>
+  <label>B.Salary per month<input name="salary" inputmode="decimal"></label>
+  <label>Bonus amount<input name="bonus" inputmode="decimal"></label>
+ </div>
+ <p class="err" id="bonusErr" role="alert"></p>
+ <div class="row end"><button class="danger" id="delBonus" type="button">Delete bonus</button><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
+</form></dialog>
+<datalist id="halves"><option value="H1"><option value="H2"></datalist>
+
 <dialog id="setDlg" aria-labelledby="setTitle"><form id="setForm" novalidate>
  <h2 id="setTitle">Settings</h2>
  <div class="grid">
   <label>Birth year<input name="birthYear" inputmode="numeric" maxlength="4"><small>Used for the Age column.</small></label>
   <label>Currency<input name="currency" maxlength="3"><small>Three letters, such as THB.</small></label>
   <label>1 USD equals<input name="rate" inputmode="decimal"><small>Used for every year without its own rate.</small></label>
+  <label>Working hours per month<input name="hours" inputmode="decimal"><small>Used for the Wage/H column.</small></label>
  </div>
  <p class="err" id="setErr" role="alert"></p>
  <div class="row end"><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
@@ -140,9 +165,9 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 
 <dialog id="pasteDlg" aria-labelledby="pasteTitle"><form id="pasteForm">
  <h2 id="pasteTitle">Paste from Excel</h2>
- <label>In your sheet, select from the Year title down to the last row, copy, then paste here<textarea id="pasteText" rows="7" wrap="off" spellcheck="false"></textarea></label>
+ <label>In your sheet, select one table from its Year title down to the last row, copy, then paste here<textarea id="pasteText" rows="7" wrap="off" spellcheck="false"></textarea></label>
  <div id="pasteInfo" role="status"></div>
- <div class="row end"><button type="button" data-close>Cancel</button><button class="main" id="pasteGo" type="submit" disabled>Add years</button></div>
+ <div class="row end"><button type="button" data-close>Cancel</button><button class="main" id="pasteGo" type="submit" disabled>Add to my page</button></div>
 </form></dialog>
 <script type="module" src="app.js?v=dev"></script>
 </body>
