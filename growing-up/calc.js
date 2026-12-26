@@ -77,9 +77,12 @@ export function bonusMonthsByYear(bonuses) {
 }
 
 const MONEY = ['base', 'incentive', 'monthly', 'aSalary', 'aIn', 'wage', 'h1', 'h2'];
-/** The same rows in US dollars. Growth is left alone: it shows pay rises, not exchange rate moves. */
-export function toUsd(rows) {
-  return rows.map((r) => ({ ...r, ...Object.fromEntries(MONEY.map((k) => [k, r[k] === null || !r.fx ? null : r[k] / r.fx])) }));
+/**
+ * The same rows in another currency: divided by `fx` (home currency per unit) for every year, or by each row's own
+ * US dollar rate when fx is left out. Growth is left alone: it shows pay rises, not exchange rate moves.
+ */
+export function convert(rows, fx) {
+  return rows.map((r) => ({ ...r, ...Object.fromEntries(MONEY.map((k) => [k, r[k] === null || !(fx === undefined ? r.fx : fx) ? null : r[k] / (fx === undefined ? r.fx : fx)])) }));
 }
 
 /** Average yearly growth between the first and last year with income (compound), or null. */

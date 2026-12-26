@@ -17,6 +17,6 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   each one, with its Ratio = bonus / B.Salary, is edited inside the year. A.In still uses Bonus(M) × base, not the amounts.
   Rows have ids because a half can appear twice in a year. Ratios add up to that year's Bonus(M), replacing the typed one
   (owner's choice). Pasting the sheet's bonus table replaces all bonuses of the years it contains.
-- **Currency switch** (replaced the USD/Year column): shows every amount in the home currency or USD. Rate: the year's own, else
-  Settings, else today's from open.er-api.com. Typing and storage stay in the home currency; growth is never converted.
+- **Currency switch** (replaced the USD/Year column): shows every amount in the home currency, USD or CAD. USD rate: the year's own,
+  else Settings, else today's from open.er-api.com. CAD: always today's, for every year (there is no typed CAD rate). Typing and storage stay in the home currency; growth is never converted.
 - **Colours** follow the sheet: green = the current year (automatic; old docs may still hold an unused `mark`), yellow = a year still ahead (left out of the totals).

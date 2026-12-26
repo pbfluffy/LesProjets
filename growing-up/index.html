@@ -71,8 +71,10 @@ tr.future>*{background:var(--amber-bg)}
 .key{margin-top:12px}
 .key:empty{display:none}
 .switch{display:flex}
+.switch button{border-radius:0}
+.switch button+button{border-left:0}
 .switch button:first-child{border-radius:10px 0 0 10px}
-.switch button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.switch button:last-child{border-radius:0 10px 10px 0}
 .switch [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
 .half{border-top:1px solid var(--line);padding-top:14px;margin-bottom:14px}
 .half h3{font-size:16px;margin:0}
@@ -113,7 +115,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
   <button id="paste" type="button">Paste from Excel</button>
   <button id="settings" type="button">Settings</button>
   <select id="company" aria-label="Filter by company"></select>
-  <div class="switch" id="switch" role="group" aria-label="Show amounts in"><button type="button" data-view="home"></button><button type="button" data-view="usd">USD</button></div>
+  <div class="switch" id="switch" role="group" aria-label="Show amounts in"></div>
   <span id="msg" role="status"></span>
  </div>
  <div class="sheet" id="sheet"></div>
@@ -157,7 +159,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
  <div class="grid">
   <label>Birth year<input name="birthYear" inputmode="numeric" maxlength="4"><small>Used for the Age column.</small></label>
   <label>Currency<input name="currency" maxlength="3"><small>Three letters, such as THB.</small></label>
-  <label>1 USD equals<input name="rate" inputmode="decimal"><small>For years without their own rate. Leave empty to use today's rate.</small></label>
+  <label>1 USD equals<input name="rate" inputmode="decimal"><small>For USD amounts in years without their own rate. Leave empty to use today's rate.</small></label>
   <label>Working hours per month<input name="hours" inputmode="decimal"><small>Used for the Wage/H column.</small></label>
  </div>
  <p class="err" id="setErr" role="alert"></p>
