@@ -199,3 +199,13 @@ export function parseSheet(text, saved = {}) {
   }
   return { years, birthYear, differs };
 }
+
+/** A pasted LinkedIn address -> a clean https link, or null if it isn't one. Drops the tracking part after "?". */
+export function linkedIn(text) {
+  const t = String(text ?? '').trim();
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t : 'https://' + t);
+    const ours = u.hostname === 'linkedin.com' || u.hostname.endsWith('.linkedin.com');
+    return ours && !u.username && !u.port && u.pathname.length > 1 && u.pathname.length <= 300 ? `https://${u.hostname}${u.pathname}` : null;
+  } catch { return null; }
+}

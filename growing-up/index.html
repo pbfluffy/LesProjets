@@ -8,11 +8,15 @@
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=dev">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=dev">
 <meta name="apple-mobile-web-app-title" content="Growing up">
+<link rel="manifest" href="manifest.webmanifest?v=dev">
+<meta name="theme-color" content="#f7f6f2">
 <meta name="robots" content="noindex,nofollow">
 <script>
 // Shared site theme: localStorage["theme"] is the plain string "dark"/"light" (never JSON). No value = follow the system.
 (function(){var t=null;try{t=localStorage.getItem('theme')}catch(e){}
-document.documentElement.setAttribute('data-theme',t==='dark'||t==='light'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')})();
+document.documentElement.setAttribute('data-theme',t==='dark'||t==='light'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+// The installed app's status bar takes the page's own background (--bg below).
+if(document.documentElement.dataset.theme==='dark')document.querySelector('meta[name=theme-color]').content='#161614'})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
@@ -38,7 +42,13 @@ textarea{resize:vertical}
 label{display:block;font-size:14px;font-weight:600}
 label input,label textarea{margin-top:4px;font-weight:400}
 label small{display:block;font-weight:400;color:var(--mute)}
-.check{display:flex;gap:12px;align-items:center;min-height:44px;margin-bottom:14px}
+a.li{color:var(--green);text-underline-offset:3px}
+a.li::after{content:' ↗'}
+#links{border:0;border-top:1px solid var(--line);margin:16px 0 0;padding:12px 0 0;min-width:0}
+#links legend{float:left;width:100%;padding:0;font-weight:600}
+#links .note{clear:both;margin-bottom:10px}
+#links label+label{margin-top:12px}
+.check{display:flex;gap:10px;align-items:center;min-height:44px;padding-right:8px;cursor:pointer}
 .check input{flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--green)}
 /* Hidden amounts: a field in a form shows its figure only while you're in it. */
 .hide .amt:not(:focus){-webkit-text-security:disc}
@@ -124,6 +134,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tools button{padding:0 8px}
 .tools select{width:100%;max-width:none;grid-column:1/-1}
+.tools .check{grid-column:1/-1}
+.card dd a{display:inline-flex;align-items:center;min-height:44px}
 .switch{grid-column:1/-1}
 .switch button{flex:1}
 #msg{grid-column:1/-1;min-height:0;margin:0}
@@ -179,6 +191,7 @@ dialog .end button{padding:0 14px}
   <button id="settings" type="button">Settings</button>
   <select id="company" aria-label="Filter by company"></select>
   <div class="switch" id="switch" role="group" aria-label="Show amounts in"></div>
+  <label class="check"><input type="checkbox" id="hide" autocomplete="off">Hide amounts</label>
   <span id="msg" role="status"></span>
  </div>
  <div class="sheet" id="sheet"></div>
@@ -227,7 +240,7 @@ dialog .end button{padding:0 14px}
   <label>1 USD equals<input name="rate" inputmode="decimal"><small>For USD amounts in years without their own rate. Leave empty to use today's rate.</small></label>
   <label>Working hours per month<input name="hours" inputmode="decimal"><small>Used for the Wage/H column.</small></label>
  </div>
- <label class="check"><input type="checkbox" name="hide"><span>Hide amounts on this device<small>Shows dots instead of money. Growth % stays visible.</small></span></label>
+ <fieldset id="links"></fieldset>
  <p class="err" id="setErr" role="alert"></p>
  <div class="row end"><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
 </form></dialog>
