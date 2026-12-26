@@ -4,7 +4,7 @@ Private, sign-in-only version of the owner's salary spreadsheet: one row per yea
 Live: `/growing-up/`. `noindex`, not on the landing page.
 
 - **Static, no build**: `index.html` (markup + CSS), `app.js` (page + Firebase), `calc.js` (pure maths and Excel-paste
-  parsing, tested by `npm test`). `deploy.yml` copies the three files, `update.js`, `sw.js`, the manifest and `icons/`, and stamps the commit into `?v=dev`
+  parsing, tested by `npm test`), `lang.js` (translations). `deploy.yml` copies the four files, `update.js`, `sw.js`, the manifest and `icons/`, and stamps the commit into `?v=dev`
   and the `VERSION` in `sw.js`. A new file must be added to that copy step.
 - **Sign-in**: any Google account, and each account only sees its own data. The rule `userGrowingUp/{uid}` leaves out
   admins on purpose, unlike most `user<Thing>` rules here. No figure goes to localStorage.
@@ -25,6 +25,9 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
   Only the display changes; draw columns from `cols()`, not `COLS`.
 - **Tax** (`thaiTax` in `calc.js`): the button under the income opens an estimate for the latest year: Thai rates, standard expenses, personal allowance
   and the owner's own `deductions` (typed in that window; legal limits aren't checked). Shown only when the home currency is THB. Review `TAX_BANDS` and the 2026 wording in `index.html` every year.
+- **Languages** (`lang.js`): English, Thai, French. The English text is the key: write fixed texts in English in `index.html`, use `tx('…')` in `app.js`
+  (`say`/`msg`/`gate` translate by themselves), and add both translations to `WORDS`; `npm test` fails on a missing one. Don't put a ternary inside `tx()`, or the test can't see the texts.
+  French is stored as `localStorage["growingup_lang"]` because the shared `lang` key only knows th/en. Number format is the same in every language.
 - **LinkedIn links** (Settings, one address per company): `linkedIn()` in `calc.js` accepts only linkedin.com addresses, both when saving and
   when drawing the link. Links open without telling LinkedIn which page they came from.
 - **Phones** (≤ 700 px): the table is replaced by one card per year (`renderCards`), newest first; tap to see every figure.

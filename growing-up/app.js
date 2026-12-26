@@ -8,6 +8,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 import { getFirestore, doc, onSnapshot, setDoc, updateDoc, deleteField, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
 import { num, compute, computeBonuses, bonusMonthsByYear, convert, averageGrowth, parseSheet, linkedIn, thaiTax } from './calc.js?v=dev';
+import { tx, language, setLanguage } from './lang.js?v=dev';
 
 const fb = initializeApp({
   apiKey: 'AIzaSyCDciJLEz3jOkMSVMOUjEN6_jPkSdKpU_c',
@@ -22,6 +23,9 @@ const provider = new GoogleAuthProvider(); provider.setCustomParameters({ prompt
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// Texts that stay on screen: remembered, so they change with the language too.
+const said = new Map();
+const say = (el, text, ...args) => { said.set(el, [text, ...args]); el.textContent = text && tx(text, ...args); };
 const money = (n) => (n === null ? '–' : Math.round(n).toLocaleString('en-US'));
 const pct = (n) => (n === null ? '–' : (n > 0 ? '+' : '') + n.toFixed(1) + '%');
 const dec = (n) => (n === null ? '–' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
@@ -57,7 +61,9 @@ async function loadRate() {
     live = (await res.json()).rates || null;
   } catch (e) { console.warn('Exchange rate failed:', e); }
   const to = shownIn();
-  if (to !== currency() && !liveRate(to) && !(to === 'USD' && data.rate)) msg(`Couldn't get today's ${to} rate.${to === 'USD' ? ' Enter one in Settings.' : ' Try again later.'}`, true);
+  if (to !== currency() && !liveRate(to) && !(to === 'USD' && data.rate)) {
+    if (to === 'USD') msg("Couldn't get today's {0} rate. Enter one in Settings.", true, to); else msg("Couldn't get today's {0} rate. Try again later.", true, to);
+  }
   render();
 }
 
@@ -72,7 +78,7 @@ const COLS = [
 const linkOf = (name) => (Object.hasOwn(data.links || {}, name) ? linkedIn(data.links[name]) : null);
 function company(name) {
   const url = linkOf(name);
-  return url ? `<a class="li" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Open ${esc(name)} on LinkedIn">${esc(name)}</a>` : esc(name);
+  return url ? `<a class="li" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(tx('Open {0} on LinkedIn', name))}">${esc(name)}</a>` : esc(name);
 }
 
 // "Hide details" leaves these out of the table and the cards. Every figure is still worked out from them.
@@ -85,7 +91,7 @@ const cols = () => (less ? COLS.filter(([k]) => !DETAILS.includes(k)) : COLS);
 const updown = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 function cell(r, [k, , kind]) {
   const v = r[k];
-  if (k === 'year') return `<th scope="row"><button type="button" aria-label="Edit ${v}">${v}</button></th>`;
+  if (k === 'year') return `<th scope="row"><button type="button" aria-label="${tx('Edit {0}', v)}">${v}</button></th>`;
   if (k === 'company' && linkOf(v)) return `<td class="t">${company(v)}</td>`;
   if (kind === 't') return `<td class="t" title="${esc(v)}">${esc(v)}</td>`;
   if (kind === 'p') return `<td class="${updown(v)}">${pct(v)}</td>`;
@@ -100,7 +106,7 @@ function renderSwitch() {
   document.querySelectorAll('.cur').forEach((s) => { s.textContent = currency(); });
   const to = shownIn(), usd = to === 'USD', typed = usd && num(data.rate);
   const general = typed || liveRate(to), own = usd && Object.values(data.years || {}).some((r) => num(r.rate));
-  $('fxNote').textContent = to === currency() || !general ? '' : `1 ${to} = ${dec(general)} ${currency()} (${typed ? 'from Settings' : "today's rate"}${usd ? '' : ', used for every year'})${own ? ', except years with their own rate' : ''}. Growth stays based on ${currency()}.`;
+  $('fxNote').textContent = to === currency() || !general ? '' : `1 ${to} = ${dec(general)} ${currency()} (${typed ? tx('from Settings') : tx("today's rate")}${usd ? '' : tx(', used for every year')})${own ? tx(', except years with their own rate') : ''}. ${tx('Growth stays based on {0}.', currency())}`;
 }
 
 function render() {
@@ -110,7 +116,7 @@ function render() {
   const all = rowsNow(), now = thisYear();
   const companies = [...new Set(all.map((r) => r.company).filter(Boolean))];
   const picked = companies.includes($('company').value) ? $('company').value : '';
-  $('company').innerHTML = '<option value="">All companies</option>' + companies.map((c) => `<option>${esc(c)}</option>`).join('');
+  $('company').innerHTML = `<option value="">${tx('All companies')}</option>` + companies.map((c) => `<option>${esc(c)}</option>`).join('');
   $('company').value = picked;
   $('company').classList.toggle('hidden', companies.length < 2);
   $('companies').innerHTML = companies.map((c) => `<option value="${esc(c)}">`).join('');
@@ -120,20 +126,20 @@ function render() {
   const past = all.filter(earned), last = past[past.length - 1], home = compute(data.years, data).filter(earned);
   $('sIn').textContent = last ? amount(last.aIn) : '–';
   const shown = shownIn();
-  $('sInLabel').textContent = last ? `Income in ${last.year}, ${shown}` : 'Latest yearly income';
+  $('sInLabel').textContent = last ? tx('Income in {0}, {1}', last.year, shown) : tx('Latest yearly income');
   // Thai tax only fits amounts kept in baht. It is worked out in baht whichever currency is shown.
   const paid = currency() === 'THB' ? home[home.length - 1] : null;
   taxOn = paid ? { year: paid.year, ...thaiTax(paid.aIn, OWN.reduce((s, k) => s + (num(data.deductions?.[k]) || 0), 0)) } : null;
   $('tax').classList.toggle('hidden', !taxOn);
   // The percentage gives the income away, so it hides with the amounts.
-  $('tax').textContent = taxOn ? `Tax about ${hidden ? '••••' : taxOn.percent.toFixed(1) + '%'} ›` : '';
-  $('sTotalLabel').textContent = `Total earned so far, ${shown}`;
+  $('tax').textContent = taxOn ? tx('Tax about {0} ›', hidden ? '••••' : taxOn.percent.toFixed(1) + '%') : '';
+  $('sTotalLabel').textContent = tx('Total earned so far, {0}', shown);
   $('sAvg').textContent = pct(averageGrowth(home));
   $('sTotal').textContent = past.length ? amount(past.reduce((s, r) => s + r.aIn, 0)) : '–';
 
   if (!all.length) {
     $('cards').innerHTML = '';
-    $('sheet').innerHTML = '<div class="empty"><p>No years yet. Paste your Excel sheet to bring them all in at once, or add them one by one.</p><div class="row"><button class="main" type="button" data-do="paste">Paste from Excel</button><button type="button" data-do="add">Add a year</button></div></div>';
+    $('sheet').innerHTML = `<div class="empty"><p>${tx('No years yet. Paste your Excel sheet to bring them all in at once, or add them one by one.')}</p><div class="row"><button class="main" type="button" data-do="paste">${tx('Paste from Excel')}</button><button type="button" data-do="add">${tx('Add a year')}</button></div></div>`;
     return;
   }
   // Growth is worked out on the full history first, so sorting or filtering never changes a figure.
@@ -146,7 +152,7 @@ function render() {
   renderCards(rows);
   $('sheet').innerHTML = `<table><thead><tr>${cols().map(([k, name, kind]) => {
     const on = sort.key === k;
-    return `<th scope="col" class="${kind === 't' ? 't' : ''}"${on ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${k}">${name}${on ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
+    return `<th scope="col" class="${kind === 't' ? 't' : ''}"${on ? ` aria-sort="${sort.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" data-sort="${k}">${tx(name)}${on ? (sort.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
   }).join('')}</tr></thead><tbody>${rows.map((r) => `<tr data-year="${r.year}" class="${tint(r.year)}">${cols().map((c) => cell(r, c)).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
@@ -155,21 +161,24 @@ function renderCards(rows) {
   const show = { m: amount, w: wage, d: dec, p: pct, n: String, t: esc };
   $('cards').innerHTML = [...rows].sort((a, b) => b.year - a.year).map((r) => {
     const more = cols().filter(([k]) => !['year', 'position', 'company', 'aIn', 'growth'].includes(k) && r[k] !== null && r[k] !== '')
-      .map(([k, name, kind]) => `<div class="${kind === 't' ? 'wide' : ''}"><dt>${name}</dt><dd class="${kind === 'p' ? updown(r[k]) : ''}">${show[kind](r[k])}</dd></div>`).join('');
-    return `<details class="card ${tint(r.year)}" data-year="${r.year}"${openCards.has(r.year) ? ' open' : ''}><summary><b>${r.year}</b><span class="sum">${amount(r.aIn)}</span>`
+      .map(([k, name, kind]) => `<div class="${kind === 't' ? 'wide' : ''}"><dt>${tx(name)}</dt><dd class="${kind === 'p' ? updown(r[k]) : ''}">${show[kind](r[k])}</dd></div>`).join('');
+    return `<details class="card ${tint(r.year)}" data-year="${r.year}"${openCards.has(r.year) ? ' open' : ''}><summary><b>${r.year}</b><span class="sum" data-label="${tx('A.In')}">${amount(r.aIn)}</span>`
       + `<span class="job">${esc([r.position, r.company].filter(Boolean).join(' · '))}</span><span class="rise ${updown(r.growth)}">${r.growth === null ? '' : pct(r.growth)}</span></summary>`
-      + `${more || linkOf(r.company) ? `<dl>${more}${linkOf(r.company) ? `<div class="wide"><dt>Company</dt><dd>${company(r.company)}</dd></div>` : ''}</dl>` : ''}<button type="button">Edit ${r.year}</button></details>`;
+      + `${more || linkOf(r.company) ? `<dl>${more}${linkOf(r.company) ? `<div class="wide"><dt>${tx('Company')}</dt><dd>${company(r.company)}</dd></div>` : ''}</dl>` : ''}<button type="button">${tx('Edit {0}', r.year)}</button></details>`;
   }).join('');
 }
 
 // ---------- saving ----------
-function msg(text, bad) { $('msg').textContent = text; $('msg').className = bad ? 'err' : ''; }
+function msg(text, bad, ...args) {
+  say($('msg'), text, ...args); $('msg').className = bad ? 'err' : '';
+  $('msg').dataset.busy = text === 'Saving…' ? '1' : ''; // update.js waits for this before it reloads
+}
 let saves = 0;
 async function save(write) {
   const n = ++saves;
   msg('Saving…');
   try { await write(); if (n === saves) msg('Saved'); }
-  catch (e) { console.warn('Save failed:', e); msg('Not saved: ' + (e.code || e.message), true); }
+  catch (e) { console.warn('Save failed:', e); msg('Not saved: {0}', true, e.code || e.message); }
 }
 
 // ---------- one year ----------
@@ -184,9 +193,9 @@ function openRow(year) {
   $('rowBonuses').classList.toggle('hidden', !year);
   rowForm.year.value = year || (latest ? latest + 1 : thisYear());
   rowForm.year.readOnly = !!year;
-  rowForm.rate.placeholder = data.rate ? `${data.rate} (from Settings)` : "Today's rate";
-  $('rateLabel').textContent = `1 USD that year, in ${currency()}`;
-  $('rowTitle').textContent = year ? `Edit ${year}` : 'Add a year';
+  rowForm.rate.placeholder = data.rate ? tx('{0} (from Settings)', data.rate) : tx("Today's rate");
+  $('rateLabel').textContent = tx('1 USD that year, in {0}', currency());
+  $('rowTitle').textContent = year ? tx('Edit {0}', year) : tx('Add a year');
   $('del').classList.toggle('hidden', !year);
   $('rowErr').textContent = '';
   $('rowDlg').showModal();
@@ -198,38 +207,40 @@ function bonusField(year) {
   if (auto !== undefined) rowForm.bonusMonths.value = dec(auto);
   else if (rowForm.bonusMonths.disabled) rowForm.bonusMonths.value = data.years?.[year]?.bonusMonths ?? '';
   rowForm.bonusMonths.disabled = auto !== undefined;
-  $('bonusHint').textContent = auto !== undefined ? 'Bonus months are added up from the bonuses below.' : '';
+  $('bonusHint').textContent = auto !== undefined ? tx('Bonus months are added up from the bonuses below.') : '';
 }
 const bonusesOf = (year) => computeBonuses(data.bonuses).filter((b) => b.year === year);
 function renderRowBonuses() {
   bonusField(editing);
   $('bonusList').innerHTML = bonusesOf(editing).map((b) =>
-    `<li><button type="button" data-bonus="${esc(b.id)}"><b>${esc(b.half)}</b><span>${amount(b.bonus)}</span><span>${b.ratio === null ? '' : `${dec(b.ratio)} × `}B.Salary ${amount(b.salary)}</span></button></li>`).join('')
-    || '<li class="note">None yet.</li>';
+    `<li><button type="button" data-bonus="${esc(b.id)}"><b>${esc(b.half)}</b><span>${amount(b.bonus)}</span><span>${b.ratio === null ? '' : `${dec(b.ratio)} × `}${tx('B.Salary')} ${amount(b.salary)}</span></button></li>`).join('')
+    || `<li class="note">${tx('None yet.')}</li>`;
 }
 $('rowForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const year = rowForm.year.value.trim();
   const fail = (text, el) => { $('rowErr').textContent = text; el.focus(); };
-  if (!/^(19|20)\d\d$/.test(year)) return fail('Enter a year such as 2020.', rowForm.year);
-  if (!editing && data.years?.[year]) return fail(`${year} is already in the table. Click it there to edit it.`, rowForm.year);
+  if (!/^(19|20)\d\d$/.test(year)) return fail(tx('Enter a year such as 2020.'), rowForm.year);
+  if (!editing && data.years?.[year]) return fail(tx('{0} is already in the table. Click it there to edit it.', year), rowForm.year);
   const row = { company: rowForm.company.value.trim(), position: rowForm.position.value.trim(), note: rowForm.note.value.trim() };
-  for (const [k, name] of [['base', 'Base'], ['incentive', 'Incentive'], ['bonusMonths', 'Bonus'], ['rate', 'The exchange rate']]) {
+  for (const [k, name] of [['base', tx('Base')], ['incentive', tx('Incentive')], ['bonusMonths', tx('Bonus')], ['rate', tx('The exchange rate')]]) {
     const text = rowForm[k].value.trim(), v = num(text);
-    if (text && (v === null || v < 0)) return fail(`${name} must be a number.`, rowForm[k]);
-    if (k === 'rate' && v === 0) return fail('The exchange rate must be above 0.', rowForm[k]);
+    if (text && (v === null || v < 0)) return fail(tx('{0} must be a number.', name), rowForm[k]);
+    if (k === 'rate' && v === 0) return fail(tx('The exchange rate must be above 0.'), rowForm[k]);
     row[k] = v;
   }
   // Keep the typed figure underneath: it comes back if the year's bonuses are deleted.
   if (rowForm.bonusMonths.disabled) row.bonusMonths = data.years?.[editing]?.bonusMonths ?? null;
-  if (row.base === null && (row.incentive || row.bonusMonths)) return fail('Enter the base too: income is worked out from it.', rowForm.base);
+  if (row.base === null && (row.incentive || row.bonusMonths)) return fail(tx('Enter the base too: income is worked out from it.'), rowForm.base);
   $('rowDlg').close();
   // merge writes this year only, so another open device can't be overwritten with an old copy of the rest.
   save(() => setDoc(ref, { years: { [year]: row }, updatedAt: serverTimestamp() }, { merge: true }));
 });
 $('del').addEventListener('click', () => {
   const year = editing, gone = bonusesOf(year);
-  if (!confirm(`Delete ${year}${gone.length ? ` and its ${gone.length === 1 ? 'bonus' : `${gone.length} bonuses`}` : ''}? This can't be undone.`)) return;
+  const ask = gone.length > 1 ? tx("Delete {0} and its {1} bonuses? This can't be undone.", year, gone.length)
+    : gone.length ? tx("Delete {0} and its bonus? This can't be undone.", year) : tx("Delete {0}? This can't be undone.", year);
+  if (!confirm(ask)) return;
   $('rowDlg').close();
   save(() => updateDoc(ref, { [`years.${year}`]: deleteField(), ...Object.fromEntries(gone.map((b) => [`bonuses.${b.id}`, deleteField()])), updatedAt: serverTimestamp() }));
 });
@@ -248,7 +259,7 @@ function openBonus(id, year) {
     b.salary = data.years?.[b.year]?.base ?? last.salary;
   } else if (!id) b.salary = data.years?.[b.year]?.base;
   for (const k of ['year', 'half', 'salary', 'bonus']) bonusForm[k].value = b[k] ?? '';
-  $('bonusTitle').textContent = id ? `Edit ${b.year} ${b.half} bonus` : 'Add a bonus';
+  $('bonusTitle').textContent = id ? tx('Edit {0} {1} bonus', b.year, b.half) : tx('Add a bonus');
   $('delBonus').classList.toggle('hidden', !id);
   $('bonusErr').textContent = '';
   $('bonusDlg').showModal();
@@ -258,48 +269,56 @@ $('bonusForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const fail = (text, el) => { $('bonusErr').textContent = text; el.focus(); };
   const year = bonusForm.year.value.trim(), half = bonusForm.half.value.trim().toUpperCase();
-  if (!/^(19|20)\d\d$/.test(year)) return fail('Enter a year such as 2020.', bonusForm.year);
-  if (!half) return fail('Enter the half, such as H1.', bonusForm.half);
+  if (!/^(19|20)\d\d$/.test(year)) return fail(tx('Enter a year such as 2020.'), bonusForm.year);
+  if (!half) return fail(tx('Enter the half, such as H1.'), bonusForm.half);
   const salary = num(bonusForm.salary.value), bonus = num(bonusForm.bonus.value);
-  if (!(salary > 0)) return fail('B.Salary must be a number above 0.', bonusForm.salary);
-  if (bonusForm.bonus.value.trim() && !(bonus >= 0 && bonus !== null)) return fail('Bonus must be a number.', bonusForm.bonus);
+  if (!(salary > 0)) return fail(tx('B.Salary must be a number above 0.'), bonusForm.salary);
+  if (bonusForm.bonus.value.trim() && !(bonus >= 0 && bonus !== null)) return fail(tx('{0} must be a number.', tx('Bonus')), bonusForm.bonus);
   const id = editingBonus || newId(), n = data.bonuses?.[id]?.n ?? Date.now();
   $('bonusDlg').close();
   save(() => setDoc(ref, { bonuses: { [id]: { year: Number(year), half, salary, bonus, n } }, updatedAt: serverTimestamp() }, { merge: true }));
 });
 $('delBonus').addEventListener('click', () => {
   const id = editingBonus, b = data.bonuses[id];
-  if (!confirm(`Delete the ${b.year} ${b.half} bonus? This can't be undone.`)) return;
+  if (!confirm(tx("Delete the {0} {1} bonus? This can't be undone.", b.year, b.half))) return;
   $('bonusDlg').close();
   save(() => updateDoc(ref, { [`bonuses.${id}`]: deleteField(), updatedAt: serverTimestamp() }));
 });
 
 // ---------- tax ----------
 const taxForm = $('taxForm').elements;
+let helpOn = null; // the line whose "?" explanation is open
 /** Drawn from what is typed in the window, so the result follows each change before it is saved. */
 function drawTax() {
   const t = thaiTax(taxOn.income, OWN.reduce((s, k) => s + Math.max(0, num(taxForm[k].value) || 0), 0)), share = (n) => (hidden ? '••••' : n.toFixed(1) + '%');
-  const line = (name, value, big) => `<dt${big ? ' class="big"' : ''}>${name}</dt><dd${big ? ' class="big"' : ''}>${value}</dd>`;
-  $('taxTitle').textContent = `Income tax for ${taxOn.year}, THB`;
+  const line = (name, value, big, help) => `<dt${big ? ' class="big"' : ''}>${name}${help ? `<button class="q" type="button" data-help="${help[0]}" aria-expanded="${helpOn === help[0]}" aria-label="${esc(tx('What does this mean? {0}', name))}">?</button>` : ''}</dt><dd${big ? ' class="big"' : ''}>${value}</dd>`
+    + (help && helpOn === help[0] ? `<dd class="help">${help[1]}</dd>` : '');
+  $('taxTitle').textContent = tx('Income tax for {0}, THB', taxOn.year);
   // The band the last baht falls in. Under 1 baht is only rounding.
   const top = t.bands.findLast((b) => b.part >= 1);
-  $('taxSum').innerHTML = `<dl>${line('Income', amount(t.income))}${line('Expenses', '−' + amount(t.expenses))}${line('Personal allowance', '−' + amount(t.allowance))}${t.other ? line('Your deductions', '−' + amount(t.other)) : ''}${line('Taxable income', amount(t.net))}`
-    + `${line('Tax for the year', amount(t.tax), true)}${line('Share of your income', share(t.percent), true)}${line('Left after tax', amount(t.income - t.tax))}${line('Left per month, on average', amount((t.income - t.tax) / 12))}</dl>`;
-  $('taxBands').innerHTML = '<table><thead><tr><th scope="col">Taxable income</th><th scope="col">Rate</th><th scope="col">Your tax</th></tr></thead><tbody>'
+  $('taxSum').innerHTML = `<dl>${line(tx('Income'), amount(t.income))}${line(tx('Expenses'), '−' + amount(t.expenses), false, ['expenses', tx('Every employee can take off half their income, up to 100,000 THB, for expenses.')])}${line(tx('Personal allowance'), '−' + amount(t.allowance), false, ['allowance', tx('A fixed 60,000 THB that every taxpayer can take off.')])}${t.other ? line(tx('Your deductions'), '−' + amount(t.other)) : ''}${line(tx('Taxable income'), amount(t.net), false, ['net', tx('Your income minus expenses, the personal allowance and your own deductions. Only this part is taxed.')])}`
+    + `${line(tx('Tax for the year'), amount(t.tax), true)}${line(tx('Share of your income'), share(t.percent), true, ['share', tx('How much of your whole income goes to tax: {0} ÷ {1} = {2}. It is lower than your top rate because each rate only applies to its own part of your income.', amount(t.tax), amount(t.income), share(t.percent))])}${line(tx('Left after tax'), amount(t.income - t.tax))}${line(tx('Left per month, on average'), amount((t.income - t.tax) / 12))}</dl>`;
+  $('taxBands').innerHTML = `<table><thead><tr><th scope="col">${tx('Taxable income')}</th><th scope="col">${tx('Rate')}</th><th scope="col">${tx('Your tax')}</th></tr></thead><tbody>`
     // Highlighting it would show the income range, so not while amounts are hidden.
-    + t.bands.map((b) => `<tr class="${!hidden && b === top ? 'now' : ''}"><td>${b.to === Infinity ? `Over ${money(b.from)}` : `${money(b.from ? b.from + 1 : 0)} – ${money(b.to)}`}</td><td>${b.rate}%</td><td>${amount(b.tax)}</td></tr>`).join('') + '</tbody></table>';
+    + t.bands.map((b) => `<tr class="${!hidden && b === top ? 'now' : ''}"><td>${b.to === Infinity ? tx('Over {0}', money(b.from)) : `${money(b.from ? b.from + 1 : 0)} – ${money(b.to)}`}</td><td>${b.rate}%</td><td>${amount(b.tax)}</td></tr>`).join('') + '</tbody></table>';
 }
 $('tax').addEventListener('click', () => {
   for (const k of OWN) taxForm[k].value = data.deductions?.[k] ?? '';
-  $('taxErr').textContent = ''; drawTax(); $('taxDlg').showModal(); $('taxDlg').scrollTop = 0;
+  $('taxErr').textContent = ''; helpOn = null; drawTax(); $('taxDlg').showModal(); $('taxDlg').scrollTop = 0;
 });
 $('taxForm').addEventListener('input', drawTax);
+$('taxSum').addEventListener('click', (e) => {
+  const key = e.target.closest('[data-help]')?.dataset.help;
+  if (!key) return;
+  helpOn = helpOn === key ? null : key;
+  drawTax(); $('taxSum').querySelector(`[data-help="${key}"]`).focus();
+});
 $('taxForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const deductions = {};
   for (const k of OWN) {
     const typed = taxForm[k].value.trim(), n = num(typed);
-    if (typed && (n === null || n < 0)) { $('taxErr').textContent = 'Deductions must be numbers, 0 or more.'; taxForm[k].focus(); return; }
+    if (typed && (n === null || n < 0)) { $('taxErr').textContent = tx('Deductions must be numbers, 0 or more.'); taxForm[k].focus(); return; }
     deductions[k] = typed ? n : null;
   }
   $('taxDlg').close();
@@ -329,7 +348,7 @@ $('settings').addEventListener('click', () => {
   setForm.birthYear.value = data.birthYear ?? ''; setForm.currency.value = currency(); setForm.rate.value = data.rate ?? ''; setForm.hours.value = data.hours ?? '';
   linkNames = [...new Set(Object.values(data.years || {}).map((r) => r.company).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   $('links').classList.toggle('hidden', !linkNames.length);
-  $('links').innerHTML = '<legend>LinkedIn pages</legend><p class="note">Paste a company\'s LinkedIn address to turn its name into a link.</p>'
+  $('links').innerHTML = `<legend>${tx('LinkedIn pages')}</legend><p class="note">${tx("Paste a company's LinkedIn address to turn its name into a link.")}</p>`
     + linkNames.map((c, i) => `<label>${esc(c)}<input name="link${i}" type="url" inputmode="url" autocomplete="off" maxlength="500" placeholder="linkedin.com/company/…" value="${esc(linkOf(c) || '')}"></label>`).join('');
   $('setErr').textContent = ''; $('setDlg').showModal();
 });
@@ -337,14 +356,14 @@ $('setForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const by = setForm.birthYear.value.trim(), cur = setForm.currency.value.trim().toUpperCase(), rt = setForm.rate.value.trim(), hr = setForm.hours.value.trim();
   const fail = (text, el) => { $('setErr').textContent = text; el.focus(); };
-  if (by && !(/^(19|20)\d\d$/.test(by) && Number(by) <= thisYear())) return fail('Enter a birth year such as 1990.', setForm.birthYear);
-  if (!/^[A-Z]{3}$/.test(cur)) return fail('Currency is three letters, such as THB.', setForm.currency);
-  if (rt && !(num(rt) > 0)) return fail('The exchange rate must be a number above 0.', setForm.rate);
-  if (hr && !(num(hr) > 0)) return fail('Working hours must be a number above 0.', setForm.hours);
+  if (by && !(/^(19|20)\d\d$/.test(by) && Number(by) <= thisYear())) return fail(tx('Enter a birth year such as 1990.'), setForm.birthYear);
+  if (!/^[A-Z]{3}$/.test(cur)) return fail(tx('Currency is three letters, such as THB.'), setForm.currency);
+  if (rt && !(num(rt) > 0)) return fail(tx('The exchange rate must be a number above 0.'), setForm.rate);
+  if (hr && !(num(hr) > 0)) return fail(tx('Working hours must be a number above 0.'), setForm.hours);
   const links = {};
   for (const [i, c] of linkNames.entries()) {
     const typed = setForm[`link${i}`].value.trim(), url = linkedIn(typed);
-    if (typed && !url) return fail(`That isn't a LinkedIn address for ${c}. It should look like linkedin.com/company/name.`, setForm[`link${i}`]);
+    if (typed && !url) return fail(tx("That isn't a LinkedIn address for {0}. It should look like linkedin.com/company/name.", c), setForm[`link${i}`]);
     if (url !== linkOf(c)) links[c] = url || deleteField();
   }
   $('setDlg').close();
@@ -359,22 +378,22 @@ function readPaste() {
   parsed = text.trim() ? parseSheet(text, data) : null;
   const ok = parsed && !parsed.error;
   $('pasteGo').disabled = !ok;
-  if (!ok) { $('pasteInfo').innerHTML = parsed ? `<p class="err">${esc(parsed.error)}</p>` : ''; return; }
+  if (!ok) { $('pasteInfo').innerHTML = parsed ? `<p class="err">${esc(tx(parsed.error))}</p>` : ''; return; }
   if (parsed.bonuses) {
     const old = oldBonuses(), ys = [...new Set(old.map((b) => b.year))].sort();
-    $('pasteInfo').innerHTML = `<p><b>${parsed.bonuses.length} ${parsed.bonuses.length === 1 ? 'bonus' : 'bonuses'} found:</b> ${parsed.bonuses.map((b) => esc(`${b.year} ${b.half}`)).join(', ')}</p>`
-      + (ys.length ? `<p>Replaces all the bonuses you have for ${ys.join(', ')}.</p>` : '')
-      + (parsed.hours && !data.hours ? `<p>Working hours per month: ${parsed.hours}, from the Wage/H column.</p>` : '')
+    $('pasteInfo').innerHTML = `<p><b>${parsed.bonuses.length === 1 ? tx('1 bonus found:') : tx('{0} bonuses found:', parsed.bonuses.length)}</b> ${parsed.bonuses.map((b) => esc(`${b.year} ${b.half}`)).join(', ')}</p>`
+      + (ys.length ? `<p>${tx('Replaces all the bonuses you have for {0}.', ys.join(', '))}</p>` : '')
+      + (parsed.hours && !data.hours ? `<p>${tx('Working hours per month: {0}, from the Wage/H column.', parsed.hours)}</p>` : '')
       + differLines(dec);
     return;
   }
   const ys = Object.keys(parsed.years), replaced = ys.filter((y) => data.years?.[y]);
-  const lines = [`<p><b>${ys.length} ${ys.length === 1 ? 'year' : 'years'} found:</b> ${ys.join(', ')}</p>`];
-  if (replaced.length) lines.push(`<p>Replaces what you have for ${replaced.join(', ')}.</p>`);
-  if (parsed.birthYear && !data.birthYear) lines.push(`<p>Birth year ${parsed.birthYear}, from the Age column.</p>`);
+  const lines = [`<p><b>${ys.length === 1 ? tx('1 year found:') : tx('{0} years found:', ys.length)}</b> ${ys.join(', ')}</p>`];
+  if (replaced.length) lines.push(`<p>${tx('Replaces what you have for {0}.', replaced.join(', '))}</p>`);
+  if (parsed.birthYear && !data.birthYear) lines.push(`<p>${tx('Birth year {0}, from the Age column.', parsed.birthYear)}</p>`);
   $('pasteInfo').innerHTML = lines.join('') + differLines(money);
 }
-const differLines = (fmt) => parsed.differs.map((d) => `<p class="err">${d.name} is calculated differently in your sheet. In ${d.years[0]} it says ${fmt(d.theirs)}; here it will be ${fmt(d.ours)}.${d.years.length > 1 ? ` ${d.years.length} rows differ.` : ''}</p>`).join('');
+const differLines = (fmt) => parsed.differs.map((d) => `<p class="err">${tx('{0} is calculated differently in your sheet. In {1} it says {2}; here it will be {3}.', tx(d.name), d.years[0], fmt(d.theirs), fmt(d.ours))}${d.years.length > 1 ? ' ' + tx('{0} rows differ.', d.years.length) : ''}</p>`).join('');
 /** Saved bonuses in the years being pasted: a half can appear twice, so a year is replaced as a whole. */
 const oldBonuses = () => computeBonuses(data.bonuses).filter((b) => parsed.bonuses.some((p) => p.year === b.year));
 $('pasteText').addEventListener('input', readPaste);
@@ -437,23 +456,44 @@ $('profileMenu').addEventListener('beforetoggle', (e) => {
 });
 // The panel stays put on the screen, so close it once the page moves under it.
 for (const ev of ['scroll', 'resize']) addEventListener(ev, () => $('profileMenu').hidePopover());
-function gate(text, showIn, showOut) {
+function gate(text, showIn, showOut, ...args) {
   $('profileMenu').hidePopover();
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   $('app').classList.add('hidden'); $('gate').classList.remove('hidden');
-  $('gateMsg').textContent = text; $('signin').classList.toggle('hidden', !showIn); $('gateOut').classList.toggle('hidden', !showOut);
+  say($('gateMsg'), text, ...args); $('signin').classList.toggle('hidden', !showIn); $('gateOut').classList.toggle('hidden', !showOut);
 }
 $('signin').addEventListener('click', async () => {
   try { await signInWithPopup(auth, provider); }
   catch (e) {
     if (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') {
-      try { await signInWithRedirect(auth, provider); } catch (err) { gate('Sign-in failed: ' + (err.code || err.message), true, false); }
-    } else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') gate('Sign-in failed: ' + (e.code || e.message), true, false);
+      try { await signInWithRedirect(auth, provider); } catch (err) { gate('Sign-in failed: {0}', true, false, err.code || err.message); }
+    } else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') gate('Sign-in failed: {0}', true, false, e.code || e.message);
   }
 });
 for (const id of ['signout', 'gateOut']) $(id).addEventListener('click', () => signOut(auth));
 getRedirectResult(auth).catch((e) => console.warn('Redirect sign-in error:', e));
+let who = null;
+function showWho(u) {
+  who = u;
+  const name = u.displayName || u.email || tx('Your account');
+  $('who').textContent = $('meName').textContent = name;
+  $('face').textContent = [...name][0].toUpperCase();
+  // The sign-in is shared with the other apps here, and a LINE account has no email.
+  $('meEmail').textContent = u.email || tx('No email on this account');
+}
+
+// ---------- language ----------
+const langButtons = document.querySelectorAll('[data-lang]');
+const markLang = () => langButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === language())));
+markLang();
+langButtons.forEach((b) => b.addEventListener('click', () => {
+  setLanguage(b.dataset.lang); markLang();
+  for (const [el, [text, ...args]] of said) el.textContent = text && tx(text, ...args);
+  if (who) { showWho(who); render(); }
+}));
+
 onAuthStateChanged(auth, (u) => {
+  who = null;
   unsub?.(); unsub = null; ref = null; data = {}; parsed = null; sort = { key: 'year', dir: 1 }; saves++; msg('');
   // Clear the page as well as hiding it, so no figures stay in it after signing out.
   $('sheet').innerHTML = ''; $('cards').innerHTML = ''; openCards = new Set([thisYear()]); $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; $('links').innerHTML = ''; $('taxSum').innerHTML = ''; $('taxBands').innerHTML = ''; $('taxForm').reset(); $('tax').textContent = ''; taxOn = null; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
@@ -466,14 +506,10 @@ onAuthStateChanged(auth, (u) => {
   // Offline, Firestore answers "no such document" from its empty memory. Showing that would look like every year was lost,
   // so wait for the server. includeMetadataChanges: without it, a new account's real "nothing yet" answer never arrives.
   unsub = onSnapshot(ref, { includeMetadataChanges: true }, (snap) => {
-    if (!snap.exists() && snap.metadata.fromCache) { gate('You\'re offline. Your figures are safe in your account and will show once you\'re connected.', false, false); return; }
+    if (!snap.exists() && snap.metadata.fromCache) { gate("You're offline. Your figures are safe in your account and will show once you're connected.", false, false); return; }
     data = snap.exists() ? snap.data() : {};
-    const name = u.displayName || u.email || 'Your account';
-    $('who').textContent = $('meName').textContent = name;
-    $('face').textContent = [...name][0].toUpperCase();
-    // The sign-in is shared with the other apps here, and a LINE account has no email.
-    $('meEmail').textContent = u.email || 'No email on this account';
+    showWho(u);
     $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
     render();
-  }, (err) => gate('Could not load your data: ' + (err.code || err.message), false, true));
+  }, (err) => gate('Could not load your data: {0}', false, true, err.code || err.message));
 });

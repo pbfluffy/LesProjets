@@ -7,7 +7,7 @@
 const VERSION = 'dev';
 const CACHE = 'growing-up-' + VERSION;
 const CDN = ['https://www.gstatic.com/firebasejs/', 'https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
-const FILES = ['./', 'app.js', 'calc.js', 'update.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png']
+const FILES = ['./', 'app.js', 'calc.js', 'lang.js', 'update.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png']
   .map((f) => (f === './' ? f : `${f}?v=${VERSION}`));
 
 self.addEventListener('install', (event) => {
