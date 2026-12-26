@@ -6,7 +6,7 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
 - **Static, no build**: `index.html` (markup + CSS), `app.js` (page + Firebase), `calc.js` (pure maths and Excel-paste
   parsing, tested by `npm test`). `deploy.yml` copies the three files and stamps the commit into `?v=dev`.
 - **Sign-in**: any Google account, and each account only sees its own data. The rule `userGrowingUp/{uid}` leaves out
-  admins on purpose, unlike most `user<Thing>` rules here. Nothing goes to localStorage.
+  admins on purpose, unlike most `user<Thing>` rules here. No figure goes to localStorage.
 - **Data**: `userGrowingUp/{uid}` = `{ years: { "2020": { position, company, base, incentive, bonusMonths, rate, note } },
   bonuses: { "<id>": { year, half, salary, bonus, n } }, birthYear, currency, rate, hours, updatedAt }`. Only typed values are stored; the other columns are calculated.
   A new top-level field needs the rule's `hasOnly` list updated and deployed first.
@@ -20,4 +20,6 @@ Live: `/growing-up/`. `noindex`, not on the landing page.
 - **Currency switch** (replaced the USD/Year column): shows every amount in the home currency, USD or CAD. USD rate: the year's own,
   else Settings, else today's from open.er-api.com. CAD: always today's, for every year (there is no typed CAD rate). Typing and storage stay in the home currency; growth is never converted.
 - **Phones** (≤ 700 px): the table is replaced by one card per year (`renderCards`), newest first; tap to see every figure.
+- **Hide amounts** (Settings, per device: `localStorage["growingup_hide"]`): every amount on the page must be printed with
+  `amount()` or `wage()`, never `money()` directly, or it won't be masked. The paste preview is left readable on purpose.
 - **Colours** follow the sheet: green = the current year (automatic; old docs may still hold an unused `mark`), yellow = a year still ahead (left out of the totals).

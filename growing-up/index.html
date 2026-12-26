@@ -34,6 +34,10 @@ textarea{resize:vertical}
 label{display:block;font-size:14px;font-weight:600}
 label input,label textarea{margin-top:4px;font-weight:400}
 label small{display:block;font-weight:400;color:var(--mute)}
+.check{display:flex;gap:12px;align-items:center;min-height:44px;margin-bottom:14px}
+.check input{flex:none;width:22px;height:22px;min-height:0;margin:0;accent-color:var(--green)}
+/* Hidden amounts: a field in a form shows its figure only while you're in it. */
+.hide .amt:not(:focus){-webkit-text-security:disc}
 .gate{max-width:440px;margin:16vh auto;padding:0 20px;text-align:center}
 .gate p{color:var(--mute)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-block:1px solid var(--strong);margin-bottom:20px}
@@ -185,8 +189,8 @@ dialog .end button{padding:0 14px}
   <label>Year<input name="year" inputmode="numeric" maxlength="4"></label>
   <label>Company<input name="company" maxlength="120" list="companies"></label>
   <label class="wide">Position<input name="position" maxlength="120"></label>
-  <label>Base per month, <span class="cur"></span><input name="base" inputmode="decimal"></label>
-  <label>Incentive per month, <span class="cur"></span><input name="incentive" inputmode="decimal"></label>
+  <label>Base per month, <span class="cur"></span><input class="amt" name="base" inputmode="decimal"></label>
+  <label>Incentive per month, <span class="cur"></span><input class="amt" name="incentive" inputmode="decimal"></label>
   <label>Bonus, in months of base<input name="bonusMonths" inputmode="decimal"></label>
   <label><span id="rateLabel">1 USD that year</span><input name="rate" inputmode="decimal"></label>
   <p class="note wide" id="bonusHint"></p>
@@ -203,8 +207,8 @@ dialog .end button{padding:0 14px}
  <div class="grid">
   <label>Year<input name="year" inputmode="numeric" maxlength="4"></label>
   <label>Half<input name="half" maxlength="10" list="halves"><small>H1 or H2. Other labels, such as M2, are fine.</small></label>
-  <label>B.Salary per month, <span class="cur"></span><input name="salary" inputmode="decimal"></label>
-  <label>Bonus amount, <span class="cur"></span><input name="bonus" inputmode="decimal"></label>
+  <label>B.Salary per month, <span class="cur"></span><input class="amt" name="salary" inputmode="decimal"></label>
+  <label>Bonus amount, <span class="cur"></span><input class="amt" name="bonus" inputmode="decimal"></label>
  </div>
  <p class="err" id="bonusErr" role="alert"></p>
  <div class="row end"><button class="danger" id="delBonus" type="button">Delete bonus</button><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
@@ -219,6 +223,7 @@ dialog .end button{padding:0 14px}
   <label>1 USD equals<input name="rate" inputmode="decimal"><small>For USD amounts in years without their own rate. Leave empty to use today's rate.</small></label>
   <label>Working hours per month<input name="hours" inputmode="decimal"><small>Used for the Wage/H column.</small></label>
  </div>
+ <label class="check"><input type="checkbox" name="hide"><span>Hide amounts on this device<small>Shows dots instead of money. Growth % stays visible.</small></span></label>
  <p class="err" id="setErr" role="alert"></p>
  <div class="row end"><button type="button" data-close>Cancel</button><button class="main" type="submit">Save</button></div>
 </form></dialog>
