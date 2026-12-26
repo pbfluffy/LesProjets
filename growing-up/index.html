@@ -83,6 +83,14 @@ tr.future>*{background:var(--amber-bg)}
 .half li button{width:100%;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:8px 14px;font-weight:400;text-align:left}
 .half li b{min-width:36px}
 .half li span:last-child{margin-left:auto;color:var(--mute)}
+#profile{display:flex;align-items:center;gap:8px;padding:0 12px 0 8px;max-width:min(260px,55vw)}
+#who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.face{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--green-bg);color:var(--green);font-size:14px}
+.top{flex-wrap:nowrap}
+/* Opens under the profile button: app.js sets top and right. */
+#profileMenu{inset:auto;margin:0;width:max-content;max-width:min(340px,calc(100vw - 32px));padding:16px;border:1px solid var(--strong);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#profileMenu p{margin:0;overflow-wrap:anywhere}
+#profileMenu button{width:100%;margin-top:14px}
 dialog{border:1px solid var(--strong);border-radius:14px;padding:20px;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px;margin-bottom:14px}
@@ -103,7 +111,8 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 </section>
 
 <main id="app" class="hidden">
- <div class="row top"><h1>Growing up</h1><div class="row"><span class="note" id="who"></span><button id="signout" type="button">Sign out</button></div></div>
+ <div class="row top"><h1>Growing up</h1><button id="profile" type="button" popovertarget="profileMenu"><span class="face" id="face" aria-hidden="true"></span><span id="who"></span><span aria-hidden="true">▾</span></button></div>
+ <div id="profileMenu" popover role="group" aria-label="Your account"><p class="note">Signed in as</p><p><b id="meName"></b></p><p id="meEmail"></p><button id="signout" type="button">Sign out</button></div>
  <div class="stats">
   <div><b id="sIn">–</b><span id="sInLabel">Latest yearly income</span></div>
   <div><b id="sAvg">–</b><span>Average growth per year</span></div>

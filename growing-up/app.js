@@ -320,7 +320,16 @@ $('sheet').addEventListener('click', (e) => {
 document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
 // ---------- sign-in ----------
+$('profileMenu').addEventListener('beforetoggle', (e) => {
+  if (e.newState !== 'open') return;
+  const r = $('profile').getBoundingClientRect();
+  $('profileMenu').style.top = `${r.bottom + 6}px`;
+  $('profileMenu').style.right = `${document.documentElement.clientWidth - r.right}px`;
+});
+// The panel stays put on the screen, so close it once the page moves under it.
+for (const ev of ['scroll', 'resize']) addEventListener(ev, () => $('profileMenu').hidePopover());
 function gate(text, showIn, showOut) {
+  $('profileMenu').hidePopover();
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   $('app').classList.add('hidden'); $('gate').classList.remove('hidden');
   $('gateMsg').textContent = text; $('signin').classList.toggle('hidden', !showIn); $('gateOut').classList.toggle('hidden', !showOut);
@@ -338,7 +347,8 @@ getRedirectResult(auth).catch((e) => console.warn('Redirect sign-in error:', e))
 onAuthStateChanged(auth, (u) => {
   unsub?.(); unsub = null; ref = null; data = {}; parsed = null; sort = { key: 'year', dir: 1 }; saves++; msg('');
   // Clear the page as well as hiding it, so no figures stay in it after signing out.
-  $('sheet').innerHTML = ''; $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; $('who').textContent = ''; $('pasteText').value = ''; $('pasteInfo').innerHTML = '';
+  $('sheet').innerHTML = ''; $('bonusList').innerHTML = ''; $('fxNote').textContent = ''; view = 'home'; editing = null; $('company').innerHTML = ''; $('companies').innerHTML = ''; for (const id of ['who', 'face', 'meName', 'meEmail']) $(id).textContent = '';
+  $('pasteText').value = ''; $('pasteInfo').innerHTML = '';
   $('rowForm').reset(); $('setForm').reset(); $('bonusForm').reset();
   for (const id of ['sIn', 'sAvg', 'sTotal']) $(id).textContent = '–';
   if (!u) { gate('Sign in to open your page. Each account only sees its own figures.', true, false); return; }
@@ -346,7 +356,11 @@ onAuthStateChanged(auth, (u) => {
   ref = doc(db, 'userGrowingUp', u.uid);
   unsub = onSnapshot(ref, (snap) => {
     data = snap.exists() ? snap.data() : {};
-    $('who').textContent = u.displayName || u.email || '';
+    const name = u.displayName || u.email || 'Your account';
+    $('who').textContent = $('meName').textContent = name;
+    $('face').textContent = [...name][0].toUpperCase();
+    // The sign-in is shared with the other apps here, and a LINE account has no email.
+    $('meEmail').textContent = u.email || 'No email on this account';
     $('gate').classList.add('hidden'); $('app').classList.remove('hidden');
     render();
   }, (err) => gate('Could not load your data: ' + (err.code || err.message), false, true));
