@@ -341,14 +341,18 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, onSnapshot, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js';
-const fb = initializeApp({
+// The app has a name of its own (2026-12-29). Unnamed, every app on this site shares one offline database, and there ONE open tab
+// asks the server for all of them, with that tab's own sign-in. Another app open under a different account then got the owner
+// refused here ("This account can't open this page"). A name gives this page its own database copy and its own sign-in.
+const FB_CONFIG = {
   apiKey: 'AIzaSyCDciJLEz3jOkMSVMOUjEN6_jPkSdKpU_c',
   authDomain: 'auth.pumbafluffycorgi.com',
   projectId: 'pumgoda',
   storageBucket: 'pumgoda.firebasestorage.app',
   messagingSenderId: '675478948836',
   appId: '1:675478948836:web:3ad94d736b6a677d8495f1',
-});
+};
+const fb = initializeApp(FB_CONFIG, 'montreal-french');
 // Offline copy of the schedule (IndexedDB), so the installed app opens with the last data and queues edits made offline.
 // Falls back to memory only where IndexedDB is unavailable (some private windows).
 let fs;
@@ -1090,6 +1094,16 @@ function gate(msg, showIn, showOut) {
   $('gateMsg').textContent = msg; $('signinBtn').classList.toggle('hidden', !showIn); $('deniedOut').classList.toggle('hidden', !showOut);
 }
 try { await setPersistence(auth, browserLocalPersistence); } catch (e) { console.warn('Auth persistence unavailable:', e); }
+// Once per browser: bring the owner's sign-in over from the shared one, so nobody has to sign in again after the change above.
+// Only the owner's, and only once, or signing out here would sign straight back in.
+if (!localStorage.getItem('mfOwnAuth')) {
+  try {
+    await auth.authStateReady();
+    const old = getAuth(initializeApp(FB_CONFIG)); await old.authStateReady();
+    if (!auth.currentUser && old.currentUser?.uid === OWNER_UID) await auth.updateCurrentUser(old.currentUser);
+    localStorage.setItem('mfOwnAuth', '1');
+  } catch (e) { console.warn('Could not bring the sign-in over:', e); }
+}
 try { await getRedirectResult(auth); } catch (e) { console.warn('Redirect sign-in error:', e); }
 $('signinBtn').addEventListener('click', async () => {
   try { await signInWithPopup(auth, provider); }
@@ -1164,7 +1178,7 @@ onAuthStateChanged(auth, (user) => {
     render();
   }, (err) => {
     // permission-denied = this account is neither the owner nor on the owner's list (or was just taken off it).
-    gate(err.code === 'permission-denied' ? 'This account can\'t open this page.' : 'Could not load: ' + (err.code || err.message), false, true);
+    gate(err.code === 'permission-denied' ? (user.email || 'This account') + ' can\'t open this page.' : 'Could not load: ' + (err.code || err.message), false, true);
   });
 });
 </script>
