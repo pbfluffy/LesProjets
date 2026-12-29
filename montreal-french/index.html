@@ -109,6 +109,9 @@ dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .flyer img{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:10px;background:var(--bg)}
 .flyer .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:flex-end}
 .yt{font-size:12px;color:var(--mute);margin-top:4px}.yt.diff{color:var(--warn);font-weight:700}.yt .btn{margin-top:4px}
+/* View-only visitor (body.viewer): the controls that change something are gone. The database refuses the writes in any case. */
+body.viewer .ownonly{display:none!important}
+.vlist{display:grid;gap:6px;margin:6px 0}.vlist div{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:0!important}.vadd{display:flex;gap:8px;margin-top:6px!important}.vadd input{flex:1;min-width:0;font:inherit;font-size:16px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}.whocard .btn.ghost{color:var(--ink);border-color:var(--line)}
 .hidden{display:none!important}.whoami{display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:14px;margin-bottom:6px;position:relative}
 #who{font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:6px 8px;cursor:pointer;opacity:.9;text-decoration:underline dotted;text-underline-offset:4px}#who:hover{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
 .whocard{position:absolute;top:calc(100% + 4px);right:0;z-index:20;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 8px 24px #0004;text-align:left;min-width:240px;max-width:min(360px,90vw);line-height:1.5}.whocard b{display:block;font-size:12px;color:var(--mute);font-weight:600}.whocard div+div{margin-top:8px}.whocard span{overflow-wrap:anywhere}
@@ -248,14 +251,14 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
 </div></section>
 <div id="app" class="hidden">
 <header class="band hero"><div class="wrap">
-  <div class="whoami"><button id="who" type="button" aria-expanded="false" aria-controls="whoCard" title="Show which account is signed in"></button><div class="whocard hidden" id="whoCard" role="dialog" aria-label="Signed-in account"><div><b>Signed in to this dashboard as</b><span id="whoEmail"></span></div><div><b>YouTube channel connected</b><span id="whoYt"></span></div></div><button class="btn ghost" id="signoutBtn" type="button">Sign out</button></div>
+  <div class="whoami"><button id="who" type="button" aria-expanded="false" aria-controls="whoCard" title="Show which account is signed in"></button><div class="whocard hidden" id="whoCard" role="dialog" aria-label="Signed-in account"><div><b>Signed in to this dashboard as</b><span id="whoEmail"></span></div><div class="ownonly"><b>YouTube channel connected</b><span id="whoYt"></span></div><div class="ownonly"><b>People who can view (they can't change anything)</b><div class="vlist" id="vList">Loading…</div><form class="vadd" id="vForm"><input type="email" id="vMail" required maxlength="100" autocomplete="off" placeholder="Google account email" aria-label="Google account email to give view access"><button class="btn sm" type="submit">Add</button></form><span id="vMsg" role="status"></span></div></div><button class="btn ghost" id="signoutBtn" type="button">Sign out</button></div>
   <h1>Montreal French with Pumba: release schedule</h1>
   <p class="sub">One episode a day at 3 PM Montreal time. Upload up to 10 a day, scheduled ahead.</p>
   <div class="tabs" role="tablist" aria-label="Views"><button class="btn sm" type="button" role="tab" data-tab="schedule" aria-selected="true">Schedule</button><button class="btn sm" type="button" role="tab" data-tab="year" aria-selected="false">Year plan</button><button class="btn sm" type="button" role="tab" data-tab="todo" aria-selected="false">To-do<span class="cnt hidden" id="tdCnt"></span></button></div>
-  <div class="ytbar"><button class="btn sm" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><span class="msg" id="ytMsg">Checking the YouTube connection…</span></div>
+  <div class="ytbar"><button class="btn sm ownonly" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost ownonly hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><span class="msg" id="ytMsg">Checking the YouTube connection…</span></div>
   <div class="top sched">
     <div class="next" id="next"><div class="lbl">Loading the schedule…</div></div>
-    <div class="figs" id="figs"></div>
+    <div class="figs ownonly" id="figs"></div>
   </div>
   <section class="week sched" id="week" aria-label="This week"></section>
   <details class="more sched"><summary>All episodes still to come</summary>
@@ -365,6 +368,9 @@ const dayKey=(ms,tz)=>fmt(ms,tz,{year:'numeric',month:'2-digit',day:'2-digit'}).
 // Montreal wall time -> UTC ms, correct across daylight saving.
 function mtlToUtc(date,time){const [y,m,d]=date.split('-').map(Number),[h,mi]=time.split(':').map(Number);let g=Date.UTC(y,m-1,d,h+5,mi);for(let i=0;i<2;i++){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:MTL,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(g)).map(x=>[x.type,x.value]));const seen=Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute);g+=Date.UTC(y,m-1,d,h,mi)-seen}return g}
 let eps=[],loaded=false,save=()=>{};
+// Anyone but the owner who gets past the database rule is a viewer: reads only (2026-12-29). This only decides what is drawn;
+// the lock is montrealFrench/{schedule,access} in firestore.rules. The uid is not a secret (it is in the rules too).
+const OWNER_UID='HfksT06CgFUkZ9s4vrzEGs85O562';let viewer=false;
 // Upload log: every video put on the channel, { v: video id, n: episode or null, at: ISO time }, kept 14 days.
 // YouTube counts an upload toward the daily limit even after the video is deleted, but the uploads list only shows
 // videos that still exist, so a replaced episode (re-uploaded, old copy deleted) used to vanish from "uploads today"
@@ -503,7 +509,8 @@ function epAll(today,now){
   const ep=(n,at,title,st,url,src)=>{if(!at||seen.has(n))return;seen.add(n);out.push({n,at,title,st,url,src})};
   for(const e of eps)ep(e.n,Date.parse(ytInfo[e.id]?.publishAt||e.release||''),e.title,SM[effective(e)]||SM.todo,/^https:\/\//.test(e.url||'')?e.url:'','table');
   for(const x of ytEps)ep(x.n,x.at,plan[x.n]?.title||x.title,x.at<=now?SM.live:SM.scheduled,x.url,'youtube');
-  for(const d of Object.values(plan))if(d.date>=today)ep(d.n,mtlToUtc(d.date,'15:00'),d.title,YST[YSI[ypStageOf(d)]??0],'','plan');
+  // A viewer has no YouTube connection to know the real state from, so every other day just says Planned, past days included.
+  for(const d of Object.values(plan))if(viewer||d.date>=today)ep(d.n,mtlToUtc(d.date,'15:00'),d.title,viewer?YST[0]:YST[YSI[ypStageOf(d)]??0],'','plan');
   return out;
 }
 // Everything that goes out, YouTube and Instagram: the week line and "Runs by itself" on the To-do tab both read this.
@@ -650,30 +657,30 @@ function renderNow(now){
   const ts=Array.isArray(todo?.tasks)?todo.tasks:[],at=Date.parse(todo?.pAt||'');if(!ts.length||isNaN(at)){$('tdNow').innerHTML='';return}
   const pc=v=>Math.max(0,Math.min(100,Math.round(+v||0))),all=Math.round(ts.reduce((a,t)=>a+pc(t.pct),0)/ts.length),old=now-at;
   const done=all===100||todo.job?.state==='done',wait=!done&&todo.job?.state==='waiting',quiet=!done&&!wait&&old>45*6e4;
-  const st=done?'Finished '+ago(old):wait?'Waiting for your answer, since '+ago(old).replace(/ ago$/,''):quiet?'Paused. Last news '+ago(old):'Working on now, updated '+ago(old);
+  const st=done?'Finished '+ago(old):wait?'Waiting for '+(viewer?'the owner':'your answer')+', since '+ago(old).replace(/ ago$/,''):quiet?'Paused. Last news '+ago(old):'Working on now, updated '+ago(old);
   const cur=done||quiet?-1:ts.findIndex(t=>pc(t.pct)<100);
   // A finished job older than a day has nothing to tell any more.
   if(done&&old>864e5){$('tdNow').innerHTML='';return}
   $('tdNow').innerHTML='<section class="tdnow'+(wait?' waiting':'')+'" style="--c:'+(wait?'#e0922a':quiet?'#9a8b80':'var(--green)')+'"><div class="hd"><div><p class="st">'+esc(st)+'</p><h3 class="jt">'+esc(todo.job?.title||ts[0].label||ts[0].name)+'</h3></div><div class="pc">'+all+'%</div></div>'
     +'<div class="tdbar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+all+'"><i style="width:'+all+'%"></i></div>'
-    +(ts.length>1?'<ol>'+ts.map((t,i)=>{const p=pc(t.pct),k=p===100?'ok':i===cur?'on':'no';return '<li class="'+k+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+TDI[k]+'</svg><span>'+esc(t.label||t.name)+'</span><span>'+(p===100?'Done':p?p+'%':k==='on'?(wait?'Your turn':'Started'):'')+'</span></li>'}).join('')+'</ol>':'')+'</section>';
+    +(ts.length>1?'<ol>'+ts.map((t,i)=>{const p=pc(t.pct),k=p===100?'ok':i===cur?'on':'no';return '<li class="'+k+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+TDI[k]+'</svg><span>'+esc(t.label||t.name)+'</span><span>'+(p===100?'Done':p?p+'%':k==='on'?(wait&&!viewer?'Your turn':wait?'Waiting':'Started'):'')+'</span></li>'}).join('')+'</ol>':'')+'</section>';
 }
 function renderTodo(){
   const now=Date.now(),today=dayKey(now,BKK),items=(Array.isArray(todo?.items)?todo.items:[]).map(x=>({who:x.who,text:x.text,...tdDue(x.due,today)})).sort((a,b)=>a.sort.localeCompare(b.sort));
   const mine=items.filter(x=>x.who==='you'),his=items.filter(x=>x.who!=='you');
-  $('tdCnt').textContent=mine.length;$('tdCnt').classList.toggle('hidden',!mine.length);
+  $('tdCnt').textContent=mine.length;$('tdCnt').classList.toggle('hidden',!mine.length||viewer);
   if(!document.body.classList.contains('tab-todo'))return;
   renderNow(now);
   if(!todo){$('tdSum').textContent=todoFail?"Couldn't load the list. Check the connection, then open this tab again.":'Loading the list…';$('tdCols').innerHTML='';}
   else{
     const dated=mine.filter(x=>x.date&&!x.from),late=dated.filter(x=>x.late),soon=dated.filter(x=>x.left>=0&&x.left<=7),dd=k=>fmt(Date.parse(k+'T12:00:00Z'),'UTC',{day:'numeric',month:'long'});
-    $('tdSum').textContent=!mine.length?'Nothing for you to do right now.':late.length?late.length+(late.length===1?' task of yours is late.':' tasks of yours are late.')
+    $('tdSum').textContent=viewer?'What is left to do for the series.':!mine.length?'Nothing for you to do right now.':late.length?late.length+(late.length===1?' task of yours is late.':' tasks of yours are late.')
       :soon.length?'Yours this week: '+soon[0].text+', '+soon[0].words.toLowerCase()+'.':dated.length?'Nothing of yours is due this week. Your next date is '+dd(dated[0].date)+'.':'Nothing of yours has a date.';
     const col=(x)=>x.late||x.left===0&&!x.from?'#c0392b':x.left!=null&&x.left<=7?'#e0922a':x.date?'#2f6f6a':'#9a8b80';
     const li=x=>'<li><div class="tdd'+(x.date?'':' any')+'" style="--c:'+col(x)+'">'+(x.date?'<b>'+esc(+x.date.slice(8))+'</b><span>'+esc(fmt(Date.parse(x.date+'T12:00:00Z'),'UTC',{month:'short'}))+'</span>':'<b aria-hidden="true">–</b>')+'</div>'
       +'<div class="tdt">'+esc(x.text)+'<small'+(x.late?' class="late"':'')+'>'+esc(x.words)+'</small></div></li>';
     const list=(t,l,none)=>'<section><h3>'+t+' <small>'+l.length+'</small></h3>'+(l.length?'<ul class="tdl">'+l.map(li).join('')+'</ul>':'<div class="state">'+none+'</div>')+'</section>';
-    $('tdCols').innerHTML=list('For you',mine,'Nothing for you right now.')+list('For Claude',his,'Nothing open.');
+    $('tdCols').innerHTML=list(viewer?'For the owner':'For you',mine,viewer?'Nothing right now.':'Nothing for you right now.')+list('For Claude',his,'Nothing open.');
   }
   // What goes out without anyone: the same live sources as the week line. Days are Bangkok days here, like the dates above.
   const soonOut=outAll(dayKey(now,MTL),now).filter(x=>x.at>now&&x.at<now+4*864e5).sort((a,b)=>a.at-b.at),days={};
@@ -682,7 +689,7 @@ function renderTodo(){
     +days[k].map(x=>'<div>'+kChip(KIND[x.kind]?x.kind:'Picture',x.kind==='Episode'?x.type:x.kind)+'<span class="tx">'+esc(x.title)+'</span><span class="tm">'+esc(fmt(x.at,BKK,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+' · '+esc(x.st[0])+'</span></div>').join('')+'</div></li>').join('')+'</ul>':'<div class="state">Nothing planned in the next 4 days.</div>')
     +(igFail?'<p class="note err">Instagram could not be read just now, so its posts may be missing here.</p>':'');
   const at=Date.parse(todo?.at||'');
-  $('tdNote').textContent=(isNaN(at)?'':'List updated '+fmt(at,BKK,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+(todoFail?' (saved copy, could not refresh). ':'. '))+'All times are Bangkok. Done with something, or want to add a task? Tell Claude: it changes the list here.';
+  $('tdNote').textContent=(isNaN(at)?'':'List updated '+fmt(at,BKK,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+(todoFail?' (saved copy, could not refresh). ':'. '))+'All times are Bangkok.'+(viewer?'':' Done with something, or want to add a task? Tell Claude: it changes the list here.');
 }
 async function loadTodo(){
   if(Date.now()-todoAt<30000)return;todoAt=Date.now();
@@ -715,7 +722,7 @@ function render(){
   // The box follows every episode, not just the schedule table: that ran out at Ep. 10 and it said "Season complete".
   const every=epAll(dayKey(now,MTL),now),nxA=every.filter(x=>x.at>now).sort((a,b)=>a.at-b.at)[0];
   if(nxA){const ms=nxA.at-now,d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);
-    const ok=nxA.st===SM.scheduled,warn=ok?'':nxA.src==='plan'&&!ytEps.length?'From the year plan: refresh from YouTube to confirm':'Not scheduled on YouTube yet';
+    const ok=nxA.st===SM.scheduled,warn=ok||viewer?'':nxA.src==='plan'&&!ytEps.length?'From the year plan: refresh from YouTube to confirm':'Not scheduled on YouTube yet';
     nEl.innerHTML=`<div class="lbl">Next release</div><div class="ep">${epLabel(nxA)}: ${esc(nxA.title)}</div><div class="cd">${d?d+'d ':''}${h}h ${String(m).padStart(2,'0')}m</div><div class="when">${esc(fmt(nxA.at,MTL,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))} Montreal · ${esc(fmt(nxA.at,BKK,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} Bangkok</div>${ok?'':`<div class="when" style="color:var(--amber);font-weight:700">${warn}</div>`}`}
   else nEl.innerHTML='<div class="lbl">Next release</div><div class="ep">Nothing planned</div>';
   const live=every.filter(x=>x.st===SM.live).length,sch=every.filter(x=>x.st===SM.scheduled).length;
@@ -728,7 +735,7 @@ function render(){
   const sub24=last24.length?`<span class="sub">${last24.length} in the last 24 h${last24.length>=LIMIT?', a slot frees at '+esc(fmt(Date.parse(last24[last24.length-LIMIT].at)+864e5,BKK,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+' Bangkok':''}</span>`:'';
   document.getElementById('figs').innerHTML=`<div class="fig1"><b>${live}</b><span>live</span></div><div class="fig1"><b>${sch}</b><span>scheduled, waiting</span></div><div class="fig1"><b>${upToday}/${LIMIT}</b><span>uploads today (Bangkok)</span>${sub24}</div>`;
   const pub=eps.filter(e=>effective(e)==='live'),rest=eps.filter(e=>effective(e)!=='live');
-  const prow=e=>{const r=Date.parse(e.release),link=/^https:\/\//.test(e.url||''),inner=`<span class="pd">${esc(fmt(r,MTL,{weekday:'short',day:'numeric',month:'short'}))}</span><span class="pt"><b>${epLabel(e)}</b>${esc(e.title)}</span><span class="pw">${link?'Watch ↗':''}</span>`;return link?`<a class="prow" href="${esc(e.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="prow">${inner}</div>`};
+  const prow=e=>{const r=Date.parse(e.release||''),link=/^https:\/\//.test(e.url||''),inner=`<span class="pd">${isNaN(r)?'No date':esc(fmt(r,MTL,{weekday:'short',day:'numeric',month:'short'}))}</span><span class="pt"><b>${epLabel(e)}</b>${esc(e.title)}</span><span class="pw">${link?'Watch ↗':''}</span>`;return link?`<a class="prow" href="${esc(e.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="prow">${inner}</div>`};
   document.getElementById('strip').innerHTML=pubFold('strip',pub,`<div class="publist">${pub.map(prow).join('')}</div>`)+rest.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
     // Booked = scheduled or live: show the release time. YouTube's own time wins when the dashboard is connected.
     const yv=ytInfo[e.id],booked=['scheduled','live'].includes(effective(e))?(yv?.publishAt?Date.parse(yv.publishAt):r):null;
@@ -750,7 +757,7 @@ function render(){
       <div class="f"><span>&nbsp;</span>${link?`<a class="btn sm ghost open" href="${esc(e.url)}" target="_blank" rel="noopener">Open video ↗</a>`:'<span class="meta">No video yet</span>'}</div></div>
       <label class="f"><span>Video link</span><input type="url" data-f="url" placeholder="https://youtu.be/…" value="${esc(e.url||'')}"></label>
     </article>`};
-  document.getElementById('tbl').innerHTML=pubFold('tbl',pub,`<div class="elist">${pub.map(card).join('')}</div>`)+`<div class="elist">${rest.map(card).join('')}</div>`;
+  document.getElementById('tbl').innerHTML=pubFold('tbl',pub,viewer?`<div class="publist">${pub.map(prow).join('')}</div>`:`<div class="elist">${pub.map(card).join('')}</div>`)+(viewer?`<div class="publist">${rest.map(prow).join('')}</div>`:`<div class="elist">${rest.map(card).join('')}</div>`);
   // Upload plan: group by upload day; episodes not uploaded must be in before release day.
   const groups={};for(const e of eps){if(e.uploadedOn)(groups[e.uploadedOn]??=[]).push(e)}
   const pending=eps.filter(e=>!e.uploadedOn&&!['uploaded','scheduled','live'].includes(e.status));
@@ -786,6 +793,7 @@ const SEASON1 = [
 // Only the fields the page edits are kept, so a bad value can't grow the doc (the rule also caps the list size).
 const clean = (e) => ({ id: e.id, n: e.n, title: e.title, phrase: e.phrase || '', status: e.status, release: e.release || '', uploadedOn: e.uploadedOn || '', url: e.url || '' });
 save = async () => {
+  if (viewer) return;
   try { await setDoc(ref, { episodes: eps.map(clean), uploads: uploads.map((u) => ({ v: String(u.v).slice(0, 20), n: u.n ?? null, at: String(u.at).slice(0, 30) })), updatedAt: serverTimestamp() }); }
   catch (err) { alertBox('Could not save: ' + (err.code || err.message)); }
 };
@@ -959,6 +967,7 @@ $('ytOff').addEventListener('click', async () => {
 const ytBack = new URLSearchParams(location.search).get('yt');
 if (ytBack) history.replaceState(null, '', location.pathname);
 async function ytStart() {
+  if (viewer) { ytMsg('View only. You can make and share a flyer.'); return; }
   if (ytBack === 'refused') ytMsg('YouTube access was not allowed.', true);
   else if (ytBack === 'failed') ytMsg('Connecting YouTube failed. Press Connect YouTube to try again.', true);
   if (await ytFreshToken()) ytSync();
@@ -1098,19 +1107,47 @@ $('who').addEventListener('click', (ev) => { ev.stopPropagation(); whoShow($('wh
 document.addEventListener('click', (ev) => { if (!$('whoCard').contains(ev.target)) whoShow(false); });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') whoShow(false); });
 $('deniedOut').addEventListener('click', () => signOut(auth));
-let unsub = null;
+$('whoCard').addEventListener('click', (ev) => ev.stopPropagation()); // redrawing the list under a click must not close the card
+// ---- People who can view: montrealFrench/access { viewers: [lowercase emails] }, read and written by the owner only ----
+const accRef = doc(fs, 'montrealFrench', 'access');
+let viewers = [], unsubAcc = null, accReady = false;
+function drawViewers() {
+  $('vList').innerHTML = viewers.length ? viewers.map((m, i) => `<div><span>${esc(m)}</span><button class="btn sm ghost" type="button" data-vrm="${i}" aria-label="Remove ${esc(m)}">Remove</button></div>`).join('') : 'Only you.';
+}
+async function saveViewers(list, done) {
+  if (viewer || !accReady) { $('vMsg').textContent = 'The list is not loaded yet. Try again in a moment.'; return; }
+  try { await setDoc(accRef, { viewers: list, updatedAt: serverTimestamp() }); $('vMsg').textContent = done; }
+  catch (err) { $('vMsg').textContent = 'Could not save: ' + (err.code || err.message); }
+}
+$('vForm').addEventListener('submit', (ev) => {
+  ev.preventDefault(); const m = $('vMail').value.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)) { $('vMsg').textContent = 'That is not an email address.'; return; }
+  if (viewers.includes(m)) { $('vMsg').textContent = 'Already on the list.'; return; }
+  if (viewers.length >= 5) { $('vMsg').textContent = 'Five people at most.'; return; }
+  $('vMail').value = ''; saveViewers([...viewers, m], 'Added. They sign in with that Google account.');
+});
+$('vList').addEventListener('click', (ev) => { const b = ev.target.closest('[data-vrm]'); if (b) saveViewers(viewers.filter((_, i) => i !== +b.dataset.vrm), 'Removed.'); });
+
+let unsub = null, lastUid = null;
 onAuthStateChanged(auth, (user) => {
+  // Another account in the same tab starts clean, so nothing of the owner's (YouTube token, times) is left for a viewer.
+  if (user && lastUid && user.uid !== lastUid) { location.reload(); return; }
+  if (user) lastUid = user.uid;
+  if (unsubAcc) { unsubAcc(); unsubAcc = null; accReady = false; }
+  viewer = !!user && user.uid !== OWNER_UID; document.body.classList.toggle('viewer', viewer);
   if (unsub) { unsub(); unsub = null; }
-  if (!user) { gate('Private page. Sign in with the owner\'s Google account.', true, false); return; }
+  if (!user) { gate('Private page. Sign in with a Google account that has access.', true, false); return; }
   gate('Loading the schedule…', false, false);
+  if (!viewer) unsubAcc = onSnapshot(accRef, (snap) => { viewers = snap.exists() ? (snap.data().viewers || []).map(String) : []; accReady = true; drawViewers(); },
+    (err) => { $('vList').textContent = 'Could not load the list: ' + (err.code || err.message); });
   unsub = onSnapshot(ref, { includeMetadataChanges: true }, (snap) => {
     // Seed only when the server (not a cache) says the doc doesn't exist.
-    if (!snap.exists() && !snap.metadata.fromCache) { eps = SEASON1.map((e) => ({ ...e })); save(); return; }
+    if (!snap.exists() && !snap.metadata.fromCache && !viewer) { eps = SEASON1.map((e) => ({ ...e })); save(); return; }
     if (!snap.exists()) return;
     // Episodes added to SEASON1 after the schedule was first saved (the intro) are appended once, from the server copy.
     const have = new Set((snap.data().episodes || []).map((e) => e.id));
     const missing = SEASON1.filter((e) => !have.has(e.id));
-    if (missing.length && !snap.metadata.fromCache) { eps = [...(snap.data().episodes || []), ...missing.map((e) => ({ ...e }))]; save(); return; }
+    if (missing.length && !snap.metadata.fromCache && !viewer) { eps = [...(snap.data().episodes || []), ...missing.map((e) => ({ ...e }))]; save(); return; }
     $('gateWrap').classList.add('hidden'); $('app').classList.remove('hidden');
     $('who').textContent = user.displayName || user.email || 'Account';
     $('whoEmail').textContent = user.email || '(no email on this account)';
@@ -1120,11 +1157,11 @@ onAuthStateChanged(auth, (user) => {
     if (first) setTimeout(ytStart, 0);
     eps = snap.exists() ? (snap.data().episodes || []).map((e) => ({ ...e })) : [];
     uploads = (snap.data().uploads || []).map((u) => ({ ...u }));
-    if (logUploads(SEED_UPLOADS, false) && !snap.metadata.fromCache) save();
+    if (!viewer && logUploads(SEED_UPLOADS, false) && !snap.metadata.fromCache) save();
     const t = $('tbl'); if (document.activeElement && t.contains(document.activeElement) && t.querySelector('.elist')) return;
     render();
   }, (err) => {
-    // permission-denied = signed in with an account that isn't the owner's.
+    // permission-denied = this account is neither the owner nor on the owner's list (or was just taken off it).
     gate(err.code === 'permission-denied' ? 'This account can\'t open this page.' : 'Could not load: ' + (err.code || err.message), false, true);
   });
 });
