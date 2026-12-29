@@ -768,8 +768,8 @@ function render(){
   const last24=uploads.filter(u=>Date.parse(u.at)>now-864e5);
   // The 11th upload was refused once (11 Dec), yet 13 went through between 13 Dec 17:24 and 14 Dec 08:18 Bangkok, so
   // which window YouTube uses isn't certain: the Bangkok day is the main figure, the last 24 h is shown under it.
-  const sub24=last24.length?`<span class="sub">${last24.length} in the last 24 h${last24.length>=LIMIT?', a slot frees at '+esc(fmt(Date.parse(last24[last24.length-LIMIT].at)+864e5,BKK,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+' Bangkok':''}</span>`:'';
-  document.getElementById('figs').innerHTML=`<span>Uploaded today (Bangkok)</span><b>${upToday} of ${LIMIT}</b>${sub24}`;
+  const sub24=last24.length?`<span class="sub">${last24.length} in the last 24 h${last24.length===LIMIT?', a slot frees at '+esc(fmt(Date.parse(last24[last24.length-LIMIT].at)+864e5,BKK,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+' Bangkok':''}</span>`:'';
+  document.getElementById('figs').innerHTML=`<span>Uploaded today (Bangkok)</span><b>${upToday>LIMIT?upToday+' videos':upToday+' of '+LIMIT}</b>${sub24}`; // past the limit it clearly isn't enforced, so "61 of 10" says nothing
   const pub=eps.filter(e=>effective(e)==='live'),rest=eps.filter(e=>effective(e)!=='live');
   const prow=e=>{const r=Date.parse(e.release||''),link=/^https:\/\//.test(e.url||''),inner=`<span class="pd">${isNaN(r)?'No date':esc(fmt(r,MTL,{weekday:'short',day:'numeric',month:'short'}))}</span><span class="pt"><b>${epLabel(e)}</b>${esc(e.title)}</span><span class="pw">${link?'Watch ↗':''}</span>`;return link?`<a class="prow" href="${esc(e.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="prow">${inner}</div>`};
   document.getElementById('strip').innerHTML=pubFold('strip',pub,`<div class="publist">${pub.map(prow).join('')}</div>`)+rest.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
@@ -879,6 +879,13 @@ let ytRun = null, ytReadAt = 0; // ytRun: the sync under way, so the flyer can w
 const ytSync = () => ytRun ??= ytSyncNow().finally(() => { ytRun = null; });
 // The status panel in the header (owner, 2026-12-29: the one-sentence version was hard to read). Counts every episode on the channel,
 // not only the rows of the Episodes table. Without a connection it keeps the last known numbers and says so.
+// "daily until 24 Jan, 4 later": the last date alone said 17 Aug, because a few episodes are booked far ahead.
+function ytRunway(list, now) {
+  const next = list.filter((e) => e.at > now).sort((a, b) => a.at - b.at), day = (at) => Date.parse(dayKey(at, MTL)) / 864e5;
+  let i = 1; while (i < next.length && day(next[i].at) - day(next[i - 1].at) <= 1) i++;
+  const d = fmt(next[i - 1].at, MTL, { day: 'numeric', month: 'short' }), rest = next.length - i;
+  return (i > 1 ? 'daily until ' : 'next on ') + d + (rest ? `, ${rest} later` : '');
+}
 let ytsLast = '';
 function ytPanel() {
   const busy = ytBusy || (viewer && !!ytRun), on = viewer ? ytReadAt > 0 : ytState === 'connected', off = !viewer && ytState === 'not_connected', bad = !viewer && ytState === 'error';
@@ -886,9 +893,9 @@ function ytPanel() {
   $('ytsT').textContent = viewer ? 'Episodes on YouTube' : on ? 'YouTube connected' : off ? 'YouTube not connected' : bad ? 'Can’t reach YouTube' : 'Checking YouTube…';
   $('ytsAgo').textContent = busy ? 'Reading…' : ytReadAt ? 'Updated ' + ago(Date.now() - ytReadAt) : ytEps.length ? 'Last known numbers' : '';
   $('ytsAgo').title = ytReadAt ? fmt(ytReadAt, BKK, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' Bangkok, ' + fmt(ytReadAt, MTL, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' Montreal' : '';
-  const now = Date.now(), out = ytEps.filter((e) => e.at <= now).length, next = ytEps.length - out, last = Math.max(0, ...ytEps.map((e) => e.at));
+  const now = Date.now(), out = ytEps.filter((e) => e.at <= now).length, next = ytEps.length - out;
   const html = !ytEps.length ? '' : `<div class="ytsb" aria-hidden="true">${out ? `<i style="flex:${out};background:#7fd6a0"></i>` : ''}${next ? `<i style="flex:${next};background:#ffd08a"></i>` : ''}</div>
-    <div class="ytsk"><span style="--k:#7fd6a0"><b>${out}</b> out</span><span style="--k:#ffd08a"><b>${next}</b> scheduled${next ? ', last on ' + esc(fmt(last, MTL, { day: 'numeric', month: 'short' })) : ''}</span><span class="all"><b>${ytEps.length}</b> ${ytEps.length === 1 ? 'episode' : 'episodes'}</span></div>`;
+    <div class="ytsk"><span style="--k:#7fd6a0"><b>${out}</b> out</span><span style="--k:#ffd08a"><b>${next}</b> scheduled${next ? ', ' + esc(ytRunway(ytEps, now)) : ''}</span><span class="all"><b>${ytEps.length}</b> ${ytEps.length === 1 ? 'episode' : 'episodes'}</span></div>`;
   if (html !== ytsLast) { ytsLast = html; $('ytsN').innerHTML = html; }
 }
 async function ytSyncNow() {
