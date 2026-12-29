@@ -45,6 +45,17 @@ self.addEventListener('fetch', (event) => {
     })());
     return;
   }
+  // The year plan (titles and dates): network first too, or the first visit after a deploy still showed the old plan.
+  if (ours && url.pathname.endsWith('/year-plan.json')) {
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(req.url, { cache: 'no-cache' });
+        if (res.ok) (await caches.open(CACHE)).put(req.url, res.clone());
+        return res;
+      } catch { return (await caches.match(req.url)) || Response.error(); }
+    })());
+    return;
+  }
   // Icons, manifest and the CDN files above: cache first.
   if ((ours && !url.pathname.endsWith('/sw.js')) || CDN.some((p) => req.url.startsWith(p))) {
     event.respondWith((async () => {
