@@ -225,6 +225,7 @@ body:is(.tab-year,.tab-todo) .sched{display:none!important}body:not(.tab-year) .
 .tdd b{display:block;font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:23px}.tdd span{font-size:12px;font-weight:700}.tdd.any{padding:13px 0;color:var(--mute)}
 .tdt{font-weight:700;line-height:1.35;overflow-wrap:anywhere}.tdt small{display:block;font-weight:600;font-size:14px;color:var(--mute)}.tdt small.late{color:var(--warn)}
 .tdwhy{font-weight:500;margin:8px 0 0;max-width:62ch;line-height:1.5}.tdst{margin:8px 0 2px;padding-left:20px;font-weight:500;line-height:1.5;max-width:62ch}.tdst li{display:list-item;padding:4px 0}.tdst li+li{border:0}.tdst a{display:inline-block;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px;padding:3px 0}.tdl li.tdx{align-items:start}
+.tdpath{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 2px}.tdpath code{flex:1 1 200px;min-width:0;overflow-wrap:anywhere;user-select:all;font:500 .9em/1.45 ui-monospace,Consolas,monospace;padding:7px 10px;border-radius:8px;background:#8882}.tdpath button{font:inherit;font-weight:700;min-height:40px;min-width:84px;flex:none;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}.tdpath button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 .tdauto{margin-top:32px}.tdrow{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 16px;padding:12px 14px}.tdl li.tdrow{align-items:start;grid-template-columns:118px minmax(0,1fr)}
 .tdrow .dw{font-weight:700;line-height:1.35}.tdrow .dw small{display:block;font-weight:600;font-size:13px;color:var(--mute)}
 .tdp{display:grid;gap:9px}.tdp>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;line-height:1.35}.tdp .tx{flex:1 1 220px;overflow-wrap:anywhere}.tdp .tm{font-size:13px;color:var(--mute);white-space:nowrap}
@@ -714,7 +715,10 @@ function renderTodo(){
       :soon.length?'Yours this week: '+soon[0].text+', '+soon[0].words.toLowerCase()+'.':dated.length?'Nothing of yours is due this week. Your next date is '+dd(dated[0].date)+'.':'Nothing of yours has a date.';
     const col=(x)=>x.late||x.left===0&&!x.from?'#c0392b':x.left!=null&&x.left<=7?'#e0922a':x.date?'#2f6f6a':'#9a8b80';
     // Why it matters and what to do, for the tasks that have it (the lines under the task in TODO.md). Links: https only.
-    const help=x=>(x.why?'<p class="tdwhy">'+esc(x.why)+'</p>':'')+(x.steps.length?'<ol class="tdst">'+x.steps.map(s=>'<li>'+esc(s.text)+(/^https:\/\//.test(s.url||'')?' <a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.label||'Open')+' ↗</a>':'')+'</li>').join('')+'</ol>':'');
+    // A folder on the owner's PC gets a Copy button: browsers block links from a site to local folders. Only a plain folder under
+    // %USERPROFILE% (letters, digits, spaces, - _, no dots), so the public to-do data can't put a program or a command on the clipboard.
+    const step=t=>{const m=/^(.*?)\s*(%USERPROFILE%(?:\\[\w -]+)+)$/.exec(t);return m?esc(m[1])+'<span class="tdpath"><code>'+esc(m[2])+'</code><button type="button" data-copy title="Copy the folder path">Copy</button></span>':esc(t)};
+    const help=x=>(x.why?'<p class="tdwhy">'+esc(x.why)+'</p>':'')+(x.steps.length?'<ol class="tdst">'+x.steps.map(s=>'<li>'+step(String(s.text??''))+(/^https:\/\//.test(s.url||'')?' <a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.label||'Open')+' ↗</a>':'')+'</li>').join('')+'</ol>':'');
     const li=x=>'<li'+(x.why||x.steps.length?' class="tdx"':'')+'><div class="tdd'+(x.date?'':' any')+'" style="--c:'+col(x)+'">'+(x.date?'<b>'+esc(+x.date.slice(8))+'</b><span>'+esc(fmt(Date.parse(x.date+'T12:00:00Z'),'UTC',{month:'short'}))+'</span>':'<b aria-hidden="true">–</b>')+'</div>'
       +'<div class="tdt">'+esc(x.text)+'<small'+(x.late?' class="late"':'')+'>'+esc(x.words)+'</small>'+help(x)+'</div></li>';
     const list=(t,l,none)=>'<section><h3>'+t+' <small>'+l.length+'</small></h3>'+(l.length?'<ul class="tdl">'+l.map(li).join('')+'</ul>':'<div class="state">'+none+'</div>')+'</section>';
@@ -741,6 +745,10 @@ loadTodo();
 // Tabs: remembered in localStorage mfTab and in the address (#year, #todo), so a shared or reloaded link opens the same view.
 function setTab(t){if(!['year','todo'].includes(t))t='schedule';for(const k of ['year','todo'])document.body.classList.toggle('tab-'+k,t===k);if(t==='todo'){renderTodo();loadTodo()}for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
   localStorage.setItem('mfTab',t);history.replaceState(null,'',t==='schedule'?location.pathname+location.search:'#'+t)}
+$('tdCols').addEventListener('click',async ev=>{const b=ev.target.closest('[data-copy]');if(!b)return;const c=b.previousElementSibling;
+  try{await navigator.clipboard.writeText(c.textContent);b.textContent='Copied'}
+  catch(e){getSelection().selectAllChildren(c);b.textContent='Press Ctrl+C'} // no clipboard access: the path is selected, ready to copy
+  setTimeout(()=>{b.textContent='Copy'},2500)});
 document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
 setTab(['#year','#todo'].includes(location.hash)?location.hash.slice(1):location.hash?'schedule':(localStorage.getItem('mfTab')||'schedule'));
 // Events on a given Montreal day (the amber chip on the calendar cards).
