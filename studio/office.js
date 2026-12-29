@@ -5,61 +5,48 @@
    telemetry, day-phase dial, EQ visualizer, live work-log & Web-Audio music.
    ============================================================================ */
 
-const ASSET = { pumba:'assets/corgi.png', gigi:'assets/floof.png' };
-const IMG_W = 1402, IMG_H = 1122;
-const pct = (v,t) => v/t*100;
+/* Art = small copies of the "Montreal French with Pumba" series pictures. cx = middle, foot = where the feet stand,
+   size = width of the square picture, head = top of the ears (all % of the stage). */
+const CREW='assets/crew/', ROOM='assets/room/';
+const art=(who,pose)=>CREW+who+'-'+pose+'.webp';
 
-/* ── Crew config (bilingual roles + task pools) ──────────────────────────── */
+/* ── Crew: the cast of the series, each with a tech job in building Montreal French ──────
+   tall = how much of the square picture the character fills. */
 const DOGS = {
-  Pumba: { roleKey:'roleP', cv:'--pumba', box:[408,418,642,700], plate:{x:36.3,y:63.7},
-    tasks:[
-      {en:'reviewing pull requests', th:'รีวิว pull request'},
-      {en:'grooming the backlog',     th:'จัดระเบียบ backlog'},
-      {en:'planning the sprint',      th:'วางแผน sprint'},
-      {en:'unblocking the team',      th:'ปลดบล็อกให้ทีม'},
-      {en:'sniffing out the root cause', th:'ดมหาต้นตอของบั๊ก'},
-      {en:'shipping the release',     th:'ปล่อยรีลีส'} ] },
-  Gigi:  { roleKey:'roleG', cv:'--gigi', box:[893,415,1132,702], plate:{x:76.0,y:63.6},
-    tasks:[
-      {en:'writing test cases',   th:'เขียนเคสทดสอบ'},
-      {en:'chasing a flaky test', th:'ไล่จับเทสต์ที่ไม่นิ่ง'},
-      {en:'filing a bug report',  th:'แจ้งบั๊ก'},
-      {en:'running regression',   th:'รัน regression'},
-      {en:'sniffing out edge cases', th:'ดมหาเคสขอบ'},
-      {en:'verifying the fix',    th:'ยืนยันการแก้บั๊ก'} ] }
+  Pumba:   { roleKey:'roleP', about:{en:"Plans the work and decides when it ships",th:"วางแผนงานและตัดสินใจว่าจะปล่อยเมื่อไร"}, cv:'--pumba', art:'corgi', size:37, tall:.62, tasks:[{en:"planning the release",th:"วางแผนรีลีส"},{en:"reviewing the code",th:"รีวิวโค้ด"},{en:"fixing the roadmap",th:"ปรับ roadmap"},{en:"writing the script tool",th:"เขียนเครื่องมือทำบท"},{en:"shipping it",th:"ปล่อยรีลีส"}] },
+  'Boréal':{ roleKey:'roleB', about:{en:"Turns scripts into voices and finished episodes",th:"เปลี่ยนบทเป็นเสียงพากย์และวิดีโอ"}, cv:'--boreal', art:'bear', size:36, tall:.80, tasks:[{en:"rendering an episode",th:"เรนเดอร์ตอนใหม่"},{en:"tuning the voices",th:"ปรับเสียงพากย์"},{en:"removing a buzz",th:"ลบเสียงซ่า"},{en:"syncing the captions",th:"ซิงก์ซับไตเติล"},{en:"mixing the sound",th:"มิกซ์เสียง"}] },
+  Gigi:    { roleKey:'roleG', about:{en:"Watches everything twice before it goes out",th:"ตรวจทุกอย่างสองรอบก่อนปล่อย"}, cv:'--gigi', art:'gigi', size:36, tall:.72, tasks:[{en:"testing on a phone",th:"ทดสอบบนมือถือ"},{en:"checking captions",th:"ตรวจซับไตเติล"},{en:"hunting a bug",th:"ล่าบั๊ก"},{en:"trying to break it",th:"ลองทำให้พัง"},{en:"not approving yet",th:"ยังไม่ให้ผ่าน"}] },
+  Castor:  { roleKey:'roleC', about:{en:"Builds the dashboard and the flyers",th:"ทำแดชบอร์ดและใบปลิว"}, cv:'--castor', art:'castor', size:33, tall:.70, tasks:[{en:"building the dashboard",th:"สร้างแดชบอร์ด"},{en:"drawing the flyer",th:"ทำใบปลิว"},{en:"fixing the layout",th:"แก้เลย์เอาต์"},{en:"adding dark mode",th:"ทำโหมดมืด"},{en:"polishing buttons",th:"แต่งปุ่ม"}] },
+  Orignal: { roleKey:'roleO', about:{en:"Keeps YouTube dates and the schedule in step",th:"ดูแลวันที่บน YouTube ให้ตรงกับตาราง"}, cv:'--orignal', art:'moose', size:37, tall:.81, tasks:[{en:"reading YouTube data",th:"อ่านข้อมูล YouTube"},{en:"syncing the schedule",th:"ซิงก์ตารางลงคลิป"},{en:"counting episodes",th:"นับจำนวนตอน"},{en:"checking the dates",th:"ตรวจวันที่"},{en:"tidying the data",th:"จัดระเบียบข้อมูล"}] },
+  Grizou:  { roleKey:'roleZ', about:{en:"Publishes the site and keeps it safe",th:"ปล่อยเว็บและดูแลความปลอดภัย"}, cv:'--grizou', art:'grizzly', size:36, tall:.72, tasks:[{en:"deploying the site",th:"ดีพลอยเว็บ"},{en:"guarding the keys",th:"เฝ้ากุญแจระบบ"},{en:"watching the servers",th:"เฝ้าเซิร์ฟเวอร์"},{en:"running backups",th:"สำรองข้อมูล"},{en:"clearing the queue",th:"เคลียร์คิวงาน"}] }
 };
-const SCRIPTED_POOL = {
-  Pumba: [{en:'herding stray tickets',th:'ไล่ต้อนทิคเก็ตหลง'},{en:'burying tech debt',th:'ฝังหนี้ทางเทคนิค'},{en:'wagging through standup',th:'กระดิกหางใน standup'},{en:'rescoping the milestone',th:'ปรับขอบเขต milestone'},{en:'rounding up reviewers',th:'รวบรวมคนรีวิว'},{en:'marking the release',th:'ทำเครื่องหมายรีลีส'}],
-  Gigi:  [{en:'retracing a flaky test',th:'ไล่ดูเทสต์ที่ไม่นิ่ง'},{en:'gnawing on a regex',th:'แทะ regex'},{en:'cache-sniffing the API',th:'ดมแคชของ API'},{en:'treeing a null pointer',th:'ไล่จับ null pointer'},{en:'fetching fresh metrics',th:'คาบ metric ใหม่มา'},{en:'reproducing the crash',th:'ทำให้แครชซ้ำ'}]
-};
-const AMBIENT = {
-  lamps:[ {x:20.3,y:39.7,w:13},{x:87.7,y:41.7,w:12} ],
-  screens:[ {x:20.0,y:48.6,w:16,h:13,c:'rgba(150,200,255,0.9)'},{x:77.7,y:54.5,w:13,h:10,c:'rgba(150,200,255,0.9)'} ],
-  window:{x:1.7,y:4,w:15.3,h:26}
-};
+/* Four fit in the room: Pumba and Gigi always, and a different pair of the others every hour. */
+const FRIENDS=['Boréal','Castor','Orignal','Grizou'], hr=new Date().getHours();
+const PLACE={ Pumba:{cx:38,foot:91}, Gigi:{cx:60,foot:91}, [FRIENDS[hr%4]]:{cx:16,foot:85,flip:true}, [FRIENDS[(hr+1)%4]]:{cx:81,foot:85} };
+const HERE=Object.keys(PLACE), here=n=>!!PLACE[n];
 
 /* ── i18n ────────────────────────────────────────────────────────────────── */
 const T = {
-  en:{ sub:"the office is open · everyone's working", lbl_status:"Status", lbl_session:"Session", lbl_tasks:"Tasks logged", lbl_np:"Now playing",
-    working:"Working", paused:"Paused", onshift:"2 of 2 on shift", napping:"napping", sessionSub:"since the office opened", elapsed:"elapsed",
-    tasksSub:"work-log entries today", silent:"— silent —", stageTitle:"The Office", crew:"Crew", worklog:"Work Log", onShiftMeta:"2 on shift",
-    src_scripted:"scripted", src_live:"live · AI", src_fresh:"fresh · scripted", pause:"Pause", resume:"Resume", music:"Music", on:"on", off:"off",
+  en:{ sub:"The team that builds Montreal French with Pumba", watch:"Watch Montreal French with Pumba on YouTube", lbl_status:"Status", lbl_session:"Session", lbl_tasks:"Tasks logged", lbl_np:"Now playing",
+    working:"Working", paused:"Paused", onshift:"6 of 6 on shift", napping:"napping", sessionSub:"since the office opened", elapsed:"elapsed",
+    tasksSub:"latest changes", silent:"— silent —", stageTitle:"The Office", crew:"The team", worklog:"Latest changes", onShiftMeta:"6 on the team",
+    src_scripted:"scripted", src_live:"live", src_fresh:"fresh · scripted", pause:"Pause", resume:"Resume", music:"Music", on:"on", off:"off",
     livelog:"Live log", lay_console:"Console", lay_theater:"Stage", lay_den:"Den", tm_assign:"Assign a task", tm_custom:"Custom task…",
     tm_treat:"Give a treat 🦴", tm_promptCustom:"What should they work on?", boot:"booting up…",
     footnote:"your art, untouched · click a dog to assign work · pumba & co.",
-    roleP:"Technical Lead", roleG:"QA Engineer", metaWorking:"working", metaPaused:"paused",
-    logOpened:"Office opened. Good code, good dogs.", logPaused:"Scene paused — everyone takes a nap.", logResumed:"Back to work.",
+    roleP:"Technical Lead", roleB:"Video & Audio", roleG:"QA Engineer", roleC:"Frontend Dev", roleO:"Data Engineer", roleZ:"DevOps Engineer", metaWorking:"working", metaPaused:"paused",
+    logOpened:"Office opened. Bonjour, everyone!", logPaused:"Scene paused — everyone takes a nap.", logResumed:"Back to work.",
     logAskAI:"Asking the AI for fresh tasks…", logAIok:"Live tasks loaded ✦", logAIfail:"Live AI unavailable here — shuffled in fresh scripted tasks.", logTreat:"got a treat",
     logLiveOff:"Live log off — back to the house tasks.", lang_en:"EN", lang_th:"TH", t_auto:"Auto", t_day:"Day", t_night:"Night" },
-  th:{ sub:"ออฟฟิศเปิดแล้ว · ทุกคนกำลังทำงาน", lbl_status:"สถานะ", lbl_session:"เซสชัน", lbl_tasks:"งานที่บันทึก", lbl_np:"กำลังเล่น",
-    working:"กำลังทำงาน", paused:"หยุดชั่วคราว", onshift:"เข้าเวร 2 จาก 2", napping:"กำลังงีบ", sessionSub:"ตั้งแต่เปิดออฟฟิศ", elapsed:"ผ่านไป",
-    tasksSub:"รายการงานวันนี้", silent:"— เงียบ —", stageTitle:"ออฟฟิศ", crew:"ทีมงาน", worklog:"บันทึกงาน", onShiftMeta:"เข้าเวร 2",
-    src_scripted:"สคริปต์", src_live:"สด · AI", src_fresh:"ใหม่ · สคริปต์", pause:"หยุด", resume:"ทำต่อ", music:"เพลง", on:"เปิด", off:"ปิด",
+  th:{ sub:"ทีมที่สร้าง Montreal French with Pumba", watch:"ดู Montreal French with Pumba บน YouTube", lbl_status:"สถานะ", lbl_session:"เซสชัน", lbl_tasks:"งานที่บันทึก", lbl_np:"กำลังเล่น",
+    working:"กำลังทำงาน", paused:"หยุดชั่วคราว", onshift:"เข้าเวร 6 จาก 6", napping:"กำลังงีบ", sessionSub:"ตั้งแต่เปิดออฟฟิศ", elapsed:"ผ่านไป",
+    tasksSub:"งานล่าสุด", silent:"— เงียบ —", stageTitle:"ออฟฟิศ", crew:"ทีมงาน", worklog:"การเปลี่ยนแปลงล่าสุด", onShiftMeta:"ทีม 6 ตัว",
+    src_scripted:"สคริปต์", src_live:"สด", src_fresh:"ใหม่ · สคริปต์", pause:"หยุด", resume:"ทำต่อ", music:"เพลง", on:"เปิด", off:"ปิด",
     livelog:"บันทึกสด", lay_console:"คอนโซล", lay_theater:"เวที", lay_den:"มุมทำงาน", tm_assign:"มอบหมายงาน", tm_custom:"กำหนดเอง…",
     tm_treat:"ให้ขนม 🦴", tm_promptCustom:"ให้ทำงานอะไรดี?", boot:"กำลังบูต…",
     footnote:"ภาพของคุณ ไม่ถูกแตะต้อง · คลิกที่หมาเพื่อมอบงาน · pumba & co.",
-    roleP:"หัวหน้าทีมเทคนิค", roleG:"วิศวกร QA", metaWorking:"กำลังทำงาน", metaPaused:"หยุด",
-    logOpened:"เปิดออฟฟิศแล้ว โค้ดดี หมาดี", logPaused:"หยุดฉาก — ทุกคนงีบสักครู่", logResumed:"กลับมาทำงาน",
+    roleP:"หัวหน้าทีมเทคนิค", roleB:"วิดีโอและเสียง", roleG:"วิศวกร QA", roleC:"นักพัฒนาหน้าเว็บ", roleO:"วิศวกรข้อมูล", roleZ:"วิศวกร DevOps", metaWorking:"กำลังทำงาน", metaPaused:"หยุด",
+    logOpened:"เปิดออฟฟิศแล้ว บงชูร์ทุกคน", logPaused:"หยุดฉาก — ทุกคนงีบสักครู่", logResumed:"กลับมาทำงาน",
     logAskAI:"กำลังขอ AI หางานใหม่…", logAIok:"โหลดงานสดแล้ว ✦", logAIfail:"AI สดใช้ไม่ได้ที่นี่ — สุ่มงานสคริปต์ใหม่แทน", logTreat:"ได้ขนม",
     logLiveOff:"ปิดบันทึกสด — กลับไปงานประจำ", lang_en:"EN", lang_th:"TH", t_auto:"อัตโนมัติ", t_day:"กลางวัน", t_night:"กลางคืน" }
 };
@@ -75,43 +62,50 @@ const stage=$('stage'), feed=$('feed'), crewEl=$('crew'), meta=$('meta'), logsrc
 let curSrcKey='src_scripted';
 function renderSrc(){ if(!logsrc) return; if(curSrcKey==='src_live'){ logsrc.innerHTML='<i></i>'+tr('src_live'); logsrc.classList.add('live'); } else { logsrc.textContent=tr(curSrcKey); logsrc.classList.remove('live'); } }
 let running=true, taskCount=0;
-const ORIGINAL_TASKS = { Pumba:DOGS.Pumba.tasks.slice(), Gigi:DOGS.Gigi.tasks.slice() };
 const startTime = Date.now();
 const state = { task:{}, timers:[] };
-const AMB_SEL = '.lamp,.screen,.glow,.window-fx,.mote';
+const AMB_SEL = '.lamp,.mote';
 
 /* ── build ambient layers ────────────────────────────────────────────────── */
-const win = AMBIENT.window;
-const wfx = document.createElement('div'); wfx.className='window-fx run';
-wfx.style.left=win.x+'%'; wfx.style.top=win.y+'%'; wfx.style.width=win.w+'%'; wfx.style.height=win.h+'%';
-stage.appendChild(wfx);
-AMBIENT.lamps.forEach((l,i)=>{ const el=document.createElement('div'); el.className='lamp run';
+/* The room follows the season (visitor's date) and day/night. Same room in every picture, so nothing jumps. */
+function roomName(){
+  const d=new Date(), md=(d.getMonth()+1)*100+d.getDate();
+  if(document.body.getAttribute('data-time')==='night') return (md>=415&&md<1015)?'night-summer':'night-winter';
+  if(md>=1201||md<=106) return 'christmas';
+  if(md<415) return 'winter';
+  return md<921?'summer':'autumn';
+}
+const bg=stage.querySelector('.stage-bg');
+function applyRoom(){ const src=ROOM+roomName()+'.webp'; if(bg.getAttribute('src')!==src) bg.setAttribute('src',src); }
+[{x:97.5,y:33,w:22},{x:12,y:53,w:9}].forEach((l,i)=>{ const el=document.createElement('div'); el.className='lamp run';
   el.style.left=l.x+'%'; el.style.top=l.y+'%'; el.style.width=l.w+'%'; el.style.aspectRatio='1/1'; el.style.animationDelay=(i*-2.2)+'s'; stage.appendChild(el); });
-AMBIENT.screens.forEach((s,i)=>{ const el=document.createElement('div'); el.className='screen run';
-  el.style.left=s.x+'%'; el.style.top=s.y+'%'; el.style.width=s.w+'%'; el.style.height=s.h+'%';
-  el.style.background='radial-gradient(circle, '+s.c+', transparent 65%)'; el.style.animationDelay=(i*-0.4)+'s'; stage.appendChild(el); });
 
 /* ── build dogs (clickable) ──────────────────────────────────────────────── */
-for (const [name,d] of Object.entries(DOGS)) {
-  const [x0,y0,x1,y1]=d.box;
-  const wrap=document.createElement('div'); wrap.className='dog breathe'; wrap.id='dog-'+name;
-  wrap.style.setProperty('--c','var('+d.cv+')');
-  wrap.style.left=pct(x0,IMG_W)+'%'; wrap.style.top=pct(y0,IMG_H)+'%'; wrap.style.width=pct(x1-x0,IMG_W)+'%';
-  wrap.style.animationDelay=(name==='Gigi'?'-1.6s':'0s');
-  wrap.innerHTML=`<div class="dog-fx" id="fx-${name}"><img src="${ASSET[name.toLowerCase()]}" alt="${name}"><div class="dog-paws"><img src="${ASSET[name.toLowerCase()]}" alt=""></div></div><div class="dog-hit"></div>`;
+for (const name of HERE) {
+  const d=DOGS[name], p=PLACE[name], head=p.foot-d.tall*d.size*16/9;
+  const wrap=document.createElement('div'); wrap.className='dog breathe'; wrap.id='dog-'+name; wrap.style.setProperty('--c','var('+d.cv+')');
+  wrap.style.left=(p.cx-d.size/2)+'%'; wrap.style.bottom=(100-p.foot)+'%'; wrap.style.width=d.size+'%';
+  wrap.style.animationDelay=(-1.3*HERE.indexOf(name))+'s';
+  wrap.innerHTML=`<div class="shade"></div><div class="dog-fx" id="fx-${name}"><img id="pose-${name}" src="${art(d.art,'idle')}" alt="${name}"${p.flip?' class="flip"':''}></div>`;
   stage.appendChild(wrap);
-  const g=document.createElement('div'); g.className='glow run'; g.id='glow-'+name;
-  const gw=(x1-x0)*0.7, gx=x0+(x1-x0)*0.15, gy=y0+(y1-y0)*0.05;
-  g.style.left=pct(gx,IMG_W)+'%'; g.style.top=pct(gy,IMG_H)+'%'; g.style.width=pct(gw,IMG_W)+'%'; g.style.height=pct(gw*0.8,IMG_H)+'%';
-  g.style.background='radial-gradient(circle, var('+d.cv+'), transparent 65%)'; stage.appendChild(g);
   const chip=document.createElement('div'); chip.className='chip'; chip.id='chip-'+name; chip.style.setProperty('--c','var('+d.cv+')');
-  chip.style.left=pct(x0+(x1-x0)*0.5,IMG_W)+'%'; chip.style.top=pct(y0-6,IMG_H)+'%';
+  chip.style.left=p.cx+'%'; chip.style.top=(head-1.5)+'%';
   chip.innerHTML='<span class="blink"></span><span id="chiptxt-'+name+'"></span>'; stage.appendChild(chip);
-  const plate=document.createElement('div'); plate.className='deskplate'; plate.id='plate-'+name;
-  plate.style.left=d.plate.x+'%'; plate.style.top=d.plate.y+'%';
-  plate.innerHTML=`<div class="dp-name">${name} <span class="dp-paw">🐾</span></div><div class="dp-role" id="prole-${name}">${tr(d.roleKey)}</div>`;
+  const plate=document.createElement('div'); plate.className='deskplate'; plate.id='plate-'+name; plate.style.left=p.cx+'%';
+  plate.innerHTML=`<div class="dp-name">${name}</div><div class="dp-role" id="prole-${name}">${tr(d.roleKey)}</div>`;
   stage.appendChild(plate);
 }
+/* Poses change calmly, and only to a picture that has already loaded. */
+const still=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pose={};
+function setPose(name,p){ const im=$('pose-'+name), src=art(DOGS[name].art,p); pose[name]=p;
+  const pre=new Image(); pre.onload=()=>{ if(pose[name]===p) im.src=src; }; pre.src=src; }
+function moveOn(){ if(running && !still && !document.hidden) HERE.forEach(n=>{ if(Math.random()<.35){
+  const c=['phone','think','explain','drink','happy','idle'].filter(p=>p!==pose[n]); setPose(n,c[Math.floor(Math.random()*c.length)]); } }); }
+setInterval(moveOn,7000);
+/* A blink only where a matching closed-eyes picture exists: the idle pose. */
+setInterval(()=>{ if(!running||still||document.hidden) return; HERE.forEach(n=>{ if((pose[n]||'idle')==='idle'&&Math.random()<.6){
+  setPose(n,'blink'); setTimeout(()=>{ if(pose[n]==='blink') setPose(n,'idle'); },150); } }); },2600);
 
 /* ── dust motes ──────────────────────────────────────────────────────────── */
 for (let i=0;i<16;i++){ const m=document.createElement('div'); m.className='mote run';
@@ -122,14 +116,11 @@ for (let i=0;i<16;i++){ const m=document.createElement('div'); m.className='mote
 
 /* ── crew rows ───────────────────────────────────────────────────────────── */
 for (const [name,d] of Object.entries(DOGS)) {
-  const row=document.createElement('div'); row.className='crew'; row.id='crew-'+name; row.style.setProperty('--c','var('+d.cv+')');
-  row.innerHTML=`<div class="crew-av"><img src="${ASSET[name.toLowerCase()]}" alt=""></div>
-    <div class="crew-info">
-      <div class="crew-top"><span class="crew-dot" style="color:var(${d.cv})"></span><span class="crew-name" style="color:var(${d.cv})">${name}</span></div>
-      <div class="crew-role" id="crole-${name}">${tr(d.roleKey)}</div>
-      <div class="crew-task" id="task-${name}" style="color:var(${d.cv})">${tr('boot')}</div>
-    </div>`;
-  crewEl.appendChild(row);
+  const card=document.createElement('article'); card.className='card mate'; card.style.setProperty('--c','var('+d.cv+')');
+  card.innerHTML=`<div class="mate-pic"><img src="${art(d.art,'idle')}" style="transform-origin:50% ${Math.round((1-d.tall+.16-.263)/.474*100)}%" alt=""></div>
+    <div class="mate-info"><h3>${name}</h3><div class="mate-role" id="crole-${name}"></div><p id="about-${name}"></p>
+    <div class="mate-task"><i></i><span id="task-${name}"></span></div></div>`;
+  crewEl.appendChild(card);
 }
 
 /* ── work-log ────────────────────────────────────────────────────────────── */
@@ -139,8 +130,8 @@ function logEv(cv,text){
   const c = cv ? 'var('+cv+')' : '';
   const el=document.createElement('div'); el.className='ev';
   el.innerHTML=`<div class="ev-time">${now()}</div><div class="ev-mark" style="${c?`background:${c}`:''}"></div><div class="ev-body" style="${c?`color:${c}`:''}">${text}</div>`;
-  feed.appendChild(el); feed.scrollTop=feed.scrollHeight;
-  while(feed.children.length>60) feed.removeChild(feed.firstChild);
+  feed.prepend(el);
+  while(feed.children.length>10) feed.lastChild.remove();
 }
 function bumpTasks(){ taskCount++; const v=$('tasksVal'); if(v) v.textContent=taskCount; }
 
@@ -148,24 +139,22 @@ function bumpTasks(){ taskCount++; const v=$('tasksVal'); if(v) v.textContent=ta
 function renderDog(name){
   const t=state.task[name]; if(!t) return;
   $('task-'+name).textContent=taskText(t);
-  $('chiptxt-'+name).textContent=taskText(t).split(' ').slice(0,2).join(' ');
+  if(here(name)) $('chiptxt-'+name).textContent=taskText(t);
 }
 function setTask(name,taskObj,silent){
   state.task[name]=taskObj; renderDog(name);
   if(!silent && !window.__CL){ logEv(DOGS[name].cv, `<b>${name}</b> — ${esc(taskText(taskObj))}`); bumpTasks(); }
-  const fx=$('fx-'+name); fx.classList.add('type');
-  const t=setTimeout(()=>fx.classList.remove('type'), 2200+Math.random()*1500); state.timers.push(t);
 }
-function cycle(name){ if(window.__CL) return;
+function cycle(name){
   if(!running) return;
   const d=DOGS[name]; const task=d.tasks[Math.floor(Math.random()*d.tasks.length)];
   if(task!==state.task[name]) setTask(name,task);
-  const t=setTimeout(()=>cycle(name), 4500+Math.random()*4000); state.timers.push(t);
+  const t=setTimeout(()=>cycle(name), 9000+Math.random()*9000); state.timers.push(t);
 }
 function tween(name,cls,dur){ const d=$('fx-'+name); d.classList.add(cls); const t=setTimeout(()=>d.classList.remove(cls),dur); state.timers.push(t); }
 function flourish(){
   if(!running) return;
-  const names=Object.keys(DOGS); const n=names[Math.floor(Math.random()*names.length)]; const fx=$('fx-'+n);
+  const names=HERE; const n=names[Math.floor(Math.random()*names.length)]; const fx=$('fx-'+n);
   if(!fx.classList.contains('type')){ if(Math.random()<0.5) tween(n,'tilt',2400); else tween(n,'perk',1100); }
   const t=setTimeout(flourish, 3500+Math.random()*4000); state.timers.push(t);
 }
@@ -185,7 +174,7 @@ loadWeather(); setInterval(loadWeather,600000);
 function pad2(n){ return (n<10?'0':'')+n; }
 function tick(){
   $('clock').textContent=now(); $('date').textContent=dateStr();
-  if(timeMode==='auto'){ const _w=resolveTime(); if(document.body.getAttribute('data-time')!==_w) document.body.setAttribute('data-time',_w); } // BUG-21: Auto follows the clock
+  if(timeMode==='auto'){ const _w=resolveTime(); if(document.body.getAttribute('data-time')!==_w) { document.body.setAttribute('data-time',_w); applyRoom(); } } // BUG-21: Auto follows the clock
   const s=Math.floor((Date.now()-startTime)/1000);
   const hh=Math.floor(s/3600), mm=Math.floor((s%3600)/60), ss=s%60;
   const txt=hh>0 ? hh+':'+pad2(mm)+':'+pad2(ss) : pad2(mm)+':'+pad2(ss);
@@ -201,9 +190,10 @@ function start(){
   document.querySelectorAll(AMB_SEL).forEach(e=>e.classList.add('run'));
   const rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; // BUG-26: reduced-motion = truly at rest
   Object.keys(DOGS).forEach((n,i)=>{
+    if(!state.task[n]) setTask(n,DOGS[n].tasks[0],true); // nobody starts with an empty label
     if(rm){ state.task[n]=DOGS[n].tasks[0]; renderDog(n); } // static task: no cycling, no work-log churn
-    else { const t=setTimeout(()=>cycle(n),i*900); state.timers.push(t); }
-    $('dog-'+n).classList.add('breathe'); $('chip-'+n).style.opacity='1';
+    else { const t=setTimeout(()=>cycle(n),4000+i*1500); state.timers.push(t); }
+    if(here(n)){ $('dog-'+n).classList.add('breathe'); $('chip-'+n).style.opacity='1'; }
   });
   if(!rm){ const f=setTimeout(flourish,3000); state.timers.push(f); }
 }
@@ -211,40 +201,17 @@ function stop(){
   running=false; setStatus();
   state.timers.forEach(t=>clearTimeout(t)); state.timers=[];
   document.querySelectorAll(AMB_SEL).forEach(e=>e.classList.remove('run'));
-  Object.keys(DOGS).forEach(n=>{ $('dog-'+n).classList.remove('breathe'); $('fx-'+n).classList.remove('type','tilt','perk'); $('chip-'+n).style.opacity='.4'; });
+  HERE.forEach(n=>{ $('dog-'+n).classList.remove('breathe'); $('fx-'+n).classList.remove('type','tilt','perk'); $('chip-'+n).style.opacity='.4'; });
 }
 $('toggleBtn').addEventListener('click',()=>{
-  if(running){ stop(); $('toggleBtn').innerHTML=`<span class="ic">▶</span> <span class="lbl">${tr('resume')}</span>`; logEv(null,tr('logPaused')); }
-  else { start(); $('toggleBtn').innerHTML=`<span class="ic">⏸</span> <span class="lbl">${tr('pause')}</span>`; logEv(null,tr('logResumed')); }
+  if(running){ stop(); $('toggleBtn').innerHTML=`<span class="ic">▶</span> <span class="lbl">${tr('resume')}</span>`; }
+  else { start(); $('toggleBtn').innerHTML=`<span class="ic">⏸</span> <span class="lbl">${tr('pause')}</span>`; }
 });
 document.addEventListener('visibilitychange',()=>{
   const amb=document.querySelectorAll(AMB_SEL);
-  if(document.hidden){ amb.forEach(e=>e.classList.remove('run')); Object.keys(DOGS).forEach(n=>{ $('dog-'+n).classList.remove('breathe'); $('fx-'+n).classList.remove('type','tilt','perk'); }); }
-  else if(running){ amb.forEach(e=>e.classList.add('run')); Object.keys(DOGS).forEach(n=>$('dog-'+n).classList.add('breathe')); }
+  if(document.hidden){ amb.forEach(e=>e.classList.remove('run')); HERE.forEach(n=>{ $('dog-'+n).classList.remove('breathe'); $('fx-'+n).classList.remove('type','tilt','perk'); }); }
+  else if(running){ amb.forEach(e=>e.classList.add('run')); HERE.forEach(n=>$('dog-'+n).classList.add('breathe')); }
 });
-
-/* ── live work-log (Claude when available) ───────────────────────────────── */
-function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
-function scriptedFresh(){ return { Pumba:shuffle(SCRIPTED_POOL.Pumba).slice(0,6), Gigi:shuffle(SCRIPTED_POOL.Gigi).slice(0,6) }; }
-function applyFreshTasks(parsed,srcKey){
-  DOGS.Pumba.tasks=parsed.Pumba; DOGS.Gigi.tasks=parsed.Gigi;
-  curSrcKey=srcKey; renderSrc();
-  const fresh=[];
-  for(let i=0;i<6;i++){ if(parsed.Pumba[i]) fresh.push({name:'Pumba',task:parsed.Pumba[i]}); if(parsed.Gigi[i]) fresh.push({name:'Gigi',task:parsed.Gigi[i]}); }
-  fresh.forEach((e,idx)=>{ const t=setTimeout(()=>{ logEv(DOGS[e.name].cv,`<b>${e.name}</b> — ${esc(taskText(e.task))}`); bumpTasks(); }, 600+idx*1100); state.timers.push(t); });
-}
-
-/* ── day-phase dial (decorative; advances while running) ──────────────────── */
-let dayPhase=0, lastTs=performance.now(); const DIAL_R=17;
-function phaseGlyph(p){ if(p<0.12) return '🌇'; if(p<0.50) return '🌙'; if(p<0.66) return '🌌'; if(p<0.86) return '🌅'; return '🌇'; }
-function dialLoop(t){
-  const dt=t-lastTs; lastTs=t; if(running) dayPhase=(dayPhase+dt/48000)%1;
-  const theta=dayPhase*2*Math.PI-Math.PI/2; const dot=$('dialDot');
-  if(dot) dot.style.transform=`translate(${Math.cos(theta)*DIAL_R}px, ${Math.sin(theta)*DIAL_R}px)`;
-  const gl=$('dialGlyph'); const g=phaseGlyph(dayPhase); if(gl&&gl.textContent!==g) gl.textContent=g;
-  requestAnimationFrame(dialLoop);
-}
-requestAnimationFrame(dialLoop);
 
 /* ── EQ bars ─────────────────────────────────────────────────────────────── */
 const EQ_N=16; const eqEl=$('eq'); const eqBars=[];
@@ -323,7 +290,7 @@ $('styleBtn').addEventListener('click',()=>{ const order=Music.styles(); const i
 /* ── day / night toggle (Auto · Day · Night) ─────────────────────────────── */
 let timeMode = localStorage.getItem(LS.time) || 'auto';
 function resolveTime(){ if(timeMode==='day') return 'day'; if(timeMode==='night') return 'night'; const h=new Date().getHours(); return (h>=6&&h<18)?'day':'night'; }
-function applyTime(){ document.body.setAttribute('data-time', resolveTime());
+function applyTime(){ document.body.setAttribute('data-time', resolveTime()); applyRoom();
   $('timeSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('sel', b.dataset.t===timeMode)); localStorage.setItem(LS.time,timeMode); }
 $('timeSeg').querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ timeMode=b.dataset.t; applyTime(); }));
 
@@ -336,7 +303,7 @@ function applyLang(){
   $('langSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('sel', b.dataset.lang===lang));
   // dynamic bits
   setStatus();
-  Object.keys(DOGS).forEach(n=>{ renderDog(n); $('crole-'+n).textContent=tr(DOGS[n].roleKey); const pr=$('prole-'+n); if(pr) pr.textContent=tr(DOGS[n].roleKey); });
+  Object.keys(DOGS).forEach(n=>{ renderDog(n); $('crole-'+n).textContent=tr(DOGS[n].roleKey); $('about-'+n).textContent=taskText(DOGS[n].about); const pr=$('prole-'+n); if(pr) pr.textContent=tr(DOGS[n].roleKey); });
   $('toggleBtn').innerHTML = running ? `<span class="ic">⏸</span> <span class="lbl">${tr('pause')}</span>` : `<span class="ic">▶</span> <span class="lbl">${tr('resume')}</span>`;
   const mOn=Music.isPlaying(); $('musicBtn').innerHTML=`<span class="ic">♪</span> <span class="lbl">${tr('music')}: ${mOn?tr('on'):tr('off')}</span>`;
   $('npVal').textContent = Music.isPlaying() ? Music.current() : tr('silent');
@@ -354,17 +321,30 @@ logEv(null, tr('logOpened'));
 start();
 
 
-/* live work-log: GitHub commits changelog (dog voice) · BUG-20 */
+/* live work-log: the latest real changes to the Montreal French project (public GitHub history of this site).
+   Work on other apps isn't shown. Each line goes to the friend whose job is closest. */
 async function loadChangelog(){
-  var CACHE_KEY='studio_cl_v2',TTL=600000;
-  function clEsc(s){return String(s).replace(/[&<>"']/g,function(m){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[m];});}
-  var NOISE=[/^Add files via upload$/i,/^Delete /i,/^Merge /i,/^Initial commit$/i,/^Create .+ via upload$/i];
-  var APP={pumgoda:'Pumgoda','bill-splitter':'Bill Splitter',nutritions:'Nutritions',nutrition:'Nutritions','nutritions-thailand':'Nutritions',studio:'Studio',shared:'Shared'};
-  var qaRe=/(fix|bug|guard|overflow|legible|polish|adjust|style|tweak|test|qa|verify|cleanup|clean|refactor|regression|hotfix)/i;
-  var PV=['shipped','added','built','pushed','wired up'],GV=['polished','tidied','fixed up','tuned','smoothed out'];
-  var MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  function render(entries){window.__CL=true;var FEED=document.getElementById('feed'); if(!FEED) return;FEED.innerHTML='';entries.forEach(function(e){var el=document.createElement('div');el.className='ev';el.innerHTML='<div class="ev-time">'+e.d+'</div><div class="ev-mark" style="background:var('+e.cv+')"></div><div class="ev-body">'+e.html+'</div>';FEED.appendChild(el);});FEED.scrollTop=FEED.scrollHeight;var TV=document.getElementById('tasksVal'); if(TV) TV.textContent=entries.length;curSrcKey='src_live'; renderSrc();}function bindDogs(b){try{if(b&&b.Pumba)setTask('Pumba',{en:b.Pumba,th:b.Pumba},true);if(b&&b.Gigi)setTask('Gigi',{en:b.Gigi,th:b.Gigi},true);}catch(e){}}
-  try{var raw=localStorage.getItem(CACHE_KEY);if(raw){var o=JSON.parse(raw);if(o&&o.ts&&Date.now()-o.ts<TTL&&Array.isArray(o.entries)&&o.entries.length){render(o.entries);bindDogs(o.bound||{});return;}}}catch(e){}
-  try{var list=await fetch('https://api.github.com/repos/pbfluffy/LesProjets/commits?per_page=40').then(function(r){return r.json();});if(!Array.isArray(list))throw new Error('list');var kept=list.filter(function(c){var fl=c.commit.message.split(String.fromCharCode(10))[0];return !NOISE.some(function(re){return re.test(fl);});}).slice(0,10);if(!kept.length)throw new Error('empty');kept.reverse();var entries=[],pi=0,gi=0,last={};for(var i=0;i<kept.length;i++){var c=kept[i];var top='?';try{var det=await fetch(c.url).then(function(r){return r.json();});var segs={};(det.files||[]).forEach(function(f){var s=f.filename.indexOf('/')>-1?f.filename.split('/')[0]:'(root)';segs[s]=(segs[s]||0)+1;});var ks=Object.keys(segs).sort(function(a,b){return segs[b]-segs[a];});top=ks[0]||'?';}catch(e){}var tag=APP[top]||(top==='(root)'?'Site':(top==='?'?'':top));var m=c.commit.message.split(String.fromCharCode(10))[0];if(tag&&m.toLowerCase().indexOf((tag+':').toLowerCase())===0)m=m.slice(tag.length+1).trim();m=m.replace(/^(Add|Implement|Enhance|Create|Update|Make) /i,'');m=m.charAt(0).toUpperCase()+m.slice(1);var isQA=qaRe.test(c.commit.message);var dog=isQA?'Gigi':'Pumba';var cv=isQA?'--gigi':'--pumba';var emo=isQA?'🐾':'🦴';var verb=isQA?GV[gi++%GV.length]:PV[pi++%PV.length];var dt=new Date(c.commit.author.date);var d=dt.getDate()+' '+MON[dt.getMonth()];var disp=m;var pp=disp.lastIndexOf(' (');if(pp>0&&disp.charAt(disp.length-1)===')')disp=disp.slice(0,pp);last[dog]=disp;var html='<b>'+emo+' '+dog+'</b> '+verb+(tag?' · '+clEsc(tag):'')+' — '+clEsc(m);entries.push({cv:cv,d:d,html:html});}try{localStorage.setItem(CACHE_KEY,JSON.stringify({ts:Date.now(),entries:entries,bound:last}));}catch(e){}render(entries);bindDogs(last);}catch(e){window.__CL=false;}
+  const KEY='studio_cl_v5', TTL=600000;
+  const MINE=/montreal french|instagram|flyer|pumba's office/i;
+  const WHO=[[/\bfix|overlap|official|correct|\bcount|bug|test/i,'Gigi'],[/sign-in|connection|refresh|people|worker|deploy|secur|token/i,'Grizou'],
+    [/reel|video|voice|sound|caption|render/i,'Boréal'],[/youtube|date|event|find|schedule|instagram/i,'Orignal'],[/flyer|tab|row|calendar|label|layout|picture|filter|week/i,'Castor']];
+  function show(list){
+    window.__CL=true; feed.innerHTML='';
+    list.forEach(e=>{ const d=DOGS[e.who]||DOGS.Pumba, dt=new Date(e.at), row=document.createElement('div'); row.className='ev';
+      row.innerHTML='<div class="ev-time">'+dt.getDate()+' '+MON[dt.getMonth()].charAt(0)+MON[dt.getMonth()].slice(1).toLowerCase()+'</div><div class="ev-mark" style="background:var('+d.cv+')"></div><div class="ev-body"><b>'+esc(DOGS[e.who]?e.who:'Pumba')+'</b> — '+esc(e.text)+'</div>';
+      feed.appendChild(row); });
+    curSrcKey='src_live'; renderSrc();
+  }
+  try{ const o=JSON.parse(localStorage.getItem(KEY)||'null'); if(o&&Date.now()-o.ts<TTL&&Array.isArray(o.list)&&o.list.length){ show(o.list); return; } }catch(e){}
+  try{
+    const got=await fetch('https://api.github.com/repos/pbfluffy/LesProjets/commits?per_page=100').then(r=>r.json());
+    if(!Array.isArray(got)) throw new Error('no list');
+    const list=got.map(c=>({at:c.commit.author.date,text:c.commit.message.split('\n')[0]})).filter(c=>MINE.test(c.text)).slice(0,10)
+      .map(c=>({at:c.at, who:(WHO.find(w=>w[0].test(c.text))||[0,'Pumba'])[1],
+        text:c.text.replace(/\s*\(#\d+\)$/,'').replace(/^montreal french:?\s*/i,'').replace(/^./,x=>x.toUpperCase())}));
+    if(!list.length) throw new Error('empty');
+    try{ localStorage.setItem(KEY,JSON.stringify({ts:Date.now(),list})); }catch(e){}
+    show(list);
+  }catch(e){ window.__CL=false; } // GitHub not reachable: the built-in tasks keep the log alive
 }
 loadChangelog();
