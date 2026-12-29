@@ -1101,6 +1101,28 @@ const okName = (f) => /^[a-z0-9-]+$/.test(f), bgOf = (sc) => (sc && okName(sc.bg
 const flyDay = (e) => fmt(e.at, MTL, { weekday: 'short', day: 'numeric', month: 'short' });
 // Picture cropped to fill a box (fy: 0 = keep the top, 1 = keep the bottom).
 function cover(x, im, bx, by, w, h, fy = .5) { const k = Math.max(w / im.width, h / im.height), sw = w / k, sh = h / k; x.drawImage(im, (im.width - sw) / 2, (im.height - sh) * fy, sw, sh, bx, by, w, h); }
+// The part of a pose that can be seen, as shares of its picture. The pictures have see-through borders of different widths, and
+// placing by the whole picture pushed two wide poses into each other (2026-12-29: Pumba squeezed behind Castor).
+const flyBox = new Map();
+function seen(im) {
+  if (flyBox.has(im)) return flyBox.get(im);
+  const n = 160, cv = document.createElement('canvas'); cv.width = cv.height = n; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, n, n);
+  const d = g.getImageData(0, 0, n, n).data; let l = n, t = n, r = -1, b = -1;
+  for (let i = 0; i < n * n; i++) if (d[i * 4 + 3] > 40) { const px = i % n, py = (i / n) | 0; l = Math.min(l, px); r = Math.max(r, px); t = Math.min(t, py); b = Math.max(b, py); }
+  const box = r < 0 ? { l: 0, t: 0, w: 1, h: 1 } : { l: l / n, t: t / n, w: (r - l + 1) / n, h: (b - t + 1) / n };
+  flyBox.set(im, box); return box;
+}
+// Two friends side by side, feet on `floor`, at one scale: as large as the height and the width allow, and never overlapping.
+// Returns the middle of each, for the tail of the speech bubble.
+function twoFriends(x, a, b, W, floor, room, max) {
+  const A = seen(a), B = seen(b), side = 28, gap = 24, sz = Math.min(max, room / Math.max(A.h, B.h), (W - side * 2 - gap) / (A.w + B.w));
+  const free = (W - (A.w + B.w) * sz) / 3, sp = Math.max(side, Math.min(free, 120)), la = sp, lb = W - sp - B.w * sz;
+  for (const [im, q, lx] of [[a, A, la], [b, B, lb]]) x.drawImage(im, lx - q.l * sz, floor - (q.t + q.h) * sz, sz, sz);
+  return [la + A.w * sz / 2, lb + B.w * sz / 2];
+}
+// The cream card with the date and the QR code. In a story it floats and the scene goes on below it: Instagram's reply bar covers
+// the last 250 px, so nothing to read may stand there, but an empty block looked unfinished (owner, 2026-12-29).
+function flyCard(x, L, panel, story) { x.fillStyle = C.cream; x.beginPath(); if (story) x.roundRect(20, panel, L.W - 40, L.footY + 168 - panel, 48); else x.roundRect(0, panel, L.W, L.H - panel, [48, 48, 0, 0]); x.fill(); }
 // Text in at most `rows` balanced lines, as large as fits. Returns { size, rows: [...] }.
 function wrapFit(x, text, tpl, size, min, max, rows) {
   const words = text.split(/ (?![!?:;»])/);
@@ -1139,7 +1161,8 @@ async function drawWeek(kind) {
   if (!list.length) throw new Error('no coming episodes to show');
   const art = await Promise.all(list.map(async (e) => { const sc = data[e.n]; return Promise.all([flyPic(bgOf(sc)), sc ? flyPic(poseOf(sc.fun[sc.fun.by])) : assets[3]]); }));
   const [L, cv, x] = flyCanvas(kind), story = kind === 'story', pad = 44, gap = 16, y0 = story ? 250 : 34;
-  x.fillStyle = '#1f3b57'; x.fillRect(0, 0, L.W, L.H);
+  if (story) cover(x, assets[0], 0, 0, L.W, L.H); // the scene shows softly in the parts Instagram covers
+  x.fillStyle = story ? 'rgba(31,59,87,.78)' : '#1f3b57'; x.fillRect(0, 0, L.W, L.H);
   // "This week" only when all of them come out within a week.
   const head = list[list.length - 1].at - Date.now() < 7.5 * 864e5 ? 'This week with Pumba' : 'Coming up with Pumba';
   x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = C.white; fitSize(x, head, '600 #px Fredoka', 82, 50, L.W - pad * 2); x.fillText(head, L.W / 2, y0 + 78);
@@ -1169,19 +1192,18 @@ async function drawOne(kind) {
   const assets = await flyAssets(), [e, sc] = await flyPick(), t = sc.fun, story = kind === 'story';
   const [bg, a, b] = await Promise.all([flyPic(bgOf(sc)), flyPic(poseOf(t.left)), flyPic(poseOf(t.right))]);
   const [L, cv, x] = flyCanvas(kind), pad = 44, y0 = story ? 262 : 44, panel = L.footY - 116;
-  x.fillStyle = C.cream; x.fillRect(0, 0, L.W, L.H); cover(x, bg, 0, 0, L.W, panel + 60);
+  x.fillStyle = C.cream; x.fillRect(0, 0, L.W, L.H); cover(x, bg, 0, 0, L.W, story ? L.H : panel + 60);
   pill(x, 'Montreal French with Pumba', '600 34px Fredoka', pad, y0, 64, C.brick, C.white);
   // Speech bubble: as tall as its text, the tail points at the one who speaks.
   const by = y0 + 92, bw = L.W - 120, fr = wrapFit(x, t.fr, '600 #px Fredoka', 76, 44, bw - 80, 2), lh = fr.size * 1.08;
   const en = wrapFit(x, t.en, '600 #px "Nunito Sans"', 36, 24, bw - 80, 1), bh = 62 + fr.rows.length * lh + en.size + 26;
-  // The two friends, standing on the panel's edge. They shrink if the bubble is tall, so it never touches a face.
-  const room = panel - (by + bh), sz = Math.min(story ? 900 : 780, room / .82), base = panel + sz * .06;
-  x.drawImage(a, Math.max(-60, L.W * .25 - sz / 2 - 10), base - sz, sz, sz); x.drawImage(b, Math.min(L.W + 40 - sz, L.W * .75 - sz / 2 + 10), base - sz, sz, sz);
+  // The two friends, standing on the card's edge. They shrink if the bubble is tall, so it never touches a face.
+  const mids = twoFriends(x, a, b, L.W, panel + 14, panel - (by + bh) - 30, story ? 900 : 780);
   x.fillStyle = '#fff'; x.shadowColor = 'rgba(43,26,18,.28)'; x.shadowOffsetY = 8; x.shadowBlur = 10; x.beginPath(); x.roundRect(60, by, bw, bh, 40); x.fill(); x.shadowColor = 'transparent'; x.shadowBlur = x.shadowOffsetY = 0;
-  const px = t.by === 'left' ? L.W * .3 : L.W * .7; x.beginPath(); x.moveTo(px - 26, by + bh - 2); x.lineTo(px + 26, by + bh - 2); x.lineTo(px, by + bh + 30); x.fill();
+  const px = Math.max(150, Math.min(L.W - 150, mids[t.by === 'left' ? 0 : 1])); x.beginPath(); x.moveTo(px - 26, by + bh - 2); x.lineTo(px + 26, by + bh - 2); x.lineTo(px, by + bh + 30); x.fill();
   x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = C.dark; x.font = `600 ${fr.size}px Fredoka`; fr.rows.forEach((r, i) => x.fillText(r, L.W / 2, by + 30 + fr.size * .92 + i * lh));
   x.fillStyle = '#6b5548'; x.font = `600 ${en.size}px "Nunito Sans"`; x.fillText(en.rows[0], L.W / 2, by + bh - 34);
-  x.fillStyle = C.cream; x.beginPath(); x.roundRect(0, panel, L.W, L.H - panel, [48, 48, 0, 0]); x.fill();
+  flyCard(x, L, panel, story);
   const w = pill(x, flyDay(e), '600 38px Fredoka', pad, panel + 26, 66, C.amber, C.dark, 18), tail = `${e.title} · ${epLabel(e)}`;
   x.fillStyle = C.dark; fitSize(x, tail, '600 #px Fredoka', 40, 24, L.W - pad * 2 - w - 22); x.fillText(clip(x, tail, L.W - pad * 2 - w - 22), pad + w + 22, panel + 60);
   flyFooter(x, assets[assets.length - 1], L.W, L.footY); return toBlob(cv);
@@ -1190,16 +1212,15 @@ async function drawPhrase(kind) {
   const assets = await flyAssets(), [e, sc] = await flyPick(), t = sc.say, story = kind === 'story';
   const [bg, a, b] = await Promise.all([flyPic(bgOf(sc)), flyPic(poseOf(t.left)), flyPic(poseOf(t.right))]);
   const [L, cv, x] = flyCanvas(kind), pad = 44, panel = L.footY - 392;
-  x.fillStyle = C.cream; x.fillRect(0, 0, L.W, L.H); cover(x, bg, 0, 0, L.W, panel + 60);
+  x.fillStyle = C.cream; x.fillRect(0, 0, L.W, L.H); cover(x, bg, 0, 0, L.W, story ? L.H : panel + 60);
   pill(x, 'Montreal French with Pumba', '600 34px Fredoka', pad, story ? 262 : 44, 64, C.brick, C.white);
-  const sz = story ? 800 : 690, base = panel + sz * .1;
-  x.drawImage(a, L.W * .27 - sz / 2, base - sz, sz, sz); x.drawImage(b, L.W * .73 - sz / 2, base - sz, sz, sz);
-  x.fillStyle = C.cream; x.beginPath(); x.roundRect(0, panel, L.W, L.H - panel, [48, 48, 0, 0]); x.fill();
+  twoFriends(x, a, b, L.W, panel + 14, panel - (story ? 262 : 44) - 90, story ? 800 : 690);
+  flyCard(x, L, panel, story);
   x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = C.green; x.font = '800 32px "Nunito Sans"'; x.fillText('Say it like a Montrealer', L.W / 2, panel + 58);
-  const fr = wrapFit(x, t.fr, '600 #px Fredoka', 104, 60, L.W - 90, 1), big = fr.rows[0].endsWith('…') || fr.size <= 60 ? wrapFit(x, t.fr, '600 #px Fredoka', 74, 40, L.W - 90, 2) : fr;
+  const fr = wrapFit(x, t.fr, '600 #px Fredoka', 104, 60, L.W - 140, 1), big = fr.rows[0].endsWith('…') || fr.size <= 60 ? wrapFit(x, t.fr, '600 #px Fredoka', 74, 40, L.W - 140, 2) : fr;
   const lh = big.size * 1.06, mid = panel + 158 - ((big.rows.length - 1) * lh) / 2;
   x.fillStyle = C.brick; x.font = `600 ${big.size}px Fredoka`; big.rows.forEach((r, i) => x.fillText(r, L.W / 2, mid + big.size * .34 + i * lh));
-  const en = wrapFit(x, t.en, '600 #px "Nunito Sans"', 36, 24, L.W - 90, 1); x.fillStyle = '#6b5548'; x.font = `600 ${en.size}px "Nunito Sans"`; x.fillText(en.rows[0], L.W / 2, panel + 272);
+  const en = wrapFit(x, t.en, '600 #px "Nunito Sans"', 36, 24, L.W - 140, 1); x.fillStyle = '#6b5548'; x.font = `600 ${en.size}px "Nunito Sans"`; x.fillText(en.rows[0], L.W / 2, panel + 272);
   const day = flyDay(e), tail = `${e.title} · ${epLabel(e)}`; x.font = '600 36px Fredoka'; const dw = x.measureText(day).width + 62 * .8;
   fitSize(x, tail, '600 #px Fredoka', 36, 22, L.W - pad * 2 - dw - 20); const f2 = x.font, tw = x.measureText(tail).width, sx = (L.W - dw - 20 - tw) / 2;
   pill(x, day, '600 36px Fredoka', sx, panel + 306, 62, C.amber, C.dark, 16); x.font = f2; x.fillStyle = C.dark; x.fillText(tail, sx + dw + 20, panel + 338);
@@ -1209,7 +1230,7 @@ const FLYDRAW = { week: drawWeek, one: drawOne, phrase: drawPhrase, list: (k) =>
 async function drawFlyer(kind) {
   const L = FLY[kind], [bg, ...rest] = await flyAssets(), qr = rest.pop(), cast = rest;
   const cv = document.createElement('canvas'); cv.width = L.W; cv.height = L.H; const x = cv.getContext('2d');
-  x.fillStyle = C.brick; x.fillRect(0, 0, L.W, L.H);
+  x.fillStyle = C.brick; x.fillRect(0, 0, L.W, L.H); if (kind === 'story') cover(x, bg, 0, 0, L.W, L.H); // seen under the card
   // Scenery: Mont-Royal, cropped to fill the top band.
   const s = Math.max(L.W / bg.width, L.imgH / bg.height);
   x.drawImage(bg, (L.W - bg.width * s) / 2, (L.imgH - bg.height * s) / 2, bg.width * s, bg.height * s);
@@ -1226,7 +1247,7 @@ async function drawFlyer(kind) {
   x.fillStyle = C.white; x.fillText(tag, L.W / 2, tagY);
   x.shadowBlur = 0; x.shadowColor = 'transparent';
   // Cream panel, then the cast standing on its top edge.
-  x.fillStyle = C.cream; x.beginPath(); x.roundRect(0, L.panelY, L.W, L.H - L.panelY, [48, 48, 0, 0]); x.fill();
+  x.fillStyle = C.cream; x.beginPath(); if (kind === 'story') x.roundRect(0, L.panelY, L.W, L.footY + 168 - L.panelY, 48); else x.roundRect(0, L.panelY, L.W, L.H - L.panelY, [48, 48, 0, 0]); x.fill();
   const order = [0, 1, 2, 3], step = (L.W - 60 - L.cast) / 3;
   for (const i of order) { const big = i === 2 ? 1.12 : 1, sz = L.cast * big; x.drawImage(cast[i], 30 + i * step - (sz - L.cast) / 2, L.castBase - sz, sz, sz); }
   // Heading.
