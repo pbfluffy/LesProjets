@@ -9,8 +9,9 @@ Static ambient page: the six friends of "Montreal French with Pumba" as the tech
   four (`FRIENDS`) change every hour (`PLACE`).
 - `assets/room/` = the same apartment in 6 looks, picked by `roomName()` (season and day/night). `assets/crew/<who>-<pose>.webp` = 7 poses
   each. They are **small copies of private series art, made public with the owner's OK (29 Dec 2026)**: ask before adding more.
-- "Latest changes" reads this repo's public commit titles from GitHub and shows only Montreal French work (`MINE`), matched to a friend by
-  words (`WHO`). Other apps stay out of it. If GitHub doesn't answer, the made-up tasks fill the list.
+- **Privacy (owner's rule, 29 Dec 2026):** the page never names the tools or services behind the project, and never shows work titles.
+  "Latest changes" reads this repo's commit titles only to pick a general line from `CHANGES`; a title that matches nothing isn't shown.
+  The `skills` tags stay general too. If GitHub doesn't answer, the made-up tasks fill the list.
 - Labels in the room may never overlap: check 360, 492, 768 and 1280 px, EN and TH, day and night, and all four visiting pairs.
 - Day/night is the page's own (`pco.time`): never read or write `localStorage["theme"]`.
 - The landing page card (`index.html` in the root, `.studio-widget`) uses the same pictures and the same season rule.

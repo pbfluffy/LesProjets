@@ -112,6 +112,8 @@ body[data-time="day"] .seg button.sel { color:#fff; }
 .mate h3 { font-size:16px; font-weight:700; line-height:1.2; }
 .mate-role { font-size:13px; font-weight:600; color:var(--c); }
 .mate p { font-size:13px; line-height:1.45; color:var(--txt-mid); margin:5px 0 8px; }
+.mate-skills { list-style:none; display:flex; flex-wrap:wrap; gap:6px; margin:0 0 9px; }
+.mate-skills li { font-size:12px; font-weight:600; padding:2px 9px; border-radius:99px; color:var(--txt); background:color-mix(in srgb,var(--c) 16%,transparent); }
 .mate-task { font-size:12.5px; display:flex; align-items:center; gap:7px; }
 .mate-task i { width:7px; height:7px; flex:none; border-radius:50%; background:var(--c); animation:pulse 1.8s ease-in-out infinite; }
 
