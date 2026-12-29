@@ -14,6 +14,8 @@
 //   POST /start             -> { url }  Google consent URL
 //   POST /token             -> { access_token, expires_in } | { error: not_connected }  (fresh token from the refresh token)
 //   POST /disconnect        revokes the refresh token at Google and forgets it -> { ok: true }
+//   POST /releases          -> { at, eps: [{ n, at }], shorts: [{ title, at }] }  when each episode goes public, read from YouTube at
+//                           most every 10 minutes. Also for the people the owner lets view the dashboard; no video ids, no token.
 //   GET  /callback          Google's redirect target (registered on the OAuth client as an authorized redirect URI)
 //
 // Storage: KV namespace YT (key "refresh"). KV is private to the Cloudflare account; the refresh token only allows
@@ -75,6 +77,64 @@ async function isOwner(request) {
   try { return (await verifyIdToken(h.slice(7))).sub === OWNER_UID; } catch { return false; }
 }
 
+// May this account read the dashboard? The database decides, with the caller's own token, so the list of people stays in one
+// place (montrealFrench/access + firestore.rules) and removing someone there closes this route too.
+const SCHEDULE = 'https://firestore.googleapis.com/v1/projects/' + PROJECT_ID + '/databases/(default)/documents/montrealFrench/schedule?mask.fieldPaths=updatedAt';
+async function canView(request) {
+  const h = request.headers.get('Authorization') || '';
+  if (!h.startsWith('Bearer ')) return false;
+  try { await verifyIdToken(h.slice(7)); return (await fetch(SCHEDULE, { headers: { Authorization: h } })).ok; } catch { return false; }
+}
+
+// ---- Release times, read as the owner. Same rules as ytSync() in montreal-french/index.html: keep them in step. ----
+const SERIES = 'Montreal French with Pumba', SERIES_PL = 'PLfcmum8PTRj0', RELEASES_MS = 10 * 60e3;
+export const epNumOf = (t) => { const x = t.match(/\bHoliday Extra (\d+)\b/); if (x) return 900 + +x[1]; const m = t.match(/\bEp\.\s*(\d+)\b/); return m ? +m[1] : /start here/i.test(t) ? 0 : null; };
+export async function readReleases(yt) {
+  const ch = (await yt('channels?part=contentDetails&mine=true')).items?.[0];
+  const list = ch?.contentDetails?.relatedPlaylists?.uploads;
+  if (!list) throw new Error('no channel');
+  const found = {}, shorts = [];
+  // The uploads list can skip videos (24 Dec 2026), so the series playlist fills the gaps; the newest upload wins.
+  for (const [pl, max] of [[list, 4], [SERIES_PL, 12]]) {
+    let page = '';
+    for (let i = 0; i < max; i++) {
+      const r = await yt('playlistItems?part=snippet&maxResults=50&playlistId=' + pl + (page ? '&pageToken=' + page : ''));
+      for (const it of r.items || []) {
+        const t = it.snippet?.title || '', id = it.snippet?.resourceId?.videoId, n = epNumOf(t);
+        if (!id || (pl === SERIES_PL && it.snippet?.videoOwnerChannelId !== ch.id)) continue;
+        if (pl === list && /#shorts/i.test(t)) shorts.push(id);
+        if (n !== null && t.includes(SERIES) && !(n in found)) found[n] = id;
+      }
+      if (!(page = r.nextPageToken)) break;
+    }
+  }
+  const ids = [...new Set([...Object.values(found), ...shorts])], vids = {};
+  for (let i = 0; i < ids.length; i += 50) for (const v of (await yt('videos?part=status,snippet&id=' + ids.slice(i, i + 50).join(','))).items || []) vids[v.id] = v;
+  // Scheduled: its publish time. Public: when it went out. A private draft has no time and is left out.
+  const when = (v) => Date.parse(v?.status?.publishAt || (v?.status?.privacyStatus === 'public' ? v.snippet?.publishedAt : '') || '');
+  return {
+    eps: Object.entries(found).map(([n, id]) => ({ n: +n, at: when(vids[id]) })).filter((x) => x.at),
+    shorts: [...new Set(shorts)].map((id) => ({ title: vids[id]?.snippet?.title || '', at: when(vids[id]) })).filter((x) => x.at),
+  };
+}
+async function releases(env) {
+  const old = await env.YT.get('releases', 'json');
+  if (old && Date.now() - old.at < RELEASES_MS) return old;
+  try {
+    const refresh = await env.YT.get('refresh');
+    if (!refresh) throw new Error('not connected');
+    const t = await google({ grant_type: 'refresh_token', refresh_token: refresh }, env);
+    if (!t.ok) throw new Error('no token');
+    const fresh = { at: Date.now(), ...await readReleases(async (p) => {
+      const r = await fetch('https://www.googleapis.com/youtube/v3/' + p, { headers: { Authorization: 'Bearer ' + t.data.access_token } });
+      if (!r.ok) throw new Error('youtube ' + r.status);
+      return r.json();
+    }) };
+    await env.YT.put('releases', JSON.stringify(fresh));
+    return fresh;
+  } catch (e) { console.warn('releases:', e.message); return old; } // the last good list, with its own time
+}
+
 async function google(params, env) {
   const body = new URLSearchParams({ client_id: CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, ...params });
   const r = await fetch(TOKEN_URL, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
@@ -100,6 +160,11 @@ export default {
       return done('connected');
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405, cors);
+    if (path === '/releases') {
+      if (!(await canView(request))) return json({ error: 'forbidden' }, 403, cors);
+      const r = await releases(env);
+      return r ? json(r, 200, cors) : json({ error: 'unavailable' }, 503, cors);
+    }
     if (!(await isOwner(request))) return json({ error: 'forbidden' }, 403, cors);
 
     if (path === '/start') {
@@ -126,7 +191,7 @@ export default {
     if (path === '/disconnect') {
       const refresh = await env.YT.get('refresh');
       if (refresh) await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: refresh }) }).catch(() => {});
-      await env.YT.delete('refresh');
+      await env.YT.delete('refresh'); await env.YT.delete('releases');
       return json({ ok: true }, 200, cors);
     }
 

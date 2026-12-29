@@ -371,7 +371,7 @@ const fmt=(ms,tz,o)=>new Intl.DateTimeFormat('en-GB',{timeZone:tz,...o}).format(
 const dayKey=(ms,tz)=>fmt(ms,tz,{year:'numeric',month:'2-digit',day:'2-digit'}).split('/').reverse().join('-');
 // Montreal wall time -> UTC ms, correct across daylight saving.
 function mtlToUtc(date,time){const [y,m,d]=date.split('-').map(Number),[h,mi]=time.split(':').map(Number);let g=Date.UTC(y,m-1,d,h+5,mi);for(let i=0;i<2;i++){const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:MTL,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'}).formatToParts(new Date(g)).map(x=>[x.type,x.value]));const seen=Date.UTC(+p.year,p.month-1,+p.day,+p.hour,+p.minute);g+=Date.UTC(y,m-1,d,h,mi)-seen}return g}
-let eps=[],loaded=false,save=()=>{};
+let eps=[],loaded=false,save=()=>{},flyKeep=()=>{};
 // Anyone but the owner who gets past the database rule is a viewer: reads only (2026-12-29). This only decides what is drawn;
 // the lock is montrealFrench/{schedule,access} in firestore.rules. The uid is not a secret (it is in the rules too).
 const OWNER_UID='HfksT06CgFUkZ9s4vrzEGs85O562';let viewer=false;
@@ -511,10 +511,12 @@ const addDays=(k,n)=>new Date(Date.parse(k+'T12:00:00Z')+n*864e5).toISOString().
 function epAll(today,now){
   const out=[],seen=new Set(),plan={};for(const d of year?.days||[])if(d.n!=null)plan[d.n]=d;
   const ep=(n,at,title,st,url,src)=>{if(!at||seen.has(n))return;seen.add(n);out.push({n,at,title,st,url,src})};
+  const fromYt=()=>{for(const x of ytEps)ep(x.n,x.at,plan[x.n]?.title||x.title,x.at<=now?SM.live:SM.scheduled,x.url,'youtube')};
+  if(viewer)fromYt(); // a viewer has no ytInfo, so the table below could still say an old date after a release was moved on YouTube
   for(const e of eps)ep(e.n,Date.parse(ytInfo[e.id]?.publishAt||e.release||''),e.title,SM[effective(e)]||SM.todo,/^https:\/\//.test(e.url||'')?e.url:'','table');
-  for(const x of ytEps)ep(x.n,x.at,plan[x.n]?.title||x.title,x.at<=now?SM.live:SM.scheduled,x.url,'youtube');
-  // A viewer has no YouTube connection to know the real state from, so every other day just says Planned, past days included.
-  for(const d of Object.values(plan))if(viewer||d.date>=today)ep(d.n,mtlToUtc(d.date,'15:00'),d.title,viewer?YST[0]:YST[YSI[ypStageOf(d)]??0],'','plan');
+  fromYt();
+  // A viewer gets the YouTube times from the Worker (relLoad). Until they are in, every other day just says Planned, past days too.
+  for(const d of Object.values(plan))if((viewer&&!ytEps.length)||d.date>=today)ep(d.n,mtlToUtc(d.date,'15:00'),d.title,viewer?YST[0]:YST[YSI[ypStageOf(d)]??0],'','plan');
   return out;
 }
 // Everything that goes out, YouTube and Instagram: the week line and "Runs by itself" on the To-do tab both read this.
@@ -719,6 +721,7 @@ function render(){
   eps.sort((a,b)=>a.n-b.n);
   const now=Date.now();
   renderWeek();
+  flyKeep();
   if(!eps.length){document.getElementById('tbl').innerHTML='<div class="state">No episodes saved yet.</div>';return}
   const upcoming=eps.filter(e=>e.release&&Date.parse(e.release)>now).sort((a,b)=>Date.parse(a.release)-Date.parse(b.release));
   const nx=upcoming[0];
@@ -842,7 +845,9 @@ async function yt(path, opts = {}, retried = false) {
 const videoIdOf = (url) => (String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([\w-]{11})/) || [])[1] || '';
 // Which episode a video title belongs to: "…, Ep. 4: …" is episode 4; "… (Start here)" is the intro (n 0).
 const epNumOf = (title) => { const x = title.match(/\bHoliday Extra (\d+)\b/); if (x) return 900 + +x[1]; const m = title.match(/\bEp\.\s*(\d+)\b/); return m ? +m[1] : /start here/i.test(title) ? 0 : null; };
-async function ytSync() {
+let ytRun = null, ytReadAt = 0; // ytRun: the sync under way, so the flyer can wait for it; ytReadAt: when YouTube was last read
+const ytSync = () => ytRun ??= ytSyncNow().finally(() => { ytRun = null; });
+async function ytSyncNow() {
   if (ytBusy) return; ytBusy = true; ytMsg('Reading your videos from YouTube…');
   try {
     // 1. The channel's uploads list includes private and scheduled videos when read as the owner.
@@ -908,7 +913,7 @@ async function ytSync() {
     localStorage.setItem('mfYtEps', JSON.stringify(ytEps));
     // Shorts for the week view: public ones at their publish time, scheduled ones at publishAt, drafts left out.
     ytShorts = shortIds.map((id) => vids[id]).filter(Boolean).map((v) => ({ title: v.snippet?.title || '', at: Date.parse(v.status?.publishAt || (v.status?.privacyStatus === 'public' ? v.snippet?.publishedAt : '') || ''), url: 'https://youtu.be/' + v.id })).filter((x) => x.at);
-    localStorage.setItem('mfYtShorts', JSON.stringify(ytShorts));
+    localStorage.setItem('mfYtShorts', JSON.stringify(ytShorts)); ytReadAt = Date.now();
     // 2. Fill the table from YouTube: links, upload day and status. A release time that differs is shown, not
     // overwritten, so a date planned here isn't lost; the row offers "Set on YouTube" or "Use YouTube's time".
     for (const k of Object.keys(ytInfo)) delete ytInfo[k];
@@ -970,8 +975,16 @@ $('ytOff').addEventListener('click', async () => {
 // Back from Google's consent page: the Worker adds ?yt=connected | refused | failed. Read it once and clean the URL.
 const ytBack = new URLSearchParams(location.search).get('yt');
 if (ytBack) history.replaceState(null, '', location.pathname);
+// A viewer has no YouTube token: the Worker reads the release times for them (episode numbers and times only).
+async function relLoad() {
+  let r; try { r = await ytWorker('/releases'); } catch (e) { return; }
+  if (!Array.isArray(r?.eps)) return;
+  ytEps = r.eps.map((x) => ({ n: +x.n, at: +x.at, title: 'Episode ' + (+x.n), url: '' })).filter((x) => x.at);
+  ytShorts = (r.shorts || []).map((x) => ({ title: String(x.title), at: +x.at, url: '' }));
+  ytReadAt = +r.at || 0; render();
+}
 async function ytStart() {
-  if (viewer) { ytMsg('View only. You can make and share a flyer.'); return; }
+  if (viewer) { ytMsg('View only. You can make and share a flyer.'); ytRun = relLoad().finally(() => { ytRun = null; }); return; }
   if (ytBack === 'refused') ytMsg('YouTube access was not allowed.', true);
   else if (ytBack === 'failed') ytMsg('Connecting YouTube failed. Press Connect YouTube to try again.', true);
   if (await ytFreshToken()) ytSync();
@@ -994,7 +1007,7 @@ const FLY = {
   story: { W: 1080, H: 1920, imgH: 930, panelY: 840, cast: 330, castBase: 940, titleY: 250, footY: 1920 - 256 - 144, cols: 2, rowMax: 104 },
 };
 const C = { brick: '#a8432c', dark: '#2a1a10', mute: '#8a6d5c', cream: '#fff8ef', green: '#2f6f6a', amber: '#f2b33d', white: '#fff8f0' };
-let flyFmt = 'post', flyBlob = null, flyUrl = '', flyArt = null;
+let flyFmt = 'post', flyBlob = null, flyUrl = '', flyArt = null, flyDrawn = '';
 const loadImg = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Could not load ' + src)); i.src = src; });
 function flyAssets() {
   flyArt ??= Promise.all([
@@ -1006,6 +1019,21 @@ function flyAssets() {
 // Largest font size (down to min) at which text fits in max px.
 function fitSize(x, text, tpl, size, min, max) { for (; size > min; size -= 2) { x.font = tpl.replace('#', size); if (x.measureText(text).width <= max) break; } return size; }
 function clip(x, text, max) { if (x.measureText(text).width <= max) return text; while (text.length > 1 && x.measureText(text + '…').width > max) text = text.slice(0, -1); return text.trimEnd() + '…'; }
+// What the flyer lists (2026-12-29): the next 12 episodes, at the times YouTube really has. Once YouTube has been read, only
+// episodes booked there count, so a planned but not uploaded one is never promised; before that, the plan is all there is.
+function flyList() {
+  const now = Date.now(), next = epAll(dayKey(now, MTL), now).filter((e) => e.at > now).sort((a, b) => a.at - b.at);
+  const booked = next.filter((e) => e.st === SM.scheduled);
+  return (booked.length ? booked : next).slice(0, 12);
+}
+const flySig = (l) => l.map((e) => e.n + '@' + e.at + e.title).join('|');
+// Read YouTube again when the last reading is over 10 minutes old, but never keep the flyer waiting more than 6 seconds: it is
+// drawn again by render() if something new comes in later.
+async function flyFresh() {
+  if (!year) await yearReady;
+  if (!ytRun && Date.now() - ytReadAt > 6e5) { if (viewer) ytRun = relLoad().finally(() => { ytRun = null; }); else if (ytState === 'connected') ytSync(); }
+  if (ytRun) await Promise.race([ytRun, new Promise((ok) => setTimeout(ok, 6000))]);
+}
 async function drawFlyer(kind) {
   const L = FLY[kind], [bg, ...rest] = await flyAssets(), qr = rest.pop(), cast = rest;
   const cv = document.createElement('canvas'); cv.width = L.W; cv.height = L.H; const x = cv.getContext('2d');
@@ -1034,10 +1062,7 @@ async function drawFlyer(kind) {
   x.fillStyle = C.brick; x.font = '600 50px Fredoka'; x.fillText('A new episode every day', L.W / 2, y);
   y += 42; x.fillStyle = C.green; x.font = '700 30px "Nunito Sans"'; x.fillText('3 PM Montreal time (ET) on YouTube', L.W / 2, y);
   // Episode list: date chip + "Ep. N" + title. Next = amber chip.
-  // The next 12 days (2026-12-29), from the same list as the week line. It used to draw the schedule table, which holds only the
-  // first episodes, so every row said "Out now". The year plan has the titles, so wait for it; without it the table is all there is.
-  if (!year) await yearReady;
-  const now = Date.now(), list = epAll(dayKey(now, MTL), now).filter((e) => e.at > now).sort((a, b) => a.at - b.at).slice(0, 12);
+  const list = flyList(); flyDrawn = flySig(list);
   if (!list.length) throw new Error('no coming episodes to show');
   const top = y + 30, bottom = L.footY - 24, rows = Math.ceil(list.length / L.cols), rowH = Math.min(L.rowMax, (bottom - top) / rows);
   const pad = 44, gap = 26, colW = (L.W - pad * 2 - gap * (L.cols - 1)) / L.cols, chipW = L.cols === 1 ? 190 : 150;
@@ -1067,16 +1092,22 @@ async function drawFlyer(kind) {
   x.fillStyle = C.white; fitSize(x, 'Scan the code for the full playlist', '600 #px "Nunito Sans"', 24, 16, fw); x.fillText('Scan the code for the full playlist', fx, L.footY + 128);
   return new Promise((ok) => cv.toBlob(ok, 'image/png'));
 }
+// Called by render() (every 30 s and after each reading): an open flyer whose list has changed, say at 3 PM, is drawn again.
+let flyBusy = false;
+flyKeep = () => { if ($('flyerDlg').open && !flyBusy && flyDrawn && flyDrawn !== flySig(flyList())) showFlyer(); };
 async function showFlyer() {
+  flyBusy = true;
   const img = $('flyerImg'); img.removeAttribute('src'); img.alt = 'Drawing the flyer…';
   for (const b of document.querySelectorAll('#flyerDlg [data-fmt]')) b.setAttribute('aria-pressed', b.dataset.fmt === flyFmt);
   try {
+    await flyFresh();
     flyBlob = await drawFlyer(flyFmt);
     if (flyUrl) URL.revokeObjectURL(flyUrl); flyUrl = URL.createObjectURL(flyBlob);
     img.src = flyUrl; img.alt = 'Flyer preview: the release schedule as an Instagram ' + flyFmt;
     const file = new File([flyBlob], `montreal-french-${flyFmt}.png`, { type: 'image/png' });
     $('flyerShare').classList.toggle('hidden', !navigator.canShare?.({ files: [file] }));
   } catch (err) { img.alt = 'Could not draw the flyer: ' + err.message; }
+  finally { flyBusy = false; }
 }
 $('flyerBtn').addEventListener('click', () => { $('flyerDlg').showModal(); showFlyer(); });
 $('flyerClose').addEventListener('click', () => $('flyerDlg').close());
