@@ -867,6 +867,13 @@ const videoIdOf = (url) => (String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/sho
 const epNumOf = (title) => { const x = title.match(/\bHoliday Extra (\d+)\b/); if (x) return 900 + +x[1]; const m = title.match(/\bEp\.\s*(\d+)\b/); return m ? +m[1] : /start here/i.test(title) ? 0 : null; };
 let ytRun = null, ytReadAt = 0; // ytRun: the sync under way, so the flyer can wait for it; ytReadAt: when YouTube was last read
 const ytSync = () => ytRun ??= ytSyncNow().finally(() => { ytRun = null; });
+// "47 episodes on YouTube: 16 out, 31 scheduled". Counts every episode on the channel: the old line counted only the rows of the
+// Episodes table (the first 11), which read as if the others were missing (owner, 2026-12-29).
+function ytCount(list, now) {
+  const out = list.filter((e) => e.at && e.at <= now).length, next = list.filter((e) => e.at > now).length, none = list.length - out - next;
+  const parts = [out && `${out} out`, next && `${next} scheduled`, none && `${none} without a date`].filter(Boolean);
+  return `${list.length} episode${list.length === 1 ? '' : 's'} on YouTube${parts.length ? ': ' + parts.join(', ') : ''}`;
+}
 async function ytSyncNow() {
   if (ytBusy) return; ytBusy = true; ytMsg('Reading your videos from YouTube…');
   try {
@@ -953,8 +960,8 @@ async function ytSyncNow() {
       } else if (['todo', 'script', 'rendered'].includes(e.status)) set('status', 'uploaded');
     }
     if (changed) await save();
-    const n = Object.keys(ytInfo).length, diff = eps.filter((e) => { const v = ytInfo[e.id]; return v && v.privacy === 'private' && (!v.publishAt || Math.abs(Date.parse(e.release) - Date.parse(v.publishAt)) >= 60e3); }).length;
-    ytMsg(`Connected. ${n} episode video${n === 1 ? '' : 's'} found on YouTube${diff ? `, ${diff} with a different release time` : ', all release times match'}. Read ${fmt(Date.now(), MTL, { hour: 'numeric', minute: '2-digit' })} Montreal.`, diff > 0);
+    const diff = eps.filter((e) => { const v = ytInfo[e.id]; return v && v.privacy === 'private' && (!v.publishAt || Math.abs(Date.parse(e.release) - Date.parse(v.publishAt)) >= 60e3); }).length;
+    ytMsg(`Connected. ${ytCount(ytEps, Date.now())}.${diff ? ` ${diff} in the Episodes table ${diff === 1 ? 'has' : 'have'} a different release time.` : ''} Read ${fmt(Date.now(), MTL, { hour: 'numeric', minute: '2-digit' })} Montreal.`, diff > 0);
   } catch (err) { ytMsg(err.message, true); }
   // Someone may have started typing a date while YouTube was being read: the 30-second redraw catches up afterwards.
   finally { ytBusy = false; ytShowState(); if (!editing()) render(); }
