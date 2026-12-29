@@ -257,11 +257,27 @@ service cloud.firestore {
     }
 
     // ── Montreal French — video release schedule (/montreal-french/) ─────────
-    // One doc, owner only: the page is a private production board for the owner's YouTube series.
-    match /montrealFrench/{docId} {
+    // The page is a private production board for the owner's YouTube series. Only the owner writes.
+    // People the owner picks may read the schedule (and nothing else). Their addresses are in montrealFrench/access, never
+    // here: this file is public. Only a Google sign-in with a verified address counts, because other sign-ins (LINE, by
+    // custom token) don't prove who owns an address. No access doc = the get() fails = nobody but the owner.
+    function isMontrealViewer() {
+      return request.auth != null
+             && request.auth.token.firebase.sign_in_provider == 'google.com'
+             && request.auth.token.email_verified == true
+             && request.auth.token.email.lower() in get(/databases/$(database)/documents/montrealFrench/access).data.viewers;
+    }
+    match /montrealFrench/access {
       allow read:  if isOwner();
       allow write: if isOwner()
-                   && docId == 'schedule'
+                   && request.resource.data.keys().hasOnly(['viewers', 'updatedAt'])
+                   && request.resource.data.viewers is list
+                   && request.resource.data.viewers.size() <= 5;
+    }
+    match /montrealFrench/schedule {
+      allow get:   if isOwner() || isMontrealViewer();
+      allow list:  if isOwner();
+      allow write: if isOwner()
                    && request.resource.data.keys().hasOnly(['episodes', 'uploads', 'updatedAt'])
                    && request.resource.data.episodes is list
                    && request.resource.data.episodes.size() <= 60
