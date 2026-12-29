@@ -213,6 +213,7 @@ body:is(.tab-year,.tab-todo) .sched{display:none!important}body:not(.tab-year) .
 .tdd{border-radius:10px;padding:6px 0;text-align:center;line-height:1.1;background:color-mix(in srgb,var(--c) 17%,var(--card))}
 .tdd b{display:block;font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:23px}.tdd span{font-size:12px;font-weight:700}.tdd.any{padding:13px 0;color:var(--mute)}
 .tdt{font-weight:700;line-height:1.35;overflow-wrap:anywhere}.tdt small{display:block;font-weight:600;font-size:14px;color:var(--mute)}.tdt small.late{color:var(--warn)}
+.tdwhy{font-weight:500;margin:8px 0 0;max-width:62ch;line-height:1.5}.tdst{margin:8px 0 2px;padding-left:20px;font-weight:500;line-height:1.5;max-width:62ch}.tdst li{display:list-item;padding:4px 0}.tdst li+li{border:0}.tdst a{display:inline-block;font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px;padding:3px 0}.tdl li.tdx{align-items:start}
 .tdauto{margin-top:32px}.tdrow{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 16px;padding:12px 14px}.tdl li.tdrow{align-items:start;grid-template-columns:118px minmax(0,1fr)}
 .tdrow .dw{font-weight:700;line-height:1.35}.tdrow .dw small{display:block;font-weight:600;font-size:13px;color:var(--mute)}
 .tdp{display:grid;gap:9px}.tdp>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;line-height:1.35}.tdp .tx{flex:1 1 220px;overflow-wrap:anywhere}.tdp .tm{font-size:13px;color:var(--mute);white-space:nowrap}
@@ -672,7 +673,7 @@ function renderNow(now){
     +(ts.length>1?'<ol>'+ts.map((t,i)=>{const p=pc(t.pct),k=p===100?'ok':i===cur?'on':'no';return '<li class="'+k+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+TDI[k]+'</svg><span>'+esc(t.label||t.name)+'</span><span>'+(p===100?'Done':p?p+'%':k==='on'?(wait&&!viewer?'Your turn':wait?'Waiting':'Started'):'')+'</span></li>'}).join('')+'</ol>':'')+'</section>';
 }
 function renderTodo(){
-  const now=Date.now(),today=dayKey(now,BKK),items=(Array.isArray(todo?.items)?todo.items:[]).map(x=>({who:x.who,text:x.text,...tdDue(x.due,today)})).sort((a,b)=>a.sort.localeCompare(b.sort));
+  const now=Date.now(),today=dayKey(now,BKK),items=(Array.isArray(todo?.items)?todo.items:[]).map(x=>({who:x.who,text:x.text,why:x.why,steps:Array.isArray(x.steps)?x.steps:[],...tdDue(x.due,today)})).sort((a,b)=>a.sort.localeCompare(b.sort));
   const mine=items.filter(x=>x.who==='you'),his=items.filter(x=>x.who!=='you');
   $('tdCnt').textContent=mine.length;$('tdCnt').classList.toggle('hidden',!mine.length||viewer);
   if(!document.body.classList.contains('tab-todo'))return;
@@ -683,8 +684,10 @@ function renderTodo(){
     $('tdSum').textContent=viewer?'What is left to do for the series.':!mine.length?'Nothing for you to do right now.':late.length?late.length+(late.length===1?' task of yours is late.':' tasks of yours are late.')
       :soon.length?'Yours this week: '+soon[0].text+', '+soon[0].words.toLowerCase()+'.':dated.length?'Nothing of yours is due this week. Your next date is '+dd(dated[0].date)+'.':'Nothing of yours has a date.';
     const col=(x)=>x.late||x.left===0&&!x.from?'#c0392b':x.left!=null&&x.left<=7?'#e0922a':x.date?'#2f6f6a':'#9a8b80';
-    const li=x=>'<li><div class="tdd'+(x.date?'':' any')+'" style="--c:'+col(x)+'">'+(x.date?'<b>'+esc(+x.date.slice(8))+'</b><span>'+esc(fmt(Date.parse(x.date+'T12:00:00Z'),'UTC',{month:'short'}))+'</span>':'<b aria-hidden="true">–</b>')+'</div>'
-      +'<div class="tdt">'+esc(x.text)+'<small'+(x.late?' class="late"':'')+'>'+esc(x.words)+'</small></div></li>';
+    // Why it matters and what to do, for the tasks that have it (the lines under the task in TODO.md). Links: https only.
+    const help=x=>(x.why?'<p class="tdwhy">'+esc(x.why)+'</p>':'')+(x.steps.length?'<ol class="tdst">'+x.steps.map(s=>'<li>'+esc(s.text)+(/^https:\/\//.test(s.url||'')?' <a href="'+esc(s.url)+'" target="_blank" rel="noopener">'+esc(s.label||'Open')+' ↗</a>':'')+'</li>').join('')+'</ol>':'');
+    const li=x=>'<li'+(x.why||x.steps.length?' class="tdx"':'')+'><div class="tdd'+(x.date?'':' any')+'" style="--c:'+col(x)+'">'+(x.date?'<b>'+esc(+x.date.slice(8))+'</b><span>'+esc(fmt(Date.parse(x.date+'T12:00:00Z'),'UTC',{month:'short'}))+'</span>':'<b aria-hidden="true">–</b>')+'</div>'
+      +'<div class="tdt">'+esc(x.text)+'<small'+(x.late?' class="late"':'')+'>'+esc(x.words)+'</small>'+help(x)+'</div></li>';
     const list=(t,l,none)=>'<section><h3>'+t+' <small>'+l.length+'</small></h3>'+(l.length?'<ul class="tdl">'+l.map(li).join('')+'</ul>':'<div class="state">'+none+'</div>')+'</section>';
     $('tdCols').innerHTML=list(viewer?'For the owner':'For you',mine,viewer?'Nothing right now.':'Nothing for you right now.')+list('For Claude',his,'Nothing open.');
   }
