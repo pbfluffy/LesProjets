@@ -249,7 +249,11 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
 .door .evc{font-size:11px;font-weight:700;color:#2a1a08;background:var(--amber);border-radius:99px;padding:0 7px;align-self:flex-start;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 @media(max-width:900px){.top{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:no-preference){.door.isnext{animation:glow 2.4s ease-in-out infinite}@keyframes glow{50%{outline-color:transparent}}}
+.newv{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100vw - 24px);padding:10px 10px 10px 16px;border-radius:14px;background:#22160f;color:#fff;border:1px solid #ffffff40;box-shadow:0 8px 28px #0007;font-size:15px}
+.newv[hidden]{display:none}.newv button{font:inherit;font-weight:700;min-height:40px;padding:0 14px;border-radius:10px;border:0;cursor:pointer;white-space:nowrap}
+#newvGo{background:#5fb0aa;color:#10201e}#newvNo{background:none;color:#fff;padding:0 8px;font-weight:500}
 </style></head><body>
+<div class="newv" id="newv" role="status" hidden><span>A new version is ready.</span><button type="button" id="newvGo">Reload</button><button type="button" id="newvNo">Later</button></div>
 <section class="band" id="gateWrap"><div class="gate" id="gate">
   <h1>Montreal French schedule</h1>
   <p id="gateMsg">Checking sign-in…</p>
@@ -1057,6 +1061,28 @@ $('autoBtn').addEventListener('click', () => {
 document.addEventListener('visibilitychange', autoTick);
 setInterval(autoTick, 5000);
 autoShow();
+
+// ---- New version notice (2026-12-29): Auto refresh only reads new data, so a tab left open kept the old page after a deploy ----
+// Compares this page's own script and styles with the published page. Not the service worker's version: that changes with every
+// deploy of any app here. Never reloads by itself. "Later" hides it until the page changes again.
+const VERSION_EVERY = 6e5, own = ['script[type=module]', 'style'].map((q) => document.querySelector(q).textContent);
+let versionAt = Date.now(), versionLater = '';
+async function versionCheck() {
+  if (document.hidden || Date.now() - versionAt < (versionCheck.back ? 6e4 : VERSION_EVERY)) return;
+  versionAt = Date.now(); versionCheck.back = false;
+  try {
+    const res = await fetch('./', { cache: 'no-store' }); if (!res.ok) return;
+    const page = (await res.text()).replace(/\r\n?/g, '\n');
+    if (!page.includes('id="newv"')) return; // not this page (an error page, or a network's sign-in page)
+    const same = own.every((t) => page.includes(t));
+    $('newv').hidden = same || page === versionLater;
+    versionCheck.page = page;
+  } catch (e) { /* offline: try again next time */ }
+}
+$('newvGo').addEventListener('click', () => location.reload());
+$('newvNo').addEventListener('click', () => { versionLater = versionCheck.page; $('newv').hidden = true; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { versionCheck.back = true; versionCheck(); } });
+setInterval(versionCheck, 15000);
 
 // ---- Instagram flyer: drawn on a canvas from the current schedule, saved or shared as a PNG ----
 // Post is 1080x1350 (4:5, the tallest feed size); story is 1080x1920 with Instagram's top and bottom bars kept clear
