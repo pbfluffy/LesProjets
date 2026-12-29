@@ -13,7 +13,7 @@ The To-do tab of the montreal-french dashboard reads the same data (CORS only fo
 node push-progress.mjs tasks "Intro end screen=100" "IG profile photo=40"   # replaces the task list
 node push-progress.mjs tasks --job="Season clothes" --state=working "Render=100" "Check pictures=40"   # with the headline for the dashboard (waiting = needs the owner, done = finished)
 node push-progress.mjs codex                                                # current Codex usage (codex-usage.mjs)
-node push-progress.mjs todo                                                 # the to-do list, from TODO.md in the series folder
+node push-progress.mjs todo                                                 # the to-do list, from TODO.md in the series folder (indented "- why:" and "- step: text | button | https://link" lines explain a task on the dashboard)
 ```
 
 Writes need the key in `%USERPROFILE%\.claude-progress-key`. The script reads it and sends it to the Worker, never prints it.

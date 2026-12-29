@@ -6,7 +6,7 @@
 //
 // Routes:
 //   GET  /        -> { at, job: { title, state: 'working' | 'waiting' | 'done' }, tasks: [{ name, label, pct }], codex: { fiveHour, weekly, weeklyResets, images, at },
-//                      todo: { at, items: [{ who: 'you' | 'claude', text, short, due }] } }                      public (the
+//                      todo: { at, items: [{ who: 'you' | 'claude', text, short, due, why?, steps?: [{ text, label?, url? }] }] } }                      public (the
 //                    widget can't send a key), so it holds only short task names, to-dos and usage numbers, nothing private.
 //   PUT  /tasks   body { job, tasks: [...] }         replaces the job and its steps } need Authorization: Bearer PROGRESS_KEY
 //   PUT  /codex   body { fiveHour, weekly, weeklyResets, images: { made, until } }  replaces the usage }
@@ -37,6 +37,14 @@ const images = (v) => {
   return { made: v.made == null ? null : Math.max(0, Math.min(99999, Math.round(+v.made || 0))), until: isNaN(until) ? null : new Date(until).toISOString() };
 };
 const short = (s, n) => String(s ?? '').slice(0, n);
+// The dashboard's explanation of a to-do: why it matters, and what to do step by step, each with an optional https link.
+const help = (x) => {
+  const steps = (Array.isArray(x.steps) ? x.steps : []).slice(0, 8).map((s) => {
+    const url = /^https:\/\/[^\s"'<>]+$/.test(s?.url ?? '') && s.url.length <= 200 ? s.url : '';
+    return { text: short(s?.text, 240), ...(url ? { url, label: short(s.label || 'Open', 30) } : {}) };
+  }).filter((s) => s.text);
+  return { ...(x.why ? { why: short(x.why, 300) } : {}), ...(steps.length ? { steps } : {}) };
+};
 
 export default {
   async fetch(req, env) {
@@ -58,7 +66,7 @@ export default {
     } else if (url.pathname === '/todo') {
       if (!Array.isArray(body.items)) return json({ error: 'items must be a list' }, 400);
       // short is for the narrow sizes (13 characters fit on a line); due is "by|from YYYY-MM-DD" or a word or two.
-      state.todo = { at: now, items: body.items.slice(0, 20).map((x) => ({ who: x.who === 'you' ? 'you' : 'claude', text: short(x.text, 40), short: short(x.short || x.text, 18), due: short(x.due, 20) })) };
+      state.todo = { at: now, items: body.items.slice(0, 20).map((x) => ({ who: x.who === 'you' ? 'you' : 'claude', text: short(x.text, 40), short: short(x.short || x.text, 18), due: short(x.due, 20), ...help(x) })) };
     } else {
       state.codex = { fiveHour: pct(body.fiveHour), weekly: pct(body.weekly), weeklyResets: short(body.weeklyResets, 20), images: images(body.images), at: now };
     }
