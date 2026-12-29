@@ -102,6 +102,11 @@ a{color:var(--green)}
 .btn.sm{min-height:36px;padding:6px 12px;font-size:13px;border-radius:10px}
 .ytbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 18px;font-size:14px}
 .ytbar .msg{opacity:.92}
+/* Auto refresh switch: the words say On or Off too, so it never depends on colour alone. */
+.auto{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.auto i{position:relative;flex:none;width:38px;height:22px;border-radius:11px;border:2px solid currentColor;opacity:.8}.auto i::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:currentColor;transition:transform .15s}
+.auto[aria-checked=true] i{background:var(--green);opacity:1}.auto[aria-checked=true] i::after{transform:translateX(16px)}
+@media (prefers-reduced-motion:reduce){.auto i::after{transition:none}}
 dialog.flyer{border:0;border-radius:18px;padding:18px;background:var(--card);color:var(--ink);width:min(560px,94vw);max-height:94vh}
 dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .flyer h2{margin:0 0 10px}.flyer .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
@@ -257,7 +262,7 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
   <h1>Montreal French with Pumba: release schedule</h1>
   <p class="sub">One episode a day at 3 PM Montreal time. Upload up to 10 a day, scheduled ahead.</p>
   <div class="tabs" role="tablist" aria-label="Views"><button class="btn sm" type="button" role="tab" data-tab="schedule" aria-selected="true">Schedule</button><button class="btn sm" type="button" role="tab" data-tab="year" aria-selected="false">Year plan</button><button class="btn sm" type="button" role="tab" data-tab="todo" aria-selected="false">To-do<span class="cnt hidden" id="tdCnt"></span></button></div>
-  <div class="ytbar"><button class="btn sm ownonly" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost ownonly hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><span class="msg" id="ytMsg">Checking the YouTube connection…</span></div>
+  <div class="ytbar"><button class="btn sm ownonly" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost ownonly hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><button class="auto" id="autoBtn" type="button" role="switch" aria-checked="true" title="While this page is open: To-do every 30 seconds, Instagram every 5 minutes, YouTube every 10 minutes"><i aria-hidden="true"></i><span id="autoTx">Auto refresh</span></button><span class="msg" id="ytMsg">Checking the YouTube connection…</span></div>
   <div class="top sched">
     <div class="next" id="next"><div class="lbl">Loading the schedule…</div></div>
     <div class="figs ownonly" id="figs"></div>
@@ -570,12 +575,16 @@ document.getElementById('week').addEventListener('click',ev=>{const c=ev.target.
 // Instagram Reels: read live from the Worker that posts them (workers/instagram-reels), so this shows what really
 // happened (posted, retrying, failed), not a plan. Its /status is public and sends CORS only to our own origins.
 const IG_STATUS='https://instagram-reels.pbfluffygaming.workers.dev/status';
+let igSig='',igAt=0; // what was drawn last, and when the Worker was last asked
 const IGS={scheduled:['Scheduled','#2f6f6a'],retry:['Retrying','#c9893a'],posting:['Posting','#2f7fb5'],done:['Posted','#3c9a4c'],skipped:['Not posted','#c0392b']};
 async function loadReels(){
-  const msg=document.getElementById('igMsg'),box=document.getElementById('reels');
+  const msg=document.getElementById('igMsg'),box=document.getElementById('reels');igAt=Date.now();
   try{
     const r=await fetch(IG_STATUS,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
-    const d=await r.json(),list=(d.reels||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const d=await r.json(),sig=JSON.stringify([d.reels,d.today,d.dryRun]);checkedAt=Date.now();
+    // Auto refresh asks every few minutes: redraw only when something changed, so nobody loses their place.
+    if(igSig===sig&&!igFail)return;
+    const list=(d.reels||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
     const k=x=>x.step==='done'?'done':x.step==='skipped'?'skipped':x.step==='processing'?'posting':x.tries>0||x.date<d.today?'retry':'scheduled';
     const igTime=x=>fmt(Date.parse(x.date+'T'+(x.utc||'20:00')+':00Z'),MTL,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
     const left=list.filter(x=>k(x)!=='done'&&k(x)!=='skipped');
@@ -601,7 +610,8 @@ async function loadReels(){
       return `<div class="igcal"><h3>${esc(fmt(Date.UTC(y,m-1,15),'UTC',{month:'long',year:'numeric'}))}</h3><div class="g">${cells}</div></div>`}).join('');
     // Cards: what is still to come first; what is posted folds away.
     const posted=list.filter(x=>k(x)==='done'),rest=list.filter(x=>k(x)!=='done');
-    box.innerHTML=list.length?rest.map(card).join('')+(posted.length?`<details class="igdone"><summary>Posted (${posted.length})</summary><div class="evlist">${posted.map(card).join('')}</div></details>`:''):'<div class="state">Nothing scheduled. Add posts to the Worker\'s schedule.json.</div>';
+    const open=box.querySelector('.igdone')?.open?' open':'';
+    box.innerHTML=list.length?rest.map(card).join('')+(posted.length?`<details class="igdone"${open}><summary>Posted (${posted.length})</summary><div class="evlist">${posted.map(card).join('')}</div></details>`:''):'<div class="state">Nothing scheduled. Add posts to the Worker\'s schedule.json.</div>';igSig=sig;
   }catch(e){msg.textContent="Couldn't reach the Reels Worker ("+e.message+'). Try again later.';igFail=true;renderWeek()}
 }
 loadReels();
@@ -657,6 +667,7 @@ const yearReady=fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json()
 // reach TODO.md. That Worker is public, so only short task names go in it; everything from it is escaped all the same.
 // due is "by 2027-01-31", "from 2027-01-01" or plain words. The days are Bangkok days, where the owner is.
 const TODO_URL='https://claude-progress.pbfluffygaming.workers.dev/';
+let checkedAt=0; // when any of the live sources last answered (shown next to the Auto refresh switch)
 let todo=null,todoFail=false,todoAt=0;try{todo=JSON.parse(localStorage.getItem('mfTodo')||'null')}catch(e){}
 function tdDue(due,today){
   const m=/^(by|from) (\d{4}-\d\d-\d\d)$/.exec(due||'');if(!m||isNaN(Date.parse(m[2])))return {sort:'9',left:null,words:due?due[0].toUpperCase()+due.slice(1):'Any time'};
@@ -711,14 +722,12 @@ function renderTodo(){
 async function loadTodo(){
   if(Date.now()-todoAt<30000)return;todoAt=Date.now();
   try{const res=await fetch(TODO_URL,{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);const j=await res.json();if(!Array.isArray(j?.todo?.items))throw new Error('no list');
-    todo={at:j.todo.at,items:j.todo.items,job:j.job||null,tasks:j.tasks||[],pAt:j.at};todoFail=false;try{localStorage.setItem('mfTodo',JSON.stringify(todo))}catch(e){}}
+    todo={at:j.todo.at,items:j.todo.items,job:j.job||null,tasks:j.tasks||[],pAt:j.at};todoFail=false;checkedAt=Date.now();try{localStorage.setItem('mfTodo',JSON.stringify(todo))}catch(e){}}
   catch(e){todoFail=true;todoAt=0}
   renderTodo();
 }
 loadTodo();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadTodo()});
-// While the tab is open the progress keeps itself fresh; nothing is asked for in the background.
-setInterval(()=>{if(!document.hidden&&document.body.classList.contains('tab-todo'))loadTodo()},31000);
+// It keeps itself fresh through the Auto refresh switch (autoTick, in the module script below).
 // Tabs: remembered in localStorage mfTab and in the address (#year, #todo), so a shared or reloaded link opens the same view.
 function setTab(t){if(!['year','todo'].includes(t))t='schedule';for(const k of ['year','todo'])document.body.classList.toggle('tab-'+k,t===k);if(t==='todo'){renderTodo();loadTodo()}for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
   localStorage.setItem('mfTab',t);history.replaceState(null,'',t==='schedule'?location.pathname+location.search:'#'+t)}
@@ -924,7 +933,7 @@ async function ytSyncNow() {
     localStorage.setItem('mfYtEps', JSON.stringify(ytEps));
     // Shorts for the week view: public ones at their publish time, scheduled ones at publishAt, drafts left out.
     ytShorts = shortIds.map((id) => vids[id]).filter(Boolean).map((v) => ({ title: v.snippet?.title || '', at: Date.parse(v.status?.publishAt || (v.status?.privacyStatus === 'public' ? v.snippet?.publishedAt : '') || ''), url: 'https://youtu.be/' + v.id })).filter((x) => x.at);
-    localStorage.setItem('mfYtShorts', JSON.stringify(ytShorts)); ytReadAt = Date.now();
+    localStorage.setItem('mfYtShorts', JSON.stringify(ytShorts)); ytReadAt = checkedAt = Date.now();
     // 2. Fill the table from YouTube: links, upload day and status. A release time that differs is shown, not
     // overwritten, so a date planned here isn't lost; the row offers "Set on YouTube" or "Use YouTube's time".
     for (const k of Object.keys(ytInfo)) delete ytInfo[k];
@@ -947,8 +956,10 @@ async function ytSyncNow() {
     const n = Object.keys(ytInfo).length, diff = eps.filter((e) => { const v = ytInfo[e.id]; return v && v.privacy === 'private' && (!v.publishAt || Math.abs(Date.parse(e.release) - Date.parse(v.publishAt)) >= 60e3); }).length;
     ytMsg(`Connected. ${n} episode video${n === 1 ? '' : 's'} found on YouTube${diff ? `, ${diff} with a different release time` : ', all release times match'}. Read ${fmt(Date.now(), MTL, { hour: 'numeric', minute: '2-digit' })} Montreal.`, diff > 0);
   } catch (err) { ytMsg(err.message, true); }
-  finally { ytBusy = false; ytShowState(); render(); }
+  // Someone may have started typing a date while YouTube was being read: the 30-second redraw catches up afterwards.
+  finally { ytBusy = false; ytShowState(); if (!editing()) render(); }
 }
+const editing = () => !!document.activeElement?.closest('#tbl input, #tbl select')?.offsetParent; // a field on a hidden tab does not count
 // Change a scheduled video's release time on YouTube. Only for private videos with a future time.
 async function ytPush(epId) {
   const e = eps.find((x) => x.id === epId), v = ytInfo[epId]; if (!e || !v) return;
@@ -992,7 +1003,7 @@ async function relLoad() {
   if (!Array.isArray(r?.eps)) return;
   ytEps = r.eps.map((x) => ({ n: +x.n, at: +x.at, title: 'Episode ' + (+x.n), url: '' })).filter((x) => x.at);
   ytShorts = (r.shorts || []).map((x) => ({ title: String(x.title), at: +x.at, url: '' }));
-  ytReadAt = +r.at || 0; render();
+  ytReadAt = +r.at || 0; checkedAt = Date.now(); render();
 }
 async function ytStart() {
   if (viewer) { ytMsg('View only. You can make and share a flyer.'); ytRun = relLoad().finally(() => { ytRun = null; }); return; }
@@ -1008,6 +1019,37 @@ $('tbl').addEventListener('click', (ev) => {
   else if (b.dataset.ytTheirs) ytUseTheirs(b.dataset.ytTheirs);
 });
 ytShowState();
+
+// ---- Auto refresh (2026-12-29, owner's request): one switch for the To-do list and progress, Instagram and YouTube ----
+// Remembered per browser (localStorage mfAuto = 'off'; anything else is on). Only while the page is open and in front, never in
+// the background, and never while a field in the table is being edited. A YouTube reading costs about 10 of the 10,000 units a
+// day, so every 10 minutes is safe even all day. A failed reading waits its full turn too (ytTry, todoTry), so errors never pile up.
+const EVERY = { todo: 3e4, todoAway: 3e5, ig: 3e5, yt: 6e5 };
+let autoOn = localStorage.getItem('mfAuto') !== 'off', ytTry = 0, todoTry = 0;
+function autoShow() {
+  $('autoBtn').setAttribute('aria-checked', autoOn);
+  $('autoTx').textContent = 'Auto refresh ' + (autoOn ? 'on' : 'off') + (checkedAt ? ', checked ' + fmt(checkedAt, BKK, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' Bangkok' : '');
+}
+function autoTick() {
+  if (autoOn && !document.hidden && loaded && auth.currentUser) {
+    const now = Date.now(), due = (at, ms) => now - at >= ms;
+    if (due(Math.max(todoAt, todoTry), document.body.classList.contains('tab-todo') ? EVERY.todo : EVERY.todoAway)) { todoTry = now; loadTodo(); }
+    if (due(igAt, EVERY.ig)) loadReels();
+    if (!ytRun && !editing() && due(Math.max(ytReadAt, ytTry), EVERY.yt) && (viewer || ['connected', 'error'].includes(ytState))) {
+      ytTry = now;
+      if (viewer) ytRun = relLoad().finally(() => { ytRun = null; }); else ytSync();
+    }
+  }
+  autoShow();
+}
+$('autoBtn').addEventListener('click', () => {
+  autoOn = !autoOn;
+  try { if (autoOn) localStorage.removeItem('mfAuto'); else localStorage.setItem('mfAuto', 'off'); } catch (e) {}
+  autoTick();
+});
+document.addEventListener('visibilitychange', autoTick);
+setInterval(autoTick, 5000);
+autoShow();
 
 // ---- Instagram flyer: drawn on a canvas from the current schedule, saved or shared as a PNG ----
 // Post is 1080x1350 (4:5, the tallest feed size); story is 1080x1920 with Instagram's top and bottom bars kept clear
