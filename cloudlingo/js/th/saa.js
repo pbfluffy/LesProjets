@@ -139,7 +139,7 @@ Object.assign(window.TH_EXPLAIN = window.TH_EXPLAIN || {}, {
   'saa-3-31': 'อัตราคำขอขยายตาม prefix การกระจายอ็อบเจกต์ไปหลาย prefix จึงเพิ่ม throughput รวมได้',
   'saa-3-32': 'Enhanced networking ใช้ SR-IOV ผ่าน ENA เพื่อเครือข่ายที่เร็วขึ้นและหน่วงน้อยลง',
   'saa-3-33': 'CloudFront แคชคอนเทนต์ใกล้ผู้ใช้ และ Global Accelerator ส่งทราฟฟิกผ่านเครือข่าย AWS ไปยัง endpoint ที่ใกล้และปกติที่สุด',
-  'saa-3-34': 'Performance Insights แสดงภาพโหลดของฐานข้อมูล และคำสั่ง SQL กับการรอที่เป็นต้นเหตุ',
+  'saa-3-34': 'Performance Insights แสดงภาพโหลดของฐานข้อมูล และคำสั่ง SQL กับการรอที่เป็นต้นเหตุ ปัจจุบัน AWS แสดงข้อมูลนี้ใน CloudWatch Database Insights',
   'saa-3-35': 'FSx for Lustre เป็นระบบไฟล์แบบขนานประสิทธิภาพสูงที่เชื่อมกับ bucket S3 ได้โดยตรง',
   'saa-3-36': 'การแบ่ง partition และใช้รูปแบบคอลัมน์ที่บีบอัด ทำให้ Athena สแกนข้อมูลน้อยลง ทั้งเร็วขึ้นและถูกลง',
   'saa-3-37': 'Target tracking เพิ่มหรือลด instance เพื่อรักษาเมตริก เช่น CPU เฉลี่ย ให้ใกล้ค่าที่คุณตั้งไว้',

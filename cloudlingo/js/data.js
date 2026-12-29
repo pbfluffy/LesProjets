@@ -178,7 +178,7 @@ window.COURSES = [
             e: 'Organizations gives one bill for all member accounts and pools usage for volume discounts.' },
           { t: 'mc', q: 'What does AWS Trusted Advisor provide?',
             o: ['Recommendations on cost, performance, security, fault tolerance, and service quotas', 'Always-on, real-time DDoS mitigation for applications running at the AWS network edge', 'A marketplace for buying and deploying third-party software', 'Compliance reports and AWS security certifications that you can download'], a: 0,
-            e: 'Trusted Advisor inspects your account against best practices. Basic and Developer plans get core checks, and Business and above get the full set.' },
+            e: 'Trusted Advisor inspects your account against best practices. The Basic plan gets core checks, and Business Support+ and higher plans get the full set.' },
           { t: 'tf', q: 'Data transferred INTO AWS from the internet is generally free.', a: true,
             e: 'Inbound data transfer is generally free. Outbound transfer to the internet is charged per GB.' },
           { t: 'multi', q: 'Which TWO pricing options give a discount in exchange for a 1- or 3-year commitment?',
@@ -255,7 +255,7 @@ window.COURSES = [
             e: 'The context window holds the prompt, any retrieved documents, and the output. Larger windows fit more context but usually cost more.' },
           { t: 'mc', q: 'Diffusion models are most commonly used to:',
             o: ['Generate images', 'Classify tabular data', 'Forecast time series', 'Cluster customers'], a: 0,
-            e: 'A diffusion model learns to turn noise into images step by step. Stable Diffusion and Amazon Nova Canvas are examples.' },
+            e: 'A diffusion model learns to turn noise into images step by step. Stable Diffusion is a well-known example.' },
           { t: 'multi', q: 'Which TWO are known limitations of generative AI?',
             o: ['It can hallucinate', 'Outputs can be nondeterministic', 'It cannot process natural language', 'It always needs labeled training data', 'It only works with images'], a: [0, 1],
             e: 'The same prompt can produce different answers, and outputs can be wrong. Plan for evaluation and human review.' }
@@ -266,7 +266,7 @@ window.COURSES = [
         questions: [
           { t: 'mc', q: 'Which service gives API access to foundation models from several providers, with no infrastructure to manage?',
             o: ['Amazon Bedrock', 'Amazon EC2', 'Amazon Comprehend', 'AWS Batch'], a: 0,
-            e: 'Bedrock is serverless access to models from Anthropic, Amazon, Meta, Mistral, and others, plus tools such as Knowledge Bases, Agents, and Guardrails.' },
+            e: 'Bedrock is serverless access to models from Anthropic, Amazon, Meta, Mistral, and others, plus tools such as Knowledge Bases, Flows, and Guardrails.' },
           { t: 'mc', q: 'A chatbot must answer from internal documents that change every week, at low cost. What is the best approach?',
             o: ['Retrain the model from scratch every week with the latest version of the documents', 'Retrieval-augmented generation (RAG), for example with Bedrock Knowledge Bases', 'Raise the temperature', 'Use a bigger context window and paste in every document'], a: 1,
             e: 'RAG retrieves the relevant passages at query time and adds them to the prompt. The answers stay current without any retraining.' },
@@ -290,7 +290,7 @@ window.COURSES = [
             e: 'A system prompt sets the role, tone, and rules. User prompts carry the individual requests.' },
           { t: 'mc', q: 'Employees want a ready-made AI assistant that answers questions from company wikis and documents. Which fits with the least building?',
             o: ['Amazon Quick', 'A custom model on SageMaker', 'Amazon Rekognition', 'Amazon Lex'], a: 0,
-            e: 'Amazon Quick connects to your documents and apps, so its chat answers are based on your company’s information.' }
+            e: 'Amazon Quick connects to your documents and apps, so its chat answers are based on your company’s information. AWS now also calls it AWS Quick.' }
         ]
       },
       {
@@ -680,7 +680,7 @@ window.COURSES = [
             e: 'ACM public certificates are free when you use them with integrated services, and they renew automatically.' },
           { t: 'mc', q: 'Which service gathers security findings from GuardDuty, Inspector, Macie, and others into one view?',
             o: ['AWS Security Hub', 'AWS Artifact', 'Amazon Detective', 'AWS Shield'], a: 0,
-            e: 'Security Hub aggregates findings and checks your accounts against security standards.' }
+            e: 'Security Hub aggregates findings and checks your accounts against security standards. AWS now calls the part that runs standards checks Security Hub CSPM.' }
         ]
       }
     ]
@@ -769,7 +769,7 @@ window.COURSES = [
             e: 'Macie uses ML and pattern matching to discover and report sensitive data in S3.' },
           { t: 'mc', q: 'Two Redshift clusters need live access to the same tables without copying data. What fits?',
             o: ['Redshift data sharing', 'Nightly UNLOAD and COPY', 'Cross-Region snapshots', 'DMS replication'], a: 0,
-            e: 'Data sharing gives other clusters and workgroups live, read-only access with no data movement.' },
+            e: 'Data sharing gives other clusters and workgroups live access with no data movement. You choose whether they can only read or also write.' },
           { t: 'multi', q: 'Which TWO options encrypt data at rest in S3?',
             o: ['SSE-S3', 'SSE-KMS', 'TLS 1.2', 'Security groups', 'VPC endpoints'], a: [0, 1],
             e: 'TLS protects data in transit, and security groups are network controls. S3 also supports DSSE-KMS and client-side encryption.' },

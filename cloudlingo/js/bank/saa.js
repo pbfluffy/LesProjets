@@ -159,7 +159,7 @@ addQuestions('saa-4', [
   { t: 'mc', q: 'Re-creatable, infrequently accessed data can tolerate the loss of one AZ. Which class is cheapest with millisecond access?',
     o: ['S3 One Zone-IA', 'S3 Standard-IA', 'S3 Standard', 'S3 Glacier Deep Archive'], a: 0,
     e: 'One Zone-IA stores data in a single AZ for about 20% less than Standard-IA.' },
-  { t: 'mc', q: 'A steady, always-on database workload will run for three years. Which pricing option saves the most?',
+  { t: 'mc', q: 'A steady, always-on database workload will run for three years and can’t be interrupted. Which pricing option saves the most?',
     o: ['Reserved Instances (3-year)', 'On-Demand', 'Spot Instances', 'Dedicated Hosts On-Demand'], a: 0,
     e: 'Long commitments give the deepest discounts for steady usage.' },
   { t: 'mc', q: 'A workload runs only a few minutes per hour with unpredictable traffic. Which compute choice is usually cheapest?',
@@ -309,7 +309,7 @@ addQuestions('saa-3', [
     e: 'CloudFront caches content near users, and Global Accelerator routes traffic over the AWS network to the closest healthy endpoint.' },
   { t: 'fill', q: 'Amazon RDS Performance ___ shows which SQL queries are causing the most database load.',
     o: ['Insights', 'Analyzer', 'Optimizer', 'Monitor'], a: 0,
-    e: 'Performance Insights visualizes database load and the top SQL statements and waits behind it.' },
+    e: 'Performance Insights visualizes database load and the top SQL statements and waits behind it. AWS now shows this in CloudWatch Database Insights.' },
   { t: 'mc', q: 'An HPC job needs a very fast shared file system that can load data from and save results to S3. Which service fits?',
     o: ['Amazon FSx for Lustre', 'Amazon EFS One Zone', 'Amazon S3 Glacier', 'AWS Storage Gateway'], a: 0,
     e: 'FSx for Lustre is a high-performance parallel file system that links directly to an S3 bucket.' },
@@ -416,7 +416,7 @@ addQuestions('saa-3', [
     e: 'S3 scales automatically to serve the files, and CloudFront caches them near users so few requests reach the origin.' },
 ]);
 addQuestions('saa-4', [
-  { t: 'mc', q: 'A company runs a steady EC2 fleet 24/7 but often changes instance families and Regions. Which option saves the most while staying flexible?',
+  { t: 'mc', q: 'A company runs a steady EC2 fleet 24/7 that can’t be interrupted, but it often changes instance families and Regions. Which option saves the most while staying flexible?',
     o: ['Compute Savings Plans', 'Standard Reserved Instances for one type', 'Spot Instances for the whole fleet', 'Dedicated Hosts for every instance'], a: 0,
     e: 'Compute Savings Plans apply across instance families, sizes and Regions, and also to Fargate and Lambda.' },
   { t: 'mc', q: 'Logs in S3 are read often for 30 days, rarely for the rest of the year, then never, and must be deleted after 3 years. What is the most cost-effective approach?',
