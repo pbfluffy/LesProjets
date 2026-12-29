@@ -1,5 +1,7 @@
 // Updates the claude-progress Worker (the data behind the "Claude Task Progress" iPhone widget).
 //   node push-progress.mjs tasks "Intro end screen=100" "IG profile photo=40" ...   replaces the task list
+//     add --job="Season clothes" and --state=working|waiting|done: the headline on the dashboard's To-do tab
+//     (waiting = Claude needs the owner's answer). Public data: short plain names, nothing private.
 //   node push-progress.mjs codex                                                    sends the current Codex usage
 //   node push-progress.mjs todo                                                     sends the to-do list (TODO.md)
 // The write key is read from %USERPROFILE%\.claude-progress-key (made by the owner, see README). It is never printed,
@@ -26,8 +28,10 @@ async function put(path, body) {
 
 const [cmd, ...args] = process.argv.slice(2);
 if (cmd === 'tasks') {
-  const tasks = args.map((a) => { const i = a.lastIndexOf('='); return i < 0 ? { name: a, pct: 0 } : { name: a.slice(0, i), pct: +a.slice(i + 1) }; });
-  await put('/tasks', { tasks });
+  const opt = (k) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+  const tasks = args.filter((a) => !a.startsWith('--')).map((a) => { const i = a.lastIndexOf('='); return i < 0 ? { name: a, pct: 0 } : { name: a.slice(0, i), pct: +a.slice(i + 1) }; });
+  const title = opt('job');
+  await put('/tasks', { tasks, job: title ? { title, state: opt('state') || 'working' } : null });
 } else if (cmd === 'codex') {
   const { codexUsage } = await import(pathToFileURL(SERIES).href);
   const u = codexUsage();
