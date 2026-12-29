@@ -26,7 +26,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET' || req.cache === 'no-store') return; // no-store = the page's "new version" check: always the server
   const url = new URL(req.url);
   const scope = new URL(self.registration.scope);
   const ours = url.origin === scope.origin && url.pathname.startsWith(scope.pathname);
