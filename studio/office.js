@@ -13,18 +13,27 @@ const art=(who,pose)=>CREW+who+'-'+pose+'.webp';
 /* ── Crew: the cast of the series, each with a tech job in building Montreal French ──────
    tall = how much of the square picture the character fills. */
 const DOGS = {
-  Pumba:   { roleKey:'roleP', about:{en:"Plans the work and decides when it ships",th:"วางแผนงานและตัดสินใจว่าจะปล่อยเมื่อไร"}, cv:'--pumba', art:'corgi', size:37, tall:.62, tasks:[{en:"planning the release",th:"วางแผนรีลีส"},{en:"reviewing the code",th:"รีวิวโค้ด"},{en:"fixing the roadmap",th:"ปรับ roadmap"},{en:"writing the script tool",th:"เขียนเครื่องมือทำบท"},{en:"shipping it",th:"ปล่อยรีลีส"}] },
-  'Boréal':{ roleKey:'roleB', about:{en:"Turns scripts into voices and finished episodes",th:"เปลี่ยนบทเป็นเสียงพากย์และวิดีโอ"}, cv:'--boreal', art:'bear', size:36, tall:.80, tasks:[{en:"rendering an episode",th:"เรนเดอร์ตอนใหม่"},{en:"tuning the voices",th:"ปรับเสียงพากย์"},{en:"removing a buzz",th:"ลบเสียงซ่า"},{en:"syncing the captions",th:"ซิงก์ซับไตเติล"},{en:"mixing the sound",th:"มิกซ์เสียง"}] },
-  Gigi:    { roleKey:'roleG', about:{en:"Watches everything twice before it goes out",th:"ตรวจทุกอย่างสองรอบก่อนปล่อย"}, cv:'--gigi', art:'gigi', size:36, tall:.72, tasks:[{en:"testing on a phone",th:"ทดสอบบนมือถือ"},{en:"checking captions",th:"ตรวจซับไตเติล"},{en:"hunting a bug",th:"ล่าบั๊ก"},{en:"trying to break it",th:"ลองทำให้พัง"},{en:"not approving yet",th:"ยังไม่ให้ผ่าน"}] },
-  Castor:  { roleKey:'roleC', about:{en:"Builds the dashboard and the flyers",th:"ทำแดชบอร์ดและใบปลิว"}, cv:'--castor', art:'castor', size:33, tall:.70, tasks:[{en:"building the dashboard",th:"สร้างแดชบอร์ด"},{en:"drawing the flyer",th:"ทำใบปลิว"},{en:"fixing the layout",th:"แก้เลย์เอาต์"},{en:"adding dark mode",th:"ทำโหมดมืด"},{en:"polishing buttons",th:"แต่งปุ่ม"}] },
-  Orignal: { roleKey:'roleO', about:{en:"Keeps YouTube dates and the schedule in step",th:"ดูแลวันที่บน YouTube ให้ตรงกับตาราง"}, cv:'--orignal', art:'moose', size:37, tall:.81, tasks:[{en:"reading YouTube data",th:"อ่านข้อมูล YouTube"},{en:"syncing the schedule",th:"ซิงก์ตารางลงคลิป"},{en:"counting episodes",th:"นับจำนวนตอน"},{en:"checking the dates",th:"ตรวจวันที่"},{en:"tidying the data",th:"จัดระเบียบข้อมูล"}] },
-  Grizou:  { roleKey:'roleZ', about:{en:"Publishes the site and keeps it safe",th:"ปล่อยเว็บและดูแลความปลอดภัย"}, cv:'--grizou', art:'grizzly', size:36, tall:.72, tasks:[{en:"deploying the site",th:"ดีพลอยเว็บ"},{en:"guarding the keys",th:"เฝ้ากุญแจระบบ"},{en:"watching the servers",th:"เฝ้าเซิร์ฟเวอร์"},{en:"running backups",th:"สำรองข้อมูล"},{en:"clearing the queue",th:"เคลียร์คิวงาน"}] }
+  Pumba:   { roleKey:'roleP', skills:{"en":["Planning","Code review","Releases"],"th":["วางแผน","รีวิวโค้ด","ปล่อยงาน"]}, about:{en:"Plans the work and decides when it ships",th:"วางแผนงานและตัดสินใจว่าจะปล่อยเมื่อไร"}, cv:'--pumba', art:'corgi', size:37, tall:.62, tasks:[{en:"planning the release",th:"วางแผนรีลีส"},{en:"reviewing the code",th:"รีวิวโค้ด"},{en:"fixing the roadmap",th:"ปรับ roadmap"},{en:"writing the script tool",th:"เขียนเครื่องมือทำบท"},{en:"shipping it",th:"ปล่อยรีลีส"}] },
+  'Boréal':{ roleKey:'roleB', skills:{"en":["Animation","Voices","Captions"],"th":["แอนิเมชัน","เสียงพากย์","ซับไตเติล"]}, about:{en:"Turns scripts into voices and finished episodes",th:"เปลี่ยนบทเป็นเสียงพากย์และวิดีโอ"}, cv:'--boreal', art:'bear', size:36, tall:.80, tasks:[{en:"rendering an episode",th:"เรนเดอร์ตอนใหม่"},{en:"tuning the voices",th:"ปรับเสียงพากย์"},{en:"removing a buzz",th:"ลบเสียงซ่า"},{en:"syncing the captions",th:"ซิงก์ซับไตเติล"},{en:"mixing the sound",th:"มิกซ์เสียง"}] },
+  Gigi:    { roleKey:'roleG', skills:{"en":["Testing","Accessibility","Fact checks"],"th":["ทดสอบ","ใช้งานง่ายทุกคน","ตรวจข้อเท็จจริง"]}, about:{en:"Watches everything twice before it goes out",th:"ตรวจทุกอย่างสองรอบก่อนปล่อย"}, cv:'--gigi', art:'gigi', size:36, tall:.72, tasks:[{en:"testing on a phone",th:"ทดสอบบนมือถือ"},{en:"checking captions",th:"ตรวจซับไตเติล"},{en:"hunting a bug",th:"ล่าบั๊ก"},{en:"trying to break it",th:"ลองทำให้พัง"},{en:"not approving yet",th:"ยังไม่ให้ผ่าน"}] },
+  Castor:  { roleKey:'roleC', skills:{"en":["Page design","Flyers","Mobile"],"th":["ออกแบบหน้าเว็บ","ใบปลิว","มือถือ"]}, about:{en:"Builds the pages and the flyers",th:"ทำหน้าเว็บและใบปลิว"}, cv:'--castor', art:'castor', size:33, tall:.70, tasks:[{en:"building a page",th:"สร้างหน้าเว็บ"},{en:"drawing the flyer",th:"ทำใบปลิว"},{en:"fixing the layout",th:"แก้เลย์เอาต์"},{en:"adding dark mode",th:"ทำโหมดมืด"},{en:"polishing buttons",th:"แต่งปุ่ม"}] },
+  Orignal: { roleKey:'roleO', skills:{"en":["Data","Schedules","Numbers"],"th":["ข้อมูล","ตารางเวลา","ตัวเลข"]}, about:{en:"Keeps YouTube dates and the schedule in step",th:"ดูแลวันที่บน YouTube ให้ตรงกับตาราง"}, cv:'--orignal', art:'moose', size:37, tall:.81, tasks:[{en:"reading YouTube data",th:"อ่านข้อมูล YouTube"},{en:"syncing the schedule",th:"ซิงก์ตารางลงคลิป"},{en:"counting episodes",th:"นับจำนวนตอน"},{en:"checking the dates",th:"ตรวจวันที่"},{en:"tidying the data",th:"จัดระเบียบข้อมูล"}] },
+  Grizou:  { roleKey:'roleZ', skills:{"en":["Publishing","Automation","Security"],"th":["ปล่อยเว็บ","ระบบอัตโนมัติ","ความปลอดภัย"]}, about:{en:"Publishes the site and keeps it safe",th:"ปล่อยเว็บและดูแลความปลอดภัย"}, cv:'--grizou', art:'grizzly', size:36, tall:.72, tasks:[{en:"deploying the site",th:"ดีพลอยเว็บ"},{en:"guarding the keys",th:"เฝ้ากุญแจระบบ"},{en:"watching the servers",th:"เฝ้าเซิร์ฟเวอร์"},{en:"running backups",th:"สำรองข้อมูล"},{en:"clearing the queue",th:"เคลียร์คิวงาน"}] }
 };
 /* Four fit in the room: Pumba and Gigi always, and a different pair of the others every hour. */
 const FRIENDS=['Boréal','Castor','Orignal','Grizou'], hr=new Date().getHours();
 const PLACE={ Pumba:{cx:38,foot:91}, Gigi:{cx:60,foot:91}, [FRIENDS[hr%4]]:{cx:16,foot:85,flip:true}, [FRIENDS[(hr+1)%4]]:{cx:81,foot:85} };
 const HERE=Object.keys(PLACE), here=n=>!!PLACE[n];
 
+/* PRIVACY: the titles themselves are never shown. Some are about the owner's private pages (sign-in, who may look), so each one only picks
+   a general line below. No match = not shown. Don't put names of tools, services or private pages in these lines. */
+const CHANGES={
+  flyer:['Castor',/flyer/i,"Improved the flyers","ปรับปรุงใบปลิว"],
+  office:['Castor',/pumba's office/i,"Gave the office a new look","ปรับโฉมออฟฟิศ"],
+  insta:['Boréal',/instagram|reel|stor(y|ies)/i,"Prepared new Instagram posts","เตรียมโพสต์ Instagram ใหม่"],
+  dates:['Orignal',/youtube|episode|date|week|calendar|schedule/i,"Updated the episode schedule","อัปเดตตารางตอน"],
+};
+let changes=null;
 /* ── i18n ────────────────────────────────────────────────────────────────── */
 const T = {
   en:{ sub:"The team that builds Montreal French with Pumba", watch:"Watch Montreal French with Pumba on YouTube", lbl_status:"Status", lbl_session:"Session", lbl_tasks:"Tasks logged", lbl_np:"Now playing",
@@ -118,7 +127,7 @@ for (let i=0;i<16;i++){ const m=document.createElement('div'); m.className='mote
 for (const [name,d] of Object.entries(DOGS)) {
   const card=document.createElement('article'); card.className='card mate'; card.style.setProperty('--c','var('+d.cv+')');
   card.innerHTML=`<div class="mate-pic"><img src="${art(d.art,'idle')}" style="transform-origin:50% ${Math.round((1-d.tall+.16-.263)/.474*100)}%" alt=""></div>
-    <div class="mate-info"><h3>${name}</h3><div class="mate-role" id="crole-${name}"></div><p id="about-${name}"></p>
+    <div class="mate-info"><h3>${name}</h3><div class="mate-role" id="crole-${name}"></div><p id="about-${name}"></p><ul class="mate-skills" id="skills-${name}"></ul>
     <div class="mate-task"><i></i><span id="task-${name}"></span></div></div>`;
   crewEl.appendChild(card);
 }
@@ -303,7 +312,7 @@ function applyLang(){
   $('langSeg').querySelectorAll('button').forEach(b=>b.classList.toggle('sel', b.dataset.lang===lang));
   // dynamic bits
   setStatus();
-  Object.keys(DOGS).forEach(n=>{ renderDog(n); $('crole-'+n).textContent=tr(DOGS[n].roleKey); $('about-'+n).textContent=taskText(DOGS[n].about); const pr=$('prole-'+n); if(pr) pr.textContent=tr(DOGS[n].roleKey); });
+  showChanges(); Object.keys(DOGS).forEach(n=>{ renderDog(n); $('crole-'+n).textContent=tr(DOGS[n].roleKey); $('about-'+n).textContent=taskText(DOGS[n].about); $('skills-'+n).innerHTML=taskText(DOGS[n].skills).map(s=>'<li>'+s+'</li>').join(''); const pr=$('prole-'+n); if(pr) pr.textContent=tr(DOGS[n].roleKey); });
   $('toggleBtn').innerHTML = running ? `<span class="ic">⏸</span> <span class="lbl">${tr('pause')}</span>` : `<span class="ic">▶</span> <span class="lbl">${tr('resume')}</span>`;
   const mOn=Music.isPlaying(); $('musicBtn').innerHTML=`<span class="ic">♪</span> <span class="lbl">${tr('music')}: ${mOn?tr('on'):tr('off')}</span>`;
   $('npVal').textContent = Music.isPlaying() ? Music.current() : tr('silent');
@@ -323,28 +332,29 @@ start();
 
 /* live work-log: the latest real changes to the Montreal French project (public GitHub history of this site).
    Work on other apps isn't shown. Each line goes to the friend whose job is closest. */
+function showChanges(){
+  if(!changes) return;
+  feed.innerHTML='';
+  changes.forEach(e=>{ const [who,,en,th]=CHANGES[e.k], dt=new Date(e.at), row=document.createElement('div'); row.className='ev';
+    row.innerHTML='<div class="ev-time">'+dt.getDate()+' '+MON[dt.getMonth()].charAt(0)+MON[dt.getMonth()].slice(1).toLowerCase()+'</div><div class="ev-mark" style="background:var('+DOGS[who].cv+')"></div><div class="ev-body"><b>'+who+'</b> — '+taskText({en,th})+'</div>';
+    feed.appendChild(row); });
+}
 async function loadChangelog(){
-  const KEY='studio_cl_v5', TTL=600000;
-  const MINE=/montreal french|instagram|flyer|pumba's office/i;
-  const WHO=[[/\bfix|overlap|official|correct|\bcount|bug|test/i,'Gigi'],[/sign-in|connection|refresh|people|worker|deploy|secur|token/i,'Grizou'],
-    [/reel|video|voice|sound|caption|render/i,'Boréal'],[/youtube|date|event|find|schedule|instagram/i,'Orignal'],[/flyer|tab|row|calendar|label|layout|picture|filter|week/i,'Castor']];
-  function show(list){
-    window.__CL=true; feed.innerHTML='';
-    list.forEach(e=>{ const d=DOGS[e.who]||DOGS.Pumba, dt=new Date(e.at), row=document.createElement('div'); row.className='ev';
-      row.innerHTML='<div class="ev-time">'+dt.getDate()+' '+MON[dt.getMonth()].charAt(0)+MON[dt.getMonth()].slice(1).toLowerCase()+'</div><div class="ev-mark" style="background:var('+d.cv+')"></div><div class="ev-body"><b>'+esc(DOGS[e.who]?e.who:'Pumba')+'</b> — '+esc(e.text)+'</div>';
-      feed.appendChild(row); });
-    curSrcKey='src_live'; renderSrc();
-  }
-  try{ const o=JSON.parse(localStorage.getItem(KEY)||'null'); if(o&&Date.now()-o.ts<TTL&&Array.isArray(o.list)&&o.list.length){ show(o.list); return; } }catch(e){}
+  const KEY='studio_cl_v6', TTL=600000;
+  const ok=l=>Array.isArray(l)&&l.length&&l.every(e=>Object.hasOwn(CHANGES,e.k)&&!isNaN(new Date(e.at)));
+  const show=l=>{ window.__CL=true; changes=l; showChanges(); curSrcKey='src_live'; renderSrc(); };
+  try{ for(const k of ['studio_cl_v4','studio_cl_v5']) localStorage.removeItem(k); // older copies kept the full titles
+    const o=JSON.parse(localStorage.getItem(KEY)||'null'); if(o&&Date.now()-o.ts<TTL&&ok(o.list)){ show(o.list); return; } }catch(e){}
   try{
     const got=await fetch('https://api.github.com/repos/pbfluffy/LesProjets/commits?per_page=100').then(r=>r.json());
     if(!Array.isArray(got)) throw new Error('no list');
-    const list=got.map(c=>({at:c.commit.author.date,text:c.commit.message.split('\n')[0]})).filter(c=>MINE.test(c.text)).slice(0,10)
-      .map(c=>({at:c.at, who:(WHO.find(w=>w[0].test(c.text))||[0,'Pumba'])[1],
-        text:c.text.replace(/\s*\(#\d+\)$/,'').replace(/^montreal french:?\s*/i,'').replace(/^./,x=>x.toUpperCase())}));
-    if(!list.length) throw new Error('empty');
+    const seen=new Set(), list=[];
+    for(const c of got){ const t=c.commit.message.split('\n')[0]; if(!/montreal.french|instagram|flyer|pumba's office/i.test(t)) continue;
+      const k=Object.keys(CHANGES).find(k=>CHANGES[k][1].test(t)), at=c.commit.author.date, day=k+new Date(at).toDateString();
+      if(k&&!seen.has(day)&&list.length<8){ seen.add(day); list.push({at,k}); } } // one line per kind and day
+    if(!ok(list)) throw new Error('empty');
     try{ localStorage.setItem(KEY,JSON.stringify({ts:Date.now(),list})); }catch(e){}
     show(list);
-  }catch(e){ window.__CL=false; } // GitHub not reachable: the built-in tasks keep the log alive
+  }catch(e){ window.__CL=false; } // not reachable: the built-in tasks keep the log alive
 }
 loadChangelog();
