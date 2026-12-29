@@ -106,6 +106,7 @@ dialog.flyer{border:0;border-radius:18px;padding:18px;background:var(--card);col
 dialog.flyer::backdrop{background:rgba(20,10,6,.6)}
 .flyer h2{margin:0 0 10px}.flyer .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .flyer .seg button{background:transparent;color:var(--ink);border:1px solid var(--line)}.flyer .seg button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.flyer select{flex:1;min-width:0;font:inherit;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 .flyer img{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:10px;background:var(--bg)}
 .flyer .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:flex-end}
 .yt{font-size:12px;color:var(--mute);margin-top:4px}.yt.diff{color:var(--warn);font-weight:700}.yt .btn{margin-top:4px}
@@ -324,6 +325,13 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
 </main>
 <dialog class="flyer" id="flyerDlg" aria-labelledby="flyerTitle">
   <h2 id="flyerTitle">Instagram flyer</h2>
+  <div class="row seg" role="group" aria-label="Flyer style">
+    <button class="btn sm" type="button" data-look="week" aria-pressed="true">Picture week</button>
+    <button class="btn sm" type="button" data-look="one" aria-pressed="false">One episode</button>
+    <button class="btn sm" type="button" data-look="phrase" aria-pressed="false">Learn a phrase</button>
+    <button class="btn sm" type="button" data-look="list" aria-pressed="false">Date list</button>
+  </div>
+  <label class="row hidden" id="flyerEpRow">Episode <select id="flyerEp"></select></label>
   <div class="row seg" role="group" aria-label="Flyer size">
     <button class="btn sm" type="button" data-fmt="post" aria-pressed="true">Post 4:5</button>
     <button class="btn sm" type="button" data-fmt="story" aria-pressed="false">Story 9:16</button>
@@ -1037,6 +1045,125 @@ async function flyFresh() {
   if (!ytRun && Date.now() - ytReadAt > 6e5) { if (viewer) ytRun = relLoad().finally(() => { ytRun = null; }); else if (ytState === 'connected') ytSync(); }
   if (ytRun) await Promise.race([ytRun, new Promise((ok) => setTimeout(ok, 6000))]);
 }
+// ---- Three picture styles (2026-12-29, owner: the one picture was always the same): "week" = the next 7 episodes, each with its own
+// scene and character; "one" = one episode with a funny line; "phrase" = one useful phrase. The scenes, poses and lines come from
+// flyer/scenes.json (small copies, made by make-flyer-assets.cjs in the private series folder, booked episodes only).
+// An episode without a row there gets the usual Mont-Royal picture in "week" and isn't offered in the other two.
+let flyLook = 'week', flyEp = null, flyScenes = null;
+const flyPics = {}, flyPic = (src) => (flyPics[src] ??= loadImg(src).catch((e) => { delete flyPics[src]; throw e; }));
+async function flySceneData() {
+  flyScenes ??= fetch('flyer/scenes.json').then((r) => { if (!r.ok) throw new Error('Could not load the scenes'); return r.json(); }).catch((e) => { flyScenes = null; throw e; });
+  return flyScenes;
+}
+const okName = (f) => /^[a-z0-9-]+$/.test(f), bgOf = (sc) => (sc && okName(sc.bg) ? `flyer/bg/${sc.bg}.webp` : 'flyer/bg.jpg'), poseOf = (f) => (okName(f) ? `flyer/cast/${f}.webp` : 'flyer/corgi.webp');
+const flyDay = (e) => fmt(e.at, MTL, { weekday: 'short', day: 'numeric', month: 'short' });
+// Picture cropped to fill a box (fy: 0 = keep the top, 1 = keep the bottom).
+function cover(x, im, bx, by, w, h, fy = .5) { const k = Math.max(w / im.width, h / im.height), sw = w / k, sh = h / k; x.drawImage(im, (im.width - sw) / 2, (im.height - sh) * fy, sw, sh, bx, by, w, h); }
+// Text in at most `rows` balanced lines, as large as fits. Returns { size, rows: [...] }.
+function wrapFit(x, text, tpl, size, min, max, rows) {
+  const words = text.split(/ (?![!?:;»])/);
+  for (; ; size -= 2) {
+    x.font = tpl.replace('#', size); let best = null;
+    for (let r = 1; r <= rows && !best; r++) {
+      let lo = max * .3;
+      const lay = (lim) => { const out = ['']; for (const w of words) { const t = out[out.length - 1] ? out[out.length - 1] + ' ' + w : w; if (x.measureText(t).width <= lim || !out[out.length - 1]) out[out.length - 1] = t; else out.push(w); } return out; };
+      if (lay(max).length > r) continue;
+      while (lo < max && lay(lo).length > r) lo += 10;
+      best = lay(Math.min(lo, max));
+    }
+    if (best && (best.every((t) => x.measureText(t).width <= max) || size <= min)) return { size, rows: best };
+    if (size <= min) return { size, rows: [clip(x, text, max)] };
+  }
+}
+function flyFooter(x, qr, W, y, pad = 44) {
+  const fh = 144, q = fh - 24, fx = pad + q + 40, fw = W - pad - 30 - fx;
+  x.fillStyle = C.brick; x.beginPath(); x.roundRect(pad, y, W - pad * 2, fh, 28); x.fill();
+  x.fillStyle = '#fff'; x.beginPath(); x.roundRect(pad + 12, y + 12, q, q, 14); x.fill();
+  x.drawImage(qr, pad + 18, y + 18, q - 12, q - 12);
+  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = C.white;
+  fitSize(x, 'Watch on YouTube ▶', '600 #px Fredoka', 46, 26, fw); x.fillText('Watch on YouTube ▶', fx, y + 56);
+  x.fillStyle = C.amber; fitSize(x, 'youtube.com/@PumbaFluffyDaily', '800 #px "Nunito Sans"', 36, 20, fw); x.fillText('youtube.com/@PumbaFluffyDaily', fx, y + 98);
+  x.fillStyle = C.white; fitSize(x, 'Scan the code for the full playlist', '600 #px "Nunito Sans"', 24, 16, fw); x.fillText('Scan the code for the full playlist', fx, y + 128);
+}
+// A filled label; returns its width.
+function pill(x, text, font, px, py, h, bg, ink, r = h / 2) {
+  x.font = font; const w = x.measureText(text).width + h * .8; x.fillStyle = bg; x.beginPath(); x.roundRect(px, py, w, h, r); x.fill();
+  x.fillStyle = ink; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(text, px + h * .4, py + h / 2 + 1); return w;
+}
+const toBlob = (cv) => new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('no picture'))), 'image/png'));
+function flyCanvas(kind) { const L = FLY[kind], cv = document.createElement('canvas'); cv.width = L.W; cv.height = L.H; return [L, cv, cv.getContext('2d')]; }
+async function drawWeek(kind) {
+  const assets = await flyAssets(), data = await flySceneData(), list = flyList().slice(0, 7); flyDrawn = flySig(flyList());
+  if (!list.length) throw new Error('no coming episodes to show');
+  const art = await Promise.all(list.map(async (e) => { const sc = data[e.n]; return Promise.all([flyPic(bgOf(sc)), sc ? flyPic(poseOf(sc.fun[sc.fun.by])) : assets[3]]); }));
+  const [L, cv, x] = flyCanvas(kind), story = kind === 'story', pad = 44, gap = 16, y0 = story ? 250 : 34;
+  x.fillStyle = '#1f3b57'; x.fillRect(0, 0, L.W, L.H);
+  // "This week" only when all of them come out within a week.
+  const head = list[list.length - 1].at - Date.now() < 7.5 * 864e5 ? 'This week with Pumba' : 'Coming up with Pumba';
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = C.white; fitSize(x, head, '600 #px Fredoka', 82, 50, L.W - pad * 2); x.fillText(head, L.W / 2, y0 + 78);
+  const sub = 'A new Québec French episode every day, 3 PM Montreal time'; x.fillStyle = '#ffd98a'; fitSize(x, sub, '800 #px "Nunito Sans"', 32, 20, L.W - pad * 2); x.fillText(sub, L.W / 2, y0 + 130);
+  const top = y0 + 160, rows = 1 + Math.ceil((list.length - 1) / 3), h = (L.footY - 26 - top - gap * (rows - 1)) / rows, w3 = (L.W - pad * 2 - gap * 2) / 3;
+  list.forEach((e, i) => {
+    const big = i === 0, r = big ? 0 : 1 + Math.floor((i - 1) / 3), c = big ? 0 : (i - 1) % 3, w = big ? L.W - pad * 2 : w3, tx = pad + c * (w3 + gap), ty = top + r * (h + gap);
+    x.save(); x.beginPath(); x.roundRect(tx, ty, w, h, 26); x.clip();
+    cover(x, art[i][0], tx, ty, w, h, .55);
+    const sz = big ? h * 1.4 : Math.min(h * 1.12, w * 1.12); x.drawImage(art[i][1], big ? tx + w - sz - 60 : tx + w - sz + 16, ty + h - sz * (big ? .86 : .94), sz, sz);
+    const gh = big ? 150 : 104, g = x.createLinearGradient(0, ty + h - gh, 0, ty + h); g.addColorStop(0, 'rgba(20,10,5,0)'); g.addColorStop(.6, 'rgba(20,10,5,.86)'); g.addColorStop(1, 'rgba(20,10,5,.92)'); x.fillStyle = g; x.fillRect(tx, ty + h - gh, w, gh);
+    pill(x, flyDay(e), `800 ${big ? 32 : 23}px "Nunito Sans"`, tx + 12, ty + 12, big ? 54 : 40, C.amber, C.dark, 12);
+    x.fillStyle = '#fff'; x.textBaseline = 'alphabetic'; fitSize(x, e.title, '600 #px Fredoka', big ? 46 : 28, big ? 30 : 20, w - 32); x.fillText(clip(x, e.title, w - 32), tx + 16, ty + h - (big ? 24 : 16));
+    x.restore();
+  });
+  flyFooter(x, assets[assets.length - 1], L.W, L.footY); return toBlob(cv);
+}
+// "one" and "phrase": the chosen episode, or the next one that has a scene.
+async function flyPick() {
+  const data = await flySceneData(), list = flyList(), can = list.filter((e) => data[e.n]); flyDrawn = flySig(list);
+  if (!can.length) throw new Error('no coming episode has a scene yet. Try Date list.');
+  const e = can.find((q) => q.n === flyEp) || can[0]; flyEp = e.n;
+  const sel = $('flyerEp'); sel.replaceChildren(...can.map((q) => { const o = document.createElement('option'); o.value = q.n; o.textContent = `${flyDay(q)} · ${q.title}`; o.selected = q.n === e.n; return o; }));
+  return [e, data[e.n]];
+}
+async function drawOne(kind) {
+  const assets = await flyAssets(), [e, sc] = await flyPick(), t = sc.fun, story = kind === 'story';
+  const [bg, a, b] = await Promise.all([flyPic(bgOf(sc)), flyPic(poseOf(t.left)), flyPic(poseOf(t.right))]);
+  const [L, cv, x] = flyCanvas(kind), pad = 44, y0 = story ? 262 : 44, panel = L.footY - 116;
+  x.fillStyle = C.cream; x.fillRect(0, 0, L.W, L.H); cover(x, bg, 0, 0, L.W, panel + 60);
+  pill(x, 'Montreal French with Pumba', '600 34px Fredoka', pad, y0, 64, C.brick, C.white);
+  // Speech bubble: as tall as its text, the tail points at the one who speaks.
+  const by = y0 + 92, bw = L.W - 120, fr = wrapFit(x, t.fr, '600 #px Fredoka', 76, 44, bw - 80, 2), lh = fr.size * 1.08;
+  const en = wrapFit(x, t.en, '600 #px "Nunito Sans"', 36, 24, bw - 80, 1), bh = 62 + fr.rows.length * lh + en.size + 26;
+  // The two friends, standing on the panel's edge. They shrink if the bubble is tall, so it never touches a face.
+  const room = panel - (by + bh), sz = Math.min(story ? 900 : 780, room / .82), base = panel + sz * .06;
+  x.drawImage(a, Math.max(-60, L.W * .25 - sz / 2 - 10), base - sz, sz, sz); x.drawImage(b, Math.min(L.W + 40 - sz, L.W * .75 - sz / 2 + 10), base - sz, sz, sz);
+  x.fillStyle = '#fff'; x.shadowColor = 'rgba(43,26,18,.28)'; x.shadowOffsetY = 8; x.shadowBlur = 10; x.beginPath(); x.roundRect(60, by, bw, bh, 40); x.fill(); x.shadowColor = 'transparent'; x.shadowBlur = x.shadowOffsetY = 0;
+  const px = t.by === 'left' ? L.W * .3 : L.W * .7; x.beginPath(); x.moveTo(px - 26, by + bh - 2); x.lineTo(px + 26, by + bh - 2); x.lineTo(px, by + bh + 30); x.fill();
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = C.dark; x.font = `600 ${fr.size}px Fredoka`; fr.rows.forEach((r, i) => x.fillText(r, L.W / 2, by + 30 + fr.size * .92 + i * lh));
+  x.fillStyle = '#6b5548'; x.font = `600 ${en.size}px "Nunito Sans"`; x.fillText(en.rows[0], L.W / 2, by + bh - 34);
+  x.fillStyle = C.cream; x.beginPath(); x.roundRect(0, panel, L.W, L.H - panel, [48, 48, 0, 0]); x.fill();
+  const w = pill(x, flyDay(e), '600 38px Fredoka', pad, panel + 26, 66, C.amber, C.dark, 18), tail = `${e.title} · ${epLabel(e)}`;
+  x.fillStyle = C.dark; fitSize(x, tail, '600 #px Fredoka', 40, 24, L.W - pad * 2 - w - 22); x.fillText(clip(x, tail, L.W - pad * 2 - w - 22), pad + w + 22, panel + 60);
+  flyFooter(x, assets[assets.length - 1], L.W, L.footY); return toBlob(cv);
+}
+async function drawPhrase(kind) {
+  const assets = await flyAssets(), [e, sc] = await flyPick(), t = sc.say, story = kind === 'story';
+  const [bg, a, b] = await Promise.all([flyPic(bgOf(sc)), flyPic(poseOf(t.left)), flyPic(poseOf(t.right))]);
+  const [L, cv, x] = flyCanvas(kind), pad = 44, panel = L.footY - 392;
+  x.fillStyle = C.cream; x.fillRect(0, 0, L.W, L.H); cover(x, bg, 0, 0, L.W, panel + 60);
+  pill(x, 'Montreal French with Pumba', '600 34px Fredoka', pad, story ? 262 : 44, 64, C.brick, C.white);
+  const sz = story ? 800 : 690, base = panel + sz * .1;
+  x.drawImage(a, L.W * .27 - sz / 2, base - sz, sz, sz); x.drawImage(b, L.W * .73 - sz / 2, base - sz, sz, sz);
+  x.fillStyle = C.cream; x.beginPath(); x.roundRect(0, panel, L.W, L.H - panel, [48, 48, 0, 0]); x.fill();
+  x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = C.green; x.font = '800 32px "Nunito Sans"'; x.fillText('Say it like a Montrealer', L.W / 2, panel + 58);
+  const fr = wrapFit(x, t.fr, '600 #px Fredoka', 104, 60, L.W - 90, 1), big = fr.rows[0].endsWith('…') || fr.size <= 60 ? wrapFit(x, t.fr, '600 #px Fredoka', 74, 40, L.W - 90, 2) : fr;
+  const lh = big.size * 1.06, mid = panel + 158 - ((big.rows.length - 1) * lh) / 2;
+  x.fillStyle = C.brick; x.font = `600 ${big.size}px Fredoka`; big.rows.forEach((r, i) => x.fillText(r, L.W / 2, mid + big.size * .34 + i * lh));
+  const en = wrapFit(x, t.en, '600 #px "Nunito Sans"', 36, 24, L.W - 90, 1); x.fillStyle = '#6b5548'; x.font = `600 ${en.size}px "Nunito Sans"`; x.fillText(en.rows[0], L.W / 2, panel + 272);
+  const day = flyDay(e), tail = `${e.title} · ${epLabel(e)}`; x.font = '600 36px Fredoka'; const dw = x.measureText(day).width + 62 * .8;
+  fitSize(x, tail, '600 #px Fredoka', 36, 22, L.W - pad * 2 - dw - 20); const f2 = x.font, tw = x.measureText(tail).width, sx = (L.W - dw - 20 - tw) / 2;
+  pill(x, day, '600 36px Fredoka', sx, panel + 306, 62, C.amber, C.dark, 16); x.font = f2; x.fillStyle = C.dark; x.fillText(tail, sx + dw + 20, panel + 338);
+  flyFooter(x, assets[assets.length - 1], L.W, L.footY); return toBlob(cv);
+}
+const FLYDRAW = { week: drawWeek, one: drawOne, phrase: drawPhrase, list: (k) => drawFlyer(k) };
 async function drawFlyer(kind) {
   const L = FLY[kind], [bg, ...rest] = await flyAssets(), qr = rest.pop(), cast = rest;
   const cv = document.createElement('canvas'); cv.width = L.W; cv.height = L.H; const x = cv.getContext('2d');
@@ -1096,30 +1223,36 @@ async function drawFlyer(kind) {
   return new Promise((ok) => cv.toBlob(ok, 'image/png'));
 }
 // Called by render() (every 30 s and after each reading): an open flyer whose list has changed, say at 3 PM, is drawn again.
-let flyBusy = false;
+let flyBusy = false, flyTurn = 0;
 flyKeep = () => { if ($('flyerDlg').open && !flyBusy && flyDrawn && flyDrawn !== flySig(flyList())) showFlyer(); };
 async function showFlyer() {
   flyBusy = true;
   const img = $('flyerImg'); img.removeAttribute('src'); img.alt = 'Drawing the flyer…';
   for (const b of document.querySelectorAll('#flyerDlg [data-fmt]')) b.setAttribute('aria-pressed', b.dataset.fmt === flyFmt);
+  for (const b of document.querySelectorAll('#flyerDlg [data-look]')) b.setAttribute('aria-pressed', b.dataset.look === flyLook);
+  $('flyerEpRow').classList.toggle('hidden', flyLook !== 'one' && flyLook !== 'phrase');
+  const turn = ++flyTurn; flyBlob = null; // two quick taps: only the last one may show its picture
   try {
     await flyFresh();
-    flyBlob = await drawFlyer(flyFmt);
+    const blob = await FLYDRAW[flyLook](flyFmt); if (turn !== flyTurn) return;
+    flyBlob = blob;
     if (flyUrl) URL.revokeObjectURL(flyUrl); flyUrl = URL.createObjectURL(flyBlob);
-    img.src = flyUrl; img.alt = 'Flyer preview: the release schedule as an Instagram ' + flyFmt;
-    const file = new File([flyBlob], `montreal-french-${flyFmt}.png`, { type: 'image/png' });
+    img.src = flyUrl; img.alt = `Flyer preview: ${{ week: 'the next seven episodes in pictures', one: 'one episode', phrase: 'a phrase to learn', list: 'the release dates' }[flyLook]}, as an Instagram ${flyFmt}`;
+    const file = new File([flyBlob], `montreal-french-${flyLook}-${flyFmt}.png`, { type: 'image/png' });
     $('flyerShare').classList.toggle('hidden', !navigator.canShare?.({ files: [file] }));
-  } catch (err) { img.alt = 'Could not draw the flyer: ' + err.message; }
-  finally { flyBusy = false; }
+  } catch (err) { if (turn === flyTurn) img.alt = 'Could not draw the flyer: ' + err.message; }
+  finally { if (turn === flyTurn) flyBusy = false; }
 }
 $('flyerBtn').addEventListener('click', () => { $('flyerDlg').showModal(); showFlyer(); });
 $('flyerClose').addEventListener('click', () => $('flyerDlg').close());
 for (const b of document.querySelectorAll('#flyerDlg [data-fmt]')) b.addEventListener('click', () => { flyFmt = b.dataset.fmt; showFlyer(); });
-$('flyerSave').addEventListener('click', () => { if (!flyUrl) return; const a = document.createElement('a'); a.href = flyUrl; a.download = `montreal-french-${flyFmt}.png`; a.click(); });
+for (const b of document.querySelectorAll('#flyerDlg [data-look]')) b.addEventListener('click', () => { flyLook = b.dataset.look; showFlyer(); });
+$('flyerEp').addEventListener('change', (ev) => { flyEp = Number(ev.target.value); showFlyer(); });
+$('flyerSave').addEventListener('click', () => { if (!flyBlob) return; const a = document.createElement('a'); a.href = flyUrl; a.download = `montreal-french-${flyLook}-${flyFmt}.png`; a.click(); });
 // On a phone, Share opens the system sheet, where Instagram is one of the targets.
 $('flyerShare').addEventListener('click', async () => {
   if (!flyBlob) return;
-  try { await navigator.share({ files: [new File([flyBlob], `montreal-french-${flyFmt}.png`, { type: 'image/png' })], title: 'Montreal French with Pumba' }); }
+  try { await navigator.share({ files: [new File([flyBlob], `montreal-french-${flyLook}-${flyFmt}.png`, { type: 'image/png' })], title: 'Montreal French with Pumba' }); }
   catch (err) { if (err.name !== 'AbortError') console.warn('Share failed:', err); }
 });
 
