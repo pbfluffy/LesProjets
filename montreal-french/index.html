@@ -29,15 +29,11 @@ h1,h2{font-family:Fredoka,system-ui,sans-serif;font-weight:600;line-height:1.05;
 h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:26px;margin-bottom:14px}
 .hero{background:var(--brick);color:#fff8f0}
 .hero .sub{opacity:.85;margin:6px 0 22px}
-.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:end}
+.top{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:stretch}
 .next{background:rgba(0,0,0,.18);border-radius:18px;padding:18px 22px}
 .next .lbl{font-size:14px;opacity:.85}.next .ep{font-family:Fredoka;font-size:clamp(22px,3vw,30px);font-weight:600;margin:2px 0}
 .next .cd{font-family:Fredoka;font-size:clamp(34px,5vw,52px);color:var(--amber);line-height:1.1;white-space:nowrap}
 .next .when{font-size:14px;opacity:.9}
-.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.fig1{background:rgba(255,255,255,.12);border-radius:14px;padding:12px 14px}
-.fig1 .sub{display:block;margin-top:4px;font-size:12px;opacity:.8}
-.fig1 b{display:block;font-family:Fredoka;font-size:30px;line-height:1.1}.fig1 span{font-size:13px;opacity:.9}
 /* Release calendar: one card per release day, a date tile on the left and the episode on the right. Cards wrap
    (two across on a phone, six or seven on a wide screen), so titles and statuses never get squeezed or clipped. */
 .strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:10px;margin-top:26px}
@@ -101,7 +97,16 @@ a{color:var(--green)}
 .btn.ghost{background:transparent;color:inherit;border:1px solid currentColor}
 .btn.sm{min-height:36px;padding:6px 12px;font-size:13px;border-radius:10px}
 .ytbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 18px;font-size:14px}
-.ytbar .msg{opacity:.92}
+/* YouTube status: state, how many episodes are out and scheduled, and any message that needs reading */
+.yts{display:flex;flex-direction:column;padding:18px 22px;border-radius:18px;background:rgba(0,0,0,.18)}
+.yth{display:flex;align-items:center;gap:9px;font-size:14px}.yth>span{margin-left:auto;font-size:13px;opacity:.85;white-space:nowrap}
+.yts .dot{flex:none;width:9px;height:9px;border-radius:50%;background:#ffffff80}.yts.ok .dot{background:#7fd6a0}.yts.bad .dot{background:var(--amber)}
+.yts.busy .dot{animation:ytsp 1s ease-in-out infinite alternate}@keyframes ytsp{to{opacity:.25}}@media (prefers-reduced-motion:reduce){.yts.busy .dot{animation:none}}
+.ytsb{display:flex;gap:3px;height:8px;margin:16px 0 12px}.ytsb i{border-radius:4px;min-width:6px}
+.ytsk{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;font-size:14px}.ytsk span{display:inline-flex;align-items:baseline;gap:6px}.ytsk b{font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ytsk span::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--k)}.ytsk .all::before{display:none}.ytsk .all{margin-left:auto;font-size:13px;opacity:.85}.ytsk .all b{font-size:inherit}
+.ytsu{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin-top:auto;font-size:14px}.ytsu::before{content:"";flex:0 0 100%;height:1px;background:#ffffff26;margin:14px 0 10px}.ytsu>b{margin-left:auto;font-variant-numeric:tabular-nums}.ytsu .sub{flex:0 0 100%;font-size:13px;opacity:.85}
+.ytmsg{margin:0 0 18px;font-size:14px;line-height:1.45}.ytmsg.warn{color:var(--amber);font-weight:700}.ytmsg[hidden]{display:none}
 /* Auto refresh switch: the words say On or Off too, so it never depends on colour alone. */
 .auto{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .auto i{position:relative;flex:none;width:38px;height:22px;border-radius:11px;border:2px solid currentColor;opacity:.8}.auto i::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:currentColor;transition:transform .15s}
@@ -266,10 +271,12 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
   <h1>Montreal French with Pumba: release schedule</h1>
   <p class="sub">One episode a day at 3 PM Montreal time. Upload up to 10 a day, scheduled ahead.</p>
   <div class="tabs" role="tablist" aria-label="Views"><button class="btn sm" type="button" role="tab" data-tab="schedule" aria-selected="true">Schedule</button><button class="btn sm" type="button" role="tab" data-tab="year" aria-selected="false">Year plan</button><button class="btn sm" type="button" role="tab" data-tab="todo" aria-selected="false">To-do<span class="cnt hidden" id="tdCnt"></span></button></div>
-  <div class="ytbar"><button class="btn sm ownonly" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost ownonly hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><button class="auto" id="autoBtn" type="button" role="switch" aria-checked="true" title="While this page is open: To-do every 30 seconds, Instagram every 5 minutes, YouTube every 10 minutes"><i aria-hidden="true"></i><span id="autoTx">Auto refresh</span></button><span class="msg" id="ytMsg">Checking the YouTube connection…</span></div>
+  <div class="ytbar"><button class="btn sm ownonly" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost ownonly hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><button class="auto" id="autoBtn" type="button" role="switch" aria-checked="true" title="While this page is open: To-do every 30 seconds, Instagram every 5 minutes, YouTube every 10 minutes"><i aria-hidden="true"></i><span id="autoTx">Auto refresh</span></button></div>
+  <p class="ytmsg" id="ytMsg" role="status" hidden></p>
   <div class="top sched">
     <div class="next" id="next"><div class="lbl">Loading the schedule…</div></div>
-    <div class="figs ownonly" id="figs"></div>
+    <section class="yts" id="yts" aria-label="Episodes on YouTube"><div class="yth"><i class="dot" aria-hidden="true"></i><b id="ytsT">Checking YouTube…</b><span id="ytsAgo"></span></div>
+      <div id="ytsN"></div><div class="ytsu ownonly" id="figs"></div></section>
   </div>
   <section class="week sched" id="week" aria-label="This week"></section>
   <details class="more sched"><summary>All episodes still to come</summary>
@@ -585,7 +592,7 @@ async function loadReels(){
   const msg=document.getElementById('igMsg'),box=document.getElementById('reels');igAt=Date.now();
   try{
     const r=await fetch(IG_STATUS,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
-    const d=await r.json(),sig=JSON.stringify([d.reels,d.today,d.dryRun]);checkedAt=Date.now();
+    const d=await r.json(),sig=JSON.stringify([d.reels,d.today,d.dryRun]);
     // Auto refresh asks every few minutes: redraw only when something changed, so nobody loses their place.
     if(igSig===sig&&!igFail)return;
     const list=(d.reels||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));
@@ -671,7 +678,6 @@ const yearReady=fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json()
 // reach TODO.md. That Worker is public, so only short task names go in it; everything from it is escaped all the same.
 // due is "by 2027-01-31", "from 2027-01-01" or plain words. The days are Bangkok days, where the owner is.
 const TODO_URL='https://claude-progress.pbfluffygaming.workers.dev/';
-let checkedAt=0; // when any of the live sources last answered (shown next to the Auto refresh switch)
 let todo=null,todoFail=false,todoAt=0;try{todo=JSON.parse(localStorage.getItem('mfTodo')||'null')}catch(e){}
 function tdDue(due,today){
   const m=/^(by|from) (\d{4}-\d\d-\d\d)$/.exec(due||'');if(!m||isNaN(Date.parse(m[2])))return {sort:'9',left:null,words:due?due[0].toUpperCase()+due.slice(1):'Any time'};
@@ -726,7 +732,7 @@ function renderTodo(){
 async function loadTodo(){
   if(Date.now()-todoAt<30000)return;todoAt=Date.now();
   try{const res=await fetch(TODO_URL,{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);const j=await res.json();if(!Array.isArray(j?.todo?.items))throw new Error('no list');
-    todo={at:j.todo.at,items:j.todo.items,job:j.job||null,tasks:j.tasks||[],pAt:j.at};todoFail=false;checkedAt=Date.now();try{localStorage.setItem('mfTodo',JSON.stringify(todo))}catch(e){}}
+    todo={at:j.todo.at,items:j.todo.items,job:j.job||null,tasks:j.tasks||[],pAt:j.at};todoFail=false;try{localStorage.setItem('mfTodo',JSON.stringify(todo))}catch(e){}}
   catch(e){todoFail=true;todoAt=0}
   renderTodo();
 }
@@ -756,7 +762,6 @@ function render(){
     const ok=nxA.st===SM.scheduled,warn=ok||viewer?'':nxA.src==='plan'&&!ytEps.length?'From the year plan: refresh from YouTube to confirm':'Not scheduled on YouTube yet';
     nEl.innerHTML=`<div class="lbl">Next release</div><div class="ep">${epLabel(nxA)}: ${esc(nxA.title)}</div><div class="cd">${d?d+'d ':''}${h}h ${String(m).padStart(2,'0')}m</div><div class="when">${esc(fmt(nxA.at,MTL,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}))} Montreal · ${esc(fmt(nxA.at,BKK,{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} Bangkok</div>${ok?'':`<div class="when" style="color:var(--amber);font-weight:700">${warn}</div>`}`}
   else nEl.innerHTML='<div class="lbl">Next release</div><div class="ep">Nothing planned</div>';
-  const live=every.filter(x=>x.st===SM.live).length,sch=every.filter(x=>x.st===SM.scheduled).length;
   // From the upload log (deleted copies included); an episode whose video isn't in the log yet still counts by its upload day.
   const today=dayKey(now,BKK),logged=new Set(uploads.map(u=>u.v));
   const upToday=uploads.filter(u=>dayKey(Date.parse(u.at),BKK)===today).length+eps.filter(e=>e.uploadedOn===today&&!logged.has(videoIdOf(e.url))).length;
@@ -764,7 +769,7 @@ function render(){
   // The 11th upload was refused once (11 Dec), yet 13 went through between 13 Dec 17:24 and 14 Dec 08:18 Bangkok, so
   // which window YouTube uses isn't certain: the Bangkok day is the main figure, the last 24 h is shown under it.
   const sub24=last24.length?`<span class="sub">${last24.length} in the last 24 h${last24.length>=LIMIT?', a slot frees at '+esc(fmt(Date.parse(last24[last24.length-LIMIT].at)+864e5,BKK,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+' Bangkok':''}</span>`:'';
-  document.getElementById('figs').innerHTML=`<div class="fig1"><b>${live}</b><span>live</span></div><div class="fig1"><b>${sch}</b><span>scheduled, waiting</span></div><div class="fig1"><b>${upToday}/${LIMIT}</b><span>uploads today (Bangkok)</span>${sub24}</div>`;
+  document.getElementById('figs').innerHTML=`<span>Uploaded today (Bangkok)</span><b>${upToday} of ${LIMIT}</b>${sub24}`;
   const pub=eps.filter(e=>effective(e)==='live'),rest=eps.filter(e=>effective(e)!=='live');
   const prow=e=>{const r=Date.parse(e.release||''),link=/^https:\/\//.test(e.url||''),inner=`<span class="pd">${isNaN(r)?'No date':esc(fmt(r,MTL,{weekday:'short',day:'numeric',month:'short'}))}</span><span class="pt"><b>${epLabel(e)}</b>${esc(e.title)}</span><span class="pw">${link?'Watch ↗':''}</span>`;return link?`<a class="prow" href="${esc(e.url)}" target="_blank" rel="noopener">${inner}</a>`:`<div class="prow">${inner}</div>`};
   document.getElementById('strip').innerHTML=pubFold('strip',pub,`<div class="publist">${pub.map(prow).join('')}</div>`)+rest.map(e=>{const s=SM[effective(e)]||SM.todo,r=e.release?Date.parse(e.release):null,isNx=nx&&nx.id===e.id;
@@ -841,10 +846,11 @@ const YT_API = 'https://www.googleapis.com/youtube/v3/';
 const SERIES = 'Montreal French with Pumba'; // anywhere in the title: since the 22 Dec 2026 retitle it comes last ("… | Montreal French with Pumba Ep. 15")
 const SERIES_PL = 'PLfcmum8PTRj0'; // the public series playlist
 let ytToken = null, ytState = 'unknown', ytBusy = false, ytChannel = ''; // ytChannel: title (@handle) of the connected channel; ytState: unknown | connected | not_connected | error
-const ytMsg = (t, warn) => { $('ytMsg').textContent = t; $('ytMsg').style.color = warn ? 'var(--amber)' : ''; };
+const ytMsg = (t, warn) => { const m = $('ytMsg'); m.textContent = t; m.hidden = !t; m.classList.toggle('warn', !!warn); ytPanel(); };
 function ytShowState() {
   $('ytBtn').textContent = ytState === 'connected' ? 'Refresh from YouTube' : 'Connect YouTube';
   $('ytOff').classList.toggle('hidden', ytState !== 'connected');
+  ytPanel();
 }
 async function ytWorker(path) {
   const id = await auth.currentUser.getIdToken();
@@ -871,15 +877,22 @@ const videoIdOf = (url) => (String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/sho
 const epNumOf = (title) => { const x = title.match(/\bHoliday Extra (\d+)\b/); if (x) return 900 + +x[1]; const m = title.match(/\bEp\.\s*(\d+)\b/); return m ? +m[1] : /start here/i.test(title) ? 0 : null; };
 let ytRun = null, ytReadAt = 0; // ytRun: the sync under way, so the flyer can wait for it; ytReadAt: when YouTube was last read
 const ytSync = () => ytRun ??= ytSyncNow().finally(() => { ytRun = null; });
-// "47 episodes on YouTube: 16 out, 31 scheduled". Counts every episode on the channel: the old line counted only the rows of the
-// Episodes table (the first 11), which read as if the others were missing (owner, 2026-12-29).
-function ytCount(list, now) {
-  const out = list.filter((e) => e.at && e.at <= now).length, next = list.filter((e) => e.at > now).length, none = list.length - out - next;
-  const parts = [out && `${out} out`, next && `${next} scheduled`, none && `${none} without a date`].filter(Boolean);
-  return `${list.length} episode${list.length === 1 ? '' : 's'} on YouTube${parts.length ? ': ' + parts.join(', ') : ''}`;
+// The status panel in the header (owner, 2026-12-29: the one-sentence version was hard to read). Counts every episode on the channel,
+// not only the rows of the Episodes table. Without a connection it keeps the last known numbers and says so.
+let ytsLast = '';
+function ytPanel() {
+  const busy = ytBusy || (viewer && !!ytRun), on = viewer ? ytReadAt > 0 : ytState === 'connected', off = !viewer && ytState === 'not_connected', bad = !viewer && ytState === 'error';
+  $('yts').className = 'yts' + (on ? ' ok' : bad || off ? ' bad' : '') + (busy ? ' busy' : '');
+  $('ytsT').textContent = viewer ? 'Episodes on YouTube' : on ? 'YouTube connected' : off ? 'YouTube not connected' : bad ? 'Can’t reach YouTube' : 'Checking YouTube…';
+  $('ytsAgo').textContent = busy ? 'Reading…' : ytReadAt ? 'Updated ' + ago(Date.now() - ytReadAt) : ytEps.length ? 'Last known numbers' : '';
+  $('ytsAgo').title = ytReadAt ? fmt(ytReadAt, BKK, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' Bangkok, ' + fmt(ytReadAt, MTL, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' Montreal' : '';
+  const now = Date.now(), out = ytEps.filter((e) => e.at <= now).length, next = ytEps.length - out, last = Math.max(0, ...ytEps.map((e) => e.at));
+  const html = !ytEps.length ? '' : `<div class="ytsb" aria-hidden="true">${out ? `<i style="flex:${out};background:#7fd6a0"></i>` : ''}${next ? `<i style="flex:${next};background:#ffd08a"></i>` : ''}</div>
+    <div class="ytsk"><span style="--k:#7fd6a0"><b>${out}</b> out</span><span style="--k:#ffd08a"><b>${next}</b> scheduled${next ? ', last on ' + esc(fmt(last, MTL, { day: 'numeric', month: 'short' })) : ''}</span><span class="all"><b>${ytEps.length}</b> ${ytEps.length === 1 ? 'episode' : 'episodes'}</span></div>`;
+  if (html !== ytsLast) { ytsLast = html; $('ytsN').innerHTML = html; }
 }
 async function ytSyncNow() {
-  if (ytBusy) return; ytBusy = true; ytMsg('Reading your videos from YouTube…');
+  if (ytBusy) return; ytBusy = true; ytPanel();
   try {
     // 1. The channel's uploads list includes private and scheduled videos when read as the owner.
     const ch = await yt('channels?part=contentDetails,snippet&mine=true');
@@ -944,7 +957,7 @@ async function ytSyncNow() {
     localStorage.setItem('mfYtEps', JSON.stringify(ytEps));
     // Shorts for the week view: public ones at their publish time, scheduled ones at publishAt, drafts left out.
     ytShorts = shortIds.map((id) => vids[id]).filter(Boolean).map((v) => ({ title: v.snippet?.title || '', at: Date.parse(v.status?.publishAt || (v.status?.privacyStatus === 'public' ? v.snippet?.publishedAt : '') || ''), url: 'https://youtu.be/' + v.id })).filter((x) => x.at);
-    localStorage.setItem('mfYtShorts', JSON.stringify(ytShorts)); ytReadAt = checkedAt = Date.now();
+    localStorage.setItem('mfYtShorts', JSON.stringify(ytShorts)); ytReadAt = Date.now();
     // 2. Fill the table from YouTube: links, upload day and status. A release time that differs is shown, not
     // overwritten, so a date planned here isn't lost; the row offers "Set on YouTube" or "Use YouTube's time".
     for (const k of Object.keys(ytInfo)) delete ytInfo[k];
@@ -965,7 +978,7 @@ async function ytSyncNow() {
     }
     if (changed) await save();
     const diff = eps.filter((e) => { const v = ytInfo[e.id]; return v && v.privacy === 'private' && (!v.publishAt || Math.abs(Date.parse(e.release) - Date.parse(v.publishAt)) >= 60e3); }).length;
-    ytMsg(`Connected. ${ytCount(ytEps, Date.now())}.${diff ? ` ${diff} in the Episodes table ${diff === 1 ? 'has' : 'have'} a different release time.` : ''} Read ${fmt(Date.now(), MTL, { hour: 'numeric', minute: '2-digit' })} Montreal.`, diff > 0);
+    ytMsg(diff ? `${diff} ${diff === 1 ? 'episode has' : 'episodes have'} a different release time here than on YouTube. See the Episodes table.` : '', diff > 0);
   } catch (err) { ytMsg(err.message, true); }
   // Someone may have started typing a date while YouTube was being read: the 30-second redraw catches up afterwards.
   finally { ytBusy = false; ytShowState(); if (!editing()) render(); }
@@ -1014,10 +1027,10 @@ async function relLoad() {
   if (!Array.isArray(r?.eps)) return;
   ytEps = r.eps.map((x) => ({ n: +x.n, at: +x.at, title: 'Episode ' + (+x.n), url: '' })).filter((x) => x.at);
   ytShorts = (r.shorts || []).map((x) => ({ title: String(x.title), at: +x.at, url: '' }));
-  ytReadAt = +r.at || 0; checkedAt = Date.now(); render();
+  ytReadAt = +r.at || 0; render(); ytPanel();
 }
 async function ytStart() {
-  if (viewer) { ytMsg('View only. You can make and share a flyer.'); ytRun = relLoad().finally(() => { ytRun = null; }); return; }
+  if (viewer) { ytMsg('View only. You can make and share a flyer.'); ytRun = relLoad().finally(() => { ytRun = null; ytPanel(); }); ytPanel(); return; }
   if (ytBack === 'refused') ytMsg('YouTube access was not allowed.', true);
   else if (ytBack === 'failed') ytMsg('Connecting YouTube failed. Press Connect YouTube to try again.', true);
   if (await ytFreshToken()) ytSync();
@@ -1039,7 +1052,8 @@ const EVERY = { todo: 3e4, todoAway: 3e5, ig: 3e5, yt: 6e5 };
 let autoOn = localStorage.getItem('mfAuto') !== 'off', ytTry = 0, todoTry = 0;
 function autoShow() {
   $('autoBtn').setAttribute('aria-checked', autoOn);
-  $('autoTx').textContent = 'Auto refresh ' + (autoOn ? 'on' : 'off') + (checkedAt ? ', checked ' + fmt(checkedAt, BKK, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' Bangkok' : '');
+  $('autoTx').textContent = 'Auto refresh ' + (autoOn ? 'on' : 'off');
+  ytPanel(); // keeps "Updated 3 min ago" moving
 }
 function autoTick() {
   if (autoOn && !document.hidden && loaded && auth.currentUser) {
@@ -1048,7 +1062,7 @@ function autoTick() {
     if (due(igAt, EVERY.ig)) loadReels();
     if (!ytRun && !editing() && due(Math.max(ytReadAt, ytTry), EVERY.yt) && (viewer || ['connected', 'error'].includes(ytState))) {
       ytTry = now;
-      if (viewer) ytRun = relLoad().finally(() => { ytRun = null; }); else ytSync();
+      if (viewer) { ytRun = relLoad().finally(() => { ytRun = null; ytPanel(); }); ytPanel(); } else ytSync();
     }
   }
   autoShow();
@@ -1117,7 +1131,7 @@ const flySig = (l) => l.map((e) => e.n + '@' + e.at + e.title).join('|');
 // drawn again by render() if something new comes in later.
 async function flyFresh() {
   if (!year) await yearReady;
-  if (!ytRun && Date.now() - ytReadAt > 6e5) { if (viewer) ytRun = relLoad().finally(() => { ytRun = null; }); else if (ytState === 'connected') ytSync(); }
+  if (!ytRun && Date.now() - ytReadAt > 6e5) { if (viewer) ytRun = relLoad().finally(() => { ytRun = null; ytPanel(); }); else if (ytState === 'connected') ytSync(); }
   if (ytRun) await Promise.race([ytRun, new Promise((ok) => setTimeout(ok, 6000))]);
 }
 // ---- Three picture styles (2026-12-29, owner: the one picture was always the same): "week" = the next 7 episodes, each with its own
