@@ -115,7 +115,7 @@ addQuestions('dea-2', [
     e: 'This lets you Query one device\'s readings by time range efficiently.' },
   { t: 'mc', q: 'Which purpose-built database is designed for time-series data such as IoT metrics?',
     o: ['Amazon Timestream', 'Amazon Neptune', 'Amazon DocumentDB', 'Amazon QLDB'], a: 0,
-    e: 'Timestream stores and analyzes time-series data with built-in functions.' },
+    e: 'Timestream stores and analyzes time-series data. New customers use Timestream for InfluxDB, because the older LiveAnalytics version is closed to them.' },
   { t: 'mc', q: 'Which S3 lifecycle action moves objects to S3 Glacier Flexible Retrieval after 90 days?',
     o: ['A transition action', 'An expiration action', 'A replication rule', 'An inventory report'], a: 0,
     e: 'Transition actions change the storage class; expiration actions delete objects.' },

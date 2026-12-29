@@ -60,7 +60,7 @@ addQuestions('clf-2', [
     e: 'Each of these covers a different layer: web requests, threat detection, encryption, and compliance documents.' },
   { t: 'mc', q: 'Which service gives a single dashboard of security findings and checks against best-practice standards across accounts?',
     o: ['AWS Security Hub', 'Amazon CloudWatch', 'AWS Cost Explorer', 'AWS Health Dashboard'], a: 0,
-    e: 'Security Hub aggregates findings from services like GuardDuty, Inspector, and Macie and runs compliance checks.' }
+    e: 'Security Hub aggregates findings from services like GuardDuty, Inspector, and Macie and runs compliance checks. AWS now calls the part that runs standards checks Security Hub CSPM.' }
 ]);
 
 addQuestions('clf-3', [
@@ -140,8 +140,8 @@ addQuestions('clf-5', [
   { t: 'mc', q: 'Which pricing model offers a lower rate in exchange for a commitment to a consistent amount of compute usage (in $/hour) for 1 or 3 years?',
     o: ['Savings Plans', 'On-Demand', 'Spot Instances', 'Free Tier'], a: 0,
     e: 'Savings Plans give discounts for a dollar-per-hour usage commitment.' },
-  { t: 'tf', q: 'The AWS Free Tier includes some services that are always free, some free for 12 months, and some short-term trials.', a: true,
-    e: 'Free Tier offers come in three types: always free, 12 months free, and trials.' },
+  { t: 'tf', q: 'A new AWS account gets 12 months of free use of every AWS service.', a: false,
+    e: 'New accounts get credits to spend, and some services have an always-free monthly allowance or a short trial. Accounts created before July 15, 2025 had 12-month offers on some services, so older study material still mentions them.' },
   { t: 'mc', q: 'Which team provides guidance for migrating to AWS and designing architectures, available to customers through AWS?',
     o: ['AWS Professional Services and AWS Partners', 'AWS Artifact compliance reports', 'AWS Marketplace software listings', 'AWS Billing Conductor pricing groups'], a: 0,
     e: 'Professional Services and the AWS Partner Network help customers design and migrate workloads.' },
@@ -264,7 +264,7 @@ addQuestions('clf-4', [
     e: 'DynamoDB is a NoSQL key-value and document database without joins. Use RDS or Aurora for relational data.' },
   { t: 'mc', q: 'Which database service is built for time-series data such as IoT sensor readings?',
     o: ['Amazon Timestream', 'Amazon Neptune', 'Amazon DocumentDB', 'Amazon Redshift'], a: 0,
-    e: 'Timestream is a purpose-built time-series database for data like sensor readings and metrics.' },
+    e: 'Timestream is a purpose-built time-series database for data like sensor readings and metrics. New customers use Timestream for InfluxDB, because the older LiveAnalytics version is closed to them.' },
   { t: 'mc', q: 'Which service connects many VPCs and on-premises networks through one central hub?',
     o: ['AWS Transit Gateway', 'VPC peering', 'Internet gateway', 'Amazon Route 53'], a: 0,
     e: 'Transit Gateway acts as a hub, so you don’t need a web of peering connections between every pair of networks.' },
@@ -380,7 +380,7 @@ addQuestions('clf-5', [
   { t: 'mc', q: 'A team wants an email as soon as its monthly AWS spend is forecast to go over $500. What should it set up?',
     o: ['An AWS Budgets budget with an alert', 'A report in AWS Cost Explorer', 'An estimate in the AWS Pricing Calculator', 'A Savings Plans purchase'], a: 0,
     e: 'Budgets can alert on actual or forecast costs against a threshold you set.' },
-  { t: 'mc', q: 'A company will run the same steady workload 24/7 for the next three years. Which option gives the biggest discount on its EC2 compute?',
+  { t: 'mc', q: 'A company will run the same steady workload 24/7 for the next three years, and it can’t be interrupted. Which option gives the biggest discount on its EC2 compute?',
     o: ['A 3-year Savings Plan', 'On-Demand Instances', 'Spot Instances for all of it', 'Dedicated Hosts billed On-Demand'], a: 0,
     e: 'A 3-year commitment gives the largest discount for steady, always-on use.' },
   { t: 'mc', q: 'A company has many AWS accounts and wants one bill with volume discounts shared across them. What should it use?',

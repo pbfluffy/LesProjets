@@ -29,7 +29,7 @@ addQuestions('soa-1', [
     e: 'gp3 delivers consistent baseline performance with independently provisioned IOPS.' },
   { t: 'mc', q: 'An RDS database is slow, and you need to find which SQL statements cause the most load. Which tool?',
     o: ['Performance Insights', 'AWS Config', 'VPC Flow Logs', 'AWS Trusted Advisor'], a: 0,
-    e: 'Performance Insights shows database load broken down by SQL, waits, and hosts.' },
+    e: 'Performance Insights shows database load broken down by SQL, waits, and hosts. AWS now shows this in CloudWatch Database Insights.' },
   { t: 'tf', q: 'EC2 status checks include system status checks (AWS host problems) and instance status checks (your OS and configuration).', a: true,
     e: 'System checks catch host or network issues; instance checks catch OS-level problems.' },
   { t: 'mc', q: 'Which service provides a curated set of dashboards and anomaly detection for applications, including automatic problem detection?',
@@ -188,7 +188,7 @@ addQuestions('soa-4', [
     e: 'Deny or allow actions based on whether the request was authenticated with MFA.' },
   { t: 'mc', q: 'Which service gives a unified security posture score and runs automated checks against AWS Foundational Security Best Practices?',
     o: ['AWS Security Hub', 'Amazon Macie', 'AWS Artifact reports', 'AWS Budgets'], a: 0,
-    e: 'Security Hub runs standards checks and aggregates findings from other services.' },
+    e: 'Security Hub runs standards checks and aggregates findings from other services. AWS now calls the part that runs standards checks Security Hub CSPM.' },
   { t: 'tf', q: 'Network ACLs need rules for ephemeral ports to allow return traffic.', a: true,
     e: 'Because NACLs are stateless, responses on ephemeral ports (1024–65535) must be allowed explicitly.' },
   { t: 'mc', q: 'Which tool analyzes resource policies to find S3 buckets, roles, and keys shared with external principals?',
@@ -389,7 +389,7 @@ addQuestions('soa-1', [
     e: 'Canaries run scripted checks on a schedule, so outages are found even without real visitors.' },
   { t: 'multi', q: 'An RDS for MySQL database is slow during peak hours. Which TWO tools help find the cause?',
     o: ['Amazon RDS Performance Insights', 'Amazon RDS Enhanced Monitoring', 'AWS Artifact', 'AWS Cost Explorer', 'Amazon Macie'], a: [0, 1],
-    e: 'Performance Insights shows which queries load the database, and Enhanced Monitoring shows operating system metrics.' },
+    e: 'Performance Insights shows which queries load the database, and Enhanced Monitoring shows operating system metrics. AWS now shows Performance Insights data in CloudWatch Database Insights.' },
 ]);
 addQuestions('soa-2', [
   { t: 'mc', q: 'An Auto Scaling group must always keep at least 4 healthy instances and replace any that fail the load balancer’s health check. What should the administrator configure?',
