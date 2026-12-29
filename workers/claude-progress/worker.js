@@ -5,17 +5,20 @@
 // once with its refresh button), and Claude updates this Worker after each step of its work.
 //
 // Routes:
-//   GET  /        -> { at, tasks: [{ name, pct }], codex: { fiveHour, weekly, weeklyResets, images, at },
+//   GET  /        -> { at, job: { title, state: 'working' | 'waiting' | 'done' }, tasks: [{ name, label, pct }], codex: { fiveHour, weekly, weeklyResets, images, at },
 //                      todo: { at, items: [{ who: 'you' | 'claude', text, short, due }] } }                      public (the
 //                    widget can't send a key), so it holds only short task names, to-dos and usage numbers, nothing private.
-//   PUT  /tasks   body { tasks: [...] }              replaces the task list   } need Authorization: Bearer PROGRESS_KEY
+//   PUT  /tasks   body { job, tasks: [...] }         replaces the job and its steps } need Authorization: Bearer PROGRESS_KEY
 //   PUT  /codex   body { fiveHour, weekly, weeklyResets, images: { made, until } }  replaces the usage }
 //   PUT  /todo    body { items: [...] }              replaces the to-do list  }
 // Storage: KV namespace PROGRESS, key "state".
 // Secret (typed by the owner, never in code, toml, chat or git): npx wrangler secret put PROGRESS_KEY
 
-const json = (data, status = 200) => new Response(JSON.stringify(data), {
-  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+// The montreal-french dashboard's To-do tab reads GET / in the browser (2026-12-29); only the site and the local preview may.
+const ORIGINS = ['https://pumbafluffycorgi.com', 'http://localhost:5178'];
+const json = (data, status = 200, origin = '') => new Response(JSON.stringify(data), {
+  status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', vary: 'Origin',
+    ...(ORIGINS.includes(origin) ? { 'access-control-allow-origin': origin } : {}) },
 });
 
 // Constant-time compare, so the key can't be guessed letter by letter from response times.
@@ -39,7 +42,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const state = (await env.PROGRESS.get('state', 'json')) || { at: null, tasks: [], codex: null };
-    if (req.method === 'GET' && url.pathname === '/') return json(state);
+    if (req.method === 'GET' && url.pathname === '/') return json(state, 200, req.headers.get('Origin') || '');
     if (req.method !== 'PUT' || !['/tasks', '/codex', '/todo'].includes(url.pathname)) return json({ error: 'not found' }, 404);
     if (!sameKey((req.headers.get('Authorization') || '').replace(/^Bearer /, ''), env.PROGRESS_KEY || '')) return json({ error: 'forbidden' }, 403);
     const body = await req.json().catch(() => null);
@@ -48,7 +51,9 @@ export default {
     if (url.pathname === '/tasks') {
       if (!Array.isArray(body.tasks)) return json({ error: 'tasks must be a list' }, 400);
       // The widget's small size fits 15 characters on a line; 40 rows is its list limit.
-      state.tasks = body.tasks.slice(0, 40).map((t) => ({ name: short(t.name, 24), pct: pct(t.pct) }));
+      state.tasks = body.tasks.slice(0, 40).map((t) => ({ name: short(t.name, 24), label: short(t.name, 60), pct: pct(t.pct) }));
+      // The dashboard's "Working on now": what the job is, and whether Claude is working, waiting for the owner, or done.
+      state.job = body.job?.title ? { title: short(body.job.title, 60), state: ['working', 'waiting', 'done'].includes(body.job.state) ? body.job.state : 'working' } : null;
       state.at = now;
     } else if (url.pathname === '/todo') {
       if (!Array.isArray(body.items)) return json({ error: 'items must be a list' }, 400);

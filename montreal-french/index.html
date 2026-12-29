@@ -187,7 +187,33 @@ details.igdone .evlist{margin-top:8px}
 /* Tabs (2026-12-17): Schedule = everything that was here; Year plan = the 365 days on its own, without the calendar. */
 .tabs{display:flex;gap:6px;margin:12px 0 4px}.tabs button{background:transparent;color:inherit;border:1px solid currentColor;opacity:.85}
 .tabs button[aria-selected=true]{background:var(--green);color:#fff;border-color:var(--green);opacity:1}
-body.tab-year .sched{display:none!important}body:not(.tab-year) .yeartab{display:none!important}
+body:is(.tab-year,.tab-todo) .sched{display:none!important}body:not(.tab-year) .yeartab{display:none!important}body:not(.tab-todo) .todotab{display:none!important}
+.tabs .cnt{display:inline-block;min-width:20px;margin-left:7px;padding:0 6px;border-radius:99px;background:var(--amber);color:#2a1a08;font-size:12px;line-height:20px;text-align:center}
+/* To-do tab (2026-12-29): the owner's list first and Claude's beside it, soonest date on top. The date tile is the one from the
+   release calendar; its colour says how close the date is, and the words under the task say it too. */
+.tdsum{font-family:Fredoka,system-ui,sans-serif;font-weight:500;font-size:clamp(19px,2.4vw,24px);line-height:1.3;margin:0 0 22px;max-width:46ch;text-wrap:balance}
+/* Working on now: the one live thing on the tab, so it gets the size: a big figure and a bar, then the steps. */
+.tdnow{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px;margin:0 0 26px}
+.tdnow .hd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;align-items:end}.tdnow .st{font-size:14px;font-weight:700;color:var(--mute);margin:0}.tdnow.waiting .st{color:var(--ink)}
+.tdnow .jt{font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:clamp(20px,2.6vw,26px);line-height:1.2;margin:2px 0 0;overflow-wrap:anywhere}
+.tdnow .pc{font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:clamp(34px,5vw,46px);line-height:1;font-variant-numeric:tabular-nums}
+.tdbar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:14px 0 4px}.tdbar i{display:block;height:100%;border-radius:99px;background:var(--c);transition:width .6s}
+.tdnow ol{list-style:none;margin:10px 0 0;padding:0}.tdnow li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;line-height:1.35}
+.tdnow li svg{width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.tdnow li.ok svg{stroke:var(--green)}.tdnow li.on{font-weight:700}.tdnow li.ok{color:var(--mute)}.tdnow li.on svg{stroke:var(--green)}.tdnow li.on svg .f{fill:var(--green);stroke:none}
+.tdnow li span:last-child{font-size:14px;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.tdbar i{transition:none}}
+.tdcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;align-items:start}
+@media(max-width:800px){.tdcols{grid-template-columns:minmax(0,1fr)}}
+.todotab h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:20px;margin:0 0 10px}.todotab h3 small{font:600 14px "Nunito Sans",sans-serif;color:var(--mute);margin-left:6px}
+.tdl{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tdl li{display:grid;grid-template-columns:58px minmax(0,1fr);gap:14px;align-items:center;padding:11px 14px}.tdl li+li{border-top:1px solid var(--line)}
+.tdd{border-radius:10px;padding:6px 0;text-align:center;line-height:1.1;background:color-mix(in srgb,var(--c) 17%,var(--card))}
+.tdd b{display:block;font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:23px}.tdd span{font-size:12px;font-weight:700}.tdd.any{padding:13px 0;color:var(--mute)}
+.tdt{font-weight:700;line-height:1.35;overflow-wrap:anywhere}.tdt small{display:block;font-weight:600;font-size:14px;color:var(--mute)}.tdt small.late{color:var(--warn)}
+.tdauto{margin-top:32px}.tdrow{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 16px;padding:12px 14px}.tdl li.tdrow{align-items:start;grid-template-columns:118px minmax(0,1fr)}
+.tdrow .dw{font-weight:700;line-height:1.35}.tdrow .dw small{display:block;font-weight:600;font-size:13px;color:var(--mute)}
+.tdp{display:grid;gap:9px}.tdp>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;line-height:1.35}.tdp .tx{flex:1 1 220px;overflow-wrap:anywhere}.tdp .tm{font-size:13px;color:var(--mute);white-space:nowrap}
+@media(max-width:560px){.tdl li.tdrow{grid-template-columns:minmax(0,1fr)}.tdrow .dw small{display:inline;margin-left:6px}}
 /* Year plan: content tags (up to 5 per day, filter by one), stage as a 5-step progress bar, one fold per month. */
 .ypbar{display:flex;gap:8px;margin:0 0 10px}.ypbar input{max-width:420px}
 .ypf{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
@@ -225,7 +251,7 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
   <div class="whoami"><button id="who" type="button" aria-expanded="false" aria-controls="whoCard" title="Show which account is signed in"></button><div class="whocard hidden" id="whoCard" role="dialog" aria-label="Signed-in account"><div><b>Signed in to this dashboard as</b><span id="whoEmail"></span></div><div><b>YouTube channel connected</b><span id="whoYt"></span></div></div><button class="btn ghost" id="signoutBtn" type="button">Sign out</button></div>
   <h1>Montreal French with Pumba: release schedule</h1>
   <p class="sub">One episode a day at 3 PM Montreal time. Upload up to 10 a day, scheduled ahead.</p>
-  <div class="tabs" role="tablist" aria-label="Views"><button class="btn sm" type="button" role="tab" data-tab="schedule" aria-selected="true">Schedule</button><button class="btn sm" type="button" role="tab" data-tab="year" aria-selected="false">Year plan</button></div>
+  <div class="tabs" role="tablist" aria-label="Views"><button class="btn sm" type="button" role="tab" data-tab="schedule" aria-selected="true">Schedule</button><button class="btn sm" type="button" role="tab" data-tab="year" aria-selected="false">Year plan</button><button class="btn sm" type="button" role="tab" data-tab="todo" aria-selected="false">To-do<span class="cnt hidden" id="tdCnt"></span></button></div>
   <div class="ytbar"><button class="btn sm" id="ytBtn" type="button">Connect YouTube</button><button class="btn sm ghost hidden" id="ytOff" type="button">Disconnect</button><button class="btn sm ghost" id="flyerBtn" type="button">Make a flyer</button><span class="msg" id="ytMsg">Checking the YouTube connection…</span></div>
   <div class="top sched">
     <div class="next" id="next"><div class="lbl">Loading the schedule…</div></div>
@@ -264,6 +290,14 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
       <li><b>Your keys stay yours.</b> I never see or save your Instagram password or access key.</li>
       <li><b>You can always change your mind.</b> Until a post goes out, tell me and I'll change, move or cancel it.</li>
     </ul></details>
+</div></section>
+<section class="band todotab"><div class="wrap">
+  <h2>To-do</h2>
+  <div id="tdNow"></div>
+  <p class="tdsum" id="tdSum">Loading the list…</p>
+  <div class="tdcols" id="tdCols"></div>
+  <div class="tdauto"><h3>Runs by itself <small>next 4 days</small></h3><div id="tdAuto"></div></div>
+  <p class="note" id="tdNote"></p>
 </div></section>
 <section class="band yeartab"><div class="wrap">
   <h2>Year plan</h2>
@@ -472,12 +506,18 @@ function epAll(today,now){
   for(const d of Object.values(plan))if(d.date>=today)ep(d.n,mtlToUtc(d.date,'15:00'),d.title,YST[YSI[ypStageOf(d)]??0],'','plan');
   return out;
 }
-function renderWeek(){
-  const now=Date.now(),today=dayKey(now,MTL),dow=(new Date(today+'T12:00:00Z').getUTCDay()+6)%7,mon=addDays(today,wkOff*7-dow),days=[...Array(7)].map((_,i)=>addDays(mon,i));
+// Everything that goes out, YouTube and Instagram: the week line and "Runs by itself" on the To-do tab both read this.
+function outAll(today,now){
   const all=[];
   for(const x of epAll(today,now))all.push({at:x.at,p:'YouTube',c:'#c4302b',kind:'Episode',type:epLabel(x),title:x.title,st:[x.st[1],x.st[2]],url:x.url});
   for(const x of ytShorts?.length?ytShorts:SHORTS)all.push({at:x.at,p:'YouTube',c:'#c4302b',kind:'Short',type:'Short',title:x.title.replace(/#Shorts/i,'').replace(/Québec French quiz/,'').trim(),st:x.at<=now?[SM.live[1],SM.live[2]]:[SM.scheduled[1],SM.scheduled[2]],url:x.url});
   for(const x of igItems||[])all.push({p:'Instagram',c:'#a2398f',kind:x.type,...x});
+  return all;
+}
+function renderWeek(){
+  if(document.body.classList.contains('tab-todo'))renderTodo();
+  const now=Date.now(),today=dayKey(now,MTL),dow=(new Date(today+'T12:00:00Z').getUTCDay()+6)%7,mon=addDays(today,wkOff*7-dow),days=[...Array(7)].map((_,i)=>addDays(mon,i));
+  const all=outAll(today,now);
   const by={};for(const x of all.sort((a,b)=>a.at-b.at))(by[dayKey(x.at,MTL)]||=[]).push(x);
   const wk=days.flatMap(d=>by[d]||[]),cnt=k=>wk.filter(x=>x.kind===k).length,
     // Counts always cover the whole week. A picked kind keeps its chip in a week that has none, so it can be tapped off.
@@ -590,11 +630,76 @@ document.querySelector('.yeartab').addEventListener('click',ev=>{const b=ev.targ
 document.getElementById('ypQ').addEventListener('input',ev=>{ypQ=ev.target.value;renderYear()});
 fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))).then(j=>{year=j;renderYear();loaded?render():renderWeek()})
   .catch(e=>{document.getElementById('year').innerHTML=`<div class="state err">Could not load the year plan (${esc(e.message)}).</div>`});
-// Tabs: remembered in localStorage mfTab and in the address (#year), so a shared or reloaded link opens the same view.
-function setTab(t){document.body.classList.toggle('tab-year',t==='year');for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
-  localStorage.setItem('mfTab',t);history.replaceState(null,'',t==='year'?'#year':location.pathname+location.search)}
+// To-do tab (2026-12-29). The list is TODO.md in the series folder; push-progress.mjs sends its open lines to the claude-progress
+// Worker, which also feeds the owner's iPhone widget, so the phone and this tab always agree. Read only: a tick here could not
+// reach TODO.md. That Worker is public, so only short task names go in it; everything from it is escaped all the same.
+// due is "by 2027-01-31", "from 2027-01-01" or plain words. The days are Bangkok days, where the owner is.
+const TODO_URL='https://claude-progress.pbfluffygaming.workers.dev/';
+let todo=null,todoFail=false,todoAt=0;try{todo=JSON.parse(localStorage.getItem('mfTodo')||'null')}catch(e){}
+function tdDue(due,today){
+  const m=/^(by|from) (\d{4}-\d\d-\d\d)$/.exec(due||'');if(!m||isNaN(Date.parse(m[2])))return {sort:'9',left:null,words:due?due[0].toUpperCase()+due.slice(1):'Any time'};
+  const left=Math.round((Date.parse(m[2])-Date.parse(today))/864e5),n=Math.abs(left),d=n+(n===1?' day':' days');
+  const words=m[1]==='from'?(left>1?'Starts in '+d:left===1?'Starts tomorrow':'Can start now'):left<0?d+' late':left===0?'Due today':left===1?'Due tomorrow':d+' left';
+  return {sort:m[2],date:m[2],from:m[1]==='from',left,words,late:m[1]==='by'&&left<0};
+}
+// What Claude is doing, from the same Worker (push-progress.mjs tasks --job --state). Claude sends it after each step, so a long
+// silence is shown as silence, never as "working": the PC may be off or the session closed.
+const ago=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m<1?'just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+' h ago':Math.floor(m/1440)+(m<2880?' day ago':' days ago')};
+const TDI={ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',on:'<circle cx="12" cy="12" r="9"/><circle class="f" cx="12" cy="12" r="4.5"/>',no:'<circle cx="12" cy="12" r="9"/>'};
+function renderNow(now){
+  const ts=Array.isArray(todo?.tasks)?todo.tasks:[],at=Date.parse(todo?.pAt||'');if(!ts.length||isNaN(at)){$('tdNow').innerHTML='';return}
+  const pc=v=>Math.max(0,Math.min(100,Math.round(+v||0))),all=Math.round(ts.reduce((a,t)=>a+pc(t.pct),0)/ts.length),old=now-at;
+  const done=all===100||todo.job?.state==='done',wait=!done&&todo.job?.state==='waiting',quiet=!done&&!wait&&old>45*6e4;
+  const st=done?'Finished '+ago(old):wait?'Waiting for your answer, since '+ago(old).replace(/ ago$/,''):quiet?'Paused. Last news '+ago(old):'Working on now, updated '+ago(old);
+  const cur=done||quiet?-1:ts.findIndex(t=>pc(t.pct)<100);
+  // A finished job older than a day has nothing to tell any more.
+  if(done&&old>864e5){$('tdNow').innerHTML='';return}
+  $('tdNow').innerHTML='<section class="tdnow'+(wait?' waiting':'')+'" style="--c:'+(wait?'#e0922a':quiet?'#9a8b80':'var(--green)')+'"><div class="hd"><div><p class="st">'+esc(st)+'</p><h3 class="jt">'+esc(todo.job?.title||ts[0].label||ts[0].name)+'</h3></div><div class="pc">'+all+'%</div></div>'
+    +'<div class="tdbar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+all+'"><i style="width:'+all+'%"></i></div>'
+    +(ts.length>1?'<ol>'+ts.map((t,i)=>{const p=pc(t.pct),k=p===100?'ok':i===cur?'on':'no';return '<li class="'+k+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+TDI[k]+'</svg><span>'+esc(t.label||t.name)+'</span><span>'+(p===100?'Done':p?p+'%':k==='on'?(wait?'Your turn':'Started'):'')+'</span></li>'}).join('')+'</ol>':'')+'</section>';
+}
+function renderTodo(){
+  const now=Date.now(),today=dayKey(now,BKK),items=(Array.isArray(todo?.items)?todo.items:[]).map(x=>({who:x.who,text:x.text,...tdDue(x.due,today)})).sort((a,b)=>a.sort.localeCompare(b.sort));
+  const mine=items.filter(x=>x.who==='you'),his=items.filter(x=>x.who!=='you');
+  $('tdCnt').textContent=mine.length;$('tdCnt').classList.toggle('hidden',!mine.length);
+  if(!document.body.classList.contains('tab-todo'))return;
+  renderNow(now);
+  if(!todo){$('tdSum').textContent=todoFail?"Couldn't load the list. Check the connection, then open this tab again.":'Loading the list…';$('tdCols').innerHTML='';}
+  else{
+    const dated=mine.filter(x=>x.date&&!x.from),late=dated.filter(x=>x.late),soon=dated.filter(x=>x.left>=0&&x.left<=7),dd=k=>fmt(Date.parse(k+'T12:00:00Z'),'UTC',{day:'numeric',month:'long'});
+    $('tdSum').textContent=!mine.length?'Nothing for you to do right now.':late.length?late.length+(late.length===1?' task of yours is late.':' tasks of yours are late.')
+      :soon.length?'Yours this week: '+soon[0].text+', '+soon[0].words.toLowerCase()+'.':dated.length?'Nothing of yours is due this week. Your next date is '+dd(dated[0].date)+'.':'Nothing of yours has a date.';
+    const col=(x)=>x.late||x.left===0&&!x.from?'#c0392b':x.left!=null&&x.left<=7?'#e0922a':x.date?'#2f6f6a':'#9a8b80';
+    const li=x=>'<li><div class="tdd'+(x.date?'':' any')+'" style="--c:'+col(x)+'">'+(x.date?'<b>'+esc(+x.date.slice(8))+'</b><span>'+esc(fmt(Date.parse(x.date+'T12:00:00Z'),'UTC',{month:'short'}))+'</span>':'<b aria-hidden="true">–</b>')+'</div>'
+      +'<div class="tdt">'+esc(x.text)+'<small'+(x.late?' class="late"':'')+'>'+esc(x.words)+'</small></div></li>';
+    const list=(t,l,none)=>'<section><h3>'+t+' <small>'+l.length+'</small></h3>'+(l.length?'<ul class="tdl">'+l.map(li).join('')+'</ul>':'<div class="state">'+none+'</div>')+'</section>';
+    $('tdCols').innerHTML=list('For you',mine,'Nothing for you right now.')+list('For Claude',his,'Nothing open.');
+  }
+  // What goes out without anyone: the same live sources as the week line. Days are Bangkok days here, like the dates above.
+  const soonOut=outAll(dayKey(now,MTL),now).filter(x=>x.at>now&&x.at<now+4*864e5).sort((a,b)=>a.at-b.at),days={};
+  for(const x of soonOut)(days[dayKey(x.at,BKK)]??=[]).push(x);
+  $('tdAuto').innerHTML=(Object.keys(days).length?'<ul class="tdl">'+Object.keys(days).map(k=>'<li class="tdrow"><div class="dw">'+esc(k===today?'Today':k===addDays(today,1)?'Tomorrow':fmt(Date.parse(k+'T12:00:00Z'),'UTC',{weekday:'long'}))+'<small>'+esc(evDay(k).replace(/^\w+,? /,''))+'</small></div><div class="tdp">'
+    +days[k].map(x=>'<div>'+kChip(KIND[x.kind]?x.kind:'Picture',x.kind==='Episode'?x.type:x.kind)+'<span class="tx">'+esc(x.title)+'</span><span class="tm">'+esc(fmt(x.at,BKK,{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))+' · '+esc(x.st[0])+'</span></div>').join('')+'</div></li>').join('')+'</ul>':'<div class="state">Nothing planned in the next 4 days.</div>')
+    +(igFail?'<p class="note err">Instagram could not be read just now, so its posts may be missing here.</p>':'');
+  const at=Date.parse(todo?.at||'');
+  $('tdNote').textContent=(isNaN(at)?'':'List updated '+fmt(at,BKK,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})+(todoFail?' (saved copy, could not refresh). ':'. '))+'All times are Bangkok. Done with something, or want to add a task? Tell Claude: it changes the list here.';
+}
+async function loadTodo(){
+  if(Date.now()-todoAt<30000)return;todoAt=Date.now();
+  try{const res=await fetch(TODO_URL,{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);const j=await res.json();if(!Array.isArray(j?.todo?.items))throw new Error('no list');
+    todo={at:j.todo.at,items:j.todo.items,job:j.job||null,tasks:j.tasks||[],pAt:j.at};todoFail=false;try{localStorage.setItem('mfTodo',JSON.stringify(todo))}catch(e){}}
+  catch(e){todoFail=true;todoAt=0}
+  renderTodo();
+}
+loadTodo();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadTodo()});
+// While the tab is open the progress keeps itself fresh; nothing is asked for in the background.
+setInterval(()=>{if(!document.hidden&&document.body.classList.contains('tab-todo'))loadTodo()},31000);
+// Tabs: remembered in localStorage mfTab and in the address (#year, #todo), so a shared or reloaded link opens the same view.
+function setTab(t){if(!['year','todo'].includes(t))t='schedule';for(const k of ['year','todo'])document.body.classList.toggle('tab-'+k,t===k);if(t==='todo'){renderTodo();loadTodo()}for(const b of document.querySelectorAll('[data-tab]'))b.setAttribute('aria-selected',b.dataset.tab===t);
+  localStorage.setItem('mfTab',t);history.replaceState(null,'',t==='schedule'?location.pathname+location.search:'#'+t)}
 document.querySelector('.tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]');if(b)setTab(b.dataset.tab)});
-setTab(location.hash==='#year'?'year':location.hash?'schedule':(localStorage.getItem('mfTab')||'schedule'));
+setTab(['#year','#todo'].includes(location.hash)?location.hash.slice(1):location.hash?'schedule':(localStorage.getItem('mfTab')||'schedule'));
 // Events on a given Montreal day (the amber chip on the calendar cards).
 const eventsOn=d=>EVENTS.filter(x=>x[2]<=d&&d<=x[3]).map(x=>x[0]);
 const effective=e=>e.status==='scheduled'&&e.release&&Date.parse(e.release)<=Date.now()?'live':e.status;

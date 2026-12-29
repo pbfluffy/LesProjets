@@ -5,11 +5,13 @@ at each reload, about every 15 minutes, and at once when you tap its refresh but
 after each step of its work. A Windows scheduled task on the owner's PC sends the Codex usage every 15 minutes.
 
 Live: https://claude-progress.pbfluffygaming.workers.dev/ (read is public; it holds only short task names, short to-dos and usage %).
+The To-do tab of the montreal-french dashboard reads the same data (CORS only for the site and the local preview).
 
 ## Updating
 
 ```bash
 node push-progress.mjs tasks "Intro end screen=100" "IG profile photo=40"   # replaces the task list
+node push-progress.mjs tasks --job="Season clothes" --state=working "Render=100" "Check pictures=40"   # with the headline for the dashboard (waiting = needs the owner, done = finished)
 node push-progress.mjs codex                                                # current Codex usage (codex-usage.mjs)
 node push-progress.mjs todo                                                 # the to-do list, from TODO.md in the series folder
 ```
