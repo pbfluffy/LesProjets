@@ -269,7 +269,7 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
 <section class="band sched"><div class="wrap">
   <h2>Episodes</h2>
   <div id="tbl"><div class="state">Loading…</div></div>
-  <p class="note">Changes save as you make them. Times show Montreal first, Bangkok underneath. "Live" is worked out from the release time once an episode is scheduled. Editing a date here does not touch YouTube: when it differs from YouTube, use "Set on YouTube" under the time.</p>
+  <p class="note ownonly">Changes save as you make them. Times show Montreal first, Bangkok underneath. "Live" is worked out from the release time once an episode is scheduled. Editing a date here does not touch YouTube: when it differs from YouTube, use "Set on YouTube" under the time.</p>
 </div></section>
 <section class="band sched" style="padding-top:0"><div class="wrap">
   <h2>Instagram</h2>
@@ -635,7 +635,7 @@ function renderYear(){
 document.querySelector('.yeartab').addEventListener('click',ev=>{const b=ev.target.closest('[data-ypt]');if(!b)return;const t=b.dataset.ypt;
   ypTag=t==='all'||t===ypTag?'all':t;renderYear();if(b.classList.contains('chip'))document.getElementById('ypTags').scrollIntoView({block:'nearest'})});
 document.getElementById('ypQ').addEventListener('input',ev=>{ypQ=ev.target.value;renderYear()});
-fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))).then(j=>{year=j;renderYear();loaded?render():renderWeek()})
+const yearReady=fetch('year-plan.json',{cache:'no-cache'}).then(r=>r.ok?r.json():Promise.reject(new Error('HTTP '+r.status))).then(j=>{year=j;renderYear();loaded?render():renderWeek()})
   .catch(e=>{document.getElementById('year').innerHTML=`<div class="state err">Could not load the year plan (${esc(e.message)}).</div>`});
 // To-do tab (2026-12-29). The list is TODO.md in the series folder; push-progress.mjs sends its open lines to the claude-progress
 // Worker, which also feeds the owner's iPhone widget, so the phone and this tab always agree. Read only: a tick here could not
@@ -1029,22 +1029,24 @@ async function drawFlyer(kind) {
   let y = L.castBase + 54;
   x.fillStyle = C.brick; x.font = '600 50px Fredoka'; x.fillText('A new episode every day', L.W / 2, y);
   y += 42; x.fillStyle = C.green; x.font = '700 30px "Nunito Sans"'; x.fillText('3 PM Montreal time (ET) on YouTube', L.W / 2, y);
-  // Episode list: date chip + "Ep. N" + title. Out now = green chip, next = amber chip.
-  const list = eps.filter((e) => e.release).sort((a, b) => a.n - b.n), now = Date.now();
-  const nextId = list.filter((e) => Date.parse(e.release) > now).sort((a, b) => Date.parse(a.release) - Date.parse(b.release))[0]?.id;
+  // Episode list: date chip + "Ep. N" + title. Next = amber chip.
+  // The next 12 days (2026-12-29), from the same list as the week line. It used to draw the schedule table, which holds only the
+  // first episodes, so every row said "Out now". The year plan has the titles, so wait for it; without it the table is all there is.
+  if (!year) await yearReady;
+  const now = Date.now(), list = epAll(dayKey(now, MTL), now).filter((e) => e.at > now).sort((a, b) => a.at - b.at).slice(0, 12);
+  if (!list.length) throw new Error('no coming episodes to show');
   const top = y + 30, bottom = L.footY - 24, rows = Math.ceil(list.length / L.cols), rowH = Math.min(L.rowMax, (bottom - top) / rows);
   const pad = 44, gap = 26, colW = (L.W - pad * 2 - gap * (L.cols - 1)) / L.cols, chipW = L.cols === 1 ? 190 : 150;
   x.textAlign = 'left'; x.textBaseline = 'middle';
   list.forEach((e, i) => {
     const col = L.cols === 1 ? 0 : Math.floor(i / rows), row = L.cols === 1 ? i : i % rows;
-    const cx = pad + col * (colW + gap), cy = top + row * rowH, h = rowH - 12, r = Date.parse(e.release);
-    const out = r <= now, nxt = e.id === nextId;
-    x.fillStyle = out ? C.green : nxt ? C.amber : C.brick; x.beginPath(); x.roundRect(cx, cy, chipW, h, 14); x.fill();
+    const cx = pad + col * (colW + gap), cy = top + row * rowH, h = rowH - 12, r = e.at, nxt = i === 0;
+    x.fillStyle = nxt ? C.amber : C.brick; x.beginPath(); x.roundRect(cx, cy, chipW, h, 14); x.fill();
     x.fillStyle = nxt ? C.dark : C.white; x.textAlign = 'center';
     const dt = fmt(r, MTL, { weekday: 'short', day: 'numeric', month: 'short' }); fitSize(x, dt, '800 #px "Nunito Sans"', Math.round(Math.min(26, h * .44)), 14, chipW - 18); x.fillText(dt, cx + chipW / 2, cy + h / 2 + 1);
     x.textAlign = 'left'; const tx = cx + chipW + 14, tw = colW - chipW - 14;
-    const lab = epLabel(e) + (out ? ' · Out now' : nxt ? ' · Next' : '');
-    x.fillStyle = out ? C.green : nxt ? '#9a6a10' : C.mute; x.font = `700 ${Math.min(21, h * .34)}px "Nunito Sans"`; x.fillText(lab, tx, cy + h * .27);
+    const lab = epLabel(e) + (nxt ? ' · Next' : '');
+    x.fillStyle = nxt ? '#9a6a10' : C.mute; x.font = `700 ${Math.min(21, h * .34)}px "Nunito Sans"`; x.fillText(lab, tx, cy + h * .27);
     x.fillStyle = C.dark; x.font = `800 ${Math.min(L.cols === 1 ? 30 : 26, h * .42)}px "Nunito Sans"`; x.fillText(clip(x, e.title, tw), tx, cy + h * .7);
   });
   // Footer: a QR code for the playlist (a picture can't hold a clickable link) and the channel address to type.
