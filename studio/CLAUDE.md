@@ -1,13 +1,18 @@
-# studio ("Pum's Office")
+# studio ("Pumba's Office")
 
-Static ambient page: Corgi (Project Manager) and Floof (Systems Analyst) at their desks, procedural music jukebox,
-optional live Claude work-log. Live: `/studio/`. `README.md` has the details.
+Static ambient page: the six friends of "Montreal French with Pumba" as the tech team that builds it. Live: `/studio/`.
+`README.md` has the details.
 
-- **Plain static HTML/CSS/JS, not Vite.** `deploy.yml` just copies the folder. No npm build.
-- `index.html`, `office.css`, `office.js`, `assets/` (background art + extracted sprites).
-- `worklog-worker.js` is a Cloudflare Worker **deployed separately and not served**. The Anthropic key is a Worker
-  secret (`ANTHROPIC_API_KEY`); the page only talks to the Worker via `WORKLOG_ENDPOINT` in `index.html`. If the
-  Worker is down the page falls back to built-in task text — keep that fallback working.
-- Intentionally always dark: never read/write `localStorage["theme"]`.
-- The dogs are cut-outs laid back over the background pixel-for-pixel; moving/resizing art needs both layers kept aligned.
+- **Plain static HTML/CSS/JS, not Vite.** `deploy.yml` just copies the folder. No npm build. Bump `?v=` on both files in
+  `index.html` when you change `office.css` or `office.js`.
+- `DOGS` in `office.js` holds each friend's role, job line and tasks (EN/TH). Pumba and Gigi are always in the room; two of the other
+  four (`FRIENDS`) change every hour (`PLACE`).
+- `assets/room/` = the same apartment in 6 looks, picked by `roomName()` (season and day/night). `assets/crew/<who>-<pose>.webp` = 7 poses
+  each. They are **small copies of private series art, made public with the owner's OK (29 Dec 2026)**: ask before adding more.
+- "Latest changes" reads this repo's public commit titles from GitHub and shows only Montreal French work (`MINE`), matched to a friend by
+  words (`WHO`). Other apps stay out of it. If GitHub doesn't answer, the made-up tasks fill the list.
+- Labels in the room may never overlap: check 360, 492, 768 and 1280 px, EN and TH, day and night, and all four visiting pairs.
+- Day/night is the page's own (`pco.time`): never read or write `localStorage["theme"]`.
+- The landing page card (`index.html` in the root, `.studio-widget`) uses the same pictures and the same season rule.
+- `worklog-worker.js` is an old Cloudflare Worker the page no longer calls.
 - Preview with launch config `admin-static` → `http://localhost:5178/studio/`.

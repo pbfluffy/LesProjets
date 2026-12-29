@@ -22,7 +22,7 @@ automatic check on once: `git config core.hooksPath .githooks`.
 | `village-77/` | Village marketplace + handymen board, LINE login | Vite + React, PWA, Worker | `village-77` → 5184 | `/village-77/` |
 | `corgi-farm/` | **Retired** farming game. Only a static "retired" page and a self-removing `sw.js` remain, so installed phones stop running the old game | Static HTML | — | `/corgi-farm/` |
 | `cloudlingo/` | AWS/ITIL exam practice, Duolingo-style | **Static JS, no build** | `admin-static` → 5178 | `/cloudlingo/` |
-| `studio/` | Ambient "Pum's Office" page | Static HTML | `admin-static` → 5178 | `/studio/` |
+| `studio/` | "Pumba's Office": the Montreal French friends as the team that builds it | Static HTML | `admin-static` → 5178 | `/studio/` |
 | `backyard-rampage/` | Browser game | Static HTML | `admin-static` → 5178 | `/backyard-rampage/` |
 | `montreal-french/` | Private release schedule for the owner's "Montreal French with Pumba" YouTube series | Static HTML, Firestore | `admin-static` → 5178 | `/montreal-french/` |
 | `wildlight-expedition/` | Semi-idle fantasy RPG (8 heroes, weapons and armor drops, telegraphed boss charges, offline farming) | Static JS, no build | `admin-static` → 5178 | `/wildlight-expedition/` |
