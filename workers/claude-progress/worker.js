@@ -11,7 +11,9 @@
 //   PUT  /tasks   body { job, tasks: [...] }         replaces the job and its steps } need Authorization: Bearer PROGRESS_KEY
 //   PUT  /codex   body { fiveHour, weekly, weeklyResets, images: { made, until } }  replaces the usage }
 //   PUT  /todo    body { items: [...] }              replaces the to-do list  }
-// Storage: KV namespace PROGRESS, key "state".
+// Storage: KV namespace PROGRESS, one key per PUT route: "tasks", "codex", "todo". Until 30 Dec 2026 everything was one key
+// ("state") that each PUT read, changed and wrote back, so of two PUTs at the same moment the later one put the old job back
+// (the To-do tab showed a finished job at 3%). The old key is only read for a part that hasn't been written since.
 // Secret (typed by the owner, never in code, toml, chat or git): npx wrangler secret put PROGRESS_KEY
 
 // The montreal-french dashboard's To-do tab reads GET / in the browser (2026-12-29); only the site and the local preview may.
@@ -46,31 +48,39 @@ const help = (x) => {
   return { ...(x.why ? { why: short(x.why, 300) } : {}), ...(steps.length ? { steps } : {}) };
 };
 
+// What GET shows: the three parts put together, in the shape the widget and the dashboard have always read.
+async function readState(kv) {
+  const [tasks, codex, todo] = await Promise.all(['tasks', 'codex', 'todo'].map((k) => kv.get(k, 'json')));
+  const old = tasks && codex && todo ? {} : (await kv.get('state', 'json')) || {};
+  const t = tasks || { at: old.at ?? null, job: old.job ?? null, tasks: old.tasks || [] }, list = todo || old.todo;
+  return { at: t.at, job: t.job, tasks: t.tasks, codex: codex || old.codex || null, ...(list ? { todo: list } : {}) };
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    const state = (await env.PROGRESS.get('state', 'json')) || { at: null, tasks: [], codex: null };
-    if (req.method === 'GET' && url.pathname === '/') return json(state, 200, req.headers.get('Origin') || '');
+    if (req.method === 'GET' && url.pathname === '/') return json(await readState(env.PROGRESS), 200, req.headers.get('Origin') || '');
     if (req.method !== 'PUT' || !['/tasks', '/codex', '/todo'].includes(url.pathname)) return json({ error: 'not found' }, 404);
     if (!sameKey((req.headers.get('Authorization') || '').replace(/^Bearer /, ''), env.PROGRESS_KEY || '')) return json({ error: 'forbidden' }, 403);
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== 'object') return json({ error: 'bad json' }, 400);
+    let part; // only this route's own key is written, never the others
     const now = new Date().toISOString().slice(0, 19) + 'Z';
     if (url.pathname === '/tasks') {
       if (!Array.isArray(body.tasks)) return json({ error: 'tasks must be a list' }, 400);
       // The widget's small size fits 15 characters on a line; 40 rows is its list limit.
-      state.tasks = body.tasks.slice(0, 40).map((t) => ({ name: short(t.name, 24), label: short(t.name, 60), pct: pct(t.pct) }));
+      const tasks = body.tasks.slice(0, 40).map((t) => ({ name: short(t.name, 24), label: short(t.name, 60), pct: pct(t.pct) }));
       // The dashboard's "Working on now": what the job is, and whether Claude is working, waiting for the owner, or done.
-      state.job = body.job?.title ? { title: short(body.job.title, 60), state: ['working', 'waiting', 'done'].includes(body.job.state) ? body.job.state : 'working' } : null;
-      state.at = now;
+      const job = body.job?.title ? { title: short(body.job.title, 60), state: ['working', 'waiting', 'done'].includes(body.job.state) ? body.job.state : 'working' } : null;
+      part = { at: now, job, tasks };
     } else if (url.pathname === '/todo') {
       if (!Array.isArray(body.items)) return json({ error: 'items must be a list' }, 400);
       // short is for the narrow sizes (13 characters fit on a line); due is "by|from YYYY-MM-DD" or a word or two.
-      state.todo = { at: now, items: body.items.slice(0, 20).map((x) => ({ who: x.who === 'you' ? 'you' : 'claude', text: short(x.text, 40), short: short(x.short || x.text, 18), due: short(x.due, 20), ...help(x) })) };
+      part = { at: now, items: body.items.slice(0, 20).map((x) => ({ who: x.who === 'you' ? 'you' : 'claude', text: short(x.text, 40), short: short(x.short || x.text, 18), due: short(x.due, 20), ...help(x) })) };
     } else {
-      state.codex = { fiveHour: pct(body.fiveHour), weekly: pct(body.weekly), weeklyResets: short(body.weeklyResets, 20), images: images(body.images), at: now };
+      part = { fiveHour: pct(body.fiveHour), weekly: pct(body.weekly), weeklyResets: short(body.weeklyResets, 20), images: images(body.images), at: now };
     }
-    await env.PROGRESS.put('state', JSON.stringify(state));
+    await env.PROGRESS.put(url.pathname.slice(1), JSON.stringify(part));
     return json({ ok: true, at: now });
   },
 };
