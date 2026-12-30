@@ -1218,10 +1218,39 @@ function pill(x, text, font, px, py, h, bg, ink, r = h / 2) {
 }
 const toBlob = (cv) => new Promise((ok, no) => cv.toBlob((b) => (b ? ok(b) : no(new Error('no picture'))), 'image/png'));
 function flyCanvas(kind) { const L = FLY[kind], cv = document.createElement('canvas'); cv.width = L.W; cv.height = L.H; return [L, cv, cv.getContext('2d')]; }
+// Which picture each episode gets in "week". Taking the funny line's speaker every time put the same surprised Pumba on three of seven
+// days (owner, 2026-12-30). Each episode has up to six pictures (both friends of both lines), so try the combinations and keep the one
+// with no picture twice, friends taking turns and different faces. The funny line's speaker wins when it makes no difference.
+function weekPoses(scenes) {
+  const near = { surprised: 'scared', excited: 'happy', laughing: 'happy', tired: 'sad' };
+  const opts = scenes.map((sc) => {
+    if (!sc) return [null];
+    const main = sc.fun[sc.fun.by], files = [...new Set([main, sc.fun.left, sc.fun.right, sc.say[sc.say.by], sc.say.left, sc.say.right])];
+    return files.map((file) => { const p = file.split('-'), pose = p[p.length - 1]; return { file, who: p[0], pose, face: near[pose] || pose, own: (file === main ? 0 : 1) + (pose === 'idle' ? 6 : 0) }; });
+  });
+  let best = null, bestCost = Infinity; const pick = [];
+  (function go(i, cost) {
+    if (cost >= bestCost) return;
+    if (i === opts.length) { best = pick.slice(); bestCost = cost; return; }
+    for (const o of opts[i]) {
+      let c = cost + (o ? o.own : 0);
+      if (o) for (let k = 0; k < i; k++) {
+        const q = pick[k]; if (!q) continue;
+        if (q.who === o.who) c += q.pose === o.pose ? 100 : q.face === o.face ? 14 : 4;
+        else if (q.face === o.face) c += 2;
+        if (q.who === o.who && (k === i - 1 || (i > 3 && k === i - 3))) c += 4; // beside or above each other
+      }
+      pick[i] = o; go(i + 1, c);
+    }
+    pick.length = i;
+  })(0, 0);
+  return best.map((o) => o && o.file);
+}
 async function drawWeek(kind) {
   const assets = await flyAssets(), data = await flySceneData(), list = flyList().slice(0, 7); flyDrawn = flySig(flyList());
   if (!list.length) throw new Error('no coming episodes to show');
-  const art = await Promise.all(list.map(async (e) => { const sc = data[e.n]; return Promise.all([flyPic(bgOf(sc)), sc ? flyPic(poseOf(sc.fun[sc.fun.by])) : assets[3]]); }));
+  const poses = weekPoses(list.map((e) => data[e.n]));
+  const art = await Promise.all(list.map(async (e, i) => Promise.all([flyPic(bgOf(data[e.n])), poses[i] ? flyPic(poseOf(poses[i])) : assets[3]])));
   const [L, cv, x] = flyCanvas(kind), story = kind === 'story', pad = 44, gap = 16, y0 = story ? 250 : 34;
   if (story) cover(x, assets[0], 0, 0, L.W, L.H); // the scene shows softly in the parts Instagram covers
   x.fillStyle = story ? 'rgba(31,59,87,.78)' : '#1f3b57'; x.fillRect(0, 0, L.W, L.H);
