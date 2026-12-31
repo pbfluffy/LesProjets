@@ -205,6 +205,11 @@ body[data-time="day"] .glow { opacity:.06 !important; }
 .chip::after { content:''; position:absolute; bottom:-5px; left:50%; margin-left:-4px; border-left:4px solid transparent; border-right:4px solid transparent; border-top:5px solid var(--c); }
 .chip .blink { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--c); margin-right:6px; vertical-align:middle; box-shadow:0 0 6px var(--c); animation:pulse 1s ease-in-out infinite; }
 
+/* break time: slower breathing, and the little dots stop blinking */
+.resting .dog.breathe { animation-duration:8s; }
+.resting .chip .blink, .resting .mate-task i { animation:none; opacity:.45; }
+.stage .chip { transition:opacity .3s, top .4s ease; }
+
 /* floating treat bone */
 .treat { position:absolute; transform:translate(-50%,-50%); font-size:20px; pointer-events:none; z-index:8; animation:treatRise 1.3s ease-out forwards; }
 @keyframes treatRise { 0%{opacity:0; transform:translate(-50%,-30%) scale(.5)} 18%{opacity:1} 100%{opacity:0; transform:translate(-50%,-150%) scale(1.1)} }
