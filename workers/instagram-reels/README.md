@@ -64,3 +64,8 @@ there is nothing to renew. It stops working only if the system user, its access 
 - An Instagram-login token (IGAA…) is renewed in KV every 7 days. A Facebook-login token (EAA…, what Unified login gives)
   is not, so renew it by hand before it expires (see "The token" above).
 - If a day is missed, that Reel is still posted up to 2 days late, then skipped. `/status` shows why.
+
+## Numbers for the dashboard
+
+`POST /numbers` (private: the owner's Firebase ID token, anyone else gets 403) returns followers, likes and comments for the dashboard's Performance
+tab. Views and reach appear once the token also has `instagram_manage_insights`; until then the Worker asks once, is refused, and leaves them out.

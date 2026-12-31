@@ -51,3 +51,9 @@ the upload plan (warns past 10 uploads a day, the limit YouTube enforced on the 
   A step that ends with a folder path under `%USERPROFILE%` (no dots) gets a Copy button; websites can't link to local folders.
 - **Auto refresh** (2026-12-29): the switch in the header (`autoTick()`, `mfAuto` = 'off' in localStorage, on by default, also for viewers) keeps the To-do list and progress (30 s on that tab, else 5 min), Instagram (5 min) and YouTube (10 min) fresh while the page is in front. Off = read only on opening the page or tab and by the buttons. Never while a table field is being edited; Instagram is redrawn only when it changed. A new live source belongs in `autoTick()`, not in a timer of its own.
 - **Flyer layout** (2026-12-29): two characters go through `twoFriends()`, which measures the visible part of each pose (`seen()`), so they never overlap; don't place poses by the whole picture. In a story the last 250 px are under Instagram's reply bar: nothing to read there, but the scene continues, never a plain block.
+- **Performance** (its own tab, `#numbers`, owner only, 2026-12-31): how the videos and posts are doing. YouTube comes from the YouTube Analytics API
+  (`nmReport()`, the owner's existing YouTube permission covers it; the API must be switched on in the pumgoda Cloud project, the tab shows the link when it
+  isn't). Periods end two days ago because YouTube's days arrive late, and are compared only with a full earlier period. Thumbnail showings and clicks are
+  not offered there. Instagram comes from `POST /numbers` on the `instagram-reels` Worker (owner's sign-in checked by `workers/shared/firebaseUser.js`,
+  test in `workers/test/numbers.test.mjs`): likes and comments, plus views and reach once the token has `instagram_manage_insights`. The figures are private:
+  kept in memory only, never in localStorage, Firestore or the public to-do data, and cleared on sign-out.

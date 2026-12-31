@@ -58,6 +58,9 @@ jobs:
       # The photo readers cost money per photo: strangers must not get past their limits or ask Gemini anything else.
       - name: Test photo Workers
         run: node --test workers/test/photo.test.mjs
+      # The dashboard's private numbers: nobody but the owner may read them.
+      - name: Test private numbers route
+        run: node --test workers/test/numbers.test.mjs
 
       # Same for the growing-up formulas and Excel-paste reader.
       - name: Test growing-up logic
