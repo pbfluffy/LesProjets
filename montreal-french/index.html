@@ -202,29 +202,41 @@ details.igdone .evlist{margin-top:8px}
 .tabs{display:flex;gap:6px;margin:12px 0 4px}.tabs button{background:transparent;color:inherit;border:1px solid currentColor;opacity:.85}
 .tabs button[aria-selected=true]{background:var(--green);color:#fff;border-color:var(--green);opacity:1}
 body:is(.tab-year,.tab-todo,.tab-numbers) .sched{display:none!important}body:not(.tab-year) .yeartab{display:none!important}body:not(.tab-todo) .todotab{display:none!important}body:not(.tab-numbers) .numtab{display:none!important}
-/* Performance tab (2026-12-31): one plain sentence first, then the figures, then one chart. One colour for all the bars, because
-   every bar here is the same kind of thing (views); words and numbers carry the rest. */
+/* Performance tab (2026-12-31): four short views instead of one long page. Overview answers "how is it going?" with one big figure
+   and its chart. One colour for all the bars, because every bar here is the same kind of thing; words and numbers carry the rest. */
+.nmview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;margin:0 0 14px;max-width:620px;border-radius:14px;background:var(--line)}
+.nmview button{font:inherit;font-weight:700;min-height:44px;padding:4px;border:0;border-radius:11px;background:transparent;color:var(--ink);cursor:pointer}.nmview button[aria-pressed=true]{background:light-dark(#fff,#6b574b);box-shadow:0 1px 4px #0003}
+.nmr{display:flex;flex-wrap:wrap;gap:6px}.nmbar .nmr{margin:0}.nmbar.ig .nmr{display:none}.nmbar.ig #nmAgo{margin-left:0}.nmbar #nmAgo{align-self:center}
+.nmhero{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:0 0 14px}.nmhero .l{margin:0;font-size:16px;font-weight:700;color:var(--mute)}
+.nmhero .big{margin:0 0 4px;font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:clamp(58px,9vw,84px);line-height:1.05}
+.nmd{font-size:15px;font-weight:700;line-height:1.4;margin:0;color:var(--mute)}.nmd.up{color:var(--green)}.nmd.down{color:var(--warn)}
+.nmhero .nmtip{margin:16px 0 6px}.nmy{position:relative}.nmy span{position:absolute;right:0}.nmy{min-width:26px}.nmy .t{top:calc(12% - 6px)}.nmy .h{top:calc(56% - 6px)}.nmy .z{bottom:0}
+.nmcols.one .nmwin,.nmwin.one{grid-template-columns:minmax(0,1fr)}.nmcols.one .nmwin b{grid-row:1}.nmwin li:only-child,.nmwin.one li{border-top:0}
+.nmwin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin:0;padding:0;list-style:none}.nmwin li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.nmwin span{font-size:14px;color:var(--mute);font-weight:700}.nmwin a,.nmwin em{grid-column:1;font-style:normal;font-weight:700;color:inherit;line-height:1.35;overflow-wrap:anywhere}.nmwin b{grid-area:1/2/3/3;font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:26px;white-space:nowrap;text-align:right;line-height:1.05}.nmwin b small{display:block;font:600 13px "Nunito Sans",sans-serif;color:var(--mute)}
 .nmbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 16px}.nmbar button{background:transparent;color:var(--ink);border:1px solid var(--line);min-height:40px}.nmbar button[aria-pressed=true]{background:light-dark(#2f6f6a,#2f6f6a);color:#fff;border-color:#2f6f6a}
 .nmbar span{font-size:14px;color:var(--mute);margin-left:6px}
-.numtab h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:20px;margin:0 0 4px}.numtab .sm{font-size:14px;color:var(--mute);margin:0 0 12px;line-height:1.45}
+.numtab h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:20px;margin:0 0 4px}.numtab .sm:not(.btn){font-size:14px;color:var(--mute);margin:0 0 12px;line-height:1.45}
 .nmtiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 14px}
-.nmt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 16px}.nmt span{display:block;font-size:14px;font-weight:700;color:var(--mute)}.nmt b{display:block;font-size:30px;font-weight:700;line-height:1.15}.nmt small{display:block;font-size:13px;color:var(--mute);line-height:1.4}
+.nmt{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 16px}.nmt span{display:block;font-size:14px;font-weight:700;color:var(--mute)}.nmt b{display:block;font-size:34px;font-weight:700;line-height:1.2}.nmt small{display:block;font-size:14px;color:var(--mute);line-height:1.4}.nmt .nmd{font-size:14px}
 .nmcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}.nmcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}.nmcols .nmcard{margin:0}.nmcols{margin:0 0 14px}
-.nmch{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px}.nmy{display:flex;flex-direction:column;justify-content:space-between;height:170px;font-size:12px;color:var(--mute);text-align:right;line-height:1;font-variant-numeric:tabular-nums}
-.nmp{position:relative;display:flex;align-items:flex-end;gap:2px;height:170px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat}
-.nmp button{flex:1 1 0;height:100%;display:flex;align-items:flex-end;justify-content:center;border:0;padding:0;margin:0;background:none;cursor:default;border-radius:4px}.nmp i{display:block;width:100%;max-width:24px;background:var(--green);border-radius:4px 4px 0 0}
+.nmch{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px}.nmy{display:flex;flex-direction:column;justify-content:space-between;height:210px;font-size:13px;color:var(--mute);text-align:right;line-height:1;font-variant-numeric:tabular-nums}
+.nmp{position:relative;display:flex;align-items:flex-end;gap:2px;height:210px;border-bottom:1px solid var(--line);background:linear-gradient(var(--line),var(--line)) 0 12%/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 56%/100% 1px no-repeat}
+.nmp button{flex:1 1 0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;color:var(--ink);border:0;padding:0;margin:0;background:none;cursor:default;border-radius:4px}.nmp i{display:block;flex:none;width:100%;max-width:34px;background:var(--green);border-radius:4px 4px 0 0}.nmp b{flex:none;font-family:"Nunito Sans",system-ui,sans-serif;padding:0 3px;background:var(--card);font-size:14px;line-height:20px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .nmp button:hover,.nmp button:focus-visible{background:color-mix(in srgb,var(--green) 14%,transparent);outline:0}.nmp button:focus-visible{outline:2px solid var(--green)}
-.nmx{grid-column:2;display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}.nmtip{min-height:22px;font-size:14px;font-weight:700;margin:0 0 8px}
-.nmbars{display:grid;gap:11px;margin:0;padding:0;list-style:none}.nmbars div{display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:1.35}.nmbars div span{overflow-wrap:anywhere}.nmbars i{display:block;height:8px;border-radius:0 4px 4px 0;background:var(--green);margin-top:4px;min-width:2px}
+.nmx{grid-column:2;display:flex;gap:2px;font-size:13px;color:var(--mute);margin-top:6px;height:20px}.nmx span{flex:1 1 0;white-space:nowrap}.nmx.all span{text-align:center}.nmtip{min-height:22px;font-size:14px;font-weight:700;margin:0 0 8px}
+.nmbars{display:grid;gap:11px;margin:0;padding:0;list-style:none}.nmbars div{display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:1.35}.nmbars div span{overflow-wrap:anywhere}.nmbars i{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--green);margin-top:4px;min-width:2px}
 .nmtab{width:100%;border-collapse:collapse;font-size:15px}.nmtab th{font-size:13px;color:var(--mute);text-align:right;padding:6px 8px;vertical-align:bottom}.nmtab td{padding:10px 8px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}.nmtab :is(th,td):first-child{text-align:left;padding-left:0;font-variant-numeric:normal;overflow-wrap:anywhere}.nmtab td a{color:inherit;font-weight:700;line-height:1.35}.nmtab td small{display:block;color:var(--mute);font-size:13px}
 .numtab :is(.nmmore,#nmRetry){margin-top:12px;min-height:40px;background:transparent;color:var(--ink);border:1px solid var(--line)}.nmtab :is(th,td){border-bottom:0}.numtab details>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--mute);padding:8px 0}
 /* Sortable tables (31 Dec 2026): every heading is a button. On a phone the smaller figures move under the title and "Sort by" reaches them. */
 .nmtab th button{all:unset;box-sizing:border-box;cursor:pointer;font-weight:700;padding:6px 0;min-height:32px;white-space:nowrap}.nmtab th button:hover{color:var(--ink)}.nmtab th button:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:4px}.nmtab th[aria-sort] button{color:var(--ink)}.nmtab th button i{font-style:normal;margin-left:3px}
 .nmtab.nms :is(th,td).l{text-align:left}.nmtab td.ep{white-space:nowrap;font-weight:700}.nmtab td.nw{white-space:nowrap}.nmtab.nms td.l:not(.ep){overflow-wrap:anywhere}
 .nmtool{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}.nmtool button{background:transparent;color:var(--ink);border:1px solid var(--line);min-height:40px}.nmtool button[aria-pressed=true]{background:#2f6f6a;color:#fff;border-color:#2f6f6a}.nmtool label{display:none;white-space:nowrap;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--mute)}.nmtool select{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 8px;max-width:190px}
+.nmtab.nms td{color:var(--mute)}.nmtab.nms td:is(.ep,.on,.nm){color:var(--ink)}.nmtab.nms td.on{font-weight:700}.nmtab.nms td.on:not(.l){font-size:18px;line-height:1.3}
+.nmtab .rk{display:block;height:8px;margin-top:7px;border-radius:0 4px 4px 0;background:var(--green);min-width:2px}
 .nmtab small.ph{display:none}@media(max-width:800px){.nmtab.nms .c2{display:none}.nmtab small.ph{display:block}.nmtool label{display:flex}}
 @media(max-width:800px){.nmtiles{grid-template-columns:repeat(2,minmax(0,1fr))}.nmcols{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.nmt b{font-size:26px}.nmtab th,.nmtab td{padding-left:5px;padding-right:5px}.tabs{flex-wrap:wrap}}
+@media(max-width:800px){.nmwin{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.nmview button{font-size:15px}.nmt{padding:12px 14px}.nmt b{font-size:30px}.nmhero{padding:16px}.nmtab th,.nmtab td{padding-left:5px;padding-right:5px}.tabs{flex-wrap:wrap}}
 .tabs .cnt{display:inline-block;min-width:20px;margin-left:7px;padding:0 6px;border-radius:99px;background:var(--amber);color:#2a1a08;font-size:12px;line-height:20px;text-align:center}
 /* To-do tab (2026-12-29): the owner's list first and Claude's beside it, soonest date on top. The date tile is the one from the
    release calendar; its colour says how close the date is, and the words under the task say it too. */
@@ -346,10 +358,10 @@ details.ypm>summary .cnt{font-weight:600;color:var(--mute);font-size:13px}
 </div></section>
 <section class="band numtab ownonly"><div class="wrap">
   <h2>Performance</h2>
-  <div class="nmbar" id="nmBar" role="group" aria-label="Period"><button class="btn sm" type="button" data-r="7">7 days</button><button class="btn sm" type="button" data-r="28">28 days</button><button class="btn sm" type="button" data-r="all">Since the start</button><span id="nmAgo" role="status"></span></div>
+  <div class="nmview" id="nmView" role="group" aria-label="What to show"><button type="button" data-v="over">Overview</button><button type="button" data-v="videos">Videos</button><button type="button" data-v="who">Viewers</button><button type="button" data-v="ig">Instagram</button></div>
+  <div class="nmbar" id="nmBar"><span class="nmr" role="group" aria-label="Period"><button class="btn sm" type="button" data-r="7">7 days</button><button class="btn sm" type="button" data-r="28">28 days</button><button class="btn sm" type="button" data-r="all">Since the start</button></span><span id="nmAgo" role="status"></span></div>
   <div id="nmYt"><div class="state">Reading YouTube…</div></div>
-  <h2 style="margin-top:34px">Instagram</h2>
-  <div id="nmIg"><div class="state">Reading Instagram…</div></div>
+  <div id="nmIg" hidden><div class="state">Reading Instagram…</div></div>
 </div></section>
 <section class="band yeartab"><div class="wrap">
   <h2>Year plan</h2>
@@ -1101,7 +1113,7 @@ ytShowState();
 // YouTube's days are Pacific days and arrive about two days late, so every period ends two days ago: otherwise the newest days look
 // like a drop. Thumbnail showings and clicks are not in this service; they stay in YouTube Studio.
 const NM_START = '2026-12-11', NM_EVERY = 18e5, NM_IG = 'https://instagram-reels.pbfluffygaming.workers.dev/numbers';
-let nmRange = '28', nmRun = null, nmTry = 0, nmAt = 0, nmData = null, nmErr = '', nmIg = null, nmIgErr = false, nmAll = false;
+let nmView = 'over', nmRange = '28', nmRun = null, nmTry = 0, nmAt = 0, nmData = null, nmErr = '', nmIg = null, nmIgErr = false, nmAll = false;
 const nmSort = { yt: ['views', -1], ig: ['at', -1] }, nmKind = { yt: 'all', ig: 'all' }; // what each table is sorted by and shows
 const nmN = (v) => Number(v || 0).toLocaleString('en-GB'), nmPct = (v) => Math.round(v) + '%';
 const nmDur = (s) => { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -1128,7 +1140,7 @@ async function nmLoad() {
   const soft = (x) => x.catch((e) => { console.warn('performance:', e.message); return null; }); // one missing part must not hide the rest
   const total = (await nmReport(p.start, p.end, BASE + ',subscribersGained,subscribersLost'))[0] || {};
   const [before, days, kinds, from, words, vids, ch] = await Promise.all([
-    p.prev ? soft(nmReport(p.prev.start, p.prev.end, 'views,estimatedMinutesWatched')) : null,
+    p.prev ? soft(nmReport(p.prev.start, p.prev.end, 'views,estimatedMinutesWatched,averageViewPercentage')) : null,
     soft(nmReport(p.start, p.end, 'views', { dimensions: 'day', sort: 'day' })),
     soft(nmReport(p.start, p.end, 'engagedViews,' + BASE, { dimensions: 'creatorContentType' })),
     soft(nmReport(p.start, p.end, 'views', { dimensions: 'insightTrafficSourceType', sort: '-views' })),
@@ -1161,16 +1173,21 @@ function nmTick() {
 }
 window.nmOpen = () => { nmRender(); nmTick(); };
 const nmAgo = () => { $('nmAgo').textContent = nmRun ? 'Reading…' : nmAt ? 'Read ' + ago(Date.now() - nmAt) : ''; };
-const nmBars = (rows, name, none) => { const max = Math.max(1, ...rows.map((r) => r.views));
-  return rows.length ? '<ul class="nmbars">' + rows.map((r) => '<li><div><span>' + esc(name(r)) + '</span><b>' + nmN(r.views) + '</b></div><i style="width:' + (+(r.views / max * 100).toFixed(1) || 0) + '%"></i></li>').join('') + '</ul>' : '<p class="sm">' + none + '</p>'; };
+const nmBars = (rows, name, none, share) => { const sum = Math.max(1, rows.reduce((a, r) => a + r.views, 0)), max = Math.max(1, ...rows.map((r) => r.views));
+  return rows.length ? '<ul class="nmbars">' + rows.map((r) => '<li><div><span>' + esc(name(r)) + '</span><b>' + nmN(r.views) + (share ? ' · ' + nmPct(r.views / sum * 100) : '') + '</b></div><i style="width:' + (+(r.views / max * 100).toFixed(1) || 0) + '%"></i></li>').join('') + '</ul>' : '<p class="sm">' + none + '</p>'; };
 const nmCard = (title, sub, body) => '<section class="nmcard"><h3>' + title + '</h3>' + (sub ? '<p class="sm">' + sub + '</p>' : '') + body + '</section>';
 const NM_MISS = '<p class="sm">This part could not be read just now.</p>';
 // A table that sorts by its headings. cols: { k, name, val (to sort by), cell (html, already escaped), l (left), c2 (under the title on a phone) }.
 function nmTable(id, cols, rows, limit) {
   const [key, dir] = nmSort[id], c = cols.find((x) => x.k === key) || cols[0], none = (v) => v == null || v !== v;
   const list = rows.map((r) => [c.val(r), r]).sort(([a], [b]) => none(a) || none(b) ? none(a) - none(b) : (typeof a === 'string' ? a.localeCompare(b) : a - b) * dir).map((x) => x[1]); // unknown values always last
-  return '<table class="nmtab nms"><thead><tr>' + cols.map((x) => '<th scope="col" class="' + (x.l ? 'l ' : '') + (x.c2 ? 'c2' : '') + '"' + (x === c ? ' aria-sort="' + (dir > 0 ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-sort="' + x.k + '" data-t="' + id + '">' + x.name + (x === c ? '<i aria-hidden="true">' + (dir > 0 ? '↑' : '↓') + '</i>' : '') + '</button></th>').join('') + '</tr></thead><tbody>'
-    + list.slice(0, limit).map((r) => '<tr>' + cols.map((x) => '<td class="' + (x.l ? 'l ' : '') + (x.c2 ? 'c2 ' : '') + (x.cls || '') + '">' + x.cell(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+  // The bar shows the figure the list is sorted by, so the order can be seen without reading. Names and dates have no size: then it shows views.
+  const m = c.bar ? c : cols.find((x) => x.k === 'views' && x.bar) || cols.find((x) => x.bar), max = m ? Math.max(0, ...rows.map((r) => m.val(r) || 0)) : 0;
+  // On a phone the figure it is sorted by must be on screen: it takes the place of the least important one that is.
+  const swap = c.c2 && c.bar, hid = (x) => swap ? x !== c && (x.c2 || x.gives) : x.c2;
+  const bar = (r) => max > 0 && m.val(r) != null ? '<i class="rk" aria-hidden="true" style="width:' + (+(m.val(r) / max * 100).toFixed(1) || 0) + '%"></i>' : '';
+  return '<table class="nmtab nms"><thead><tr>' + cols.map((x) => '<th scope="col" class="' + (x.l ? 'l ' : '') + (hid(x) ? 'c2' : '') + '"' + (x === c ? ' aria-sort="' + (dir > 0 ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-sort="' + x.k + '" data-t="' + id + '">' + x.name + (x === c ? '<i aria-hidden="true">' + (dir > 0 ? '↑' : '↓') + '</i>' : '') + '</button></th>').join('') + '</tr></thead><tbody>'
+    + list.slice(0, limit).map((r) => '<tr>' + cols.map((x) => '<td class="' + (x.l ? 'l ' : '') + (hid(x) ? 'c2 ' : '') + (x === c ? 'on ' : '') + (x.cls || '') + '">' + x.cell(r) + (x.k === 'name' ? bar(r) : '') + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
 }
 // Buttons that choose what the table shows, and "Sort by" for phones, where some headings are hidden.
 const nmTools = (id, kinds, cols) => '<div class="nmtool">' + (kinds.length > 2 ? kinds.map(([k, name, n]) => '<button class="btn sm" type="button" data-kind="' + esc(k) + '" data-t="' + id + '" aria-pressed="' + (nmKind[id] === k) + '">' + esc(name) + ' ' + n + '</button>').join('') : '')
@@ -1190,30 +1207,35 @@ const nmRate = (v) => v == null ? '–' : v >= 10 ? nmN(Math.round(v)) : v.toLoc
 const nmCount = (n, one, many) => nmN(n) + ' ' + (+n === 1 ? one : many);
 const NM_YT = [
   { k: 'ep', name: 'EP', long: 'Episode number', l: 1, cls: 'ep', val: (v) => v.n, cell: (v) => esc(v.tag) },
-  { k: 'name', name: 'Video', long: 'Title', l: 1, val: (v) => v.name.toLowerCase(), cell: (v) => (/^[\w-]{11}$/.test(v.video) ? '<a href="https://youtu.be/' + esc(v.video) + '" target="_blank" rel="noopener">' + esc(v.name) + '</a>' : esc(v.name))
+  { k: 'name', name: 'Video', long: 'Title', l: 1, cls: 'nm', val: (v) => v.name.toLowerCase(), cell: (v) => (/^[\w-]{11}$/.test(v.video) ? '<a href="https://youtu.be/' + esc(v.video) + '" target="_blank" rel="noopener">' + esc(v.name) + '</a>' : esc(v.name))
     + '<small class="ph">' + esc([v.at ? fmt(v.at, 'America/Toronto', { day: 'numeric', month: 'short' }) : '', nmDur(v.averageViewDuration) + ' watched', v.likes && nmCount(v.likes, 'like', 'likes'), v.comments && nmCount(v.comments, 'comment', 'comments'), v.subscribersGained && '+' + nmCount(v.subscribersGained, 'subscriber', 'subscribers')].filter(Boolean).map((t) => t.replace(/ /g, '\u00a0')).join(' · ')) + '</small>' },
   { k: 'at', name: 'Out since', long: 'Release date', c2: 1, cls: 'nw', val: (v) => v.at, cell: (v) => v.at ? esc(fmt(v.at, 'America/Toronto', { day: 'numeric', month: 'short' })) : '–' },
-  { k: 'views', name: 'Views', val: (v) => v.views, cell: (v) => nmN(v.views) },
-  { k: 'day', name: 'A day', long: 'Views a day', val: (v) => v.perDay, cell: (v) => nmRate(v.perDay) },
-  { k: 'part', name: 'Watched', long: 'Part watched', val: (v) => v.averageViewPercentage, cell: (v) => nmPct(v.averageViewPercentage) },
-  { k: 'time', name: 'Avg. time', long: 'Average time watched', c2: 1, val: (v) => v.averageViewDuration, cell: (v) => nmDur(v.averageViewDuration) },
-  { k: 'likes', name: 'Likes', c2: 1, val: (v) => v.likes, cell: (v) => nmN(v.likes) },
-  { k: 'com', name: 'Comments', c2: 1, val: (v) => v.comments, cell: (v) => nmN(v.comments) },
-  { k: 'subs', name: 'New subs', long: 'New subscribers', c2: 1, val: (v) => v.subscribersGained, cell: (v) => nmN(v.subscribersGained) },
+  { k: 'views', name: 'Views', bar: 1, val: (v) => v.views, cell: (v) => nmN(v.views) },
+  { k: 'day', name: 'A day', bar: 1, gives: 1, long: 'Views a day', val: (v) => v.perDay, cell: (v) => nmRate(v.perDay) },
+  { k: 'part', name: 'Watched', bar: 1, long: 'Part watched', val: (v) => v.averageViewPercentage, cell: (v) => nmPct(v.averageViewPercentage) },
+  { k: 'time', name: 'Avg. time', bar: 1, long: 'Average time watched', c2: 1, val: (v) => v.averageViewDuration, cell: (v) => nmDur(v.averageViewDuration) },
+  { k: 'likes', name: 'Likes', bar: 1, c2: 1, val: (v) => v.likes, cell: (v) => nmN(v.likes) },
+  { k: 'com', name: 'Comments', bar: 1, c2: 1, val: (v) => v.comments, cell: (v) => nmN(v.comments) },
+  { k: 'subs', name: 'New subs', bar: 1, long: 'New subscribers', c2: 1, val: (v) => v.subscribersGained, cell: (v) => nmN(v.subscribersGained) },
 ];
+function nmBest(d) {
+  if (!d.vids) return nmCard('What stands out', '', NM_MISS);
+  const all = d.vids.map((x) => nmVideo(x, d)), eps = all.filter((v) => v.kind === 'episode'), top = (rows, f) => rows.filter((v) => f(v) > 0).reduce((a, v) => !a || f(v) > f(a) ? v : a, null);
+  const label = (v) => (v.kind === 'episode' ? (v.n ? 'Ep. ' : '') + v.tag + ', ' : v.kind === 'short' ? 'Short, ' : '') + v.name;
+  // One view watched to the end is 100 %, so "watched most" needs a few views first.
+  const best = [['Most views a day', top(all, (v) => v.perDay || 0), (v) => [nmRate(v.perDay), 'views a day']], ['Watched the longest', top(eps.filter((v) => v.views >= 10), (v) => v.averageViewPercentage), (v) => [nmPct(v.averageViewPercentage), 'of the episode']],
+    ['Brought the most subscribers', top(all, (v) => v.subscribersGained || 0), (v) => ['+' + nmN(v.subscribersGained), +v.subscribersGained === 1 ? 'subscriber' : 'subscribers']], ['Most liked', top(all, (v) => v.likes || 0), (v) => [nmN(v.likes), +v.likes === 1 ? 'like' : 'likes']]].filter((b) => b[1]);
+  return best.length ? nmCard('What stands out', '', '<ul class="nmwin">' + best.map(([t, v, f]) => '<li><span>' + t + '</span>' + (/^[\w-]{11}$/.test(v.video) ? '<a href="https://youtu.be/' + esc(v.video) + '" target="_blank" rel="noopener">' + esc(label(v)) + '</a>' : '<em>' + esc(label(v)) + '</em>') + '<b>' + esc(f(v)[0]) + '<small>' + f(v)[1] + '</small></b></li>').join('') + '</ul>') : '';
+}
 function nmVideos(d) {
   if (!d.vids) return nmCard('Videos', '', NM_MISS);
   if (!d.vids.length) return nmCard('Videos', '', '<p class="sm">No views in this period.</p>');
   const all = d.vids.map((x) => nmVideo(x, d)), of = (k) => all.filter((v) => v.kind === k), kinds = [['all', 'All', all.length], ['episode', 'Episodes', of('episode').length], ['short', 'Shorts', of('short').length], ['other', 'Other', of('other').length]].filter((k) => k[2]);
   if (!kinds.some((k) => k[0] === nmKind.yt)) nmKind.yt = 'all';
-  const list = nmKind.yt === 'all' ? all : of(nmKind.yt), eps = of('episode'), top = (rows, f) => rows.filter((v) => f(v) > 0).reduce((a, v) => !a || f(v) > f(a) ? v : a, null);
-  // One view watched to the end is 100 %, so "watched most" needs a few views first.
-  const label = (v) => (v.kind === 'episode' ? (v.n ? 'Ep. ' : '') + v.tag + ', ' : v.kind === 'short' ? 'Short, ' : '') + v.name;
-  const best = [['Most views a day', top(all, (v) => v.perDay || 0), (v) => nmRate(v.perDay) + ' a day'], ['Episode people watch the longest', top(eps.filter((v) => v.views >= 10), (v) => v.averageViewPercentage), (v) => nmPct(v.averageViewPercentage) + ' watched'],
-    ['Brought the most subscribers', top(all, (v) => v.subscribersGained || 0), (v) => '+' + nmN(v.subscribersGained)], ['Most liked', top(all, (v) => v.likes || 0), (v) => nmCount(v.likes, 'like', 'likes')]].filter((b) => b[1]);
-  return (best.length ? nmCard('What stands out', '', '<ul class="nmbars">' + best.map(([t, v, f]) => '<li><div><span><b>' + t + '</b><br>' + esc(label(v)) + '</span><b style="white-space:nowrap">' + esc(f(v)) + '</b></div></li>').join('') + '</ul>') : '')
-    + nmCard('Videos', 'Press a heading to sort, press again to turn it around. “A day” is views per day since the video came out, so old and new ones compare fairly. Dates are Montréal dates.', nmTools('yt', kinds, NM_YT) + nmTable('yt', NM_YT, list, nmAll ? 1e3 : 10)
-    + (list.length > 10 ? '<button class="btn sm nmmore" type="button" id="nmAllBtn">' + (nmAll ? 'Show the first 10' : 'Show all ' + list.length) + '</button>' : ''));
+  const list = nmKind.yt === 'all' ? all : of(nmKind.yt), by = NM_YT.find((c) => c.k === nmSort.yt[0]), shown = by.bar ? by.long || by.name : 'Views';
+  return nmCard('Videos', 'The green bar shows: <b>' + shown.toLowerCase() + '</b>. Press a heading to sort by it, press again to turn the order around.', nmTools('yt', kinds, NM_YT) + nmTable('yt', NM_YT, list, nmAll ? 1e3 : 10)
+    + (list.length > 10 ? '<button class="btn sm nmmore" type="button" id="nmAllBtn">' + (nmAll ? 'Show the first 10' : 'Show all ' + list.length) + '</button>' : '')
+    + '<p class="note">“A day” is views per day since the video came out, so old and new ones compare fairly. Dates are Montréal dates.</p>');
 }
 function nmDays(d) {
   const got = Object.fromEntries((d.days || []).map((x) => [x.day, x.views])), list = [];
@@ -1223,47 +1245,64 @@ function nmDays(d) {
   for (let i = 0; i < list.length; i += size) { const g = list.slice(i, i + size); bars.push({ k: g[0].k, to: g.at(-1).k, v: g.reduce((a, x) => a + x.v, 0) }); }
   const top = Math.max(1, ...bars.map((b) => b.v)), pow = 10 ** Math.floor(Math.log10(top)), max = Math.max(2, [1, 2, 4, 6, 8, 10].map((m) => m * pow).find((m) => m >= top));
   const label = (b) => (b.to === b.k ? nmDay(b.k, { weekday: 'short', day: 'numeric', month: 'short' }) : nmDay(b.k) + ' to ' + nmDay(b.to)) + ': ' + nmN(b.v) + (b.v === 1 ? ' view' : ' views');
-  const best = bars.reduce((a, b) => b.v > a.v ? b : a, bars[0]);
-  return '<p class="nmtip" id="nmTip" data-rest="' + esc('Best: ' + label(best)) + '">' + esc('Best: ' + label(best)) + '</p><div class="nmch"><div class="nmy" aria-hidden="true"><span>' + nmN(max) + '</span><span>' + nmN(max / 2) + '</span><span>0</span></div><div class="nmp" id="nmPlot">'
-    + bars.map((b) => '<button type="button" aria-label="' + esc(label(b)) + '"><i style="height:' + (b.v / max * 100).toFixed(1) + '%"></i></button>').join('') + '</div><div class="nmx" aria-hidden="true"><span>' + esc(nmDay(d.p.start)) + '</span><span>' + esc(nmDay(d.p.end)) + '</span></div></div>'
+  const best = bars.reduce((a, b) => b.v > a.v ? b : a, bars[0]), few = bars.length <= 8, step = few ? 1 : Math.ceil(bars.length / 5), rest = (size === 1 ? 'Best day: ' : 'Best weeks: ') + label(best);
+  return '<p class="nmtip" id="nmTip" data-rest="' + esc(rest) + '">' + esc(rest) + '</p><div class="nmch"><div class="nmy" aria-hidden="true"><span></span><span class="t">' + nmN(max) + '</span><span class="h">' + nmN(max / 2) + '</span><span class="z">0</span></div><div class="nmp" id="nmPlot">'
+    + bars.map((b) => '<button type="button" aria-label="' + esc(label(b)) + '">' + (few || b === best ? '<b aria-hidden="true">' + nmN(b.v) + '</b>' : '') + '<i style="height:' + (b.v / max * 88).toFixed(1) + '%"></i></button>').join('') + '</div><div class="nmx' + (few ? ' all' : '') + '" aria-hidden="true">' + bars.map((b, i) => '<span>' + (few || (i % step === 0 && i <= bars.length - Math.min(3, step)) ? esc(nmDay(b.k, few && size === 1 ? { weekday: 'short', day: 'numeric' } : undefined)) : '') + '</span>').join('') + '</div></div>'
     + '<details><summary>Show as a table</summary><table class="nmtab"><thead><tr><th scope="col">Date</th><th scope="col">Views</th></tr></thead><tbody>' + bars.slice().reverse().map((b) => '<tr><td>' + esc(b.to === b.k ? nmDay(b.k) : nmDay(b.k) + ' to ' + nmDay(b.to)) + '</td><td>' + nmN(b.v) + '</td></tr>').join('') + '</tbody></table></details>';
 }
-function nmYtHtml(d) {
-  const t = d.total, v = t.views || 0, per = d.range === 'all' || d.p.start === NM_START ? 'since ' + nmDay(d.p.start) : 'in ' + d.range + ' days', b = d.before;
-  if (!v) return '<p class="tdsum">No views counted ' + per + ' yet.</p><p class="sm">YouTube’s numbers arrive about two days late.</p>';
-  const diff = b ? v - (b.views || 0) : null, cmp = (x, y, f) => y == null ? '' : x === y ? 'same as the period before' : f(Math.abs(x - y)) + (x > y ? ' more' : ' less') + ' than the period before';
-  const tile = (l, n, s) => '<div class="nmt"><span>' + l + '</span><b>' + esc(n) + '</b><small>' + esc(s) + '</small></div>';
-  const gained = (t.subscribersGained || 0) - (t.subscribersLost || 0);
+// "▲ 12 more than the 7 days before": the arrow and the words say it, the colour only helps.
+function nmDiff(now, was, f, days) {
+  if (was == null) return '';
+  const x = now - was, same = f(Math.abs(x)) === f(0);
+  return '<p class="nmd ' + (same ? '' : x > 0 ? 'up' : 'down') + '">' + (same ? '= same as' : (x > 0 ? '▲ ' : '▼ ') + esc(f(Math.abs(x))) + (x > 0 ? ' more than' : ' less than')) + ' the ' + days + ' days before</p>';
+}
+const nmTile = (l, n, s, more = '') => '<div class="nmt"><span>' + l + '</span><b>' + esc(n) + '</b>' + (s ? '<small>' + esc(s) + '</small>' : '') + more + '</div>';
+function nmOver(d) {
+  const t = d.total, v = t.views || 0, all = d.range === 'all' || d.p.start === NM_START, per = all ? 'since ' + nmDay(d.p.start) : 'in ' + d.range + ' days', b = d.before, gained = (t.subscribersGained || 0) - (t.subscribersLost || 0);
+  const from = d.from || [], sum = from.reduce((a, r) => a + r.views, 0), pts = (x) => nmN(Math.round(x)) + ' points';
+  return '<section class="nmhero"><p class="l">YouTube views ' + per + '</p><p class="big">' + nmN(v) + '</p>' + (b ? nmDiff(v, b.views || 0, nmN, d.range) : '<p class="nmd">There is no earlier period to compare with yet.</p>') + (d.days ? nmDays(d) : NM_MISS) + '</section>'
+    + '<div class="nmtiles">' + nmTile('Watch time', nmTime(t.estimatedMinutesWatched || 0), b ? '' : per, b ? nmDiff(t.estimatedMinutesWatched || 0, b.estimatedMinutesWatched || 0, nmTime, d.range) : '')
+    + nmTile('Part watched', nmPct(t.averageViewPercentage || 0), nmDur(t.averageViewDuration) + ' minutes per view', b && b.views ? nmDiff(t.averageViewPercentage || 0, b.averageViewPercentage || 0, pts, d.range) : '')
+    + nmTile('YouTube subscribers', d.subs != null ? nmN(d.subs) : (gained > 0 ? '+' : '') + nmN(gained), (gained > 0 ? '+' : '') + nmN(gained) + ' ' + per)
+    + nmTile('Instagram followers', nmIg?.followers != null ? nmN(nmIg.followers) : '–', nmIg ? 'today' : nmIgErr ? 'could not be read just now' : 'reading…') + '</div>'
+    + nmBest(d)
+    + nmCard('Where viewers come from', 'The three biggest. The rest is under Viewers.', !d.from ? NM_MISS : sum ? '<ul class="nmwin">' + from.slice(0, 3).map((r) => '<li><span>' + nmCount(r.views, 'view', 'views') + '</span><em>' + esc(nmFrom(r.insightTrafficSourceType)) + '</em><b>' + nmPct(r.views / sum * 100) + '</b></li>').join('') + '</ul>' : '<p class="sm">Nothing in this period.</p>');
+}
+function nmWho(d) {
   const kind = (k) => (d.kinds || []).find((x) => String(x.creatorContentType).toLowerCase() === k), full = kind('videoondemand'), sh = kind('shorts');
-  const row = (l, n) => '<li><div><span>' + l + '</span><b>' + esc(n) + '</b></div></li>';
-  const two = d.kinds ? nmCard('Full episodes', full ? 'How much of a video people watch.' : '', full ? '<ul class="nmbars">' + row('Views', nmN(full.views)) + row('Average time watched', nmDur(full.averageViewDuration)) + row('Part of the video watched', nmPct(full.averageViewPercentage)) + '</ul>' : '<p class="sm">No views in this period.</p>')
-    + nmCard('Shorts', sh ? 'Whether people stay or swipe away.' : '', sh ? '<ul class="nmbars">' + row('Views', nmN(sh.views)) + row('Stayed past the first seconds', sh.views ? nmPct((sh.engagedViews || 0) / sh.views * 100) : '–') + row('Average time watched', nmDur(sh.averageViewDuration)) + '</ul>' : '<p class="sm">No views in this period.</p>') : nmCard('Full episodes and Shorts', '', NM_MISS);
-  return '<p class="tdsum">' + nmN(v) + (v === 1 ? ' view ' : ' views ') + per + (diff == null ? '.' : diff === 0 ? ', the same as the period before.' : ', ' + nmN(Math.abs(diff)) + (diff > 0 ? ' more' : ' less') + ' than the period before.') + '</p>'
-    + '<div class="nmtiles">' + tile('Views', nmN(v), b ? cmp(v, b.views || 0, nmN) : per) + tile('Watch time', nmTime(t.estimatedMinutesWatched || 0), b ? cmp(t.estimatedMinutesWatched || 0, b.estimatedMinutesWatched || 0, nmTime) : per)
-    + tile('Average per view', nmDur(t.averageViewDuration), 'minutes, ' + nmPct(t.averageViewPercentage || 0) + ' of the video') + tile('Subscribers', d.subs != null ? nmN(d.subs) : (gained > 0 ? '+' : '') + nmN(gained), (gained > 0 ? '+' : '') + nmN(gained) + ' ' + per) + '</div>'
-    + '<p class="sm">Up to ' + esc(nmDay(d.p.end)) + ', because YouTube’s numbers arrive about two days late.' + (v < 500 ? ' The numbers are still small, so read them as hints.' : '') + '</p>'
-    + nmCard('Views over time', '', d.days ? nmDays(d) : NM_MISS) + '<div class="nmcols">' + two + '</div>'
-    + '<div class="nmcols">' + nmCard('Where viewers come from', 'Views per place.', d.from ? nmBars(d.from, (r) => nmFrom(r.insightTrafficSourceType), 'Nothing in this period.') : NM_MISS)
+  const three = (...x) => '<ul class="nmwin">' + x.map(([l, n]) => '<li><span>' + l + '</span><b>' + esc(n) + '</b></li>').join('') + '</ul>', none = '<p class="sm">No views in this period.</p>';
+  return '<div class="nmcols one">' + nmCard('Where viewers come from', 'Views, and their share of all views.', d.from ? nmBars(d.from, (r) => nmFrom(r.insightTrafficSourceType), 'Nothing in this period.', true) : NM_MISS)
     + nmCard('What people searched for', 'Words typed into YouTube before a view.', d.words ? nmBars(d.words, (r) => r.insightTrafficSourceDetail, 'YouTube shows search words only when enough people used them.') : NM_MISS) + '</div>'
-    + nmVideos(d)
-    + '<p class="note">How often a thumbnail was shown and clicked is only in <a href="https://studio.youtube.com/" target="_blank" rel="noopener">YouTube Studio ↗</a>.</p>';
+    + '<div class="nmcols one">' + (d.kinds ? nmCard('Full episodes', 'How much of a video people watch.', full ? three(['Views', nmN(full.views)], ['Part of the video watched', nmPct(full.averageViewPercentage)], ['Average time watched', nmDur(full.averageViewDuration)]) : none)
+    + nmCard('Shorts', 'Whether people stay or swipe away.', sh ? three(['Views', nmN(sh.views)], ['Stayed past the first seconds', sh.views ? nmPct((sh.engagedViews || 0) / sh.views * 100) : '–'], ['Average time watched', nmDur(sh.averageViewDuration)]) : none) : nmCard('Full episodes and Shorts', '', NM_MISS)) + '</div>';
+}
+function nmYtHtml(d) {
+  const v = d.total.views || 0, end = esc(nmDay(d.p.end));
+  if (!v) return '<p class="tdsum">No views counted ' + (d.range === 'all' || d.p.start === NM_START ? 'since ' + nmDay(d.p.start) : 'in ' + d.range + ' days') + ' yet.</p><p class="sm">YouTube’s numbers arrive about two days late.</p>';
+  return (nmView === 'videos' ? nmVideos(d) : nmView === 'who' ? nmWho(d) : nmOver(d))
+    + '<p class="note">Counted up to ' + end + ', because YouTube’s numbers arrive about two days late.' + (v < 500 ? ' They are still small, so read them as hints.' : '') + ' How often a thumbnail was shown and clicked is only in <a href="https://studio.youtube.com/" target="_blank" rel="noopener">YouTube Studio ↗</a>.</p>';
 }
 function nmIgHtml(g) {
   const ins = !!g.insights, num = (x) => x == null ? '–' : nmN(x), day = (p) => { const at = Date.parse(p.at || ''); return isNaN(at) ? null : at; }, date = (p) => day(p) ? esc(fmt(day(p), 'America/Toronto', { day: 'numeric', month: 'short' })) : '–';
   const all = g.posts.slice(0, 100), names = [...new Set(all.map((p) => String(p.kind)))], kinds = [['all', 'All', all.length], ...names.map((k) => [k, k + 's', all.filter((p) => p.kind === k).length])];
   if (!kinds.some((k) => k[0] === nmKind.ig)) nmKind.ig = 'all';
   const cols = [{ k: 'kind', name: 'Type', l: 1, cls: 'ep', val: (p) => String(p.kind), cell: (p) => esc(p.kind) },
-    { k: 'name', name: 'Post', l: 1, val: (p) => String(p.title || '').toLowerCase(), cell: (p) => { const t = esc(p.title || 'Untitled post'); return (/^https:\/\/www\.instagram\.com\//.test(p.link || '') ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + t + '</a>' : t) + '<small class="ph">' + date(p) + '</small>'; } },
+    { k: 'name', name: 'Post', l: 1, cls: 'nm', val: (p) => String(p.title || '').toLowerCase(), cell: (p) => { const t = esc(p.title || 'Untitled post'); return (/^https:\/\/www\.instagram\.com\//.test(p.link || '') ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + t + '</a>' : t) + '<small class="ph">' + date(p) + '</small>'; } },
     { k: 'at', name: 'Posted', long: 'Date', c2: 1, cls: 'nw', val: day, cell: date },
-    ...(ins ? [{ k: 'views', name: 'Views', val: (p) => p.views, cell: (p) => num(p.views) }, { k: 'reach', name: 'Reach', val: (p) => p.reach, cell: (p) => num(p.reach) }] : []),
-    { k: 'likes', name: 'Likes', val: (p) => p.likes, cell: (p) => num(p.likes) }, { k: 'com', name: 'Comments', val: (p) => p.comments, cell: (p) => num(p.comments) }];
+    ...(ins ? [{ k: 'views', name: 'Views', bar: 1, val: (p) => p.views, cell: (p) => num(p.views) }, { k: 'reach', name: 'Reach', bar: 1, val: (p) => p.reach, cell: (p) => num(p.reach) }] : []),
+    { k: 'likes', name: 'Likes', bar: 1, val: (p) => p.likes, cell: (p) => num(p.likes) }, { k: 'com', name: 'Comments', bar: 1, val: (p) => p.comments, cell: (p) => num(p.comments) }];
   const list = nmKind.ig === 'all' ? all : all.filter((p) => p.kind === nmKind.ig);
-  return '<p class="tdsum">' + num(g.followers) + (g.followers === 1 ? ' follower.' : ' followers.') + '</p>' + nmCard('Posts', 'Press a heading to sort. Stories are not counted here.', list.length ? nmTools('ig', kinds, cols) + nmTable('ig', cols, list, 100) : '<p class="sm">No posts yet.</p>')
+  const total = (k) => all.reduce((a, p) => a + (p[k] || 0), 0), by = cols.find((c) => c.k === nmSort.ig[0]), top = all.filter((p) => p.likes > 0).reduce((a, p) => !a || p.likes > a.likes ? p : a, null);
+  return '<div class="nmtiles">' + nmTile('Followers', num(g.followers), 'today') + nmTile('Posts', nmN(all.length), 'without stories') + nmTile('Likes', nmN(total('likes')), 'on these posts') + nmTile('Comments', nmN(total('comments')), 'on these posts') + '</div>'
+    + (top ? nmCard('Most liked post', '', '<ul class="nmwin one"><li><span>' + esc(top.kind) + ', ' + date(top) + '</span>' + (/^https:\/\/www\.instagram\.com\//.test(top.link || '') ? '<a href="' + esc(top.link) + '" target="_blank" rel="noopener">' + esc(top.title || 'Untitled post') + '</a>' : '<em>' + esc(top.title || 'Untitled post') + '</em>') + '<b>' + nmN(top.likes) + '<small>' + (top.likes === 1 ? 'like' : 'likes') + '</small></b></li></ul>') : '')
+    + nmCard('Posts', 'The green bar shows: <b>' + (by?.bar ? by.name : ins ? 'Views' : 'Likes').toLowerCase() + '</b>. Press a heading to sort by it.', list.length ? nmTools('ig', kinds, cols) + nmTable('ig', cols, list, 100) : '<p class="sm">No posts yet.</p>')
     + (ins ? '' : '<p class="note">Views and reach need one more permission from Instagram. Until then this shows likes and comments.</p>');
 }
 function nmRender() {
   if (viewer || !document.body.classList.contains('tab-numbers')) return;
   for (const b of $('nmBar').querySelectorAll('[data-r]')) b.setAttribute('aria-pressed', b.dataset.r === nmRange);
+  for (const b of $('nmView').querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', b.dataset.v === nmView);
+  $('nmYt').hidden = nmView === 'ig'; $('nmIg').hidden = nmView !== 'ig'; $('nmBar').classList.toggle('ig', nmView === 'ig'); // Instagram's numbers have no period
   nmAgo();
   const off = /has not been used|disabled|accessNotConfigured/i.test(nmErr);
   const err = !nmErr ? '' : '<div class="state">' + (off ? 'YouTube’s statistics service is not switched on for this dashboard yet. <a href="https://console.cloud.google.com/apis/library/youtubeanalytics.googleapis.com?project=pumgoda" target="_blank" rel="noopener">Switch it on ↗</a>, wait a few minutes, then press “Try again”.' : esc(nmErr)) + ' <button class="btn sm" type="button" id="nmRetry">Try again</button></div>';
@@ -1271,6 +1310,7 @@ function nmRender() {
   $('nmIg').innerHTML = nmIg ? nmIgHtml(nmIg) : nmIgErr ? '<div class="state">Instagram’s numbers could not be read just now.</div>' : '<div class="state">Reading Instagram…</div>';
 }
 $('nmBar').addEventListener('click', (ev) => { const b = ev.target.closest('[data-r]'); if (!b || b.dataset.r === nmRange) return; nmRange = b.dataset.r; nmAll = false; nmErr = ''; nmRefresh(); nmRender(); });
+$('nmView').addEventListener('click', (ev) => { const b = ev.target.closest('[data-v]'); if (b && b.dataset.v !== nmView) { nmView = b.dataset.v; nmRender(); } });
 $('nmYt').addEventListener('click', (ev) => { if (ev.target.closest('#nmRetry')) { nmErr = ''; nmRefresh(); } else if (ev.target.closest('#nmAllBtn')) { nmAll = !nmAll; nmRender(); $('nmAllBtn')?.focus(); } });
 // Sorting and filtering, in both tables. A heading pressed again turns the order around; the keyboard stays on the same button afterwards.
 const nmUpFirst = ['ep', 'name', 'kind'];
