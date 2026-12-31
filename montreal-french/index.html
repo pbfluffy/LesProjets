@@ -443,6 +443,7 @@ let pubOpen={};try{pubOpen=JSON.parse(localStorage.getItem('mfPubOpen')||'{}')}c
 document.addEventListener('toggle',ev=>{const d=ev.target;if(d.matches&&d.matches('details.pub')){pubOpen[d.dataset.k]=d.open;localStorage.setItem('mfPubOpen',JSON.stringify(pubOpen))}},true);
 function pubFold(k,list,inner){return list.length?`<details class="pub" data-k="${k}"${pubOpen[k]?' open':''}><summary>Published <span class="cnt">${list.length}</span></summary>${inner}</details>`:''}
 // Montreal events vs our episodes (storyboard-data.cjs in the series folder). ok = the episode falls inside the event;
+// after = the episode comes a few days later and looks back;
 // moved = it was on the wrong day and was moved on 2026-12-13; check = the 2027 date isn't announced yet.
 // [name, kind, start, end, where, episode, episode title, episode date, state, note, source]
 const EVENTS=[
@@ -457,7 +458,7 @@ const EVENTS=[
   ['Saint-Valentin','holiday','2027-02-14','2027-02-14','Everywhere',60,'Saint-Valentin','2027-02-14','ok'],
   ['Montréal en Lumière','festival','2027-02-18','2027-02-28','Quartier des spectacles',72,'Montréal en Lumière','2027-02-26','ok','','https://www.bonjourquebec.com/en/listing/events/montreal-en-lumiere/0ooy'],
   ['Nuit blanche','festival','2027-02-27','2027-02-27','Downtown, all night',73,'Nuit blanche, all night long','2027-02-27','ok','','https://nuitblanchemtl.com/fr'],
-  ["St. Patrick's Day parade",'festival','2027-03-17','2027-03-17','Sainte-Catherine Street',91,"St. Patrick's parade",'2027-03-17','check',"The parade is on a Sunday near 17 Mar (2026: Sun 22 Mar). If 2027 is Sun 21 Mar, move Ep. 91 there or call it St. Patrick's Day.",'https://mtl.org/en/what-to-do/festivals-and-events/st-patrick-s-parade'],
+  ["St. Patrick's Day parade",'festival','2027-03-14','2027-03-14','Boulevard De Maisonneuve, downtown (Sunday)',91,"St. Patrick's parade",'2027-03-17','after',"The parade is on Sun 14 Mar. Ep. 91 comes out on St. Patrick's Day itself and looks back at it.",'https://www.mtl.org/fr/quoi-faire/festivals-et-evenements/defile-de-la-saint-patrick'],
   ['Good Friday','holiday','2027-03-26','2027-03-26','Long weekend',100,'Good Friday: the long weekend','2027-03-26','ok'],
   ['Easter','holiday','2027-03-28','2027-03-28','Everywhere',102,'Easter egg hunt','2027-03-28','ok'],
   ['Easter Monday','holiday','2027-03-29','2027-03-29','Long weekend',103,'Easter Monday off','2027-03-29','ok'],
@@ -481,7 +482,7 @@ const EVENTS=[
   ['Remembrance Day','holiday','2027-11-11','2027-11-11','Everywhere',330,'Remembrance Day','2027-11-11','ok'],
   ['German Christmas market','festival','2027-11-26','2027-12-23','Old Québec',346,'Christmas market in Québec City','2027-11-27','check','2027 dates not out; it usually opens the last weekend of November.'],
 ];
-const EVS={ok:['Same day','#2f6f6a'],moved:['Moved to match','#2f7fb5'],check:['Check date','#c9893a']};
+const EVS={ok:['Same day','#2f6f6a'],after:['Looks back','#2f6f6a'],moved:['Moved to match','#2f7fb5'],check:['Check date','#c9893a']};
 let evFilter='all';
 const evDay=d=>fmt(Date.parse(d+'T12:00:00Z'),'UTC',{weekday:'short',day:'numeric',month:'short'});
 function renderEvents(){
