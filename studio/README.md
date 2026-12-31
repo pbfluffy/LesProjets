@@ -11,7 +11,7 @@ studio/
   office.css    styles (day = warm paper, night = navy)
   office.js     team, tasks, room, poses, latest changes, music (made with Web Audio, no files)
   assets/room/  the apartment: christmas, winter, summer, autumn, night-summer, night-winter
-  assets/crew/  corgi (Pumba), bear (Boréal), gigi, castor, moose (Orignal), grizzly (Grizou), 7 poses each
+  assets/crew/  corgi (Pumba), bear (Boréal), gigi, castor, moose (Orignal), grizzly (Grizou), 9 poses each (sleep and sit are for break time)
 ```
 
 Static, no build: `deploy.yml` copies the folder on every push to `main`. Music needs a tap to start (browser rule).

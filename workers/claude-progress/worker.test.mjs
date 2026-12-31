@@ -12,7 +12,8 @@ const setup = (start = {}) => {
     put: async (k, v) => { await wait(); m.set(k, v); } } };
   const put = (path, body, key = 'test-key') => worker.fetch(new Request('https://x.test' + path, { method: 'PUT', headers: { Authorization: 'Bearer ' + key }, body: JSON.stringify(body) }), env);
   const get = async () => (await worker.fetch(new Request('https://x.test/'), env)).json();
-  return { put, get };
+  const status = () => worker.fetch(new Request('https://x.test/studio/status'), env);
+  return { put, get, status };
 };
 const old = { at: 'A', job: { title: 'Old job', state: 'working' }, tasks: [{ name: 'a', label: 'a', pct: 10 }], codex: { weekly: 5 }, todo: { at: 'B', items: [] } };
 const done = { job: { title: 'Job', state: 'done' }, tasks: [{ name: 'a', pct: 100 }] };
@@ -37,4 +38,11 @@ test('refuses a wrong or missing key, other paths and bad data', async () => {
   for (const a of [['/tasks', done, 'wrong-ke'], ['/tasks', done, ''], ['/state', {}], ['/', {}], ['/tasks', {}], ['/todo', {}], ['/codex', null]]) codes.push((await put(...a)).status);
   assert.deepEqual(codes, [403, 403, 404, 404, 400, 400, 400]);
   assert.deepEqual(await get(), old);
+});
+test('the office page only learns whether someone is working', async () => {
+  const at = (min) => new Date(Date.now() - min * 60e3).toISOString();
+  const ask = async (start) => { const r = await setup(start).status(); return r.json(); };
+  const t = (state, min) => ({ tasks: { at: at(min), job: { title: 'Secret name', state }, tasks: [] } });
+  assert.deepEqual(await ask(t('working', 5)), { working: true });
+  for (const s of [t('working', 60), t('waiting', 1), t('done', 1), {}]) assert.deepEqual(await ask(s), { working: false });
 });

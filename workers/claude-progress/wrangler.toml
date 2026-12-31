@@ -2,6 +2,8 @@ name = "claude-progress"
 main = "worker.js"
 compatibility_date = "2026-06-05"
 workers_dev = true
+# The office page asks its own site, so it never names another service.
+routes = [{ pattern = "pumbafluffycorgi.com/studio/status", zone_name = "pumbafluffycorgi.com" }]
 preview_urls = false
 
 # The widget's data (keys "tasks", "codex", "todo"). The id is not a secret. Filled in after: npx wrangler kv namespace create PROGRESS

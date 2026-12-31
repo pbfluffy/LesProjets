@@ -8,6 +8,8 @@
 //   GET  /        -> { at, job: { title, state: 'working' | 'waiting' | 'done' }, tasks: [{ name, label, pct }], codex: { fiveHour, weekly, weeklyResets, images, at },
 //                      todo: { at, items: [{ who: 'you' | 'claude', text, short, due, why?, steps?: [{ text, label?, url? }] }] } }                      public (the
 //                    widget can't send a key), so it holds only short task names, to-dos and usage numbers, nothing private.
+//   GET  pumbafluffycorgi.com/studio/status -> { working: true | false }   for the public "Pumba's Office" page, which must not know
+//                    more than that (no job names, no times). Working = a job in progress with news in the last 45 minutes, as on the dashboard.
 //   PUT  /tasks   body { job, tasks: [...] }         replaces the job and its steps } need Authorization: Bearer PROGRESS_KEY
 //   PUT  /codex   body { fiveHour, weekly, weeklyResets, images: { made, until } }  replaces the usage }
 //   PUT  /todo    body { items: [...] }              replaces the to-do list  }
@@ -60,6 +62,12 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'GET' && url.pathname === '/') return json(await readState(env.PROGRESS), 200, req.headers.get('Origin') || '');
+    if (req.method === 'GET' && url.pathname === '/studio/status') {
+      const s = await readState(env.PROGRESS), age = Date.now() - Date.parse(s.at ?? '');
+      const r = json({ working: s.job?.state === 'working' && age < 45 * 60e3 });
+      r.headers.set('cache-control', 'public, max-age=60');
+      return r;
+    }
     if (req.method !== 'PUT' || !['/tasks', '/codex', '/todo'].includes(url.pathname)) return json({ error: 'not found' }, 404);
     if (!sameKey((req.headers.get('Authorization') || '').replace(/^Bearer /, ''), env.PROGRESS_KEY || '')) return json({ error: 'forbidden' }, 403);
     const body = await req.json().catch(() => null);
