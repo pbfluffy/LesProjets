@@ -16,7 +16,10 @@
 // Stories ({ file: "x.jpg", story: true, utc, title }) are one 1080x1920 JPEG, live for 24 h. The API can't add stickers or
 // links to them. They go out in a single run (a picture is ready in seconds) and are never posted on a later day.
 //
-// Routes (all GET, nothing secret in them):
+// Private route: POST /numbers with the owner's Firebase ID token -> followers, likes, comments (and views, reach once the token
+// has instagram_manage_insights) for the Performance tab of the dashboard. Anyone else gets 403. Read only.
+//
+// Public routes (all GET, nothing secret in them):
 //   /media/<file>.mp4   the video, read from KV. Instagram downloads it from here, so it must stay public.
 //   /status[?check=1]   the schedule with each Reel's state (no token, no ids beyond Instagram's own media ids)
 //
@@ -31,7 +34,10 @@
 // Vars (public, in wrangler.toml): IG_USER_ID (the Instagram professional account id), PUBLIC_URL (this Worker's
 // own https address), DRY_RUN ("1" logs what it would do and calls nothing at Instagram).
 
-import SCHEDULE from './schedule.json';
+import SCHEDULE from './schedule.json' with { type: 'json' }; // the 'with' lets the test in workers/test load this file in plain Node
+import { firebaseUid } from '../shared/firebaseUser.js';
+
+const OWNER_UID = 'HfksT06CgFUkZ9s4vrzEGs85O562'; // same id as in montreal-french/index.html
 
 // Meta's 'Unified login' setup hands out Facebook-login tokens (EAA…), which only graph.facebook.com accepts; the older
 // 'Instagram login' setup gives Instagram tokens (IGAA…) for graph.instagram.com. Same endpoints on both for publishing.
@@ -157,12 +163,44 @@ async function step(env, now) {
   }
 }
 
+// The numbers on the profile and its newest posts. Stories are not in Instagram's media list. Views and reach need a permission the
+// token may not have: the first refusal ends the asking, and the page then shows likes and comments only.
+const INSIGHT_POSTS = 20; // one request each, and a Worker may make 50 per call
+export async function numbers(env, now = Date.now()) {
+  const tok = await token(env, now);
+  const [me, list] = await Promise.all([
+    graph(env, tok, 'GET', '/' + env.IG_USER_ID, { fields: 'followers_count,media_count' }),
+    graph(env, tok, 'GET', '/' + env.IG_USER_ID + '/media', { fields: 'id,caption,media_type,media_product_type,permalink,timestamp,like_count,comments_count', limit: '40' }),
+  ]);
+  const posts = (list.data || []).map((m) => ({ id: m.id, title: (m.caption || '').split('\n')[0].slice(0, 140), link: m.permalink || '', at: m.timestamp || '',
+    kind: m.media_product_type === 'REELS' ? 'Reel' : m.media_type === 'CAROUSEL_ALBUM' ? 'Carousel' : 'Picture',
+    likes: m.like_count ?? null, comments: m.comments_count ?? null, views: null, reach: null }));
+  const ask = async (p) => {
+    const r = await graph(env, tok, 'GET', '/' + p.id + '/insights', { metric: 'views,reach' });
+    for (const x of r.data || []) if (x.name === 'views' || x.name === 'reach') p[x.name] = x.values?.[0]?.value ?? null;
+  };
+  let insights = false;
+  if (posts.length) {
+    try { await ask(posts[0]); insights = true; } catch (e) { console.log('numbers: no views or reach,', e.message); }
+    if (insights) await Promise.all(posts.slice(1, INSIGHT_POSTS).map((p) => ask(p).catch(() => {})));
+  }
+  return { at: new Date(now).toISOString(), followers: me.followers_count ?? null, insights, posts: posts.map(({ id, ...p }) => p) };
+}
+
 export default {
   async scheduled(event, env, ctx) {
     console.log(await step(env, event.scheduledTime || Date.now()));
   },
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname === '/numbers') {
+      const origin = req.headers.get('origin') || '';
+      if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: ORIGINS.includes(origin)
+        ? { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST', 'access-control-allow-headers': 'authorization', vary: 'Origin' } : {} });
+      if (req.method !== 'POST') return json({ error: 'method' }, 405, origin);
+      if ((await firebaseUid(req)) !== OWNER_UID) return json({ error: 'forbidden' }, 403, origin);
+      try { return json(await numbers(env), 200, origin); } catch (e) { console.log('numbers:', e.message); return json({ error: 'instagram' }, 502, origin); }
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
     const m = url.pathname.match(/^\/media\/([\w.-]+\.(mp4|jpg))$/);
     if (m) {
