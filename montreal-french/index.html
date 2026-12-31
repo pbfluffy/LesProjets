@@ -218,6 +218,11 @@ body:is(.tab-year,.tab-todo,.tab-numbers) .sched{display:none!important}body:not
 .nmbars{display:grid;gap:11px;margin:0;padding:0;list-style:none}.nmbars div{display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:1.35}.nmbars div span{overflow-wrap:anywhere}.nmbars i{display:block;height:8px;border-radius:0 4px 4px 0;background:var(--green);margin-top:4px;min-width:2px}
 .nmtab{width:100%;border-collapse:collapse;font-size:15px}.nmtab th{font-size:13px;color:var(--mute);text-align:right;padding:6px 8px;vertical-align:bottom}.nmtab td{padding:10px 8px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;vertical-align:top}.nmtab :is(th,td):first-child{text-align:left;padding-left:0;font-variant-numeric:normal;overflow-wrap:anywhere}.nmtab td a{color:inherit;font-weight:700;line-height:1.35}.nmtab td small{display:block;color:var(--mute);font-size:13px}
 .numtab :is(.nmmore,#nmRetry){margin-top:12px;min-height:40px;background:transparent;color:var(--ink);border:1px solid var(--line)}.nmtab :is(th,td){border-bottom:0}.numtab details>summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--mute);padding:8px 0}
+/* Sortable tables (31 Dec 2026): every heading is a button. On a phone the smaller figures move under the title and "Sort by" reaches them. */
+.nmtab th button{all:unset;box-sizing:border-box;cursor:pointer;font-weight:700;padding:6px 0;min-height:32px;white-space:nowrap}.nmtab th button:hover{color:var(--ink)}.nmtab th button:focus-visible{outline:2px solid var(--green);outline-offset:2px;border-radius:4px}.nmtab th[aria-sort] button{color:var(--ink)}.nmtab th button i{font-style:normal;margin-left:3px}
+.nmtab.nms :is(th,td).l{text-align:left}.nmtab td.ep{white-space:nowrap;font-weight:700}.nmtab td.nw{white-space:nowrap}.nmtab.nms td.l:not(.ep){overflow-wrap:anywhere}
+.nmtool{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}.nmtool button{background:transparent;color:var(--ink);border:1px solid var(--line);min-height:40px}.nmtool button[aria-pressed=true]{background:#2f6f6a;color:#fff;border-color:#2f6f6a}.nmtool label{display:none;white-space:nowrap;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--mute)}.nmtool select{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 8px;max-width:190px}
+.nmtab small.ph{display:none}@media(max-width:800px){.nmtab.nms .c2{display:none}.nmtab small.ph{display:block}.nmtool label{display:flex}}
 @media(max-width:800px){.nmtiles{grid-template-columns:repeat(2,minmax(0,1fr))}.nmcols{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.nmt b{font-size:26px}.nmtab th,.nmtab td{padding-left:5px;padding-right:5px}.tabs{flex-wrap:wrap}}
 .tabs .cnt{display:inline-block;min-width:20px;margin-left:7px;padding:0 6px;border-radius:99px;background:var(--amber);color:#2a1a08;font-size:12px;line-height:20px;text-align:center}
@@ -1097,6 +1102,7 @@ ytShowState();
 // like a drop. Thumbnail showings and clicks are not in this service; they stay in YouTube Studio.
 const NM_START = '2026-12-11', NM_EVERY = 18e5, NM_IG = 'https://instagram-reels.pbfluffygaming.workers.dev/numbers';
 let nmRange = '28', nmRun = null, nmTry = 0, nmAt = 0, nmData = null, nmErr = '', nmIg = null, nmIgErr = false, nmAll = false;
+const nmSort = { yt: ['views', -1], ig: ['at', -1] }, nmKind = { yt: 'all', ig: 'all' }; // what each table is sorted by and shows
 const nmN = (v) => Number(v || 0).toLocaleString('en-GB'), nmPct = (v) => Math.round(v) + '%';
 const nmDur = (s) => { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const nmTime = (min) => min < 90 ? nmN(Math.round(min)) + ' min' : (min / 60).toLocaleString('en-GB', { maximumFractionDigits: 1 }) + ' h';
@@ -1127,11 +1133,12 @@ async function nmLoad() {
     soft(nmReport(p.start, p.end, 'engagedViews,' + BASE, { dimensions: 'creatorContentType' })),
     soft(nmReport(p.start, p.end, 'views', { dimensions: 'insightTrafficSourceType', sort: '-views' })),
     soft(nmReport(p.start, p.end, 'views', { dimensions: 'insightTrafficSourceDetail', filters: 'insightTrafficSourceType==YT_SEARCH', sort: '-views', maxResults: 10 })),
-    soft(nmReport(p.start, p.end, BASE + ',likes,comments', { dimensions: 'video', sort: '-views', maxResults: 50 })),
+    soft(nmReport(p.start, p.end, BASE + ',likes,comments,subscribersGained', { dimensions: 'video', sort: '-views', maxResults: 200 })),
     soft(yt('channels?part=statistics&mine=true')),
   ]);
   const ids = (vids || []).map((v) => v.video).filter((v) => /^[\w-]{11}$/.test(v)), names = {};
-  if (ids.length) for (const v of (await soft(yt('videos?part=snippet&id=' + ids.join(','))))?.items || []) names[v.id] = v.snippet?.title || '';
+  const parts = []; for (let i = 0; i < ids.length; i += 50) parts.push(soft(yt('videos?part=snippet,contentDetails&id=' + ids.slice(i, i + 50).join(',')))); // 50 per question is YouTube's limit
+  for (const v of (await Promise.all(parts)).flatMap((x) => x?.items || [])) names[v.id] = { title: v.snippet?.title || '', at: v.snippet?.publishedAt || '', len: v.contentDetails?.duration || '' };
   return { range, p, total, before: before?.[0], days, kinds, from, words, vids, names, subs: ch?.items?.[0]?.statistics?.subscriberCount };
 }
 async function nmIgLoad() {
@@ -1158,6 +1165,56 @@ const nmBars = (rows, name, none) => { const max = Math.max(1, ...rows.map((r) =
   return rows.length ? '<ul class="nmbars">' + rows.map((r) => '<li><div><span>' + esc(name(r)) + '</span><b>' + nmN(r.views) + '</b></div><i style="width:' + (+(r.views / max * 100).toFixed(1) || 0) + '%"></i></li>').join('') + '</ul>' : '<p class="sm">' + none + '</p>'; };
 const nmCard = (title, sub, body) => '<section class="nmcard"><h3>' + title + '</h3>' + (sub ? '<p class="sm">' + sub + '</p>' : '') + body + '</section>';
 const NM_MISS = '<p class="sm">This part could not be read just now.</p>';
+// A table that sorts by its headings. cols: { k, name, val (to sort by), cell (html, already escaped), l (left), c2 (under the title on a phone) }.
+function nmTable(id, cols, rows, limit) {
+  const [key, dir] = nmSort[id], c = cols.find((x) => x.k === key) || cols[0], none = (v) => v == null || v !== v;
+  const list = rows.map((r) => [c.val(r), r]).sort(([a], [b]) => none(a) || none(b) ? none(a) - none(b) : (typeof a === 'string' ? a.localeCompare(b) : a - b) * dir).map((x) => x[1]); // unknown values always last
+  return '<table class="nmtab nms"><thead><tr>' + cols.map((x) => '<th scope="col" class="' + (x.l ? 'l ' : '') + (x.c2 ? 'c2' : '') + '"' + (x === c ? ' aria-sort="' + (dir > 0 ? 'ascending' : 'descending') + '"' : '') + '><button type="button" data-sort="' + x.k + '" data-t="' + id + '">' + x.name + (x === c ? '<i aria-hidden="true">' + (dir > 0 ? '↑' : '↓') + '</i>' : '') + '</button></th>').join('') + '</tr></thead><tbody>'
+    + list.slice(0, limit).map((r) => '<tr>' + cols.map((x) => '<td class="' + (x.l ? 'l ' : '') + (x.c2 ? 'c2 ' : '') + (x.cls || '') + '">' + x.cell(r) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+}
+// Buttons that choose what the table shows, and "Sort by" for phones, where some headings are hidden.
+const nmTools = (id, kinds, cols) => '<div class="nmtool">' + (kinds.length > 2 ? kinds.map(([k, name, n]) => '<button class="btn sm" type="button" data-kind="' + esc(k) + '" data-t="' + id + '" aria-pressed="' + (nmKind[id] === k) + '">' + esc(name) + ' ' + n + '</button>').join('') : '')
+  + '<label>Sort by <select data-t="' + id + '">' + cols.map((c) => '<option value="' + c.k + '"' + (nmSort[id][0] === c.k ? ' selected' : '') + '>' + (c.long || c.name) + '</option>').join('') + '</select></label></div>';
+// Which episode is it? From the title; a Short has no number, so it is told by its length (3 minutes at most) or by the Shorts list.
+function nmVideo(x, d) {
+  const i = d.names[x.video] || {}, raw = String(i.title || ''), ep = raw.match(/Ep\. ?(\d+)/), extra = raw.match(/Holiday Extra (\d+)/);
+  const m = String(i.len || '').match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/), sec = m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : null;
+  const kind = !raw ? 'other' : ep || extra ? 'episode' : /#shorts/i.test(raw) || (sec != null && sec <= 180) ? 'short' : 'other', at = Date.parse(i.at || '');
+  // Views a day: fair between an old and a new video. Counted from the day it came out, or from the start of the period.
+  const out = isNaN(at) ? null : dayKey(at, 'America/Los_Angeles'), from = out && out > d.p.start ? out : d.p.start;
+  const live = out ? Math.max(1, Math.round((Date.parse(d.p.end) - Date.parse(from)) / 864e5) + 1) : null;
+  return { ...x, kind, at: isNaN(at) ? null : at, perDay: live ? x.views / live : null, n: ep ? +ep[1] : null, // without a number: always after the numbered ones
+    tag: ep ? ep[1] : extra ? 'Extra ' + extra[1] : kind === 'short' ? 'Short' : sec > 600 ? 'Long' : '–', name: raw ? raw.replace(/\s*\|\s*Montreal French with Pumba.*$/, '').replace(/\s*#shorts\b/ig, '') : 'Video no longer on YouTube' };
+}
+const nmRate = (v) => v == null ? '–' : v >= 10 ? nmN(Math.round(v)) : v.toLocaleString('en-GB', { maximumFractionDigits: 1 });
+const nmCount = (n, one, many) => nmN(n) + ' ' + (+n === 1 ? one : many);
+const NM_YT = [
+  { k: 'ep', name: 'EP', long: 'Episode number', l: 1, cls: 'ep', val: (v) => v.n, cell: (v) => esc(v.tag) },
+  { k: 'name', name: 'Video', long: 'Title', l: 1, val: (v) => v.name.toLowerCase(), cell: (v) => (/^[\w-]{11}$/.test(v.video) ? '<a href="https://youtu.be/' + esc(v.video) + '" target="_blank" rel="noopener">' + esc(v.name) + '</a>' : esc(v.name))
+    + '<small class="ph">' + esc([v.at ? fmt(v.at, 'America/Toronto', { day: 'numeric', month: 'short' }) : '', nmDur(v.averageViewDuration) + ' watched', v.likes && nmCount(v.likes, 'like', 'likes'), v.comments && nmCount(v.comments, 'comment', 'comments'), v.subscribersGained && '+' + nmCount(v.subscribersGained, 'subscriber', 'subscribers')].filter(Boolean).map((t) => t.replace(/ /g, '\u00a0')).join(' · ')) + '</small>' },
+  { k: 'at', name: 'Out since', long: 'Release date', c2: 1, cls: 'nw', val: (v) => v.at, cell: (v) => v.at ? esc(fmt(v.at, 'America/Toronto', { day: 'numeric', month: 'short' })) : '–' },
+  { k: 'views', name: 'Views', val: (v) => v.views, cell: (v) => nmN(v.views) },
+  { k: 'day', name: 'A day', long: 'Views a day', val: (v) => v.perDay, cell: (v) => nmRate(v.perDay) },
+  { k: 'part', name: 'Watched', long: 'Part watched', val: (v) => v.averageViewPercentage, cell: (v) => nmPct(v.averageViewPercentage) },
+  { k: 'time', name: 'Avg. time', long: 'Average time watched', c2: 1, val: (v) => v.averageViewDuration, cell: (v) => nmDur(v.averageViewDuration) },
+  { k: 'likes', name: 'Likes', c2: 1, val: (v) => v.likes, cell: (v) => nmN(v.likes) },
+  { k: 'com', name: 'Comments', c2: 1, val: (v) => v.comments, cell: (v) => nmN(v.comments) },
+  { k: 'subs', name: 'New subs', long: 'New subscribers', c2: 1, val: (v) => v.subscribersGained, cell: (v) => nmN(v.subscribersGained) },
+];
+function nmVideos(d) {
+  if (!d.vids) return nmCard('Videos', '', NM_MISS);
+  if (!d.vids.length) return nmCard('Videos', '', '<p class="sm">No views in this period.</p>');
+  const all = d.vids.map((x) => nmVideo(x, d)), of = (k) => all.filter((v) => v.kind === k), kinds = [['all', 'All', all.length], ['episode', 'Episodes', of('episode').length], ['short', 'Shorts', of('short').length], ['other', 'Other', of('other').length]].filter((k) => k[2]);
+  if (!kinds.some((k) => k[0] === nmKind.yt)) nmKind.yt = 'all';
+  const list = nmKind.yt === 'all' ? all : of(nmKind.yt), eps = of('episode'), top = (rows, f) => rows.filter((v) => f(v) > 0).reduce((a, v) => !a || f(v) > f(a) ? v : a, null);
+  // One view watched to the end is 100 %, so "watched most" needs a few views first.
+  const label = (v) => (v.kind === 'episode' ? (v.n ? 'Ep. ' : '') + v.tag + ', ' : v.kind === 'short' ? 'Short, ' : '') + v.name;
+  const best = [['Most views a day', top(all, (v) => v.perDay || 0), (v) => nmRate(v.perDay) + ' a day'], ['Episode people watch the longest', top(eps.filter((v) => v.views >= 10), (v) => v.averageViewPercentage), (v) => nmPct(v.averageViewPercentage) + ' watched'],
+    ['Brought the most subscribers', top(all, (v) => v.subscribersGained || 0), (v) => '+' + nmN(v.subscribersGained)], ['Most liked', top(all, (v) => v.likes || 0), (v) => nmCount(v.likes, 'like', 'likes')]].filter((b) => b[1]);
+  return (best.length ? nmCard('What stands out', '', '<ul class="nmbars">' + best.map(([t, v, f]) => '<li><div><span><b>' + t + '</b><br>' + esc(label(v)) + '</span><b style="white-space:nowrap">' + esc(f(v)) + '</b></div></li>').join('') + '</ul>') : '')
+    + nmCard('Videos', 'Press a heading to sort, press again to turn it around. “A day” is views per day since the video came out, so old and new ones compare fairly. Dates are Montréal dates.', nmTools('yt', kinds, NM_YT) + nmTable('yt', NM_YT, list, nmAll ? 1e3 : 10)
+    + (list.length > 10 ? '<button class="btn sm nmmore" type="button" id="nmAllBtn">' + (nmAll ? 'Show the first 10' : 'Show all ' + list.length) + '</button>' : ''));
+}
 function nmDays(d) {
   const got = Object.fromEntries((d.days || []).map((x) => [x.day, x.views])), list = [];
   for (let k = d.p.start; k <= d.p.end && list.length < 800; k = addDays(k, 1)) list.push({ k, n: 1, v: got[k] || 0 });
@@ -1181,10 +1238,6 @@ function nmYtHtml(d) {
   const row = (l, n) => '<li><div><span>' + l + '</span><b>' + esc(n) + '</b></div></li>';
   const two = d.kinds ? nmCard('Full episodes', full ? 'How much of a video people watch.' : '', full ? '<ul class="nmbars">' + row('Views', nmN(full.views)) + row('Average time watched', nmDur(full.averageViewDuration)) + row('Part of the video watched', nmPct(full.averageViewPercentage)) + '</ul>' : '<p class="sm">No views in this period.</p>')
     + nmCard('Shorts', sh ? 'Whether people stay or swipe away.' : '', sh ? '<ul class="nmbars">' + row('Views', nmN(sh.views)) + row('Stayed past the first seconds', sh.views ? nmPct((sh.engagedViews || 0) / sh.views * 100) : '–') + row('Average time watched', nmDur(sh.averageViewDuration)) + '</ul>' : '<p class="sm">No views in this period.</p>') : nmCard('Full episodes and Shorts', '', NM_MISS);
-  const vids = d.vids || [], shown = nmAll ? vids : vids.slice(0, 10);
-  const title = (x) => String(d.names[x.video] || 'Video no longer on YouTube').replace(/\s*\|\s*Montreal French with Pumba.*$/, (m) => { const e = m.match(/(Ep\. ?\d+|Holiday Extra \d+)/); return e ? ' · ' + e[1] : ''; });
-  const table = vids.length ? '<table class="nmtab"><thead><tr><th scope="col">Video</th><th scope="col">Views</th><th scope="col">Part watched</th><th scope="col">Likes</th></tr></thead><tbody>' + shown.map((x) => '<tr><td>' + (/^[\w-]{11}$/.test(x.video) ? '<a href="https://youtu.be/' + esc(x.video) + '" target="_blank" rel="noopener">' + esc(title(x)) + '</a>' : esc(title(x))) + '<small>' + nmDur(x.averageViewDuration) + ' on average</small></td><td>' + nmN(x.views) + '</td><td>' + nmPct(x.averageViewPercentage) + '</td><td>' + nmN(x.likes) + '</td></tr>').join('') + '</tbody></table>'
-    + (vids.length > 10 ? '<button class="btn sm nmmore" type="button" id="nmAllBtn">' + (nmAll ? 'Show the top 10' : 'Show all ' + vids.length) + '</button>' : '') : d.vids ? '<p class="sm">No views in this period.</p>' : NM_MISS;
   return '<p class="tdsum">' + nmN(v) + (v === 1 ? ' view ' : ' views ') + per + (diff == null ? '.' : diff === 0 ? ', the same as the period before.' : ', ' + nmN(Math.abs(diff)) + (diff > 0 ? ' more' : ' less') + ' than the period before.') + '</p>'
     + '<div class="nmtiles">' + tile('Views', nmN(v), b ? cmp(v, b.views || 0, nmN) : per) + tile('Watch time', nmTime(t.estimatedMinutesWatched || 0), b ? cmp(t.estimatedMinutesWatched || 0, b.estimatedMinutesWatched || 0, nmTime) : per)
     + tile('Average per view', nmDur(t.averageViewDuration), 'minutes, ' + nmPct(t.averageViewPercentage || 0) + ' of the video') + tile('Subscribers', d.subs != null ? nmN(d.subs) : (gained > 0 ? '+' : '') + nmN(gained), (gained > 0 ? '+' : '') + nmN(gained) + ' ' + per) + '</div>'
@@ -1192,13 +1245,20 @@ function nmYtHtml(d) {
     + nmCard('Views over time', '', d.days ? nmDays(d) : NM_MISS) + '<div class="nmcols">' + two + '</div>'
     + '<div class="nmcols">' + nmCard('Where viewers come from', 'Views per place.', d.from ? nmBars(d.from, (r) => nmFrom(r.insightTrafficSourceType), 'Nothing in this period.') : NM_MISS)
     + nmCard('What people searched for', 'Words typed into YouTube before a view.', d.words ? nmBars(d.words, (r) => r.insightTrafficSourceDetail, 'YouTube shows search words only when enough people used them.') : NM_MISS) + '</div>'
-    + nmCard('Videos', 'Most viewed first.', table)
+    + nmVideos(d)
     + '<p class="note">How often a thumbnail was shown and clicked is only in <a href="https://studio.youtube.com/" target="_blank" rel="noopener">YouTube Studio ↗</a>.</p>';
 }
 function nmIgHtml(g) {
-  const ins = !!g.insights, num = (x) => x == null ? '–' : nmN(x), ps = g.posts.slice(0, 40);
-  return '<p class="tdsum">' + num(g.followers) + (g.followers === 1 ? ' follower.' : ' followers.') + '</p>' + nmCard('Posts', 'Newest first. Stories are not counted here.', ps.length ? '<table class="nmtab"><thead><tr><th scope="col">Post</th>' + (ins ? '<th scope="col">Views</th><th scope="col">Reach</th>' : '') + '<th scope="col">Likes</th><th scope="col">Comments</th></tr></thead><tbody>'
-    + ps.map((p) => { const at = Date.parse(p.at || ''), t = esc(p.title || 'Untitled post'); return '<tr><td>' + (/^https:\/\/www\.instagram\.com\//.test(p.link || '') ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + t + '</a>' : t) + '<small>' + esc(p.kind) + (isNaN(at) ? '' : ', ' + esc(fmt(at, BKK, { day: 'numeric', month: 'short' }))) + '</small></td>' + (ins ? '<td>' + num(p.views) + '</td><td>' + num(p.reach) + '</td>' : '') + '<td>' + num(p.likes) + '</td><td>' + num(p.comments) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="sm">No posts yet.</p>')
+  const ins = !!g.insights, num = (x) => x == null ? '–' : nmN(x), day = (p) => { const at = Date.parse(p.at || ''); return isNaN(at) ? null : at; }, date = (p) => day(p) ? esc(fmt(day(p), 'America/Toronto', { day: 'numeric', month: 'short' })) : '–';
+  const all = g.posts.slice(0, 100), names = [...new Set(all.map((p) => String(p.kind)))], kinds = [['all', 'All', all.length], ...names.map((k) => [k, k + 's', all.filter((p) => p.kind === k).length])];
+  if (!kinds.some((k) => k[0] === nmKind.ig)) nmKind.ig = 'all';
+  const cols = [{ k: 'kind', name: 'Type', l: 1, cls: 'ep', val: (p) => String(p.kind), cell: (p) => esc(p.kind) },
+    { k: 'name', name: 'Post', l: 1, val: (p) => String(p.title || '').toLowerCase(), cell: (p) => { const t = esc(p.title || 'Untitled post'); return (/^https:\/\/www\.instagram\.com\//.test(p.link || '') ? '<a href="' + esc(p.link) + '" target="_blank" rel="noopener">' + t + '</a>' : t) + '<small class="ph">' + date(p) + '</small>'; } },
+    { k: 'at', name: 'Posted', long: 'Date', c2: 1, cls: 'nw', val: day, cell: date },
+    ...(ins ? [{ k: 'views', name: 'Views', val: (p) => p.views, cell: (p) => num(p.views) }, { k: 'reach', name: 'Reach', val: (p) => p.reach, cell: (p) => num(p.reach) }] : []),
+    { k: 'likes', name: 'Likes', val: (p) => p.likes, cell: (p) => num(p.likes) }, { k: 'com', name: 'Comments', val: (p) => p.comments, cell: (p) => num(p.comments) }];
+  const list = nmKind.ig === 'all' ? all : all.filter((p) => p.kind === nmKind.ig);
+  return '<p class="tdsum">' + num(g.followers) + (g.followers === 1 ? ' follower.' : ' followers.') + '</p>' + nmCard('Posts', 'Press a heading to sort. Stories are not counted here.', list.length ? nmTools('ig', kinds, cols) + nmTable('ig', cols, list, 100) : '<p class="sm">No posts yet.</p>')
     + (ins ? '' : '<p class="note">Views and reach need one more permission from Instagram. Until then this shows likes and comments.</p>');
 }
 function nmRender() {
@@ -1212,6 +1272,16 @@ function nmRender() {
 }
 $('nmBar').addEventListener('click', (ev) => { const b = ev.target.closest('[data-r]'); if (!b || b.dataset.r === nmRange) return; nmRange = b.dataset.r; nmAll = false; nmErr = ''; nmRefresh(); nmRender(); });
 $('nmYt').addEventListener('click', (ev) => { if (ev.target.closest('#nmRetry')) { nmErr = ''; nmRefresh(); } else if (ev.target.closest('#nmAllBtn')) { nmAll = !nmAll; nmRender(); $('nmAllBtn')?.focus(); } });
+// Sorting and filtering, in both tables. A heading pressed again turns the order around; the keyboard stays on the same button afterwards.
+const nmUpFirst = ['ep', 'name', 'kind'];
+for (const box of ['nmYt', 'nmIg']) {
+  $(box).addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-sort],button[data-kind]'); if (!b) return; const t = b.dataset.t, k = b.dataset.sort, was = nmSort[t];
+    if (k) nmSort[t] = [k, was[0] === k ? -was[1] : nmUpFirst.includes(k) ? 1 : -1]; else { nmKind[t] = b.dataset.kind; if (t === 'yt') nmAll = false; }
+    nmRender(); [...$(box).querySelectorAll('button[data-sort],button[data-kind]')].find((x) => k ? x.dataset.sort === k : x.dataset.kind === nmKind[t])?.focus();
+  });
+  $(box).addEventListener('change', (ev) => { const s = ev.target.closest('select[data-t]'); if (!s) return; const k = s.value; nmSort[s.dataset.t] = [k, nmUpFirst.includes(k) ? 1 : -1]; nmRender(); $(box).querySelector('select[data-t]')?.focus(); });
+}
 for (const e of ['pointerover', 'focusin', 'click']) $('nmYt').addEventListener(e, (ev) => { const b = ev.target.closest('#nmPlot button'); if (b) $('nmTip').textContent = b.getAttribute('aria-label'); });
 for (const e of ['pointerout', 'focusout']) $('nmYt').addEventListener(e, (ev) => { if (ev.target.closest('#nmPlot') && !ev.relatedTarget?.closest?.('#nmPlot')) $('nmTip').textContent = $('nmTip').dataset.rest; });
 

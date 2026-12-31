@@ -57,3 +57,6 @@ the upload plan (warns past 10 uploads a day, the limit YouTube enforced on the 
   not offered there. Instagram comes from `POST /numbers` on the `instagram-reels` Worker (owner's sign-in checked by `workers/shared/firebaseUser.js`,
   test in `workers/test/numbers.test.mjs`): likes and comments, plus views and reach once the token has `instagram_manage_insights`. The figures are private:
   kept in memory only, never in localStorage, Firestore or the public to-do data, and cleared on sign-out.
+  Both tables sort by their headings (`nmTable()`, order kept in `nmSort`) and filter by kind; on phones the smaller figures move under the title and a
+  "Sort by" list reaches them. The EP column comes from the title, Shorts are told by #Shorts or a length of 3 minutes at most, "A day" counts from the
+  release day (or the start of the period), and unknown values always sort last. "What stands out" needs 10 views before it ranks how long people watch.
