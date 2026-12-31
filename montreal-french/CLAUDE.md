@@ -60,6 +60,7 @@ the upload plan (warns past 10 uploads a day, the limit YouTube enforced on the 
   Four short views (`nmView`, buttons `#nmView`, 31 Dec 2026, owner: "easier to see"): Overview (`nmOver()`: one big figure with its chart, four tiles, what
   stands out, top three sources), Videos, Viewers (`nmWho()`) and Instagram (no period, so the period buttons hide). Changes against the period before are an
   arrow plus words (`nmDiff()`), never colour alone. Every table row has a bar for the figure it is sorted by (columns with `bar`).
+  "What to do next" (`nmNext()`) gives at most two suggestions with their figures, and none before three episodes have `NM_ENOUGH` (20) views each.
   Both tables sort by their headings (`nmTable()`, order kept in `nmSort`) and filter by kind; on phones the smaller figures move under the title and a
   "Sort by" list reaches them. The EP column comes from the title, Shorts are told by #Shorts or a length of 3 minutes at most, "A day" counts from the
   release day (or the start of the period), and unknown values always sort last. "What stands out" needs 10 views before it ranks how long people watch.

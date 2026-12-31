@@ -210,6 +210,7 @@ body:is(.tab-year,.tab-todo,.tab-numbers) .sched{display:none!important}body:not
 .nmhero{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:0 0 14px}.nmhero .l{margin:0;font-size:16px;font-weight:700;color:var(--mute)}
 .nmhero .big{margin:0 0 4px;font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:clamp(58px,9vw,84px);line-height:1.05}
 .nmd{font-size:15px;font-weight:700;line-height:1.4;margin:0;color:var(--mute)}.nmd.up{color:var(--green)}.nmd.down{color:var(--warn)}
+.nmdo{display:grid;gap:14px;margin:0;padding-left:26px}.nmdo li::marker{font-family:Fredoka,system-ui,sans-serif;font-weight:600;font-size:19px;color:var(--green)}.nmdo a,.nmdo strong{font-size:17px;font-weight:700;color:inherit;line-height:1.35}.nmdo p{margin:2px 0 0;font-size:15px;color:var(--mute);line-height:1.45;overflow-wrap:anywhere}
 .nmhero .nmtip{margin:16px 0 6px}.nmy{position:relative}.nmy span{position:absolute;right:0}.nmy{min-width:26px}.nmy .t{top:calc(12% - 6px)}.nmy .h{top:calc(56% - 6px)}.nmy .z{bottom:0}
 .nmcols.one .nmwin,.nmwin.one{grid-template-columns:minmax(0,1fr)}.nmcols.one .nmwin b{grid-row:1}.nmwin li:only-child,.nmwin.one li{border-top:0}
 .nmwin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin:0;padding:0;list-style:none}.nmwin li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
@@ -1194,14 +1195,14 @@ const nmTools = (id, kinds, cols) => '<div class="nmtool">' + (kinds.length > 2 
   + '<label>Sort by <select data-t="' + id + '">' + cols.map((c) => '<option value="' + c.k + '"' + (nmSort[id][0] === c.k ? ' selected' : '') + '>' + (c.long || c.name) + '</option>').join('') + '</select></label></div>';
 // Which episode is it? From the title; a Short has no number, so it is told by its length (3 minutes at most) or by the Shorts list.
 function nmVideo(x, d) {
-  const i = d.names[x.video] || {}, raw = String(i.title || ''), ep = raw.match(/Ep\. ?(\d+)/), extra = raw.match(/Holiday Extra (\d+)/);
+  const i = d.names[x.video] || {}, raw = String(i.title || ''), ep = raw.match(/Ep\. ?(\d+)/), extra = raw.match(/Holiday Extra (\d+)/), intro = /\(Start here\)/i.test(raw); // the intro is under 3 minutes, but it is not a Short
   const m = String(i.len || '').match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/), sec = m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : null;
-  const kind = !raw ? 'other' : ep || extra ? 'episode' : /#shorts/i.test(raw) || (sec != null && sec <= 180) ? 'short' : 'other', at = Date.parse(i.at || '');
+  const kind = !raw ? 'other' : ep || extra || intro ? 'episode' : /#shorts/i.test(raw) || (sec != null && sec <= 180) ? 'short' : 'other', at = Date.parse(i.at || '');
   // Views a day: fair between an old and a new video. Counted from the day it came out, or from the start of the period.
   const out = isNaN(at) ? null : dayKey(at, 'America/Los_Angeles'), from = out && out > d.p.start ? out : d.p.start;
   const live = out ? Math.max(1, Math.round((Date.parse(d.p.end) - Date.parse(from)) / 864e5) + 1) : null;
   return { ...x, kind, at: isNaN(at) ? null : at, perDay: live ? x.views / live : null, n: ep ? +ep[1] : null, // without a number: always after the numbered ones
-    tag: ep ? ep[1] : extra ? 'Extra ' + extra[1] : kind === 'short' ? 'Short' : sec > 600 ? 'Long' : '–', name: raw ? raw.replace(/\s*\|\s*Montreal French with Pumba.*$/, '').replace(/\s*#shorts\b/ig, '') : 'Video no longer on YouTube' };
+    tag: ep ? ep[1] : extra ? 'Extra ' + extra[1] : intro ? 'Intro' : kind === 'short' ? 'Short' : sec > 600 ? 'Long' : '–', name: raw ? raw.replace(/\s*\|\s*Montreal French with Pumba.*$/, '').replace(/\s*#shorts\b/ig, '') : 'Video no longer on YouTube' };
 }
 const nmRate = (v) => v == null ? '–' : v >= 10 ? nmN(Math.round(v)) : v.toLocaleString('en-GB', { maximumFractionDigits: 1 });
 const nmCount = (n, one, many) => nmN(n) + ' ' + (+n === 1 ? one : many);
@@ -1218,6 +1219,34 @@ const NM_YT = [
   { k: 'com', name: 'Comments', bar: 1, c2: 1, val: (v) => v.comments, cell: (v) => nmN(v.comments) },
   { k: 'subs', name: 'New subs', bar: 1, long: 'New subscribers', c2: 1, val: (v) => v.subscribersGained, cell: (v) => nmN(v.subscribersGained) },
 ];
+// "What to do next" (owner, 31 Dec 2026): at most two suggestions, each with the figures behind it. A handful of views proves nothing,
+// so nothing is suggested before three episodes have NM_ENOUGH views each; until then the card says how far that is.
+const NM_ENOUGH = 20;
+const nmMid = (a) => { const s = [...a].sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+function nmNext(d) {
+  if (!d.vids) return nmCard('What to do next', '', NM_MISS);
+  const all = d.vids.map((x) => nmVideo(x, d)), eps = all.filter((v) => v.kind === 'episode' && v.tag !== 'Intro'), big = eps.filter((v) => v.views >= NM_ENOUGH), tips = [];
+  const ep = (v) => (v.n ? 'Ep. ' : '') + v.tag, part = (v) => v.averageViewPercentage || 0;
+  if (big.length >= 3) {
+    const usual = nmMid(big.map(part)), low = big.filter((v) => part(v) < usual * .7).sort((a, b) => b.views - a.views)[0];
+    if (low) tips.push(['Check the start of ' + ep(low), 'It has ' + nmN(low.views) + ' views, but people watch only ' + nmPct(part(low)) + ' of it. Usual for your episodes: ' + nmPct(usual) + '.', low]);
+    const pace = nmMid(big.map((v) => v.perDay || 0)), hit = big.filter((v) => pace > 0 && v.perDay >= pace * 2 && part(v) >= usual * .7).sort((a, b) => b.perDay - a.perDay)[0];
+    if (hit) tips.push(['Make another one like ' + ep(hit), 'It gets ' + nmRate(hit.perDay) + ' views a day. Usual for your episodes: ' + nmRate(pace) + '.', hit]);
+  }
+  const sh = (d.kinds || []).find((x) => String(x.creatorContentType).toLowerCase() === 'shorts'), stay = sh && sh.views ? (sh.engagedViews || 0) / sh.views * 100 : null;
+  if (sh && sh.views >= 100 && stay < 40) tips.push(['Make the first second of the Shorts stronger', 'Only ' + nmPct(stay) + ' of ' + nmN(sh.views) + ' views stayed past the start.']);
+  const word = (d.words || []).find((w) => w.views >= 5 && !all.some((v) => { const n = v.name.toLowerCase(); return String(w.insightTrafficSourceDetail).toLowerCase().split(/\s+/).filter((x) => x.length > 3).every((x) => n.includes(x)); }));
+  if (word) tips.push(['Think about a video on “' + word.insightTrafficSourceDetail + '”', nmCount(word.views, 'view', 'views') + ' came from this search, and no title has these words.']);
+  let note = '';
+  if (!tips.length && big.length >= 3) tips.push(['Keep going as you are', 'No episode stands out as a problem in this period.']);
+  if (!tips.length) {
+    note = 'It is too early for real suggestions. They start when three episodes have ' + NM_ENOUGH + ' views each in this period (now: ' + big.length + ').';
+    const best = eps.filter((v) => v.views >= 10).sort((a, b) => part(b) - part(a))[0];
+    if (best) tips.push(['If you share one episode, share ' + ep(best), 'People watch ' + nmPct(part(best)) + ' of it (' + nmN(best.views) + ' views).', best]);
+  }
+  const row = ([what, why, v]) => '<li>' + (v && /^[\w-]{11}$/.test(v.video) ? '<a href="https://youtu.be/' + esc(v.video) + '" target="_blank" rel="noopener">' + esc(what) + '</a>' : '<strong>' + esc(what) + '</strong>') + '<p>' + esc(why) + '</p></li>';
+  return nmCard('What to do next', note, tips.length ? '<ol class="nmdo">' + tips.slice(0, 2).map(row).join('') + '</ol>' : '');
+}
 function nmBest(d) {
   if (!d.vids) return nmCard('What stands out', '', NM_MISS);
   const all = d.vids.map((x) => nmVideo(x, d)), eps = all.filter((v) => v.kind === 'episode'), top = (rows, f) => rows.filter((v) => f(v) > 0).reduce((a, v) => !a || f(v) > f(a) ? v : a, null);
@@ -1265,7 +1294,7 @@ function nmOver(d) {
     + nmTile('Part watched', nmPct(t.averageViewPercentage || 0), nmDur(t.averageViewDuration) + ' minutes per view', b && b.views ? nmDiff(t.averageViewPercentage || 0, b.averageViewPercentage || 0, pts, d.range) : '')
     + nmTile('YouTube subscribers', d.subs != null ? nmN(d.subs) : (gained > 0 ? '+' : '') + nmN(gained), (gained > 0 ? '+' : '') + nmN(gained) + ' ' + per)
     + nmTile('Instagram followers', nmIg?.followers != null ? nmN(nmIg.followers) : '–', nmIg ? 'today' : nmIgErr ? 'could not be read just now' : 'reading…') + '</div>'
-    + nmBest(d)
+    + nmNext(d) + nmBest(d)
     + nmCard('Where viewers come from', 'The three biggest. The rest is under Viewers.', !d.from ? NM_MISS : sum ? '<ul class="nmwin">' + from.slice(0, 3).map((r) => '<li><span>' + nmCount(r.views, 'view', 'views') + '</span><em>' + esc(nmFrom(r.insightTrafficSourceType)) + '</em><b>' + nmPct(r.views / sum * 100) + '</b></li>').join('') + '</ul>' : '<p class="sm">Nothing in this period.</p>');
 }
 function nmWho(d) {
