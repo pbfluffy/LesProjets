@@ -106,7 +106,7 @@ a{color:var(--green)}
 .ytsk{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;font-size:14px}.ytsk span{display:inline-flex;align-items:baseline;gap:6px}.ytsk b{font-size:20px;line-height:1.1;font-variant-numeric:tabular-nums}
 .ytsk span::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--k)}.ytsk .all::before{display:none}.ytsk .all{margin-left:auto;font-size:13px;opacity:.85}.ytsk .all b{font-size:inherit}
 .ytsu{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin-top:auto;font-size:14px}.ytsu::before{content:"";flex:0 0 100%;height:1px;background:#ffffff26;margin:14px 0 10px}.ytsu>b{margin-left:auto;font-variant-numeric:tabular-nums}.ytsu .sub{flex:0 0 100%;font-size:13px;opacity:.85}
-.ytmsg{margin:0 0 18px;font-size:14px;line-height:1.45}.ytmsg.warn{color:var(--amber);font-weight:700}.ytmsg[hidden]{display:none}
+.ytmsg{margin:0 0 18px;font-size:14px;line-height:1.45}.ytmsg.warn{color:var(--amber);font-weight:700}.ytmsg[hidden]{display:none}#ytBtn[aria-busy=true]{opacity:.7;cursor:progress}
 /* Auto refresh switch: the words say On or Off too, so it never depends on colour alone. */
 .auto{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:4px 6px;border:0;border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .auto i{position:relative;flex:none;width:38px;height:22px;border-radius:11px;border:2px solid currentColor;opacity:.8}.auto i::after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:currentColor;transition:transform .15s}
@@ -902,8 +902,12 @@ const SERIES = 'Montreal French with Pumba'; // anywhere in the title: since the
 const SERIES_PL = 'PLfcmum8PTRj0'; // the public series playlist
 let ytToken = null, ytState = 'unknown', ytBusy = false, ytChannel = ''; // ytChannel: title (@handle) of the connected channel; ytState: unknown | connected | not_connected | error
 const ytMsg = (t, warn) => { const m = $('ytMsg'); m.textContent = t; m.hidden = !t; m.classList.toggle('warn', !!warn); ytPanel(); };
+// Pressing Refresh must say what it did on every tab: the "Updated" line is only on Schedule, so elsewhere a good refresh looked like a
+// dead button (owner, 2027-01-02). Only a press does this; the automatic refresh stays quiet.
+let ytPressed = false;
 function ytShowState() {
-  $('ytBtn').textContent = ytState === 'connected' ? 'Refresh from YouTube' : 'Connect YouTube';
+  $('ytBtn').textContent = ytPressed ? 'Reading YouTube…' : ytState === 'connected' ? 'Refresh from YouTube' : 'Connect YouTube';
+  $('ytBtn').setAttribute('aria-busy', ytPressed);
   $('ytOff').classList.toggle('hidden', ytState !== 'connected');
   ytPanel();
 }
@@ -1042,10 +1046,11 @@ async function ytSyncNow() {
     }
     if (changed) await save();
     const diff = eps.filter((e) => { const v = ytInfo[e.id]; return v && v.privacy === 'private' && (!v.publishAt || Math.abs(Date.parse(e.release) - Date.parse(v.publishAt)) >= 60e3); }).length;
-    ytMsg(diff ? `${diff} ${diff === 1 ? 'episode has' : 'episodes have'} a different release time here than on YouTube. See the Episodes table.` : '', diff > 0);
-  } catch (err) { ytMsg(err.message, true); }
+    const ok = ytPressed ? `✓ Refreshed from YouTube at ${fmt(ytReadAt, BKK, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })} Bangkok time. ${ytEps.length} ${ytEps.length === 1 ? 'episode' : 'episodes'} found. ` : '';
+    ytMsg((ok + (diff ? `${diff} ${diff === 1 ? 'episode has' : 'episodes have'} a different release time here than on YouTube. See the Episodes table.` : "")).trim(), diff > 0);
+  } catch (err) { ytMsg((ytPressed ? 'Not refreshed. ' : '') + err.message, true); }
   // Someone may have started typing a date while YouTube was being read: the 30-second redraw catches up afterwards.
-  finally { ytBusy = false; ytShowState(); if (!editing()) render(); }
+  finally { ytBusy = false; ytPressed = false; ytShowState(); if (!editing()) render(); }
 }
 const editing = () => !!document.activeElement?.closest('#tbl input, #tbl select')?.offsetParent; // a field on a hidden tab does not count
 // Change a scheduled video's release time on YouTube. Only for private videos with a future time.
@@ -1071,7 +1076,9 @@ async function ytUseTheirs(epId) {
   e.release = v.publishAt; await save(); render();
 }
 $('ytBtn').addEventListener('click', async () => {
-  if (ytState === 'connected') { ytSync(); return; }
+  if (ytPressed) return;
+  // A press asks for a new access token too: the old one works for an hour, so it could hide a broken connection.
+  if (ytState === 'connected') { ytPressed = true; ytToken = null; ytMsg(''); ytShowState(); ytSync(); return; }
   ytMsg('Opening Google…');
   try { const b = await ytWorker('/start'); if (!b.url) throw new Error(b.error || 'no link'); location.href = b.url; }
   catch (err) { ytMsg('Could not start the YouTube connection: ' + err.message, true); }
